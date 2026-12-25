@@ -1582,7 +1582,7 @@ def _impact_selection(cwd: Path, changed: List[str], indexed: bool) -> Dict[str,
         if len(files) > _COCHANGE_MAX_FILES:      # 일괄 커밋(초기·병합·대량 정리)은 근거로 쓰지 않는다
             continue
         for t in files & tset:
-            why.setdefault(t, "과거 같은 파일과 함께 수정됨")
+            why.setdefault(t, CO_CHANGE_WHY)
     # R375 개선 12: hook 으로 등록된 파일이 바뀌었는데 그 파일을 직접 다루는 시험이 없으면 범위를 확정할 수 없다 → 전체 회귀
     regs = _hook_registrations(cwd)
     hooked = {p: regs[p.replace("\\", "/")] for p in code if p.replace("\\", "/") in regs}
@@ -2713,6 +2713,170 @@ def _pytest_chunked(cwd: Path, tests: List[str], timeout: int, res: Dict[str, An
     return _finish(1 if fails else 0, head)
 
 
+def _is_kit_repo(cwd) -> bool:
+    """키트 저장소 판정 정본 = lib/paths.is_kit_repo (12-25 B12 · install-git-hooks.sh 와 같은 기준)."""
+    import paths as _paths
+    return _paths.is_kit_repo(cwd)
+
+
+CO_CHANGE_WHY = "과거 같은 파일과 함께 수정됨"   # impact_selection 의 공동 수정(이력) 근거 — 가벼운 게이트는 이것만으로 고른 시험을 빼고 돈다
+
+
+def _target_full_due(cwd: Path) -> Optional[str]:
+    """12-25 B12 D5: 전파 대상의 «전체 시험 하루 1번» — 정책 target_light_gate.full_every_hours(기본 24 · 0 = 끔 · 환경 변수
+    ORCH_TARGET_FULL_EVERY_H 가 우선) 안에 통과한 전체 시험 기록(시험 안에서 돈 게이트 제외)이 없으면 사유 문자열, 있으면 None.
+    이력 = <저장소>/.claude/logs/regression-gate-history.jsonl (_gate_history_append) · 못 읽으면 기록 없음으로 본다."""
+    import time as _t
+    env = os.environ.get("ORCH_TARGET_FULL_EVERY_H")
+    try:
+        hours = float(env) if env not in (None, "") else float((_gate_policy().get("target_light_gate") or {}).get("full_every_hours", 24))
+    except (TypeError, ValueError):
+        hours = 24.0
+    if hours <= 0:
+        return None
+    hp = _gate_state_dir(cwd).parent / "logs" / "regression-gate-history.jsonl"
+    newest = 0
+    try:
+        for ln in hp.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                r = json.loads(ln)
+            except ValueError:
+                continue
+            if (isinstance(r, dict) and r.get("full") and r.get("status") in ("pass", "preexisting")
+                    and not (r.get("run") or {}).get("in_pytest")):
+                newest = max(newest, int(r.get("at") or 0))
+    except OSError:
+        pass
+    if newest and _t.time() - newest < hours * 3600:
+        return None
+    return "대상 전체 시험 %g시간 주기 — 마지막 전체 통과 %s" % (
+        hours, "기록 없음" if not newest else _t.strftime("%Y-%m-%d %H:%M", _t.localtime(newest)))
+
+
+def _is_propagated_target(cwd) -> bool:
+    """전파 대상 판정 정본 = lib/paths.is_propagated_target (12-25 B12 D1)."""
+    import paths as _paths
+    return _paths.is_propagated_target(cwd)
+
+
+def _kit_copy_only(cwd: Path, staged: List[str]) -> bool:
+    """12-25 B12 (검토자 4): 스테이징이 전부 «키트에서 받은 파일» 이고 내용이 키트 판(kit-merge-manifest.json 의 md5)과 같은가.
+    키트 저장소 자신·기록 없음·읽기 실패·삭제·한 파일이라도 다름 = 거짓 (= 종전대로 시험). 줄바꿈만 다른 사본(CRLF 로 쓴 대상)도 같은 판으로 본다."""
+    if not staged or _is_kit_repo(cwd):
+        return False
+    try:
+        man = json.loads((Path(cwd) / ".claude" / "state" / "kit-merge-manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(man, dict):
+        return False
+    import hashlib
+    for rel in staged:
+        want = man.get(rel.replace("\\", "/"))
+        if not want:
+            return False
+        try:
+            blob = subprocess.run(["git", "cat-file", "blob", ":" + rel], cwd=str(cwd), capture_output=True, timeout=15).stdout
+        except (OSError, subprocess.SubprocessError):
+            return False
+        # 12-25 B12 D9: 전파 지문은 merge-to-target.norm(줄끝 LF 통일 + CLAUDE.md AUTO-STATS 줄 제외) 의 md5 — 같은 정규화로 비교
+        if not blob or want != hashlib.md5(_kit_norm(blob)).hexdigest():
+            return False
+    return True
+
+
+def _kit_norm(b: bytes) -> bytes:
+    """merge-to-target.norm 과 같은 정규화 (전파 지문 비교용 · 두 곳이 같은지 시험이 대조)."""
+    b = b.replace(b"\r\n", b"\n")
+    return re.sub(rb"(?m)^> \*\*" + "현재 상태".encode("utf-8") + rb"\*\*.*$", b"", b)
+
+
+_COMMENT_LINE = re.compile(r"^\s*(#|//|/?\*)")
+
+
+def _mentions_stem(stem: str, text: str) -> bool:
+    """12-25 B12 D7: 시험 본문이 그 이름을 «식별자로» 부르는가 — 주석 줄 제외 · 낱말 경계 (부분 문자열 우연 일치 X)."""
+    if not stem:
+        return False
+    rx = re.compile(r"(?<![A-Za-z0-9_])" + re.escape(stem) + r"(?![A-Za-z0-9_])")
+    return any(rx.search(ln) for ln in text.splitlines() if not _COMMENT_LINE.match(ln))
+
+
+def _code_name(f: str) -> str:
+    """관련 시험을 찾을 이름 — __init__·index·main 처럼 이름이 내용을 말하지 않는 파일은 폴더 이름."""
+    p = Path(f.replace("\\", "/"))
+    return p.parent.name if p.stem.lower() in ("__init__", "index", "main", "mod") else p.stem
+
+
+def _path_tokens(f: str) -> List[str]:
+    parts = re.split(r"[/\\._\-\s]+", f)
+    out = []
+    for x in parts:
+        out += [t for t in re.split(r"(?<=[a-z0-9])(?=[A-Z])", x) if t]
+    return [t.lower() for t in out]
+
+
+def _light_related_java(cwd: Path, code: List[str]) -> Dict[str, List[str]]:
+    """12-25 B12 D6: 가벼운 게이트의 Java(Maven) 관련 시험 = 바뀐 .java 클래스 이름을 식별자로 부르는 src/test 아래 시험 파일.
+    {모듈: [시험 파일 상대 경로]} · 모듈 = _maven_modules 중 그 시험이 든 곳."""
+    out: Dict[str, List[str]] = {}
+    names = {_code_name(f) for f in code if f.lower().endswith(".java") and "/src/test/" not in "/" + f.replace("\\", "/")}
+    if not names:
+        return out
+    for m in _maven_modules(cwd):
+        base = cwd / m / "src" / "test"
+        for t in sorted(base.rglob("*.java")) if base.is_dir() else []:
+            try:
+                tx = t.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if any(_mentions_stem(n, tx) for n in names):
+                out.setdefault(m, []).append(t.relative_to(cwd).as_posix())
+    return out
+
+
+# 12-25 설계 검증: «^author» 앞부분 무늬가 authorization(인증) 까지 빼 인증 코드가 시험 없이 통과했다 → 낱말 전체 일치만 ·
+#   payload 는 pay(결제) 오탐 제외
+_SENS_EXCLUDE_DEFAULT = r"(?i)^(authors?|authored|authoring|authorship|payloads?)$"
+
+
+def _sensitive_untested(cwd: Path, code: List[str], tests: List[str]) -> List[str]:
+    """12-25 B12 (검토자 3): 결제·로그인·개인정보 코드(정책 target_light_gate.sensitive_path_rx) 가운데 관련 시험이 없는 파일.
+    관련 시험 = 고른 시험 파일 본문에 그 파일 이름(확장자 뺀)이 나옴 · 무늬를 못 읽으면 기본 무늬 · 시험 파일을 못 읽으면 관련 아님(안전 쪽)."""
+    pol = _gate_policy().get("target_light_gate") or {}
+    rx_s = pol.get("sensitive_path_rx") or \
+        r"(?i)(pay|billing|checkout|결제|login|signin|auth|session|password|credential|로그인|인증|privacy|personal|pii|개인정보)"
+    try:
+        rx = re.compile(rx_s)
+    except re.error:
+        rx = re.compile(r"(?i)(pay|login|auth|password|privacy|personal)")
+    try:   # 12-25 B12 D7: 경로 낱말 단위로 보고, 무늬에 걸려도 다른 뜻인 낱말(예: author)은 정책 제외 무늬로 뺀다
+        ex = re.compile(pol.get("sensitive_exclude_rx") or _SENS_EXCLUDE_DEFAULT)
+    except re.error:
+        ex = re.compile(_SENS_EXCLUDE_DEFAULT)
+    sens_files = [f for f in code
+                  if any(rx.search(t) and not ex.search(t) for t in _path_tokens(f.replace("\\", "/")))]
+    if not sens_files:
+        return []
+    texts = []
+    for t in tests:
+        pt = Path(cwd) / t
+        # 12-25 설계 검증 #2: 전체 시험 모드는 tests 가 폴더 목록(_configured_test_dirs) — 폴더면 안의 시험 파일을 읽는다
+        #   (종전: 폴더 read_text 가 OSError → 관련 시험이 있어도 결제·로그인 커밋 차단)
+        cands = [x for x in pt.rglob("*") if x.is_file() and _SENS_TEST_NAME_RX.search(x.name)][:_SENS_DIR_MAX] \
+            if pt.is_dir() else [pt]
+        for x in cands:
+            try:
+                texts.append(x.read_text(encoding="utf-8", errors="replace"))
+            except OSError:
+                continue
+    return [f for f in sens_files if not any(_mentions_stem(_code_name(f), tx) for tx in texts)]
+
+
+_SENS_TEST_NAME_RX = re.compile(r"(?i)^test_.*\.py$|_test\.(py|go)$|\.(test|spec)\.[jt]sx?$|Tests?\.(java|kt)$")
+_SENS_DIR_MAX = 5000            # 폴더 하나에서 읽는 시험 파일 상한 (그 밖은 관련 아님 = 안전 쪽)
+
+
 def _configured_test_dirs(cwd: Path, files: Optional[List[str]] = None) -> List[str]:
     """pytest.ini 의 testpaths (저장소에 등록된 설정 전부) → 상대 폴더 목록. 설정이 없으면 시험 파일 폴더.
     files = 이미 구한 프로젝트 파일 목록 (R824 2순위: 같은 분석 안에서 git ls-files 를 되풀이하지 않게)."""
@@ -2721,7 +2885,7 @@ def _configured_test_dirs(cwd: Path, files: Optional[List[str]] = None) -> List[
     # 2026-12-24 시험 층 분리: 키트 저장소(plugin.json + plugins/exec_orch 둘 다) 가 아니면 .claude/·plugins/ 아래는 시험 범위가 아니다
     #   (전파된 키트 시험이 대상 회귀 게이트에 섞이던 결함) · 대상 자신의 시험 파일 폴더 자동 수집은 종전대로(기존 계약: test_impact_reverse_index) — 시험이 0개면
     #   빈 목록 = 호출부가 «시험 없음» 으로 기록 (통과로 치지 않음). 키트 저장소 동작은 그대로.
-    is_kit = (cwd / ".claude-plugin" / "plugin.json").is_file() and (cwd / "plugins" / "exec_orch").is_dir()
+    is_kit = _is_kit_repo(cwd)   # 12-25 B12: 종전 plugin.json + plugins/exec_orch 는 전파 대상에도 있어 대상도 키트로 봄
     if not is_kit:
         files = [p for p in files if not p.replace("\\", "/").startswith((".claude/", "plugins/"))]
     dirs = set()
@@ -3367,7 +3531,8 @@ def _find_mvn(cwd: Path, mod: Path) -> Optional[str]:
     return str(dists[-1]) if dists else None
 
 
-def _maven_failures(cwd: Path, mods: List[str], timeout: int, deadline: Optional[float] = None):
+def _maven_failures(cwd: Path, mods: List[str], timeout: int, deadline: Optional[float] = None,
+                    only: Optional[Dict[str, List[str]]] = None):
     """(실패 시험 집합 'module::Class::method', 요약, rc) — rc 0 통과 · 1 시험 실패 · 2 실행 오류(빌드 실패·mvn 없음)."""
     import time   # 12-24 검토자 결함 2: 이 함수만 time 을 import 하지 않아 deadline 이 있으면 NameError (F821 · 12-17 부터)
     import xml.etree.ElementTree as ET
@@ -3386,7 +3551,10 @@ def _maven_failures(cwd: Path, mods: List[str], timeout: int, deadline: Optional
                 old.unlink()   # 지난 실행 결과가 남아 통과로 세지지 않게
             except OSError:
                 pass
-        r = subprocess.run([mvn, "-B", "-q", "test"], cwd=str(mod), capture_output=True, text=True, stdin=subprocess.DEVNULL,
+        cmd = [mvn, "-B", "-q", "test"]
+        if only and only.get(m):   # 12-25 B12 D6: 관련 시험 클래스만 (surefire -Dtest)
+            cmd += ["-Dtest=" + ",".join(only[m]), "-Dsurefire.failIfNoSpecifiedTests=false"]
+        r = subprocess.run(cmd, cwd=str(mod), capture_output=True, text=True, stdin=subprocess.DEVNULL,
                            encoding="utf-8", errors="replace", timeout=left, shell=mvn.lower().endswith(".cmd"))
         mod_total = 0
         for x in sorted(rep.glob("TEST-*.xml")) if rep.is_dir() else []:
@@ -4573,8 +4741,12 @@ _GATE_MEM_MIGRATED = ("GATE_PHYS_FREE_GB", "GATE_MEM_FREE_GB", "GATE_MEM_MIN_GB"
                       "GATE_CHUNKS", "GATE_CHUNK_PHYS_MIN_GB", "GATE_MEM_WAIT_SEC", "GATE_MEM_ABSOLUTE", "GATE_WORKERS")   # R375 3490ba71: 정본 ORCH_ + 이행 중 레거시 이름 둘 다 시험 자식에서 제거
 GATE_OPERATOR_ENV = (*(_names.env_name(s) for s in _GATE_MEM_MIGRATED), *(_names.legacy_env_name(s) for s in _GATE_MEM_MIGRATED),
                      "REGRESSION_GATE_NO_REUSE", "REGRESSION_GATE_FULL",
-                     "REGRESSION_GATE_NO_PREFLIGHT", "REGRESSION_GATE_NO_CHUNK", "ORCH_GATE_RESV_IN_TEST", "ORCH_GATE_RESV_WAIT_SEC",
+                     "REGRESSION_GATE_NO_PREFLIGHT", "REGRESSION_GATE_NO_CHUNK",
+                     # 12-25 B10 게이트 6차: NO_TARGETED_FIRST 가 목록에 없어 시험(test_r824_p0_targeted_first…)으로 새어 실패
+                     "REGRESSION_GATE_NO_TARGETED_FIRST", "REGRESSION_GATE_NO_SYMBOL_FIRST", "ORCH_GATE_RESV_IN_TEST", "ORCH_GATE_RESV_WAIT_SEC",
                      "ORCH_GATE_PUBLISH_WAIT_SEC", "ORCH_GATE_SHARE_WAIT_SEC",
+                     # 12-25 설계 검증 #8: 운영자 조정값인데 목록에 없던 것 (검사 래칫이 REGRESSION_GATE_* 만 셌다)
+                     "ORCH_GATE_ORDER", "ORCH_TARGET_FULL_EVERY_H",
                      *(f(s) for s in ("GATE_RECHUNK", "GATE_RECHUNK_BATCHES") for f in (_names.env_name, _names.legacy_env_name)))
 
 
@@ -6540,6 +6712,12 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         # 12-23 0489578f 반례: 사용자 명시 전체 회귀(--full)는 문서만 스테이징이어도 skip 하지 않는다 (R336 «예외 없이 전체»)
         res["status"] = "skip"
         _syntax_verdict(res, syn)
+    elif not force_full and _kit_copy_only(cwd, staged):
+        # 12-25 B12: 대상에서 키트에서 받은 파일만 바뀌고 키트 판과 같음 = 키트에서 이미 시험한 내용 → 다시 시험하지 않음 (문법 판정은 그대로)
+        res["status"] = "skip"
+        res["kit_copy_only"] = True
+        res["reason"] = "키트에서 받은 파일만 바뀜 (키트 판과 내용 같음) — 대상에서 다시 시험하지 않음"
+        _syntax_verdict(res, syn)
     elif _syntax_verdict(res, syn):
         pass   # syntax_error · unverified = 시험 결과와 무관하게 커밋 차단 — 고친 뒤 게이트 재실행
     elif os.environ.get("REGRESSION_GATE_NO_PREFLIGHT") != "1" and (missing := _staging_preflight_timed(cwd, res)):
@@ -6559,6 +6737,22 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         sel = impact_selection(cwd, staged)
         if force_full and not sel["full"]:   # R336: 사용자 명시 '전체 테스트' (--full · REGRESSION_GATE_FULL=1) 는 예외 없이 전체
             sel["full"] = "사용자 명시 전체 회귀 (--full)"
+        # 12-25 B12: 전파 대상 = 가벼운 게이트 (키트 자신은 종전 그대로) · D1: 키트를 받은 흔적이 있는 저장소만 (무관한 저장소는 종전 그대로)
+        light = (not force_full) and _is_propagated_target(cwd)
+        if light:
+            res["light_gate"] = True
+            # 12-25 B12 E2E(A5): 대상 커밋 = «관련 시험만» — 공동 수정 이력만으로 고른 시험(첫 커밋에 함께 올린 파일 등)은 관련 근거가 아님
+            co = [t for t in sel["tests"] if sel["why"].get(t) == CO_CHANGE_WHY]
+            if co:
+                sel["tests"] = [t for t in sel["tests"] if t not in co]
+                res["light_skipped_co_change"] = co
+            due = _target_full_due(cwd)   # D5: 주기 안에 전체 통과 기록이 없으면 이번 커밋이 그날의 전체 시험
+            if due:
+                res["target_full_due"] = due
+                sel["full"] = sel["full"] or due
+            elif sel["full"]:   # 대상 커밋은 관련 시험만 · 전체 시험은 하루 1번·출시 전 (--full · REGRESSION_GATE_FULL=1)
+                res["full_deferred"] = "%s — 대상 가벼운 게이트: 전체 시험은 하루 1번·출시 전 (--full)" % sel["full"]
+                sel["full"] = None
         res["full"] = sel["full"]
         res["why"] = sel["why"]
         res["risk_tier"] = risk_tier(sel)
@@ -6591,6 +6785,15 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         res["runners_not_run"] = runners
         res["same_pattern"] = same_pattern_candidates(cwd, limit=10)
         mvn_mods = _maven_modules(cwd) if (not tests and not dirty) else []
+        mvn_only: Dict[str, List[str]] = {}
+        light_java: List[str] = []
+        if light and mvn_mods:   # 12-25 B12 D6: 대상 Java 도 관련 시험만 (종전: 모듈 전체 시험 · 민감 코드 검사 건너뜀)
+            rel_java = _light_related_java(cwd, code)
+            light_java = [t for v in rel_java.values() for t in v]
+            mvn_only = {m: sorted({Path(t).stem for t in v}) for m, v in rel_java.items()}
+            if sel["full"] is None and not res.get("full_deferred"):
+                res["full_deferred"] = "대상 가벼운 게이트: Maven 전체 시험은 하루 1번·출시 전 (--full)"
+            mvn_mods = sorted(mvn_only)
         mem_block = _wait_memory_for_heavy(res, deadline=gate_deadline) if (((sel["full"] and tests) or mvn_mods) and not dirty) else None
         # 사용자 지시 2026-12-02: 보류 사유가 «예상 최대 사용량보다 여유 부족»(90% 미만)이면 보류 대신 분할 실행 · 90%+·절대 여유 부족은 보류 유지
         chunk_need = None
@@ -6600,17 +6803,23 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
             chunk_need = _gate_mem_need(res.get("memory_history"))[0]
             res["memory_wait"]["action"] = "분할 실행으로 전환 (보류 대신)"
             mem_block = None
-        if sel["full"] and not tests and not dirty and not mvn_mods:
+        sens_light = _sensitive_untested(cwd, code, tests + light_java) if (light and not dirty) else []
+        if sens_light:
+            res["status"] = "blocked"
+            res["sensitive_untested"] = sens_light
+            res["reason"] = ("결제·로그인·개인정보 코드에 관련 시험 없음 — 그 파일을 다루는 시험을 추가한 뒤 커밋: %s"
+                             % ", ".join(sens_light[:5]))
+        elif sel["full"] and not tests and not dirty and not mvn_mods:
             res["status"] = "blocked"
             res["reason"] = "전체 회귀가 필요하지만 실행할 시험 폴더를 찾지 못함 (pytest.ini testpaths 확인)"
-            if not ((cwd / ".claude-plugin" / "plugin.json").is_file() and (cwd / "plugins" / "exec_orch").is_dir()):
+            if not _is_kit_repo(cwd):
                 res["no_tests"] = True   # 12-24: 대상에 시험 없음 = «시험 없음» 기록 (통과 아님)
                 res["reason"] = "시험 없음 — 대상에 pytest 설정·시험 폴더가 없음 (통과로 치지 않음 · 시험 틀: setup/templates/target-tests/)"
         elif mvn_mods and not mem_block:
             # R396: Maven 저장소 — 모듈 전체 시험 (기준선 비교 없이 실패 = 차단 · 보수적)
             res["tests"] = ["maven:" + m for m in mvn_mods]
             try:
-                fails, summary, rc = _maven_failures(cwd, mvn_mods, timeout, deadline=gate_deadline)
+                fails, summary, rc = _maven_failures(cwd, mvn_mods, timeout, deadline=gate_deadline, only=mvn_only or None)
             except subprocess.TimeoutExpired:
                 fails, summary, rc = set(), "시간 초과 %ds" % timeout, 2
             res["summary"] = summary
@@ -6633,6 +6842,9 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         elif not tests:
             res["status"] = "pass"
             res["reason"] = "영향 시험 없음 (affected_tests 0건) — 새 시험 필요 여부는 독립 검토로 판단"
+            if light and code:   # 12-25 B12: 관련 시험 없는 새 코드 = 문법 검사(위 _syntax_verdict 통과) + «시험 없음» 기록 후 통과
+                res["tests_none"] = True
+                res["reason"] = "시험 없음 — 관련 시험이 없는 코드 (문법 검사 통과 · 대상 가벼운 게이트 · 전체 시험은 하루 1번·출시 전)"
         else:
             watch = _CommitWatch()
             try:

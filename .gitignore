@@ -181,3 +181,6 @@ outputs/
 #   *.tmp[0-9]* 는 data.tmp2026.md 같은 정상 문서까지 무시해 넣지 않음)
 *.tmp
 *.part
+
+# 12-25 이 PC 전용 메모리 기준 (사용자 «90프로로» · 전파 제외)
+.claude/config/sandbox-policy.local.json

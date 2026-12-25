@@ -146,3 +146,24 @@ def test_full_review_text_counts_when_runnable_truncated(rl, heavy):
     sp.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
     _cancel(rl, f"R375@{key}", _ev(heavy.pid))
     assert f"R375@{key}" in rl.dispatch_recent_blocked()
+
+
+# 12-25 설계 검증(커밋 5a5820e6 대상) 반례 3건 — 옛 판 실패 → 새 판 통과
+def test_judge_result_waiting_is_judge_not_external(rl):
+    """① «외부/사용자 결정 — 독립 검토 결과 대기» 의 «결과 대기» 는 아직 안 나온 결과 = 판정 대기."""
+    a = rl._hold_reason_audit("BLOCKED: 외부/사용자 결정 — 독립 검토 결과 대기 · 재평가 조건 = 결과 수신", True, {})
+    assert a["judge"] is True
+
+
+def test_unmeasured_wording_is_not_measure_task(rl):
+    """② «미측정» 문구 정리는 측정 작업이 아님."""
+    assert rl._MEASURE_TASK_RX.search("상태줄 미측정 문구 수정") is None
+
+
+def test_hard_category_survives_interferer_exit(rl, heavy):
+    """③ 간섭 pid 가 끝나도 같은 기록의 외부/사용자 결정은 그대로 제외."""
+    _cancel(rl, MEAS, f"BLOCKED: 측정 간섭: pid {heavy.pid} · 외부/사용자 결정: 사용자 결정 대기(장비 지정) · 재평가 조건 = 사용자 결정")
+    assert _last_end(rl, MEAS).get("hard") == ["외부/사용자 결정"]
+    heavy.kill()
+    heavy.wait(timeout=10)
+    assert MEAS in rl.dispatch_recent_blocked()

@@ -7,6 +7,7 @@ verify-improvement — pre/post gate (A2).
   python verify-improvement.py start RULE_ID --metric 재발률 --value 40.0 --sample 10
   python verify-improvement.py finish IMP_ID --value 15.0 --sample 10
   python verify-improvement.py list
+  python verify-improvement.py observe [--days 7]      (R802#1 · 관찰 기간이 지난 OBSERVING 을 실제 재발 기록으로 자동 판정)
 
 - start: pre_metric 측정 · recurrence_improvements INSERT (status=OBSERVING)
 - finish: post_metric 측정 · 효과 계산 · verified=1 if 개선 (post < pre)
@@ -15,7 +16,9 @@ verify-improvement — pre/post gate (A2).
 from __future__ import annotations
 import json, os, sqlite3, sys
 from datetime import datetime
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+_LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib")
+if _LIB not in sys.path:   # 12-25 설계 검증 O6: 훅이 매 기록마다 다시 불러도 경로가 쌓이지 않게
+    sys.path.insert(0, _LIB)
 try:
   import orch_names as _orch_names
 except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib/orch_names 와 같은 값 (R375 1c068c37)
@@ -95,6 +98,29 @@ def cmd_finish(args):
         if finish_metric and finish_metric != start_metric:
             print(f"[ERR] metric 불일치 · start='{start_metric}' finish='{finish_metric}' — 동일 metric 로 측정해야 비교 유효", file=sys.stderr)
             sys.exit(2)
+    status, verified, pre, delta, pct_change = _judge(None, imp_id, value, sample, row=row, direction=direction)
+    icon = "✅" if verified else ("❌" if status == "REJECTED" else "⏳")
+    print(f"[OK] improvement #{imp_id} finished · {rule_id} · pre={pre}→post={value} (Δ{delta:+.1f} / {pct_change:+.1f}%) · {icon} {status}")
+
+
+def _judge(c, imp_id, value, sample, row=None, direction=None, when=None):
+    """finish·observe 공용 판정 + 기록 → (status, verified, pre, delta, pct_change). c 가 None 이면 직접 연결·커밋."""
+    own = c is None
+    if own:
+        c = sqlite3.connect(DB)
+    try:
+        if row is None:
+            row = c.execute("SELECT pre_metric, rule_id, pre_sample_size, problem_summary FROM recurrence_improvements "
+                            "WHERE improvement_id=?", (imp_id,)).fetchone()
+        pre, rule_id, pre_sample, summary = row
+        pre = pre or 0
+        pre_sample = pre_sample or 0
+        if direction is None:
+            direction = "descending"
+            for part in (summary or "").split("|"):
+                if part.startswith("direction="):
+                    direction = part[10:]
+        now = (when or datetime.now()).isoformat(timespec="seconds")   # 12-25 O7: observe 의 now 를 그대로
         # 지표 방향 반영
         if direction == "ascending":
             improved = value > pre  # 높을수록 좋음 (coverage·pass rate·throughput)
@@ -120,8 +146,127 @@ def cmd_finish(args):
             "    verified=?, status=?, ts_updated=? WHERE improvement_id=?",
             (value, sample, now, verified, status, now, imp_id)
         )
-    icon = "✅" if verified else ("❌" if status == "REJECTED" else "⏳")
-    print(f"[OK] improvement #{imp_id} finished · {rule_id} · pre={pre}→post={value} (Δ{delta:+.1f} / {pct_change:+.1f}%) · {icon} {status}")
+        if own:
+            c.commit()
+        return status, verified, pre, delta, pct_change
+    finally:
+        if own:
+            c.close()
+
+
+WINDOW_ENV = "VERIFY_IMPROVEMENT_WINDOW_DAYS"
+
+
+def _utc_text(local_iso: str, delta_days: float = 0.0) -> str:
+    """시작 시각(로컬 isoformat · start 가 datetime.now() 로 씀) → recurrence_events.detected_at 과 같은 UTC 'YYYY-MM-DD HH:MM:SS'."""
+    from datetime import timedelta, timezone
+    t = datetime.fromisoformat(local_iso)
+    t = (t.astimezone() if t.tzinfo is None else t).astimezone(timezone.utc) + timedelta(days=delta_days)
+    return t.strftime("%Y-%m-%d %H:%M:%S")
+
+
+OBSERVE_MIN_SAMPLE = 5          # 판정에 쓰는 쪽 구간의 재발 수 하한 (finish 의 표본 5 와 같은 값)
+OBSERVE_MAX_WINDOWS = 4         # 표본이 모자라면 구간을 늘려 다시 본다 · 관찰 기간의 4배가 지나도 모자라면 «표본 부족 · 판정 보류» 로 끝냄
+
+
+def _observe_days(days):
+    """관찰 기간 — 인자 → 환경 변수 → 7일. 0·음수·숫자 아님은 7일 (12-25 O5: 0 이면 시작 즉시 0/0 으로 영구 고정됐다)."""
+    if days is None:
+        try:
+            days = float(os.environ.get(WINDOW_ENV) or 7)
+        except ValueError:
+            days = 7.0
+    return days if days == days and days > 0 else 7.0
+
+
+def _count_verdict(pre_w: int, post_w: int) -> str:
+    """재발 건수(낮을수록 좋음) 구간 비교 판정 — 12-25 설계 검증 O1·O2·O3.
+    VERIFIED = 시작 전 표본 5 이상 + 시작 후가 10% 이상 줄어듦 (0건 = 가장 좋은 결과도 포함)
+    REJECTED = 시작 후 표본 5 이상 + 시작 전보다 늘어남 (시작 전 0건에서 늘어난 악화 포함)
+    그 밖 = OBSERVING (표본 부족 또는 차이 작음)."""
+    if pre_w >= OBSERVE_MIN_SAMPLE and post_w <= pre_w * 0.9:
+        return "VERIFIED"
+    if post_w >= OBSERVE_MIN_SAMPLE and post_w > pre_w:
+        return "REJECTED"
+    return "OBSERVING"
+
+
+def observe(days: float = None, now: datetime = None, db: str = None, busy_timeout: float = 5.0) -> list:
+    """R802#1 (12-25): finish 를 부르는 곳이 0곳이라 OBSERVING 이 영영 판정되지 않았다 (실측 5건 · 10~11월).
+    관찰 기간(days · 기본 7일 · VERIFY_IMPROVEMENT_WINDOW_DAYS)이 지난 OBSERVING(post 미측정)마다 같은 규칙의 재발 수를
+    시작 전 같은 길이 구간(pre) · 시작 후 구간(post)으로 세어 판정한다 (_count_verdict) — 종전 pre(누적 총계)는 다른 구간이라
+    비교하지 않고 problem_summary 에 pre_total 로 남긴다.
+    12-25 설계 검증 보완:
+      O4 재발률(metric=재발률 · descending) 행만 — 직접 start 한 다른 지표(coverage 등)는 finish 로만 판정
+      O1·O2 표본이 모자라면 post 를 적지 않고 다음에 더 긴 구간(경과 시간 전체 · 관찰 기간의 4배까지)으로 다시 본다 ·
+          4배가 지나도 모자라면 OBSERVING + «표본 부족 · 판정 보류» 로 끝낸다 (post 기록 = 다시 고르지 않음)
+      O8 같은 규칙에 더 새 개선이 시작됐으면 시작 후 구간을 그 시작 시각에서 끊는다 (같은 재발을 두 행에 세지 않음)
+    반환 = 처리한 행 요약 목록. busy_timeout = DB 잠금 대기 초 (훅 경로는 짧게)."""
+    days = _observe_days(days)
+    now = now or datetime.now()
+    done = []
+    with sqlite3.connect(db or DB, timeout=busy_timeout) as c:
+        rows = c.execute("SELECT improvement_id, rule_id, pre_metric, pre_measured_at, problem_summary FROM recurrence_improvements "
+                         "WHERE status='OBSERVING' AND post_measured_at IS NULL AND pre_measured_at IS NOT NULL "
+                         "ORDER BY pre_measured_at").fetchall()
+        starts = {}
+        for r in c.execute("SELECT rule_id, pre_measured_at FROM recurrence_improvements WHERE pre_measured_at IS NOT NULL"):
+            starts.setdefault(r[0], []).append(r[1])
+        for imp_id, rule_id, pre_total, started, summary in rows:
+            parts = dict(p.split("=", 1) for p in (summary or "").split("|") if "=" in p)
+            if parts.get("metric", "재발률") != "재발률" or parts.get("direction", "descending") != "descending":
+                continue
+            try:
+                t0 = datetime.fromisoformat(started).replace(tzinfo=None)
+            except ValueError:
+                continue
+            age = (now - t0).total_seconds() / 86400
+            if age < days:
+                continue
+            later = sorted(s for s in starts.get(rule_id, []) if s > started)
+            s0 = _utc_text(started)
+            cut = None                                  # 다음 개선 시작까지의 일수 (시작 후 구간 상한)
+            if later:
+                try:
+                    cut = max(0.0, (datetime.fromisoformat(later[0]).replace(tzinfo=None) - t0).total_seconds() / 86400)
+                except ValueError:
+                    cut = 0.0
+
+            def _counts(win):
+                # 12-25 설계 검증 #1: 시작 후 구간을 다음 개선에서 끊으면 시작 전 구간도 같은 길이로 (길이가 다른 두 구간 비교 = 가짜 VERIFIED)
+                eff = min(win, cut) if cut is not None else win
+                q = "SELECT COUNT(*) FROM recurrence_events WHERE rule_id=? AND detected_at>=? AND detected_at<?"
+                return (c.execute(q, (rule_id, _utc_text(started, -eff), s0)).fetchone()[0],
+                        c.execute(q, (rule_id, s0, _utc_text(started, eff))).fetchone()[0])
+            w = days                                    # 먼저 관찰 기간 그대로 (같은 길이 두 구간)
+            pre_w, post_w = _counts(w)
+            st = _count_verdict(pre_w, post_w)
+            if cut is not None and cut < days:          # 관찰 기간을 채우기 전에 새 개선 시작 = 이 개선 단독 효과는 판정 불가
+                st = "OBSERVING"
+            if st == "OBSERVING" and not later and age > days:   # 표본 부족·차이 작음 → 경과 시간만큼 늘려 다시
+                w = min(age, days * OBSERVE_MAX_WINDOWS)
+                pre_w, post_w = _counts(w)
+                st = _count_verdict(pre_w, post_w)
+            final = st != "OBSERVING" or w >= days * OBSERVE_MAX_WINDOWS or bool(later)
+            if not final:
+                done.append({"id": imp_id, "rule": rule_id, "pre": pre_w, "post": post_w, "status": "WAIT"})
+                continue
+            short = max(pre_w, post_w) < OBSERVE_MIN_SAMPLE          # 12-25 #9: 표본 충분·차이 작음(10→10)은 «차이 작음»
+            note = "" if st != "OBSERVING" else ("|판정 보류=새 개선 시작" if cut is not None and cut < days
+                                                 else "|판정 보류=표본 부족" if short else "|판정 보류=차이 작음")
+            summ = (summary or "") + f"|pre_total={pre_total}|window={w:g}일|auto" + note
+            ts = now.isoformat(timespec="seconds")
+            c.execute("UPDATE recurrence_improvements SET pre_metric=?, pre_sample_size=?, problem_summary=?, post_metric=?, "
+                      "post_sample_size=?, post_measured_at=?, verified=?, status=?, ts_updated=? WHERE improvement_id=?",
+                      (pre_w, pre_w, summ, float(post_w), post_w, ts, 1 if st == "VERIFIED" else 0, st, ts, imp_id))
+            done.append({"id": imp_id, "rule": rule_id, "pre": pre_w, "post": post_w, "status": st})
+    return done
+
+
+def cmd_observe(args):
+    d = _flag(args, "--days", "")
+    for r in observe(float(d) if d else None):
+        print(f"[OK] improvement #{r['id']} {r['rule']} · 구간 재발 pre={r['pre']}→post={r['post']} · {r['status']}")
 
 
 def cmd_list(args):
@@ -159,6 +304,8 @@ def main():
         cmd_finish(args)
     elif cmd == "list":
         cmd_list(args)
+    elif cmd == "observe":
+        cmd_observe(args)
     else:
         print(f"unknown: {cmd}", file=sys.stderr)
         print("usage: verify-improvement.py {start|finish|list} ...", file=sys.stderr)

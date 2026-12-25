@@ -28,7 +28,7 @@ def rng(kind, pct, total=15.69):
 SUB16 = [(0, (6, 10)), (49.9, (6, 10)), (50, (4, 6)), (55, (4, 6)), (64.9, (4, 6)), (65, (2, 3)), (79.9, (2, 3)),
          (80, (1, 1)), (89.9, (1, 1)), (90, (0, 0)), (100, (0, 0))]
 MULTI16 = [(0, (4, 6)), (40, (4, 6)), (40.1, (3, 4)), (49.9, (3, 4)), (50, (2, 3)), (59.9, (2, 3)), (60, (1, 2)),
-           (69.9, (1, 2)), (70, (1, 1)), (79.9, (1, 1)), (80, (0, 0)), (95, (0, 0))]
+           (69.9, (1, 2)), (70, (1, 1)), (79.9, (1, 1)), (80, (0, 0)), (95, (0, 0))]   # 공용 표 (이 PC 90 은 sandbox-policy.local.json · 시험 중 무시)
 
 
 @pytest.mark.parametrize("pct,want", SUB16)
@@ -47,7 +47,7 @@ def test_scaling_by_total_ram_monotonic_and_safety_zero_kept(monkeypatch):
     """8GB 는 줄이고 32·64·128·256 은 늘림 (64 이상 상한 4배) · 대기/제한 구간은 모든 크기에서 0 · 0 아닌 구간은 최소 1."""
     monkeypatch.setattr(rs.os, "cpu_count", lambda: 512)
     sizes = [7.8, 15.69, 31.7, 63.6, 127.5, 255.0]
-    for kind, pcts in (("subagent", [30, 60, 70, 85, 95]), ("multiagent", [30, 45, 55, 65, 75, 85])):
+    for kind, pcts in (("subagent", [30, 60, 70, 85, 95]), ("multiagent", [30, 45, 55, 65, 75, 85, 95])):
         for pct in pcts:
             maxes = [rng(kind, pct, t)[1] for t in sizes]
             assert maxes == sorted(maxes), (kind, pct, maxes)
@@ -56,7 +56,7 @@ def test_scaling_by_total_ram_monotonic_and_safety_zero_kept(monkeypatch):
             else:
                 assert min(maxes) >= 1
     assert rng("subagent", 30, 7.8) == (3, 5) and rng("subagent", 30, 31.7) == (12, 20) and rng("subagent", 30, 255.0) == (24, 40)
-    assert rng("multiagent", 85, 255.0) == (0, 0) and rng("subagent", 95, 255.0) == (0, 0)
+    assert rng("multiagent", 95, 255.0) == (0, 0) and rng("subagent", 95, 255.0) == (0, 0)
 
 
 def test_cpu_cores_cap(monkeypatch):
@@ -92,7 +92,7 @@ def test_memory_admission_uses_multiagent_table(monkeypatch):
     assert low["level"] == "normal" and low["max_parallel"] == 6 and "RAM 표" in low["reason"]
     mid = rs.memory_admission(cm(65, free_gb=20, phys_free=6), pol)
     assert mid["max_parallel"] == 2
-    hi = rs.memory_admission(cm(82, free_gb=20, phys_free=3), pol)
+    hi = rs.memory_admission(cm(92, free_gb=20, phys_free=3), pol)   # 공용 80↑ = 0
     assert hi["level"] == "blocked" and hi["max_parallel"] == 0
     old = cm(30, free_gb=20, phys_free=12)
     del old["phys_percent"]
@@ -132,7 +132,7 @@ def test_worker_cap_is_min_of_config_and_ram(tmp_path, monkeypatch):
     w = lambda m, c: rs.worker_cap(m, c, POL, cfg)["workers"]
     assert (w("codex", cm(30)), w("gemini", cm(30))) == (2, 1)          # 여유 = 설정값
     assert (w("codex", cm(75)), w("gemini", cm(75))) == (1, 1)          # 70~80% = 1
-    assert (w("codex", cm(85)), w("gemini", cm(85))) == (0, 0)          # 80%↑ = 신규 실행 제한
+    assert (w("codex", cm(92)), w("gemini", cm(92))) == (0, 0)          # 공용 80%↑ = 신규 실행 제한
     assert w("codex", {}) == 1 and w("haiku", cm(30)) == 6               # 측정 불가 = 1 · 설정 없음 = RAM 표
     real = _j.loads((ROOT / ".claude" / "orca-workers-config.json").read_text(encoding="utf-8"))["workers"]
     assert (real["codex"], real["gemini"]) == (2, 1)                      # kit 설정 = 사용자 결정 값
@@ -390,7 +390,7 @@ def test_7d59_worker_cap_claude_by_resource_state():
     w = lambda c: rs.worker_cap("claude", c)
     assert isinstance(conf, int) and conf >= 1
     assert w(dict(cm(30), cpu_percent=5.0))["workers"] == conf
-    assert w(dict(cm(85), cpu_percent=5.0))["workers"] == 0
+    assert w(dict(cm(92), cpu_percent=5.0))["workers"] == 0   # 공용 80%↑ = 0
     assert w(dict(cm(30), cpu_percent=99.0))["workers"] == 1
     u = w({"measured": False, "reason": "x"})
     assert u["workers"] == 1 and u["ram_measured"] is False and "측정 불가" in u["reason"]

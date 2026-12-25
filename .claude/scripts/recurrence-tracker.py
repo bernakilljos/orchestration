@@ -278,6 +278,21 @@ def record(rule_id: str, category: str = "misc", snippet: str = "", session_id: 
     c.commit()
     c.close()
 
+    # 12-25 R802#1: 관찰 기간이 지난 개선(OBSERVING)을 실제 재발 기록으로 판정 — finish 를 부르는 곳이 없어 영영 OBSERVING 이던 것
+    #   (재발이 기록될 때마다 확인 · 판정은 같은 DB 의 SQL 몇 줄 · 실패해도 기록 자체는 성공)
+    try:
+        import importlib.util as _ilu
+        _sp = _ilu.spec_from_file_location("_verify_improvement", str(ROOT / ".claude" / "scripts" / "verify-improvement.py"))
+        _vi = _ilu.module_from_spec(_sp)
+        _sp.loader.exec_module(_vi)
+        _vi.observe(db=str(DB), busy_timeout=0.5)   # 12-25 O6: 프롬프트 훅 경로 — 잠겨 있으면 0.5초 뒤 포기(다음 기록 때 다시)
+    except Exception as e:  # noqa: BLE001
+        try:
+            with (ROOT / ".claude" / "logs" / "recurrence-trigger.log").open("a", encoding="utf-8") as f:
+                f.write(f"[{datetime.now().isoformat(timespec='seconds')}] observe ERR: {e}\n")
+        except Exception:
+            pass
+
     # 2026-10-26: 승격 전환 (level 2+) 시 verify-improvement.py start 자동 호출 (DB close 후 호출로 lock 회피)
     if new_lvl >= 2 and new_lvl > old_promoted:
         _trigger_improvement_start(rule_id, category or "misc", total, snippet or rule_id)

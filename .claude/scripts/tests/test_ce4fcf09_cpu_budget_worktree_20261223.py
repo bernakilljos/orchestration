@@ -122,14 +122,25 @@ def test_failed_switch_to_main_does_not_merge_into_current_branch(tmp_path):
 
 
 def test_detached_head_is_restored_after_apply(tmp_path):
-    """가지 없는 HEAD 에서 불러도 끝난 뒤 원래 커밋으로 돌아온다 (main 에 남지 않음)."""
+    """가지 없는 HEAD 에서 불러도 끝난 뒤 원래 커밋으로 돌아온다 (main 에 남지 않음).
+    12-25 ce4fcf09: apply_merge 가 ff 만 허용 → 성공 경로는 ff 가능한 저장소로 (종전엔 main 이 앞서 나가 갈라진 상태를
+    --no-ff 병합으로 성공시켰다 · 그 경로는 제거) · 갈라진 상태(ff 불가)도 실패한 뒤 원래 커밋으로 돌아오는지 함께 확인."""
     repo = _repo(tmp_path)
-    _commit(repo, "c.txt", "c\n", "c")                         # main 이 한 칸 더 나감
-    base = _git(repo, "rev-parse", "main~1").stdout.strip()
+    base = _git(repo, "rev-parse", "main").stdout.strip()
     assert _git(repo, "checkout", "-q", "--detach", base).returncode == 0
     out = _apply(tmp_path, repo)
     assert out["ok"] is True and out["main_has_sb"], out
     assert out["branch"] == "" and out["head"] == base and out["status"] == "", out
+
+
+def test_detached_head_is_restored_after_refused_apply(tmp_path):
+    repo = _repo(tmp_path)
+    _commit(repo, "c.txt", "c\n", "c")                         # main 이 한 칸 더 나감 = ff 불가
+    base = _git(repo, "rev-parse", "main~1").stdout.strip()
+    assert _git(repo, "checkout", "-q", "--detach", base).returncode == 0
+    out = _apply(tmp_path, repo)
+    assert out["ok"] is False and not out["main_has_sb"], out
+    assert out["branch"] == "" and out["head"] == base and out["status"] == "" and not out["merge_head"], out
 
 
 # ── A. CPU 축: 여유 상한은 한 번만 ──────────────────────────────────────────

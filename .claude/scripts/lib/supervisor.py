@@ -1127,7 +1127,29 @@ def _acquire_goal_sandbox(sb_mod, goal_id, base_ref: str, held: dict) -> dict:
     return r
 
 
-def _apply_goal_sandbox(sb_mod, key: str, note: str) -> dict:
+def _verified_last_test(note: str, results=None) -> dict:
+    """12-25 ce4fcf09: sandbox last_test 에 «supervisor_verified · exit 0» 를 고정으로 쓰던 것 → 실제 검증 결과로 기록.
+    results(execute_goal 결과)가 있으면 details 의 검증 명령·종료 코드·검증 여부로 · 없으면 note 의 verified=a/b 로만
+    (a==b>0 일 때만 0) — 근거가 없으면 exit 1 (apply_merge 가 거부)."""
+    import re as _re
+    if results is not None:
+        det = [d for d in (results.get("details") or []) if isinstance(d, dict)]
+        ran = [d for d in det if "exit_code" in d]
+        ok = (bool(ran) and all(d.get("exit_code") == 0 and d.get("verified") for d in ran)
+              and results.get("failed", 1) == 0 and results.get("executed", 0) > 0
+              and results.get("verified") == results.get("executed"))
+        cmds = [str(d.get("verify_cmd") or d.get("cmd") or "") for d in ran]
+        return {"cmd": " ; ".join(c for c in cmds if c)[:400] or "(검증 명령 없음)", "exit_code": 0 if ok else 1,
+                "ts": int(time.time()), "verified": results.get("verified"), "executed": results.get("executed"),
+                "failed": results.get("failed"), "source": "execute_goal.details",
+                "stdout_tail": f"supervisor execute_goal {note}", "stderr_tail": ""}
+    m = _re.search(r"verified=(\d+)/(\d+)", note or "")
+    ok = bool(m) and int(m.group(1)) == int(m.group(2)) > 0
+    return {"cmd": f"(세부 결과 없음 · {note})"[:400], "exit_code": 0 if ok else 1, "ts": int(time.time()),
+            "source": "note", "stdout_tail": f"supervisor execute_goal {note}", "stderr_tail": ""}
+
+
+def _apply_goal_sandbox(sb_mod, key: str, note: str, results=None) -> dict:
     """검증 통과한 sandbox 반영 = 커밋 → 병합 → 병합 확인 (real_repair_chain 709-714 와 같은 순서 · 12-23 Fable 검증 결함 1).
     종전: 커밋 없이 apply_merge → 작업 트리 변경이 branch 에 없어 병합할 것이 없는데 ok·applied 로 기록 (수정 유실).
     반환: {ok, noop(변경 없음)} · {ok, merged_to(repair/verified/<key>), commit, needs_approval} · {ok False, reason}."""
@@ -1138,8 +1160,7 @@ def _apply_goal_sandbox(sb_mod, key: str, note: str) -> dict:
         return {"ok": True, "noop": True}
     state = sb_mod._load_state()
     entry = state.get(key) or {}
-    entry["last_test"] = {"cmd": "supervisor_verified", "exit_code": 0, "ts": int(time.time()),
-                          "stdout_tail": f"supervisor execute_goal {note}", "stderr_tail": ""}
+    entry["last_test"] = _verified_last_test(note, results)
     state[key] = entry
     sb_mod._save_state(state)
     # review1052 S2 (12-23): main 직접 병합 금지 — apply_merge(main) 은 사용자 작업 폴더에서 checkout main·merge --no-ff 를
@@ -1365,7 +1386,8 @@ def execute_goal(goal_id: int, owner_token=None) -> dict:
                 seen.add(sb_goal_key)
                 try:
                     if all_verified:
-                        ar = _apply_goal_sandbox(_sb2, sb_goal_key, f"verified={results['verified']}/{results['executed']}")
+                        ar = _apply_goal_sandbox(_sb2, sb_goal_key, f"verified={results['verified']}/{results['executed']}",
+                                                 results=results)
                         if ar.get("ok") and ar.get("noop"):
                             dr = _sb2.discard(sb_goal_key)   # 바뀐 파일 없음 = 병합할 것 없음 · sandbox 정리
                             discarded.append({"goal_id": sb_goal_key, "reason": "no_changes(변경 없음)",

@@ -156,7 +156,7 @@
           0,
           0
         ],
-        "_note": "80% 이상 신규 실행 제한"
+        "_note": "80% 이상 신규 실행 제한 · 공용 값(다른 PC·IFRS·ICMAI 전파) · 12-25 사용자 «90프로로 · 회사에 없으니» 는 이 PC 만 = .claude/config/sandbox-policy.local.json {\"mem_block_phys_pct\": 90} (git 제외 · 전파 제외 · 80~90 만 · 회귀 게이트가 도는 동안은 공용 값) · 정본 lib/repair_sandbox._policy"
       }
     ]
   },
@@ -196,6 +196,12 @@
     "compaction_cost_ratio": 1.0,
     "cache_read_rate": 0.1,
     "min_gap_sec": 900
+  },
+  "target_light_gate": {
+    "_note": "12-25 검토자 B12 «전파 대상의 게이트 가볍게» — 키트 저장소가 아닌 대상(lib/paths.is_kit_repo 거짓)의 커밋 게이트: 관련 시험만 · 관련 시험 없는 새 코드는 문법 검사 + «시험 없음» 기록 후 통과 · 아래 무늬(경로·파일 이름)에 걸리는 결제·로그인·개인정보 코드는 그 파일 이름을 담은 관련 시험이 없으면 통과 금지 · 전체 시험은 하루 1번·출시 전(--full 또는 REGRESSION_GATE_FULL=1) · 키트에서 받은 파일만 바뀌고 키트 판(kit-merge-manifest.json md5)과 같으면 시험 생략",
+    "sensitive_path_rx": "(?i)(pay|billing|checkout|invoice|refund|결제|환불|login|logout|signin|signup|auth|oauth|session|password|passwd|credential|로그인|인증|privacy|personal|pii|개인정보|주민|ssn)",
+    "sensitive_exclude_rx": "(?i)^(authors?|authored|authoring|authorship|payloads?)$",
+    "full_every_hours": 24
   },
   "regression_stages": {
     "_note": "12-15 사용자 «회귀시험 7단계» — 시험 파일을 내용·이름 정규식으로 Core·Extension·Integration 에 분류 (앞 규칙 우선 · 하드코딩 대신 여기서 조정) · 1 Preflight·4 Impact·6 Performance·7 Full 은 게이트 기존 판정에서 · 분류 안 된 시험은 Full 에만 포함",
@@ -260,7 +266,7 @@
       "task_state",
       "next-actions",
       "watchdog",
-      "ini_markers", "supervisor", "contract_tests", "interpreter", "negative_rc", "orch_loop_rc", "adaptive_shadow", "improvement_db", "paths_canon", "web-control"
+      "ini_markers", "supervisor", "contract_tests", "interpreter", "negative_rc", "orch_loop_rc", "adaptive_shadow", "improvement_db", "paths_canon", "web-control", "cleanup-pollution"
     ]
   }
 }

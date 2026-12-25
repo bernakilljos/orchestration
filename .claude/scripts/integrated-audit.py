@@ -352,8 +352,12 @@ def r8_propagation():
     mtt_src = (ROOT / ".claude/scripts/merge-to-target.py").read_text(encoding="utf-8") if (ROOT / ".claude/scripts/merge-to-target.py").exists() else ""
     out["skip_parts_present"] = "SKIP_PARTS" in mtt_src and "state" in mtt_src and "logs" in mtt_src and "backups" in mtt_src
     out["suffix_filter"] = ".bak" in mtt_src and ".pyc" in mtt_src
+    # 대상 = 등록된 전파 대상 전부 (정본 state/merge-targets.txt · 12-25 «전파는 모든 솔루션에 동적으로» · 종전 두 경로 고정)
+    import paths as _paths
+    targets = [str(t) for t in _paths.registered_targets(ROOT)]
+    out["targets"] = {}                                   # 대상 → ok | skipped | failed (+ 이유) — 보고 «등록 N개 중 성공·건너뜀·실패»
     # 대상 폴더에 state/logs 전파 안되었는지 확인
-    for target in ["C:/IFRS_PJT", "C:/ICMAI_PJT"]:
+    for target in targets:
         tp = Path(target)
         if tp.exists():
             state_dir = tp / ".claude/state"
@@ -364,13 +368,20 @@ def r8_propagation():
                 "kit_state_leaked": kit_state_file.exists(),  # kit 백업이 target 에 있으면 유출
             }
     out["backup_dirs"] = []
-    for target in ["C:/IFRS_PJT", "C:/ICMAI_PJT"]:
+    for target in targets:
         tp = Path(target) / ".claude/backups"
         if tp.exists():
             out["backup_dirs"].append({"target": target, "backups": len(list(tp.glob("kit-merge-*")))})
-    # rollback test (dry-run)
-    rc, so, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/merge-to-target.py"), "C:\\IFRS_PJT"], timeout=30)  # --apply 없음 = dry-run
-    out["dry_run_works"] = rc == 0
+    # rollback test (dry-run) — 등록 대상마다 (종전 한 대상 고정)
+    for target in targets:
+        if not Path(target).is_dir():
+            out["targets"][target] = {"status": "skipped", "reason": "경로 없음"}
+            continue
+        rc, so, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/merge-to-target.py"), target], timeout=60)  # --apply 없음 = dry-run
+        out["targets"][target] = {"status": "ok"} if rc == 0 else {"status": "failed", "reason": f"dry-run rc={rc}"}
+    st = [v["status"] for v in out["targets"].values()]
+    out["target_counts"] = {"registered": len(targets), "ok": st.count("ok"), "skipped": st.count("skipped"), "failed": st.count("failed")}
+    out["dry_run_works"] = bool(targets) and st.count("failed") == 0 and st.count("ok") > 0
     out["status"] = "✅ SKIP_PARTS state·logs·backups 제외 · dry-run 작동 · 백업 디렉토리 존재" if out["skip_parts_present"] and out["dry_run_works"] else "⚠"
     return out
 
@@ -415,6 +426,14 @@ def r10_tests():
     return {"tests": tests, "pass_count": sum(1 for v in tests.values() if "PASS" in v), "total": 15}
 
 
+def propagation_summary(r8: dict) -> str:
+    """«등록 N개 중 성공 n · 건너뜀 n · 실패 n» + 성공 아닌 대상 이름과 이유 (12-25 · 일부 이름만 적지 않기 · 고정 «2/2» 문구 대체)."""
+    c = r8.get("target_counts") or {}
+    head = f"등록 {c.get('registered', 0)}개 중 성공 {c.get('ok', 0)} · 건너뜀 {c.get('skipped', 0)} · 실패 {c.get('failed', 0)}"
+    names = [f"{Path(t).name}({v['status']}{' · ' + v['reason'] if v.get('reason') else ''})" for t, v in (r8.get("targets") or {}).items()]
+    return head + (" — " + ", ".join(names) if names else "")
+
+
 # =========== 최종 보고서 ===========
 def gen_report(data):
     L = [f"# ORCHESTRATION_FINAL_INTEGRATED_AUDIT — {datetime.now().strftime('%Y-%m-%d %H:%M')}", ""]
@@ -432,7 +451,7 @@ def gen_report(data):
     L.append(f"- **삭제 자산**: {len(r5['REMOVE_safe']['list'])}건 (false positive 모두 해소)")
     L.append(f"- **학습 체계**: 신설 (스키마·보고서·로그) · **사용자 행동 변화 측정 UNVERIFIED**")
     L.append(f"- **FREEZE/DRIFT**: 유지 · core 0 · golden 13/13 PASS")
-    L.append(f"- **전파**: IFRS_PJT · ICMAI_PJT 2/2 (오늘 백업)")
+    L.append(f"- **전파**: {propagation_summary(data['R8'])}")
     L.append("")
 
     L.append("## 2. 요청별 완료·미완료 상태")
@@ -543,6 +562,7 @@ def gen_report(data):
     L.append(f"- SKIP_PARTS 격리: {'✅' if r8['skip_parts_present'] else '❌'}")
     L.append(f"- Dry-run 작동: {'✅' if r8['dry_run_works'] else '❌'}")
     L.append(f"- 백업 디렉토리: {r8['backup_dirs']}")
+    L.append(f"- 전파 대상: {propagation_summary(r8)}")
     L.append("")
 
     L.append("## 10. 성능 및 토큰 영향")

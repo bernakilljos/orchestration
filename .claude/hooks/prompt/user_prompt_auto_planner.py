@@ -9,6 +9,7 @@ import json
 import os
 import re
 import sys
+import time
 
 from _common import (
     HOOKS_DIR,
@@ -61,6 +62,7 @@ OUTPUT_TEMPLATE = (
 #   호환 흉내를 끈다 → 회상 0건이어도 기록 · 메시지 = 실제 프롬프트 (decisions 47건 전부 '--ai' 였던 것 해소).
 COMPAT_SKIP_ZERO_HIT_DECISION = False
 COMPAT_DECISION_MSG = ""   # 빈 값이면 실제 프롬프트를 쓴다
+RAG_LOCK_STALE_SEC = 600   # RAG 워커 1회(약 17초)보다 넉넉히 — 이보다 오래된 rag-running 잠금 = 강제 종료 찌꺼기
 
 
 def _read_rag_cache(root) -> str:
@@ -74,10 +76,18 @@ def _spawn_rag(root, prompt: str) -> None:
     """RAG(의미 검색) 갱신 — 17초 걸리는 chromadb 로드라 동기 경로 불가 -> detached 1개 (락 있으면 skip)."""
     script = root / ".claude" / "scripts" / "rag-recall.py"
     lock = root / ".claude" / "state" / "rag-running"
-    if not script.is_file() or lock.exists():
+    if not script.is_file():
         return
+    try:
+        # 12-25: 워커가 강제 종료되면 finally 가 못 돌아 잠금이 남고, 존재만 보면 갱신이 영영 멈췄다(10-28 잔존 실측)
+        #   → 워커 한 번(약 17초)보다 넉넉히 오래된 잠금은 남은 찌꺼기로 보고 다시 띄운다
+        if time.time() - lock.stat().st_mtime < RAG_LOCK_STALE_SEC:
+            return
+    except OSError:
+        pass  # 잠금 없음
     if os.environ.get("PROMPT_DISPATCH_NO_SPAWN") == "1":  # 테스트용
         return
+    # 테스트용 생략 확인은 위 한 곳뿐
     import subprocess
 
     try:

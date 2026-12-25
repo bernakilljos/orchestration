@@ -206,7 +206,18 @@ def inside(p, base):
     return rp != base and rp.startswith(base + os.sep)
 def remove(p):
     if os.path.isdir(p) and not os.path.islink(p):
-        shutil.rmtree(p, ignore_errors=True)
+        def _ro(func, q, _e):   # 12-25: 읽기 전용 파일(시험이 만든 .git/objects 등)을 풀고 다시 지움 — ignore_errors 는 조용히 남겼다
+            try:
+                os.chmod(q, 0o600)
+                func(q)
+            except OSError:
+                pass
+        try:
+            shutil.rmtree(p, onexc=_ro)
+        except TypeError:
+            shutil.rmtree(p, onerror=_ro)
+        except OSError:
+            pass
     else:
         try:
             os.remove(p)

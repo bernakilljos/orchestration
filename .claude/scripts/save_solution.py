@@ -556,6 +556,99 @@ def holdout_first_success(root: Path = None, db: Path = None, folds: int = 5) ->
 _NEG_VERDICT = re.compile(r"\b(partial|changes_requested|reject(?:ed)?)\b|부분 인정|미승인|반려", re.I)
 
 
+CASE_USAGE_ENV = "ORCH_CASE_USAGE_LOG"     # 시험·다른 위치용 경로 덮기
+# 12-25 설계 검증 U2: 대문자 key(3E89FE64)도 · #4: 한글 조사가 바로 붙어도(«3e89fe64의») · 숫자만(날짜 20261225)은 key 아님
+_KEY_RX = re.compile(r"(?<![0-9A-Za-z])(?=[0-9]*[a-f])[0-9a-f]{8,16}(?![0-9A-Za-z])", re.I)
+CASE_USAGE_MAX_BYTES = 1_000_000            # 넘으면 최근 줄만 남긴다 (12-25 U2: 보존 규칙 없이 무한히 커졌다)
+CASE_USAGE_KEEP_LINES = 5000
+
+
+def case_usage_path(root: Path = None) -> Path:
+    env = os.environ.get(CASE_USAGE_ENV)
+    return Path(env) if env else Path(root or ROOT) / ".claude" / "state" / "case-search-usage.jsonl"
+
+
+def record_case_usage(query: str, case_ids, solution_ids=(), root: Path = None) -> bool:
+    """R375@87855695 (12-25): 구현 전 사례 검색을 «제출마다 썼는지» 판정할 사용 기록 — 한 번에 한 줄 append.
+    질의 안의 16진 8~16자(리뷰 key)를 keys 로 남겨 key 별 판정과 잇는다 · 쓰기 실패는 검색 결과에 영향 없음 (False)."""
+    from datetime import datetime, timezone
+    rec = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "session": _sid(),
+           "keys": sorted({k.lower() for k in _KEY_RX.findall(query or "")}),
+           "q": (query or "")[:80], "q_sha": hashlib.sha256((query or "").encode("utf-8")).hexdigest()[:12],
+           "cases": [str(c) for c in case_ids][:10], "solutions": [str(x) for x in solution_ids][:10]}
+    path = case_usage_path(root)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # 12-25 설계 검증 U1: 강제 종료로 줄바꿈 없이 끝난 반쪽 줄이 있으면 다음 기록이 그 줄에 붙어 함께 버려졌다 → 줄을 먼저 끊는다
+        lead = ""
+        try:
+            with open(path, "rb") as rf:
+                rf.seek(0, 2)
+                if rf.tell() > 0:
+                    rf.seek(-1, 2)
+                    lead = "" if rf.read(1) == b"\n" else "\n"
+        except OSError:
+            lead = ""
+        with open(path, "a", encoding="utf-8", newline="\n") as f:
+            f.write(lead + json.dumps(rec, ensure_ascii=False) + "\n")      # 한 번의 쓰기 = 한 줄 (동시 append 에도 줄 단위)
+        _trim_case_usage(path)
+        return True
+    except OSError as e:
+        print(f"[case_search] 사용 기록 실패 (검색 결과는 그대로): {e}", file=sys.stderr)
+        return False
+
+
+def _trim_case_usage(path: Path) -> None:
+    """크기 상한을 넘으면 최근 CASE_USAGE_KEEP_LINES 줄만 남긴다 — 임시 파일에 쓴 뒤 이름 바꾸기 (반쯤 쓴 결과 없음 · 실패하면 그대로)."""
+    # 12-25 설계 검증 #3: 줄 수 기준만으로는 줄인 뒤에도 상한을 넘어 기록마다 전체를 다시 썼다 → 바이트 기준(상한의 절반)으로 남기고,
+    #   읽은 뒤 붙은 줄은 이름 바꾸기 직전에 다시 읽어 이어 붙인다 (동시 기록 손실 창 축소) · 실패한 임시 파일은 지운다
+    tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
+    try:
+        if path.stat().st_size <= CASE_USAGE_MAX_BYTES:
+            return
+        data = path.read_bytes()
+        lines = data.splitlines(keepends=True)[-CASE_USAGE_KEEP_LINES:]
+        budget, keep = CASE_USAGE_MAX_BYTES // 2, []
+        for ln in reversed(lines):
+            if budget - len(ln) < 0:
+                break
+            budget -= len(ln)
+            keep.append(ln)
+        with open(tmp, "wb") as tf:
+            tf.write(b"".join(reversed(keep)))
+            with open(path, "rb") as rf:          # 읽은 뒤 다른 기록이 붙었으면 그것도
+                rf.seek(len(data))
+                tf.write(rf.read())
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+
+
+def load_case_usage(root: Path = None) -> tuple:
+    """(기록 목록, 해석 실패 줄 수) — 강제 종료로 반쯤 쓴 줄·깨진 줄은 세지 않고 건너뛴다."""
+    path = case_usage_path(root)
+    recs, bad = [], 0
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return [], 0
+    for ln in lines:
+        if not ln.strip():
+            continue
+        try:
+            r = json.loads(ln)
+            if isinstance(r, dict) and r.get("at"):
+                recs.append(r)
+                continue
+        except ValueError:
+            pass
+        bad += 1
+    return recs, bad
+
+
 def review_first_pass_since(root: Path = None, rid: str = "R375", since: str = None) -> dict:
     """개선 이후 실제 신규 최초 성공률 — 독립 검토자 판정만 (읽기 전용 · 구현자 기록 X).
 
@@ -610,16 +703,33 @@ def review_first_pass_since(root: Path = None, rid: str = "R375", since: str = N
             for k in keys:
                 if k[:8] in ln:
                     events.setdefault(k, []).append((cur_t, "neg"))
+    usage, usage_bad = load_case_usage(root)
+    used = not_used = 0
+    linked = set()
     for k in keys:
         ev = sorted(events.get(k) or [])
         if not ev:
             out["unobserved"] += 1
             continue
         out["decided"] += 1
+        # 87855695: 첫 판정 전에 이 key 로 사례 검색을 했는지 (판정 뒤 검색은 그 판정에 쓰인 것이 아님)
+        hit = [i for i, u in enumerate(usage)
+               if any(k.startswith(x) or x.startswith(k[:8]) for x in (u.get("keys") or []))
+               and ts(u.get("at")) is not None and ts(u.get("at")) < ev[0][0]]
+        linked.update(i for i, u in enumerate(usage)
+                      if any(k.startswith(x) or x.startswith(k[:8]) for x in (u.get("keys") or [])))
+        if hit:
+            used += 1
+        else:
+            not_used += 1
         if ev[0][1] == "approve":
             out["first_pass"] += 1
         else:
             out["rework"] += 1
+    if usage or usage_bad:
+        out["search_used"] = {"used_before_first_verdict": used, "not_used": not_used,
+                              "unlinked_records": len(usage) - len(linked), "records": len(usage),
+                              "bad_lines": usage_bad, "log": str(case_usage_path(root))}
     if out["decided"]:
         out["rate"] = f"{out['first_pass']}/{out['decided']}"
     else:
@@ -680,7 +790,9 @@ if __name__ == "__main__":
                 print(f"  해결: {r['solution']}")
             if r['files_modified']:
                 print(f"  파일: {r['files_modified']}")
-        for cse in case_search(query):
+        cases = case_search(query)
+        record_case_usage(query, [c.get("case_id") for c in cases], [r.get("id") for r in results])
+        for cse in cases:
             tag = {"1": "첫 통과", "0": "반례(첫 제출 실패)"}.get(cse["F"], "독립 판정 UNKNOWN")
             print(f"\n[{cse['case_id']} {tag} · key {str(cse['review_key'])[:8]} · 커밋 {cse['commit']}]  근거: {cse['basis']}")
     elif cmd == "holdout":

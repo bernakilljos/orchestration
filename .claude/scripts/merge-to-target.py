@@ -2117,10 +2117,49 @@ def _run_target_inproc(target: str, args: list, env: dict) -> dict:
     return res
 
 
+def _append_target_line(reg: Path, target) -> None:
+    """자동 병합 목록에 대상 한 줄 추가 — 12-25 설계 검증 #7: 끝 줄바꿈 없는 목록(손 편집·강제 종료)이면 새 대상이 앞 줄에 붙어
+    두 대상이 잘못된 경로 하나가 됐다 → 끝이 줄바꿈이 아니면 먼저 끊는다."""
+    lead = ""
+    try:
+        if reg.is_file() and reg.stat().st_size and not reg.read_bytes().endswith(b"\n"):
+            lead = chr(10)
+    except OSError:
+        pass
+    with open(reg, "a", encoding="utf-8") as f:
+        f.write(lead + str(target) + chr(10))
+
+
+def _paths_lib():
+    """정본 lib/paths (등록 목록 경로·경로 정규화) — 전파·재시도·등록 쓰기가 같은 규칙을 쓰게."""
+    _lib = str(Path(__file__).resolve().parent / "lib")
+    if _lib not in sys.path:
+        sys.path.insert(0, _lib)
+    import paths as _p
+    return _p
+
+
 def _read_targets_lines(reg: Path) -> list:
     """merge-targets.txt 줄 목록 (정본 · _run_all·재시도 공용). 12-25: utf-8 그대로 읽어 BOM 붙은 파일(PowerShell 5 Out-File utf8)의
     첫 대상이 «\ufeffC:\…» = «경로 없음» 으로 조용히 빠졌다 → BOM 을 벗긴다."""
     return reg.read_text(encoding="utf-8-sig").splitlines() if reg.exists() else []
+
+
+def _all_summary(registered: list, results: dict) -> str:
+    """«등록 N개 중 성공 n · 건너뜀 n · 실패 n» + 대상마다 이름과 이유 (12-25 사용자 · 일부 이름만 적지 않기 · 성공 = status ok)."""
+    rows, cnt = [], {"ok": 0, "skipped": 0, "failed": 0}
+    names = [Path(t).name for t in registered]
+    for t in registered:
+        r = results.get(t) or {"status": "failed", "reason": "결과 없음"}
+        k = "ok" if r.get("status") == "ok" else ("skipped" if r.get("status") == "skipped" else "failed")
+        cnt[k] += 1
+        # 12-25 B12 D10: 폴더 이름이 겹치면 전체 경로 · 실패·건너뜀은 이유가 없어도 상태(rc) 를 이유로
+        label = Path(t).name if names.count(Path(t).name) == 1 else str(t)
+        why = r.get("reason") or (f"{r.get('status')} rc={r.get('rc')}" if k != "ok" else "")
+        rows.append(f"{label}={ {'ok': '성공', 'skipped': '건너뜀', 'failed': '실패'}[k] }"
+                    + (f"({why})" if k != "ok" and why else ""))
+    return (f"=== 등록 {len(registered)}개 중 성공 {cnt['ok']} · 건너뜀 {cnt['skipped']} · 실패 {cnt['failed']}"
+            + (" — " + ", ".join(rows) if rows else ""))
 
 
 def _run_all(rest: list) -> int:
@@ -2128,13 +2167,25 @@ def _run_all(rest: list) -> int:
     import threading
     import time as _t
     from collections import deque
-    reg = KIT / ".claude" / "state" / "merge-targets.txt"
-    seen, targets, results = set(), [], {}
+    seen, targets, results, seen_order = set(), [], {}, []
+    _lib = str(Path(__file__).resolve().parent / "lib")
+    if _lib not in sys.path:
+        sys.path.insert(0, _lib)
+    import paths as _paths   # 12-25 B12 D10: 같은 대상 판정 = 정본 canon (점검 쪽 registered_targets 와 같은 수)
+    reg = _paths.targets_file(KIT)   # 12-25 B4: 등록 목록 정본 경로 (ORCH_MERGE_TARGETS_FILE 덮기 = 점검과 같은 목록)
+    # 12-25 설계 검증 P2: 덮기 경로에 오타가 있으면 «등록 0개 rc=0» 으로 조용히 성공 · 폴더면 Traceback → 둘 다 분명한 오류
+    if (os.environ.get(_paths.TARGETS_FILE_ENV) and not reg.is_file()) or (reg.exists() and not reg.is_file()):
+        print(f"[오류] 등록 목록 파일이 아님 또는 없음: {reg} ({_paths.TARGETS_FILE_ENV}) — 대상 변경 없음", file=sys.stderr)
+        return 1
     for line in _read_targets_lines(reg):
         t = line.strip()
-        if not t or os.path.normcase(t) in seen:
+        if not t or t.startswith("#"):
             continue
-        seen.add(os.path.normcase(t))
+        t = str(_paths.from_bash(t))   # 12-25 설계 검증 P1: Git Bash 꼴(/c/…) 을 실제 경로로 — 점검 쪽(registered_targets)과 같은 대상
+        if _paths.canon(Path(t)) in seen:
+            continue
+        seen.add(_paths.canon(Path(t)))
+        seen_order.append(t)
         if Path(t).is_dir():
             targets.append(t)
         else:
@@ -2143,11 +2194,17 @@ def _run_all(rest: list) -> int:
     pin = _resolve_pin()
     if pin is None:
         print(f"[오류] 전파 커밋을 확정하지 못함 ({_PIN_ENV}) — 대상 변경 없음", file=sys.stderr)
+        for t in seen_order:   # 12-25 B12 D10: 일찍 끝나도 등록 대상 전부를 센 요약 한 줄
+            results.setdefault(t, {"status": "failed", "rc": 2, "reason": "전파 커밋 확정 실패"})
+        print(_all_summary(seen_order, results))
         return 2
     if apply and pin:
         ok, why = _pin_on_main(pin)
         if not ok:
             print(f"[보류] 전파 안 함 — {why} · 대상 변경 없음", file=sys.stderr)
+            for t in seen_order:
+                results.setdefault(t, {"status": "skipped", "rc": 3, "reason": f"보류: {why}"})
+            print(_all_summary(seen_order, results))
             return 3
     env = dict(os.environ)
     env["KIT_MERGE_EMIT_RESULT"] = "1"
@@ -2226,6 +2283,7 @@ def _run_all(rest: list) -> int:
         rc |= int(r.get("rc") or 0)
         print(f"  {r['status']:12} rc={r.get('rc')} {r.get('sec', 0)}초 시도 {r.get('attempt', 0)} · {t}"
               + (f" · {r.get('reason')}" if r.get("reason") else "") + (" · 재시도 가능" if r.get("retryable") else ""))
+    print(_all_summary(seen_order, results))
     if apply:
         try:                                                    # 대상별 소요 기록 (상태줄 «배포» 근거 로그와 분리 · 실패도 기록)
             lp = KIT / ".claude" / "logs" / "merge-to-target-runs.jsonl"
@@ -2307,13 +2365,14 @@ def _write_json_atomic(p: Path, obj) -> None:
 def _retry_pending(root: Path, now: float, spawn, tip_fn, alive_fn, min_minutes: float) -> int:
     """파일·표식 경로. 실행했으면 1 · 아니면 0. 판정 불가 = 실행 안 함."""
     st_dir = Path(root) / ".claude" / "state"
-    reg = st_dir / "merge-targets.txt"
-    if not reg.exists():
+    _pl = _paths_lib()
+    reg = _pl.targets_file(root)   # 12-25 설계 검증 P3: _run_all 과 같은 목록 (덮기 환경 변수 포함)
+    if not reg.is_file():
         return 0
     # 경로 없는 대상은 _run_all 이 «경로 없음» skipped(retryable False) 로만 남겨 ok 가 영원히 안 생김 → 제외 (설계 검증 반례 13)
     #   읽는 규칙도 _run_all 과 같은 정본(_read_targets_lines) — 다르면 _run_all 이 못 보는 대상을 끝없이 재시도 (반례 14)
-    targets = [t.strip() for t in _read_targets_lines(reg)
-               if t.strip() and Path(t.strip()).is_dir()]
+    targets = [str(_pl.from_bash(t.strip())) for t in _read_targets_lines(reg)
+               if t.strip() and not t.strip().startswith("#") and Path(_pl.from_bash(t.strip())).is_dir()]
     runs = Path(root) / ".claude" / "logs" / "merge-to-target-runs.jsonl"
     try:
         lines = runs.read_text(encoding="utf-8", errors="replace").splitlines()[-2000:] if runs.exists() else []
@@ -3096,12 +3155,13 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
     # 병합한 대상은 이 PC 의 목록에 자동 등록 → git pull (post-merge) 때 자동 재병합
     #   목록은 .claude/state/ (gitignore · PC 별) — 경로를 git 에 박지 않는다
     if apply and not _is_temp_target(target):      # R375: 시험용 임시 폴더가 운영 자동 전파 목록에 남았다 (폴더가 지워져도 줄이 쌓임)
-        reg = KIT / ".claude" / "state" / "merge-targets.txt"
+        _pl = _paths_lib()
+        reg = _pl.targets_file(KIT)   # 12-25 설계 검증 P3: 읽는 쪽과 같은 목록 · BOM·표기(/c/…·대소문자) 달라도 같은 대상이면 다시 안 씀
         reg.parent.mkdir(parents=True, exist_ok=True)
-        cur = reg.read_text(encoding="utf-8").splitlines() if reg.exists() else []
-        if str(target) not in cur:
-            with open(reg, "a", encoding="utf-8") as f:
-                f.write(str(target) + chr(10))
+        cur = {_pl.canon(Path(_pl.from_bash(x.strip()))) for x in _read_targets_lines(reg)
+               if x.strip() and not x.strip().startswith("#")} if reg.is_file() else set()
+        if _pl.canon(Path(str(target))) not in cur:
+            _append_target_line(reg, target)
             report.append(f"자동 병합 목록 등록 → {reg}")
 
     if apply:
@@ -3524,9 +3584,56 @@ def _has_pytest_config(root: Path) -> bool:
     return False
 
 
+# 대상 자신의 시험이 아닌 폴더 (가상환경·패키지·키트 사본·빌드 결과) — 하위 test_*.py 찾을 때 건너뜀
+_FOREIGN_TEST_DIRS = {".git", ".svn", ".hg", ".venv", "venv", "env", ".env", "node_modules", "site-packages", ".tox", ".nox",
+                      "__pycache__", ".claude", "plugins", "build", "dist", ".mypy_cache", ".pytest_cache"}
+
+
+_OWN_TEST_FILE = re.compile(r"(^test_.+\.py$|.+_test\.(py|go)$|.+\.(test|spec)\.(js|jsx|ts|tsx|mjs|cjs)$)")
+
+
+def _is_own_test_file(rel_dir: str, fn: str) -> bool:
+    """대상 자신의 시험 파일인가 — 언어 무관 (12-25 B12 D4: test_*.py 만 세어 Java·JS·*_test.py 대상에 파이썬 틀을 심었다).
+    Python test_*.py·*_test.py · Go *_test.go · JS/TS *.test.*·*.spec.* · Java/Kotlin = src/test 아래 *.java·*.kt."""
+    if _OWN_TEST_FILE.match(fn):
+        return True
+    d = "/" + rel_dir.replace("\\", "/").strip("/") + "/"
+    return "/src/test/" in d and fn.endswith((".java", ".kt"))
+
+
+def _has_own_tests(target: Path, skip_root_tests: bool = False) -> bool:
+    """대상 자신의 시험 파일이 하위 어디든 하나라도 있나 (12-25 B12 · backend/tests 같은 구조).
+    가상환경(이름 무관 · pyvenv.cfg 있는 폴더)·node_modules·키트 사본(.claude·plugins) 안은 대상 시험이 아니다 (ICMAI 하위 2,535개가 전부 .venv).
+    skip_root_tests: 루트 tests/ 는 빼고 본다 (이미 심은 시험 틀이 하위 시험을 가리는지 볼 때)."""
+    for dp, dns, fns in os.walk(target):
+        if "pyvenv.cfg" in fns and Path(dp) != target:
+            dns[:] = []
+            continue
+        dns[:] = [d for d in dns if d not in _FOREIGN_TEST_DIRS and not (skip_root_tests and Path(dp) == target and d == "tests")]
+        rel = os.path.relpath(dp, target)
+        if any(_is_own_test_file(rel, f) for f in fns):
+            return True
+    return False
+
+
+def _planted_template_hides_tests(target: Path) -> bool:
+    """12-25 B12 D3: 예전에 심은 시험 틀(pytest.ini 가 키트 틀과 같음)이 대상 자신의 하위 시험을 가리는가 — 보고만 (고치기는 사용자 승인 뒤)."""
+    ini = target / "pytest.ini"
+    try:
+        tpl = dict(TARGET_TEST_TEMPLATE).get("pytest.ini")
+        same = ini.is_file() and tpl is not None and norm(ini.read_bytes()) == norm(_kit_src(tpl) or b"")
+    except OSError:
+        return False
+    return same and _has_own_tests(target, skip_root_tests=True)
+
+
 def _target_test_template(target: Path, apply: bool, report: list, writer=None) -> None:
-    """2026-12-24 새 대상용 시험 틀 — 대상 루트에 pytest 설정도 tests/ 폴더도 없을 때만 복사 (있으면 절대 덮지 않음 · 이미 있는 파일 = 건너뜀)."""
-    if _has_pytest_config(target) or (target / "tests").exists():
+    """2026-12-24 새 대상용 시험 틀 — 대상 루트에 pytest 설정도 tests/ 폴더도 없을 때만 복사 (있으면 절대 덮지 않음 · 이미 있는 파일 = 건너뜀).
+    12-25 B12: 루트에 tests/ 가 없어도 하위 폴더에 대상 자신의 test_*.py 가 있으면 설치하지 않음 (그 시험을 틀의 testpaths=tests 가 가려 버림)."""
+    if _planted_template_hides_tests(target):
+        report.append(f"[보고] 예전에 심은 시험 틀이 대상 자신의 하위 시험을 가림 — 고치는 것은 사용자 승인 뒤 (변경 없음): {target / 'pytest.ini'}")
+        return
+    if _has_pytest_config(target) or (target / "tests").exists() or _has_own_tests(target):
         return
     rows = []
     for rel, src in TARGET_TEST_TEMPLATE:

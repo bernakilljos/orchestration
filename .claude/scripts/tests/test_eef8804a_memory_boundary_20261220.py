@@ -13,6 +13,9 @@ sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "lib"))
 import repair_sandbox as rs  # noqa: E402
 
 LIMIT = 25.69
+# 12-25 사용자 «90프로로 하자»: 신규 0 경계를 숫자로 박지 않고 정책 표에서 읽는다 (마지막 0 아닌 구간의 상한)
+EDGE = float([b for b in rs._policy()["agent_counts_by_memory"]["multiagent"] if (b.get("range") or [0, 0])[1] > 0][-1]["lt"])
+BELOW = round(EDGE - 0.1, 1)
 
 
 def rec(phys_pct, total=15.69, commit_pct=40.0):
@@ -36,19 +39,20 @@ def _seed(p, level, since_ago):
 @pytest.mark.parametrize("total", [8.0, 15.69, 32.0, 64.0])
 def test_ram_table_boundary_80_zero_799_nonzero_all_sizes(total):
     """0 구간(신규 실행 제한)은 모든 RAM 크기에서 80.0 에서 0 · 79.9 에서 1 이상 (배수 환산이 0 구간을 흐리지 않음)."""
-    hi = rs.agent_counts_by_memory("multiagent", rec(80.0, total))
-    lo = rs.agent_counts_by_memory("multiagent", rec(79.9, total))
+    hi = rs.agent_counts_by_memory("multiagent", rec(EDGE, total))
+    lo = rs.agent_counts_by_memory("multiagent", rec(BELOW, total))
     assert hi["measured"] and hi["max"] == 0 and hi["min"] == 0
     assert lo["measured"] and lo["max"] >= 1 and lo["min"] >= 1
 
 
 @pytest.mark.parametrize("total", [8.0, 15.69, 64.0])
 def test_admission_boundary_exact(total):
-    a80 = rs.memory_admission(rec(80.0, total), prior="normal")
-    a799 = rs.memory_admission(rec(79.9, total), prior="normal")
+    a80 = rs.memory_admission(rec(EDGE, total), prior="normal")
+    a799 = rs.memory_admission(rec(BELOW, total), prior="normal")
     assert a80["level"] == "blocked" and a80["max_parallel"] == 0
     assert a799["ram_table"]["max"] >= 1                                    # RAM 표 축은 79.9 에서 풀림
-    if total >= 15:   # 8GB 는 79.9% 여도 여유 1.6GB 가 «물리 여유 하한» 에 걸려 막히는 것이 정책상 맞음 (표 축 아님)
+    t = rs.admission_thresholds(rs._policy())
+    if rec(BELOW, total)["phys_free_gb"] - t["task_est_gb"] * t["margin"] >= t["min_phys_free_gb"]:   # 작은 RAM 은 경계 바로 아래여도 «물리 여유 하한» 에 걸려 막히는 것이 정책상 맞음 (표 축 아님)
         assert a799["level"] != "blocked" and a799["max_parallel"] >= 1
 
 
@@ -88,5 +92,5 @@ def test_blocked_again_at_80_even_after_recovery_and_resume_is_not_flapping(stat
     _seed(state, "blocked", since_ago=rs.admission_thresholds(rs._policy())["min_hold_sec"] + 5)
     ok = rs.admission_now(rec(79.9))
     assert ok["max_parallel"] >= 1
-    bad = rs.admission_now(rec(80.0))
-    assert bad["level"] == "blocked" and bad["max_parallel"] == 0           # 재개 직후 80.0 이면 즉시 다시 정지 (유지 시간은 느슨해질 때만)
+    bad = rs.admission_now(rec(EDGE))
+    assert bad["level"] == "blocked" and bad["max_parallel"] == 0           # 재개 직후 경계값이면 즉시 다시 정지 (유지 시간은 느슨해질 때만)

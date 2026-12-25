@@ -186,6 +186,21 @@ _REPORT_END_RE = re.compile(r"니다[.!]?(?=\s|$)", re.M)
 # R264: 사양서형 평서 지시 ("…확인한다.", "…추측하지 않는다.") 만으로 된 붙여 넣은 지시가 보고서로 분류돼 등록되지 않았다
 #   (11-16 «전체 요구사항 복원» 지시 · ledger-raw pasted_report). 존댓말 규칙처럼 약한 표지 — 3줄 이상이고 보고 문장보다 많을 때만.
 _PLAIN_END_RE = re.compile(r"(?:한다|않는다|는다|된다)[.!]?(?=\s|$)", re.M)
+# 12-25 결함 점검 #1: 검토자 지시가 명사형 종결(«같이 쓰기»·«설치하지 않기»·«통과 금지»)만으로 와 보고로 분류됐다
+#   (ledger-raw 21:40 «[전파 대상의 게이트 가볍게]» skipped_non_exec). 줄 끝 낱말만 · 약한 표지 — 2줄 이상이고 보고 문장보다 많을 때만.
+_NOUN_END_RE = re.compile(r"([가-힣]*기)[.!]?[ \t]*$|금지[.!]?[ \t]*$", re.M)
+# 12-25 설계 검증 #5: «크기»·«주기» 처럼 원래 «기» 로 끝나는 명사 줄(보고 표 머리 등)은 명사형 지시가 아니다
+_GI_NOUNS = frozenset("크기 주기 무기 기기 용기 전기 일기 분위기 얘기 이야기 경기 공기 시기 초기 후기 동기 위기 중기 장기 단기 "
+                      "인기 감기 열기 습기 향기 온기 생기 증기 소기 상기 대기 비기 패기 끈기 기운기 화기 냉기 한기 연기".split())
+
+
+def _noun_directive_count(text: str) -> int:
+    n = 0
+    for m in _NOUN_END_RE.finditer(text):
+        w = m.group(1)
+        if w is None or w not in _GI_NOUNS:
+            n += 1
+    return n
 _DIRECTIVE_PHRASES = ("지시다", "지시한다", "승인한다", "전달할 승인 문구", "전달할 지시",
                       "claude code에 지시할", "claude code에 전달할",
                       # R322 (11-19 실측 미등록): "다음 Claude CLI 지시문" 을 담은 평가+지시 붙여넣기가 보고 문장 17개에 밀려 pasted_report
@@ -214,6 +229,9 @@ def _pasted_kind(pasted: str) -> str:
         return "pasted_directive"
     plain = len(_PLAIN_END_RE.findall(pasted))
     if plain >= 3 and plain > len(_REPORT_END_RE.findall(pasted)):
+        return "pasted_directive"
+    noun = _noun_directive_count(pasted)
+    if noun >= 2 and noun > len(_REPORT_END_RE.findall(pasted)):
         return "pasted_directive"
     return "pasted_report"
 
@@ -395,6 +413,39 @@ def _append_raw(prompt: str, session_id: str, classification: str, status: str) 
             }, ensure_ascii=False) + "\n")
     except Exception:
         pass
+
+
+PASTE_BURST_SEC = 10.0   # 여러 줄 지시가 줄마다 따로 들어온 묶음으로 보는 간격
+_NUMBERED_ITEM_RE = re.compile(r"^\s*\d{1,2}[.)]\s+\S")
+
+
+def _in_paste_burst(session_id: str, now: float = None, window: float = PASTE_BURST_SEC) -> bool:
+    """12-25 결함 점검 #2: 여러 줄 지시가 줄마다 별도 프롬프트로 1~3초 간격에 들어와 «1. … 적용.» «3. … 형식» 같은 번호 항목이
+    분류어가 없어 unknown(deferred) 으로 원장 밖에 남았다 (ledger-raw 21:51:40~43). 같은 세션의 직전 사용자 프롬프트가
+    window 초 안이면 묶음 — raw 로그 끝 16KB 만 읽음 (못 읽으면 False = 종전 동작)."""
+    try:
+        raw_log = os.path.join(os.environ.get("CLAUDE_PROJECT_DIR", "."), ".claude", "logs", "ledger-raw.jsonl")
+        with open(raw_log, "rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            for span in (16384, 262144):        # 12-25 설계 검증 #6: 직전 프롬프트가 긴 붙여넣기(한 줄 60KB 안팎)면 16KB 안에 온전한 줄이 없다
+                start = max(0, size - span)
+                f.seek(start)
+                tail = f.read().decode("utf-8", "replace").splitlines()[(1 if start else 0):]   # 중간부터 읽었을 때만 첫 반쪽 줄 버림
+                if tail or not start:
+                    break
+        now = time.time() if now is None else now
+        for ln in reversed(tail):
+            try:
+                d = json.loads(ln)
+            except ValueError:
+                continue
+            if d.get("session_id") != session_id or d.get("classification") == "system_notification":
+                continue
+            return 0 <= now - float(d.get("ts_epoch") or 0) <= window
+    except Exception:
+        return False
+    return False
 
 
 def _append_deferred(prompt: str, session_id: str) -> None:
@@ -781,6 +832,9 @@ def run(ctx) -> str:
         if kind == "own" and classification == "unknown" and _adopted_paste(prompt):
             classification = "execute"   # «이대로 해줘» 처럼 분류어가 없어도 붙여 넣은 지시를 채택한 실행 요청
         # 모든 UserPromptSubmit → raw log 보존 (사용자 지시 "원본 이벤트 전부 append-only · 삭제 X")
+        if (classification == "unknown" and kind == "own" and _NUMBERED_ITEM_RE.match(intent)
+                and _in_paste_burst(session_id)):
+            classification = "execute"   # 결함 점검 #2: 줄마다 따로 들어온 여러 줄 지시의 번호 항목 = 지시의 한 항목
         if classification == "unknown":
             # 분류 불확실 → raw + deferred (원문 2중 보존 · 실행 보류 · 사용자 재해석 가능)
             _append_raw(prompt, session_id, "unknown", "deferred")

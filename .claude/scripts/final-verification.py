@@ -110,7 +110,7 @@ def check4_project_isolation():
         "status": "PASS" if (has_filter and has_core_bypass) else "PARTIAL",
         "project_filter": has_filter,
         "core_bypass": has_core_bypass,
-        "logic": "IFRS → ICMAI marker 제외 · ICMAI → IFRS marker 제외 · CORE/PROMOTED 는 무조건 전역",
+        "logic": "등록된 전파 대상마다 다른 대상 marker 제외 (merge-targets.txt 정본 · 이름 고정 없음) · CORE/PROMOTED 는 무조건 전역",
         "note": "현재 모든 experience 가 tag 없음 → 효과는 PROMOTED 승격 후부터 관측 가능",
     }
 

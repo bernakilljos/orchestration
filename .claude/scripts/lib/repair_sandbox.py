@@ -81,14 +81,16 @@ def _inside_root(path: Path) -> bool:
         return False
 
 
-def _git(*args: str, cwd: Path = None, check: bool = True, timeout: int = 300) -> subprocess.CompletedProcess:
+def _git(*args: str, cwd: Path = None, check: bool = False, timeout: int = 300) -> subprocess.CompletedProcess:
     """git 명령 실행 (ALLOW_VISIBLE_WINDOW env 로 Pre-Execution hook 호환).
     2026-10-26 fix: Python 3.14 Windows subprocess reader thread bug — encoding/errors 명시.
-    timeout 300s default (git worktree add 가 Windows + 큰 kit 디렉토리에서 느림)."""
+    timeout 300s default (git worktree add 가 Windows + 큰 kit 디렉토리에서 느림).
+    12-25 ce4fcf09: check 인자를 무시하던 것(기본 True 인데 실패해도 예외 없음) → 기본 False(종전 동작 · 호출부는 returncode 확인)
+      · check=True 면 실패(실행 불가 포함) 때 CalledProcessError."""
     env = os.environ.copy()
     env["ALLOW_VISIBLE_WINDOW"] = "1"
     try:
-        return subprocess.run(
+        r = subprocess.run(
             ["git"] + list(args),
             cwd=str(cwd or ROOT),
             env=env,
@@ -101,12 +103,15 @@ def _git(*args: str, cwd: Path = None, check: bool = True, timeout: int = 300) -
         )
     except Exception as e:
         # subprocess 자체 fail — dummy CompletedProcess 리턴 (호출자 returncode 체크 가능)
-        return subprocess.CompletedProcess(
+        r = subprocess.CompletedProcess(
             args=["git"] + list(args),
             returncode=1,
             stdout="",
             stderr=f"[_git subprocess failure] {type(e).__name__}: {e}",
         )
+    if check and r.returncode != 0:
+        raise subprocess.CalledProcessError(r.returncode, r.args, r.stdout, r.stderr)
+    return r
 
 
 def _load_state() -> dict:
@@ -138,12 +143,95 @@ def _policy_fingerprint() -> str:
     return " ".join(out)
 
 
+LOCAL_POLICY_ENV = "ORCH_SANDBOX_POLICY_LOCAL"
+LOCAL_BLOCK_MAX = 90.0          # 이 PC 전용 값의 상한 — 이보다 느슨한 값은 거부 (12-25 임시 검토자 «90 을 넘는 값은 거부»)
+_LOCAL_STATE: dict = {}         # 마지막 로컬 판정 (진단용: applied·reason)
+
+
+def _gate_running_now(now: Optional[float] = None) -> bool:
+    """격리 회귀 게이트가 지금 도는가 (state/gate-isolated*.running.json · 주인 pid 살아 있음 · 3시간 이내 · 그 트리 결과 파일이 아직 없음/이전).
+    판정 불가 = True (로컬 완화를 적용하지 않는 쪽 = 안전)."""
+    import time as _t
+    now = _t.time() if now is None else now
+    st = ROOT / ".claude" / "state"
+    try:
+        _here = str(Path(__file__).resolve().parent)
+        if _here not in sys.path:      # 설계 검증 반례: _policy 는 자주 불린다 — 부를 때마다 sys.path 가 늘지 않게
+            sys.path.insert(0, _here)
+        from proc_lock import pid_alive
+        for f in st.glob("gate-isolated*.running.json"):
+            try:
+                info = json.loads(f.read_text(encoding="utf-8"))
+                tree, pid, started = str(info.get("tree") or ""), int(info.get("pid") or 0), float(info.get("started") or 0)
+            except (OSError, ValueError, TypeError):
+                continue
+            if not pid or now - started > 3 * 3600 or not pid_alive(pid, unknown=True):
+                continue
+            res = st / f"regression-gate.{tree[:12]}.json"
+            if res.is_file() and res.stat().st_mtime >= started:
+                continue
+            return True
+        return False
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def _apply_local_policy(pol: dict) -> dict:
+    """12-25 사용자 «90프로로 하자 · 회사에 없으니 계속 90» + 임시 검토자 «이 PC 에만»:
+    .claude/config/sandbox-policy.local.json {"mem_block_phys_pct": N} 이 있으면 multiagent RAM 표의 «신규 0» 시작선을 N 으로 (공용 표 경계 ~ 90 만 ·
+    90 초과·숫자 아님·공용보다 낮음 = 거부) · git 제외·전파 제외(전파는 커밋 트리만) · 회귀 게이트가 도는 동안은 공용 값 ·
+    pytest 중엔 기본 경로를 읽지 않음(이 PC 파일이 시험 기대를 바꾸지 않게 · 시험은 ORCH_SANDBOX_POLICY_LOCAL 로 경로 지정)."""
+    _LOCAL_STATE.clear()
+    env_p = os.environ.get(LOCAL_POLICY_ENV)
+    if env_p:
+        p = Path(env_p)
+    elif "pytest" in sys.modules or os.environ.get("PYTEST_CURRENT_TEST"):
+        _LOCAL_STATE.update(applied=False, reason="시험 중 기본 경로 무시")
+        return pol
+    else:
+        p = ROOT / ".claude" / "config" / "sandbox-policy.local.json"
+    if not p.is_file():
+        _LOCAL_STATE.update(applied=False, reason="로컬 파일 없음")
+        return pol
+    try:
+        v = json.loads(p.read_text(encoding="utf-8")).get("mem_block_phys_pct")
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v:
+            raise ValueError("mem_block_phys_pct 숫자 아님")
+        v = float(v)
+    except Exception as e:  # noqa: BLE001 — 깨진 파일 = 공용 값
+        _LOCAL_STATE.update(applied=False, reason=f"로컬 파일 깨짐({type(e).__name__}) → 공용 값")
+        return pol
+    table = ((pol.get("agent_counts_by_memory") or {}).get("multiagent") or [])
+    nz = [b for b in table if isinstance(b, dict) and int((b.get("range") or [0, 0])[1]) > 0 and b.get("lt") is not None]
+    if not nz:
+        _LOCAL_STATE.update(applied=False, reason="공용 표 형식 불명 → 공용 값")
+        return pol
+    edge = float(nz[-1]["lt"])
+    if v > LOCAL_BLOCK_MAX or v < edge:
+        _LOCAL_STATE.update(applied=False, reason=f"로컬 값 {v:g} 거부 (허용 {edge:g}~{LOCAL_BLOCK_MAX:g}) → 공용 값")
+        return pol
+    if _gate_running_now():
+        _LOCAL_STATE.update(applied=False, reason="회귀 게이트 실행 중 → 공용 값")
+        return pol
+    import copy
+    pol = copy.deepcopy(pol)
+    for b in pol["agent_counts_by_memory"]["multiagent"]:
+        if isinstance(b, dict) and b.get("lt") is not None and float(b["lt"]) == edge and int((b.get("range") or [0, 0])[1]) > 0:
+            b["lt"] = v
+    _LOCAL_STATE.update(applied=True, reason=f"이 PC 로컬 값 {v:g}% (공용 {edge:g}%)")
+    return pol
+
+
 def _policy() -> dict:
     p = ROOT / ".claude" / "config" / "sandbox-policy.json"
     try:
-        return json.loads(p.read_text(encoding="utf-8"))
+        pol = json.loads(p.read_text(encoding="utf-8"))
     except Exception:
         return {}
+    try:
+        return _apply_local_policy(pol)
+    except Exception:  # noqa: BLE001 — 로컬 덮어쓰기 실패가 공용 정책을 깨지 않게
+        return pol
 
 
 def commit_memory() -> dict:
@@ -1023,7 +1111,9 @@ def admission_now(cm: Optional[dict] = None, pol: Optional[dict] = None, est_gb:
     pl, fd = None, None
     with _ADM_THREAD_LOCK:
         try:
-            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            _here_dir = str(Path(__file__).resolve().parent)
+            if _here_dir not in sys.path:   # 설계 검증 같은 개념: 부를 때마다 sys.path 가 늘던 것
+                sys.path.insert(0, _here_dir)
             import proc_lock as pl
             for _ in range(10):
                 fd = pl.try_lock(str(path) + ".lock")
@@ -1171,7 +1261,9 @@ class _MemBook:
     def __enter__(self):
         _ADM_THREAD_LOCK.acquire()
         try:
-            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            _here_dir = str(Path(__file__).resolve().parent)
+            if _here_dir not in sys.path:   # 설계 검증 같은 개념: 부를 때마다 sys.path 가 늘던 것
+                sys.path.insert(0, _here_dir)
             import proc_lock as pl
             self.pl = pl
             for _ in range(40):
@@ -1258,7 +1350,9 @@ def _unconsumed(e: dict, side: str, now: Optional[float] = None) -> float:
 def _take_essential_slot(path: Path, cap: int):
     """필수 복구 공통 상한 — OS 잠금 슬롯 cap 개 중 빈 것 1개 (프로세스 간 공통 · 주인이 죽으면 커널이 해제 · 장부 손상과 무관)."""
     try:
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        _here_dir = str(Path(__file__).resolve().parent)
+        if _here_dir not in sys.path:   # 설계 검증 같은 개념: 부를 때마다 sys.path 가 늘던 것
+            sys.path.insert(0, _here_dir)
         import proc_lock as pl
     except Exception:  # noqa: BLE001
         return None
@@ -1725,7 +1819,9 @@ def commit_changes(goal_id: str, message: str) -> dict:
     st = _git("status", "--porcelain", cwd=cwd, timeout=60)
     if not st.stdout.strip():
         return {"ok": True, "committed": False, "reason": "변경 없음"}
-    _git("add", "-A", cwd=cwd, timeout=60)
+    ad = _git("add", "-A", cwd=cwd, timeout=60)
+    if ad.returncode != 0:      # 12-25 ce4fcf09 같은 종류: add 실패를 무시하고 일부만 커밋하던 것
+        return {"ok": False, "reason": f"add 실패: {ad.stderr.strip()[:200]}"}
     r = _git("commit", "-m", message, cwd=cwd, timeout=60)
     if r.returncode != 0:
         return {"ok": False, "reason": f"commit 실패: {r.stderr.strip()[:200]}"}
@@ -1788,12 +1884,11 @@ def apply_merge(goal_id: str, target_branch: str = "main") -> dict:
             return {"ok": False, "reason": f"main 전환 실패 — 병합하지 않음 (원본 보호): {co.stderr.strip()[:200]}"}
         r = _git("merge", "--ff-only", branch)
         if r.returncode != 0:
-            # fallback: 일반 merge (충돌 발생 가능)
-            r = _git("merge", "--no-ff", "-m", f"fix(repair): sandbox {goal_id} merge", branch)
-            if r.returncode != 0:
-                # 12-23: 충돌 상태(MERGE_HEAD·충돌 표지)로 main 에 남지 않게 병합 전으로 복구
+            # 12-25 ce4fcf09: 일반 병합(--no-ff) 대체 경로 제거 — 시험한 커밋과 다른 병합 커밋을 main 에 만들었다
+            #   (병합 결과는 아무도 시험하지 않음). ff 불가면 병합하지 않고 실패 · 진행 중 병합 상태가 남았으면 되돌린다.
+            if (Path(ROOT) / ".git" / "MERGE_HEAD").exists():
                 _git("merge", "--abort", check=False)
-                return {"ok": False, "reason": f"merge 실패: {r.stderr.strip()[:200]}"}
+            return {"ok": False, "reason": f"fast-forward 불가 — 병합하지 않음 (시험한 커밋만 반영 · 원본 보호): {r.stderr.strip()[:200]}"}
         entry["status"] = "applied"
         entry["applied_at"] = int(time.time())
         state[str(goal_id)] = entry

@@ -239,14 +239,27 @@ _DELEGATION_OFF = re.compile(r"\s*(?:승인어\s*)?위임\s*(?:모드\s*)?(?:해
 _DELEGATION_WORD = re.compile(r"위임")
 _DELEGATION_OFF_ANY = re.compile(r"해제|꺼|끄|끔|끝|종료|중지|중단|멈춰|멈추|그만|취소|\boff\b", re.I)
 _DELEGATION_OFF_NEG = re.compile(r"(하지\s*마|말고|않|안\s*해|금지|\?|？)")
+# 12-25 보완 a(2차): 끄는 말 바로 뒤(어미 2자 이내)·바로 앞(«안») 에 붙은 부정·질문만 — 쉼표·마침표를 넘어가지 않음
+_DELEGATION_NEG_AFTER = re.compile(r"[가-힣]{0,2}\s*(?:하지\s*(?:마|말)|말고|말아|금지|않|안\s*(?:돼|됨|할|해))|[가-힣\s]{0,4}[?？]")
+_DELEGATION_NEG_BEFORE = re.compile(r"안\s*$")
 
 
 def is_delegation_off(text: str) -> bool:
     t = (text or "").strip()
     # 끄는 쪽은 안전한 방향 → 다른 지시가 붙은 문장(«위임 해제하고 배포도 해줘»)도 끈다 · 단 부정·질문·붙여 넣은 글(<)은 제외
-    return (bool(t) and len(t) <= 300 and "<" not in t and bool(_DELEGATION_WORD.search(t))
-            and bool(_DELEGATION_OFF_ANY.search(t))
-            and not _DELEGATION_OFF_NEG.search(t))
+    if not t or len(t) > 300 or "<" in t:
+        return False
+    # 12-25 임시 검토자 보완 a: 부정·질문을 입력 전체에서 찾아 «위임 해제해줘. 삭제는 하지 마»·«위임 해제. 지금 상태는 어때?» 가
+    #   뒤 문장 때문에 안 꺼졌다. 1차(문장 단위)는 «위임 해제해, 배포는 금지» 처럼 같은 문장 안 다른 말의 부정에 또 걸렸다 (검토자 확인) →
+    #   2차: «끄는 말에 직접 붙은» 부정·질문만 본다 (해제하지 마 · 끄지 말고 · 안 꺼 · 해제 금지 · 해제할까?) ·
+    #   끄는 말 가운데 부정이 붙지 않은 것이 하나라도 있으면 끈다 · «위임» 낱말은 입력 어딘가에 있어야 한다
+    if not _DELEGATION_WORD.search(t):
+        return False
+    for m in _DELEGATION_OFF_ANY.finditer(t):
+        if _DELEGATION_NEG_AFTER.match(t[m.end():m.end() + 12]) or _DELEGATION_NEG_BEFORE.search(t[max(0, m.start() - 4):m.start()]):
+            continue
+        return True
+    return False
 _DELEGATION_ON_MSG = (" · [위임 켜짐] 이 세션에서 앞으로 생기는 승인 요청은 묻지 않고 자동 승인된다 (기한 300,000,000시간 · "
                       "끄기 = «위임 해제» 단독 입력 · 고정 차단 꼴과 Claude Code 자체 권한 검사는 별개)")
 

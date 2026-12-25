@@ -151,14 +151,17 @@ def _serve(wc):
     return json.loads(wc.SERVER_FILE.read_text())
 
 
-def _status(port, path, host=None, origin=None):
+def _status(port, path, host=None, origin=None, timeout=30):
+    """12-26 게이트 a37be80e: 전체 실행(일꾼 6 · gw5)에서만 `/api/state?t=<정상 토큰>` 이 5초 안에 응답 못 해 None(시간 초과)
+    → 단독 재시험 통과 · 같은 꼴 보류 12-15 afb576a7·12-17 b14d866f (게이트 기록 351개 중 3개) · 정상 응답은 snapshot 에 git 조회가 들어 있음(web-control.py:72-77·1029) · 부하 때 5초를 넘긴 것이 원인이라는 것은 [추정].
+    판정 대상은 상태 코드(403/200)라 응답 대기만 늘린다 (거부 경로는 즉시 403 이라 영향 없음)."""
     rq = urllib.request.Request(f"http://127.0.0.1:{port}{path}")
     if host:
         rq.add_header("Host", host)
     if origin:
         rq.add_header("Origin", origin)
     try:
-        return urllib.request.urlopen(rq, timeout=5).status
+        return urllib.request.urlopen(rq, timeout=timeout).status
     except Exception as e:
         return getattr(e, "code", None)
 

@@ -164,7 +164,8 @@ def parse(text: str) -> tuple[str, dict]:
         end = j + 5 if j >= 0 else len(rest)
         blocks.setdefault("goals", rest[i:end].strip("\n"))
         rest = rest[:i] + rest[end:]
-    manual = re.sub(r"^\s*## 수동 작업 지시[^\n]*\n", "", rest.strip("\n"), count=1)
+    # 12-25 결함 점검 #4: 첫 머리줄만 지워(count=1) 중간에 끼어든 머리줄이 render 때마다 남아 25번 반복됐다 → 전부 지우고 render 가 1번만 붙인다
+    manual = re.sub(r"^[ \t]*## 수동 작업 지시[^\n]*(?:\n|$)", "", rest.strip("\n"), flags=re.M)
     manual = re.sub(r"\n{3,}", "\n\n", manual).strip("\n")
     return manual, blocks
 

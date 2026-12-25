@@ -73,7 +73,8 @@ fi
 # pre-push: 원격에 없는 커밋이 담은 파일 전체의 크기 한도 (2026-12-14 · 커밋 훅을 건너뛴 커밋·다른 도구 커밋도 원격 반영 전에 잡는다)
 PP="$HOOKS_DIR/pre-push"
 # 12-24 P3: «push-check-kit» 표식이 없는 옛 훅(용량 검사만)은 새 내용으로 다시 설치 (이미 설치된 PC 도 main 보호가 켜지게)
-if ! grep -q "push-check-kit" "$PP" 2>/dev/null && _keep_user_hook "$PP" 'vcs_size_limits'; then
+# 12-25 B12 D2b: 판정 방식이 바뀐 판(표식 kit-judge-v2)도 다시 설치 — 표식 하나만 보면 이미 설치된 PC 가 옛 판정을 계속 씀
+if ! grep -q "kit-judge-v2" "$PP" 2>/dev/null && _keep_user_hook "$PP" 'vcs_size_limits'; then
   cat > "$PP" <<'PP_EOF'
 #!/usr/bin/env bash
 # 원격 호스트별 파일 크기 한도 — 1=차단 · 2=확인 불가·미측정은 경고만 (한도 정본 .claude/config/vcs-limits.json)
@@ -86,7 +87,14 @@ PY="$(command -v python || command -v python3)"
 # 12-24 P3 (두 차선 검토 #3): 원격 main 갱신 = 끝 트리 전체 게이트 통과 기록 필요 (문서만은 허용) · 판정 도구가 없으면 main 갱신 거부 (fail-closed)
 #   push-check-kit: kit 저장소에서만 — 이 설치기로 훅을 받은 다른 저장소의 main push 를 막지 않는다 (B3 게이트 실측: 시험 저장소 main push 2건 거부)
 #   kit 판정 = setup/modules(kit 에만 있음) 있고 kit-merge-manifest.json(전파 대상에만 생김) 없음 — plugins/exec_orch·.claude-plugin 은 전파 대상(IFRS·ICMAI 등)에도 복사돼 구분 못 함 (12-24 설계 검증 반례)
-if [ -d "$ROOT/setup/modules" ] && [ ! -f "$ROOT/.claude/state/kit-merge-manifest.json" ] && printf '%s\n' "$IN" | grep -q ' refs/heads/main '; then
+#   12-25 B12: 판정 정본 = lib/paths.is_kit_repo (python paths.py is-kit · 같은 기준을 python 쪽과 공유) · python 이 없으면 같은 기준을 셸로
+#   kit-judge-v2 (12-25 B12 D2): python 판정이 0(키트)·1(아님) 외의 값(예외·스토어 python 껍데기 9009)이면 셸 기준으로 다시 판정 (fail-open 방지)
+_KIT=1
+_RC=2
+if [ -n "$PY" ] && [ -f "$ROOT/.claude/scripts/lib/paths.py" ]; then "$PY" -X utf8 "$ROOT/.claude/scripts/lib/paths.py" is-kit "$ROOT"; _RC=$?; fi
+if [ "$_RC" = 0 ]; then _KIT=0
+elif [ "$_RC" != 1 ] && [ -d "$ROOT/setup/modules" ] && [ ! -f "$ROOT/.claude/state/kit-merge-manifest.json" ]; then _KIT=0; fi
+if [ "$_KIT" = 0 ] && printf '%s\n' "$IN" | grep -q ' refs/heads/main '; then
   if [ -z "$PY" ] || [ ! -f "$ROOT/.claude/scripts/gate-isolated.py" ]; then
     echo "[pre-push] main 갱신 거부 — 게이트 판정 도구(python·gate-isolated.py) 없음" >&2; exit 1
   fi

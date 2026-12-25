@@ -127,14 +127,18 @@ def _ledger_mod(root: Path):
 
 
 def _work_state(payload: dict, root: Path, sid: str):
-    """(진행 중 백그라운드 작업 목록|None, 이 세션 미완료 원장 수|None, 미커밋 변경 수|None) — None = 판정 불가."""
+    """(진행 중 백그라운드 작업 목록|None, 이 세션 (미완료 원장 수, 그중 부분·막힘 수)|None, 미커밋 변경 수|None) — None = 판정 불가."""
     bg = open_n = dirty = None
     try:
         mod = _ledger_mod(root)
         bg = mod.stop_background_tasks(payload)
         try:
             reqs = (mod._load() or {}).get("requests") or []
-            open_n = sum(1 for r in reqs if mod.is_blocking(r) and (not r.get("session_id") or r.get("session_id") == sid))
+            mine = [r for r in reqs if not r.get("session_id") or r.get("session_id") == sid]
+            # 12-25 임시 검토자 보완 e: Stop 을 막는 것(is_blocking)만 세어 증거 있는 PARTIAL·BLOCKED(_honest_open · 예: R1140)가
+            #   «미완료 원장 0건» 으로 보였다 → 끝나지 않은 것(막는 것 + 정직한 미완료)을 세고 부분·막힘 수를 따로 보인다
+            part_n = sum(1 for r in mine if mod._honest_open(r))
+            open_n = (sum(1 for r in mine if mod.is_blocking(r)) + part_n, part_n)
         except Exception:  # noqa: BLE001
             open_n = None
     except Exception:  # noqa: BLE001 — 알림 보조 기능이 Stop 을 깨지 않게
@@ -209,7 +213,10 @@ def notice(payload: dict, root: Path):
     if not _seen_once(state, f"{sid}|{inst}", run):
         return None
     left = []
-    left.append(f"미완료 원장 {open_n}건" if open_n is not None else "미완료 원장 확인 불가")
+    if isinstance(open_n, int):                # 옛 꼴(수 하나 · 시험 가짜 등) = 부분·막힘 0 으로
+        open_n = (open_n, 0)
+    left.append((f"미완료 원장 {open_n[0]}건" + (f"(부분·막힘 {open_n[1]})" if open_n[1] else "")) if open_n is not None
+                else "미완료 원장 확인 불가")
     left.append(f"미커밋 변경 {dirty}개(추적·미추적)" if dirty is not None else "미커밋 변경 확인 불가")
     return (f"[업데이트] Claude Code 새 버전 설치됨 (실행 중 {run} → 설치 {inst}) · 진행 중 백그라운드 작업 없음 · "
             f"{' · '.join(left)} — 재시작 여부는 사용자 결정 (재시작 뒤 `claude --continue` · VS Code 는 Claude 창 다시 열기) · "

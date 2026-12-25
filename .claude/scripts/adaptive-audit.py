@@ -270,11 +270,9 @@ def axis6_propagation_freeze():
     # DRIFT 상태
     rc, drift_out, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/drift-detect.py"), "status"])
     # merge-targets 설정
-    targets_file = ROOT / ".claude/state/merge-targets.txt"
-    targets = []
-    if targets_file.exists():
-        with open(targets_file, "r", encoding="utf-8-sig") as f:
-            targets = [ln.strip() for ln in f.readlines() if ln.strip()]
+    # 12-25 B12 D11: 등록 목록 정본 = paths.registered_targets (종전: # 주석 줄도 대상으로 세고 같은 대상 다른 표기를 두 번 셈)
+    import paths as _paths
+    targets = [str(t) for t in _paths.registered_targets(ROOT)]
     # 각 target 백업 확인
     target_status = []
     for t in targets:

@@ -527,7 +527,9 @@ _RM_FINAL = re.compile(
     r"|중간\s*보고\s*(?:는\s*)?(?:하지\s*마|하지\s*말|하지마|하지말|금지|없이|말고)")
 _RM_EACH = re.compile(r"(?:하나씩|하나\s*끝날\s*때마다|단계마다|단계별로|항목마다|항목별로|끝날\s*때마다|중간\s*중간|중간마다)\s*\S{0,6}\s*(?:보고|알려|확인)"
                       r"|중간\s*(?:에|에도)?\s*(?:보고|확인)\s*(?:해|하면서|받)")
-_RM_STOP = re.compile(r"(?:^|[\s.,!])(?:멈춰|멈춰라|중단해|중단하고|중지해|그만해|그만\s*하고|스톱|stop)(?:[\s.,!]|$)", re.I)
+_RM_STOP = re.compile(r"(?:^|[\s.,!])(?:멈춰|멈춰라|중단해|중단하고|중지해|그만해|그만\s*하고|스톱)(?:[\s.,!]|$)")
+# 12-25: 영어 stop 은 글 전체가 그 낱말뿐일 때만 — 붙여 넣은 글의 «Stop 1회 실측»(Claude Code Stop 훅 이름)이 멈춤으로 판정돼 열린 요청 3건이 멈춤으로 바뀌던 것
+_RM_STOP_EN = re.compile(r"^\s*stop\s*[.!]*\s*$", re.I)
 # 12-10 사용자: «토큰 아껴써야 해서 한두 개만 하자» 를 멈춤으로 못 읽어 병렬 진행 알림이 8회 반복 → 작업량 제한 지시도 stop
 _RM_LIMIT = re.compile(r"토큰\s*(?:을|이)?\s*아껴|(?:한두|한\s*두|한|두)\s*(?:개|건)\s*만{1,2}\s*(?:하자|할게|하고\s*(?:끝|멈|그만|쉬))|여기\s*까지만|그만\s*하자")
 _RM_GO_ON = re.compile(r"계속|나머지(?!\S*\s*(?:내일|다음|나중|보류|남겨))|이어서|진행|전부|다\s*(?:해|끝)")   # 같은 글에 이어가라는 말이 있으면 멈춤 아님
@@ -539,7 +541,7 @@ def detect_report_mode(text: str) -> str:
     """사용자 글 → 'final_once' | 'each' | 'stop' | '' (지시 없음). 붙여 넣은 참고 자료가 아니라 지시로 판정된 글만 넘긴다."""
     t = text or ""
     cont = bool(_RM_CONT.search(_RM_NEGATED.sub(" ", t)) or re.search(r"(?:멈추|중단하|그만두)지\s*(?:말|마)", t))   # «멈추지 마» 는 부정 제거 전 원문으로
-    if _RM_STOP.search(t) and not re.search(r"멈추지|중단하지|그만두지", t) and not _RM_STOP_ASK.search(t) and not cont:
+    if (_RM_STOP.search(t) or _RM_STOP_EN.match(t)) and not re.search(r"멈추지|중단하지|그만두지", t) and not _RM_STOP_ASK.search(t) and not cont:
         return "stop"
     if _RM_LIMIT.search(t) and not _RM_GO_ON.search(_RM_NEGATED.sub(" ", t)):
         return "stop"
@@ -1872,9 +1874,13 @@ def _note_dev_pause(blocked: bool, now: datetime | None = None) -> str:
     if blocked:
         detail, resume_pct = "", None
         try:
-            sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+            _lib = str(Path(__file__).resolve().parent / "lib")
+            if _lib not in sys.path:      # 설계 검증 같은 개념: 막힘 안내마다 sys.path 가 늘던 것(repair_sandbox._gate_running_now 와 같은 고침)
+                sys.path.insert(0, _lib)
             import repair_sandbox as _sb
-            adm = _sb.memory_admission()
+            # 12-25 사용자 «88% 아니야 왜 중지»: 판정(_memory_state = admission_now · 직전 단계 유지)과 표시 수치(memory_admission 새 측정)가
+            #   달라 «commit 66.9% · 물리 65.2%» 인데 «개발 중지» 로 보였다 → 판정과 같은 출처로 표시 · 실제 원인 문구(reason)도 함께
+            adm = (getattr(_sb, "admission_now", None) or _sb.memory_admission)()
             cm = adm.get("commit") or {}
             pp = cm.get("phys_percent")
             detail = (f"commit {cm.get('percent')}% · 여유 {cm.get('free_gb')}GB · 물리 "
@@ -2353,7 +2359,31 @@ def _review_fp(cid: str):
 #   살아 있는 게이트 예약 0 · 메모리 normal) 해당 후보만 다시 후보로 (90분 경과를 유일한 해제 조건으로 삼지 않음).
 #   UNKNOWN(예약 조회 실패·메모리 unknown/constrained)·승인·다른 PC·외부·사용자 결정이 함께 적힌 보류는 그대로 유지.
 _IDLE_HOLD_RX = re.compile(r"유휴|단독\s*실측|CPU\s*(?:가\s*)?한가|게이트\s*(?:중|뒤|끝|실행|돌)|회귀\s*(?:시험|게이트)\s*(?:중|뒤)")
-_KEEP_HOLD_RX = re.compile(r"승인|다른\s*PC|외부|사용자\s*(?:결정|허가|승인)|IFRS|ICMAI|판정\s*대기|검토자")
+_KEEP_HOLD_BASE = r"승인|다른\s*PC|외부|사용자\s*(?:결정|허가|승인)|판정\s*대기|검토자|전파\s*대상"
+
+
+def _keep_hold_rx():
+    """보류 유지 무늬 = 고정 낱말 + 등록된 전파 대상 폴더 이름 (정본 state/merge-targets.txt · lib/paths.registered_targets).
+    12-25 «전파는 모든 솔루션에 동적으로»: 종전 두 대상 이름을 박아 새로 등록한 대상 사유는 유지되지 않았다 · 목록을 못 읽으면 고정 낱말만."""
+    names = []
+    try:
+        _lib = str(Path(__file__).resolve().parent / "lib")
+        if _lib not in sys.path:
+            sys.path.insert(0, _lib)
+        import paths as _paths
+        forms = set()
+        for t in _paths.registered_targets():
+            if len(t.name) >= 3:   # 12-25 설계 검증 P4: 1~2자 이름(예: x)이 «x 축» 같은 낱말에 맞아 보류가 필요 이상 유지됐다
+                forms.add(t.name)
+                head = re.split(r"[_\-]", t.name)[0]
+                if len(head) >= 3:      # 12-25 B12 D12: 사유에는 짧은 이름(폴더 이름 앞부분)으로 적힌다
+                    forms.add(head)
+        names = sorted(forms, key=len, reverse=True)
+    except Exception:  # noqa: BLE001 — 목록 못 읽음 = 고정 낱말만 (유지 범위가 좁아질 뿐 차단 쪽 아님)
+        names = []
+    # 12-25 B12 D12: 낱말 경계 — 짧은 이름이 다른 낱말 안에 섞여 맞지 않게 (예: api ↔ rapid)
+    # 12-25 설계 검증 P4: «_» 도 낱말 안 글자로 (my_app·app_server2 가 app 에 맞지 않게)
+    return re.compile(_KEEP_HOLD_BASE + "".join("|(?<![A-Za-z0-9_])" + re.escape(n) + "(?![A-Za-z0-9_])" for n in names), re.I)
 
 
 def _reeligible_holds(held: dict, gate_bg: bool, live_gates="probe", mem=None) -> list:
@@ -2364,8 +2394,9 @@ def _reeligible_holds(held: dict, gate_bg: bool, live_gates="probe", mem=None) -
     m = _memory_state() if mem is None else mem
     if not (isinstance(g, int) and not isinstance(g, bool) and g == 0 and m == "normal"):
         return []
+    keep = _keep_hold_rx()
     return [cid for cid, v in held.items() if isinstance(v, dict)
-            and _IDLE_HOLD_RX.search(str(v.get("reason") or "")) and not _KEEP_HOLD_RX.search(str(v.get("reason") or ""))]
+            and _IDLE_HOLD_RX.search(str(v.get("reason") or "")) and not keep.search(str(v.get("reason") or ""))]
 
 
 DISPATCH_LOG = LEDGER.with_name("dispatch-log.jsonl")   # a79db046: 실제 배정·시작·결과 기록 (안내 출력 ≠ 실행)
@@ -2503,7 +2534,7 @@ _CL_EXT_LABEL_RX = re.compile(r"^\s*(?:BLOCKED\s*:\s*)?외부\s*/\s*사용자\s*
 # 12-25 실측(d09a9756 · 세션 116ad088): «외부/사용자 결정 — 재설계 2차 독립 검토 불합격(…)» 의 «독립 검토» 가 판정 대기로 잡혀
 #   절 머리 범주가 무시됨 (hard 빈 칸 → 다음 Stop 재안내) · 이미 나온 검토 결과(불합격·합격·통과·지적·결과)는 대기 아님
 _CL_JUDGE_DONE_RX = re.compile(r"(?:ChatGPT|독립|리뷰어|검토자)\s*(?:독립\s*)?(?:판정|검토|리뷰)\s*(?:\d+\s*차\s*)?"
-                               r"(?:불합격|합격|통과|지적|결과)")
+                               r"(?:불합격|합격|통과|지적|결과)(?!\s*(?:여부|대기|기다|회신|전|을|를|이\s*나오|가\s*나오))")   # 12-25 ①: «결과 대기» 는 대기
 _CL_EXT_ENV_RX = re.compile(r"(?:다른|외부)\s*(?:PC|장비)")                              # 이 PC 로는 못 하는 조건
 _CL_USER_ORDER_RX = re.compile(r"사용자[^·]{0,10}지시")
 
@@ -3219,7 +3250,7 @@ _HARD_HOLD_CATS = frozenset({"승인", "외부/사용자 결정", "자원(토큰
 #   interferer 칸에 남기고(사유 글의 값 X), Stop 때 후보가 측정 작업이고 같은 pid 가 같은 시작 시각으로 살아 있을 때만 제외.
 _INTERFERE_RX = re.compile(r"측정\s*간섭\s*:\s*pid\s*(\d+)")
 _INTERFERE_CMD_RX = re.compile(r"pytest|gate-isolated|regression-gate", re.I)       # 실제 무거운 시험만 (셸·편집기 등 오래 사는 pid X)
-_MEASURE_TASK_RX = re.compile(r"실측|계측|벤치|bench|p95|ABBA|부하\s*비교|측정|WPR", re.I)
+_MEASURE_TASK_RX = re.compile(r"(?<!미)실측|계측|벤치|bench|p95|ABBA|부하\s*비교|(?<!미)측정(?!\s*간섭)|WPR", re.I)   # 12-25 ②: «미측정» 문구 X
 
 
 def _blocked_ttl_sec() -> float:
@@ -3311,7 +3342,8 @@ def dispatch_recent_blocked(events: list | None = None, now: float | None = None
         if isinstance(inf, dict):          # 측정 간섭: 매 Stop 다시 확인 (hard 칸에 넣지 않음 · pid 끝나면 바로 재후보)
             if _MEASURE_TASK_RX.search(_candidate_text(cid)) and _interferer_alive(inf):
                 out.add(cid)
-            continue
+                continue
+            # 12-25 설계 검증 ③: 간섭이 끝나도 같은 기록의 강한 범주(승인·외부/사용자 결정)는 아래에서 그대로 본다
         _h = e.get("hard")
         if isinstance(_h, list):            # 기록 때 잰 강한 범주 — 승인·외부/사용자 결정은 그대로 · 자원 주장만이면 지금 다시 잼
             if any(not str(c).startswith("자원") for c in _h):
@@ -3721,6 +3753,7 @@ def _undelivered_work(st: dict) -> list:
 
 _DEV_BACKLOG_UNKNOWN = False
 _BACKLOG_SETTLED_RX = re.compile(r"\[제약|제약\s*[:=]|\(\s*해결|\[해결|=\s*해결")
+_BACKLOG_UNSETTLED_RX = re.compile(r"해결\s*(?:필요|안\s*됨|안됨|못|전|예정|대기|중)")
 
 
 def _dev_backlog(limit: int = 4) -> list:
@@ -3740,14 +3773,27 @@ def _dev_backlog(limit: int = 4) -> list:
         return []
     out = []
     for ln in txt.splitlines():
-        if _BACKLOG_SETTLED_RX.search(ln):
-            continue   # 12-25: 안내대로 «그 줄에 구체 제약»·해결을 적은 줄은 남은 개발로 다시 내밀지 않음 (적어도 계속 안내되던 것)
-        for seg in re.split(r"\s·\s|;\s", ln):
+        # 12-25 임시 검토자 보완 b: 줄 전체를 건너뛰어 «A (해결) · B 미착수» 의 B 까지 사라졌다 → « · »·«;» 조각마다 판정 ·
+        #   «[해결 필요]»·«(해결 안 됨)» 처럼 해결이 아닌 꼴은 해결로 보지 않음 (_BACKLOG_UNSETTLED_RX)
+        prev_added = None      # 바로 앞 조각이 이번 줄에서 남은 개발로 들어갔으면 그 글자
+        for seg in re.split(r"\s·\s|;\s?", ln):
             seg = seg.strip(" -*")
+            # 12-25 검토자 회신 4: «제약:» 으로 시작하는 조각은 바로 앞 항목에 붙은 것 («E 미착수 · 제약: 승인 대기» → E 다시 안내 안 함)
+            # 설계 검증 반례 H: «제약: 해결 필요한 승인» 처럼 제약 내용에 «해결 필요» 가 들어가도 제약 기록이다 → 미해결 꼴 검사는 해결 표시에만
+            if re.match(r"\[?\s*제약\s*[:=]", seg):
+                if prev_added is not None and prev_added in out:
+                    out.remove(prev_added)
+                prev_added = None
+                continue
+            prev_added = None
+            if _BACKLOG_SETTLED_RX.search(seg) and not _BACKLOG_UNSETTLED_RX.search(seg):
+                continue   # 12-25: 안내대로 «구체 제약»·해결을 적은 조각은 남은 개발로 다시 내밀지 않음
             if "미착수" in seg and not re.search(r"(?<!미)착수\s*완료|미착수\s*0", seg):
                 seg = seg[:80]
                 if seg not in out:
                     out.append(seg)
+                # 설계 검증 반례 I: 앞 줄에 같은 항목이 이미 있어도 이 줄 뒤 «제약:» 이 그 항목을 지우도록 기억
+                prev_added = seg
     return out[:limit]
 
 

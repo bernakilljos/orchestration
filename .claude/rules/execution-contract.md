@@ -126,7 +126,7 @@ N/N 완료 확인 (Stop hook gate)
 
 ### 워커 기본 사용 안 함 (12-11 사용자 결정)
 
-- 상한 = `.claude/orca-workers-config.json` codex 2 · gemini 1 · 실제 수 = 그 값과 RAM 표 multiagent 상한 중 작은 값 (`repair_sandbox.py worker-cap <모델>` · 80%↑ = 0).
+- 상한 = `.claude/orca-workers-config.json` codex 2 · gemini 1 · 실제 수 = 그 값과 RAM 표 multiagent 상한 중 작은 값 (`repair_sandbox.py worker-cap <모델>` · 공용 80%↑ = 0 · 이 PC 만 로컬 정책 `sandbox-policy.local.json` 으로 90% · 12-25 사용자 결정 · 게이트·pytest 중에는 공용 값).
 - **평소엔 쓰지 않는다** (자동 시작 꺼짐 · 새 설치도 `orca-stopped` 기본). Claude CLI 가 힘에 부치거나 며칠째 진전이 없을 때 **사용자에게 먼저 묻고** `/orcauto-start` · 사용자가 «Codex» 를 명시한 경우는 그 지시대로.
 
 ### 실행 흐름 (orchestrator 자동 호출)
@@ -253,7 +253,7 @@ Reviewer agent 가 UI PR 검토 시 추가 체크:
 | 토큰·세션 쿼터 부족 | **에이전트 수 축소** or 순차 | 비용 제약 |
 | 실측 결과 병렬이 더 느림·충돌 발생 | **순차 자동 전환** · 다음 유사 작업에 반영 | Adaptive learning (§ 아래) |
 
-**동시 실행 수 = 사용자 RAM 표 (2026-12-11)**: 서브에이전트·멀티에이전트 개수는 물리 RAM 사용률 구간으로 정한다 (16GB 기준 · 큰 RAM 은 배수) — 정본 `lib/repair_sandbox.agent_counts_by_memory` · 표 `.claude/config/sandbox-policy.json` · Agent 를 여러 개 띄우기 전에 `python .claude/scripts/lib/repair_sandbox.py agent-counts` 로 확인 · 멀티에이전트는 `memory_admission` 이 강제 (80%↑ 신규 0).
+**동시 실행 수 = 사용자 RAM 표 (2026-12-11)**: 서브에이전트·멀티에이전트 개수는 물리 RAM 사용률 구간으로 정한다 (16GB 기준 · 큰 RAM 은 배수) — 정본 `lib/repair_sandbox.agent_counts_by_memory` · 표 `.claude/config/sandbox-policy.json` · Agent 를 여러 개 띄우기 전에 `python .claude/scripts/lib/repair_sandbox.py agent-counts` 로 확인 · 멀티에이전트는 `memory_admission` 이 강제 (공용 80%↑ 신규 0 · 12-25 사용자 «90프로로» = 이 PC 만 로컬 정책 `sandbox-policy.local.json`(gitignore · 80~90 만 허용) 으로 90% · 게이트·pytest 중에는 공용 값).
 
 ### 쓰기 소유권 규칙
 

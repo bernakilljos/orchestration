@@ -17,6 +17,10 @@ TOTAL = 15.69                     # 이 PC OS 기준 물리 RAM (증거 §1.1)
 LIMIT = 25.69                     # commit 한도 GiB (증거 §1.1)
 
 
+# 12-25 사용자 «90프로로 하자»: 신규 0 경계는 정책 표에서 읽는다 (12-19 기록 당시 80 · 지금 90 · 숫자 고정 X)
+EDGE = float([b for b in rs._policy()["agent_counts_by_memory"]["multiagent"] if (b.get("range") or [0, 0])[1] > 0][-1]["lt"])
+
+
 def rec(commit_pct, phys_pct, free_gb=None):
     used = round(LIMIT * commit_pct / 100, 2)
     return {"measured": True, "percent": commit_pct, "used_gb": used, "limit_gb": LIMIT,
@@ -27,15 +31,15 @@ def rec(commit_pct, phys_pct, free_gb=None):
 def test_713_80_blocked_by_physical_ram_table_and_reason_says_so():
     t = rs.admission_thresholds(rs._policy())
     assert 71.3 < t["resume_pct"]                       # commit 축만 보면 재개 조건 충족 (사용자 관찰 그대로)
-    a = rs.memory_admission(rec(71.3, 80.0, free_gb=7.36), prior="normal")
+    a = rs.memory_admission(rec(71.3, EDGE, free_gb=7.36), prior="normal")
     assert a["level"] == "blocked" and a["max_parallel"] == 0
-    assert "물리 RAM 80.0%" in a["reason"]                # 원인 = 물리 RAM 표 (commit 아님)이 화면 문구에 드러남
+    assert f"물리 RAM {EDGE}%" in a["reason"]                # 원인 = 물리 RAM 표 (commit 아님)이 화면 문구에 드러남
     assert a["ram_table"]["measured"] and a["ram_table"]["max"] == 0
 
 
 def test_boundary_799_releases_and_80_blocks():
     lo = rs.memory_admission(rec(71.3, 79.9), prior="normal")
-    hi = rs.memory_admission(rec(71.3, 80.0), prior="normal")
+    hi = rs.memory_admission(rec(71.3, EDGE), prior="normal")
     assert lo["level"] != "blocked" and lo["max_parallel"] >= 1
     assert hi["level"] == "blocked" and hi["max_parallel"] == 0
 

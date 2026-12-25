@@ -8,6 +8,12 @@
     {"name": "골든 시험 옛 임시 백업", "type": "max_age_days", "base": "TEMP", "glob": "tmp*.json", "days": 1,
      "content_has": "\"requests\""},
     {"name": "자기 치유 시험 옛 임시 폴더", "type": "max_age_days", "base": "TEMP", "glob": "p12-ops-*", "days": 3},
+    {"name": "강제 종료된 게이트 시험 결과 폴더", "type": "max_age_days", "base": "TEMP", "glob": "orca-gate-nodes-*", "days": 3,
+     "_why": "12-25 영역0: independent_verifier mkdtemp(prefix=orca-gate-nodes-) 는 정상 종료 때만 지워져 강제 종료분 25개(12-17~) 잔존 · 게이트 상한 2시간이라 3일은 실행 중 폴더와 겹치지 않음"},
+    {"name": "강제 종료된 분할 실행 임시 폴더", "type": "max_age_days", "base": "TEMP", "glob": "orca-batch-*", "days": 3,
+     "_why": "12-25 영역0: TemporaryDirectory(prefix=orca-batch-) 가 강제 종료로 못 지운 5개(12-11~) 잔존"},
+    {"name": "강제 종료된 게이트 전용 임시 폴더", "type": "max_age_days", "base": "TEMP", "glob": "orch-gate-*~*", "days": 3,
+     "_why": "12-25: gate-isolated._gate_tmp(<기본>~<해시6>) 는 _drop_worktree 가 지우지만 강제 종료(메모리 부족 회수 등)면 남음 · 읽기 전용 파일 포함 · 게이트 상한 3시간이라 3일은 실행 중 폴더와 겹치지 않음 · ~ 없는 기본 게이트 폴더는 대상 아님"},
     {"name": "끝난 협업 대기 세션 잠금", "type": "max_age_days", "base": "PROJECT", "glob": ".claude/state/ai-collab-wait.d/session-*.lock", "days": 14},
     {"name": "회귀 게이트 남은 기준선 사본", "type": "command", "cmd": ["git", "worktree", "prune"], "if_exists": ".git"}
   ],

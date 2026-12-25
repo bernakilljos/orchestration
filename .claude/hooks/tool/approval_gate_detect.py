@@ -1388,7 +1388,8 @@ def routine_checks(kind: str, raw_cmd: str, raw_cwd: str) -> dict:
         others = []
         try:
             lst = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "state", "merge-targets.txt")
-            others = [os.path.basename(x.strip().rstrip("\\/")) for x in open(lst, encoding="utf-8") if x.strip()]
+            others = [os.path.basename(x.strip().rstrip("\\/")) for x in open(lst, encoding="utf-8-sig")   # 12-25 B12 D11: BOM·# 주석 줄 제외
+                      if x.strip() and not x.strip().startswith("#")]
         except OSError:
             pass
         repo = os.path.basename(os.path.realpath(tgt).rstrip("\\/"))
@@ -1441,6 +1442,15 @@ _ALWAYS_ASK = (
     ("비밀 파일 외부 전송", _LazyRe(r"\b(?:curl|wget|scp|rsync|Invoke-WebRequest|Invoke-RestMethod|iwr|irm)\b[^\n]*"
                                r"(?:@|\s)[\w./\\~-]*(?:\.env\b|id_rsa|id_ed25519|\.pem\b|credentials(?:\.json)?\b|approval-word\.sha256)", re.I)),
     ("훅 끄기", _LazyRe(r"--no-verify\b|\bcore\.hooksPath\b|disableAllHooks", re.I)),
+    # 12-25 임시 검토자 보완 d: 아래 4꼴이 위임 중 자동 승인되던 것 — 비밀 파일 내용을 파이프·입력 리다이렉션으로 네트워크 명령에 넘김 ·
+    #   Defender 예외 스크립트 실행 · 이력 재작성 · 저장소 공개 전환
+    ("비밀 파일 내용 외부 전송", _LazyRe(r"(?:\b(?:cat|type|gc|Get-Content|more|less|head|tail)\b[^|\n]*"
+                                   r"(?:\.env\b|id_rsa|id_ed25519|\.pem\b|credentials(?:\.json)?\b|approval-word\.sha256)[^|\n]*\|[^\n]*"
+                                   r"\b(?:curl|wget|nc|ncat|scp|Invoke-WebRequest|Invoke-RestMethod|iwr|irm)\b)|"
+                                   r"\b(?:curl|wget|nc|ncat)\b[^\n]*<\s*[\w./\\~-]*(?:\.env\b|id_rsa|id_ed25519|\.pem\b|credentials)", re.I)),
+    ("Defender 예외 스크립트 실행", _LazyRe(r"defender[\w-]*exclusion[\w-]*\.ps1", re.I)),
+    ("이력 재작성", _LazyRe(r"\bgit\b[^;&|\n]*\bfilter-(?:repo|branch)\b", re.I)),
+    ("저장소 공개 전환", _LazyRe(r"\bgh\s+repo\s+edit\b[^\n]*--visibility[=\s]+public\b", re.I)),
 )
 
 
@@ -1560,6 +1570,15 @@ def transcript_write_target(raw_cmd: str, payload: dict) -> str:
             return True
         return in_proj_dir and "/" not in xl.strip("./") and (xl.endswith(".jsonl") or globby)
 
+    def points_dir(t: str) -> bool:
+        """대상이 세션 기록 폴더 자체인가 (cp x <폴더>/ · cd 로 들어간 뒤 . 또는 ./)."""
+        xl = _expand_home(t.strip("\"'`")).replace("\\", "/").lower().rstrip("/")
+        if not xl:
+            return in_proj_dir and t.strip("\"'") in (".", "./")
+        if in_proj_dir and xl in (".", ""):
+            return True
+        return bool((projdir and xl.endswith("/" + projdir)) or re.search(r"/\.claude[^/]*/projects/[^/]+$", xl))
+
     for m in _TW_REDIR2.finditer(cmd):
         if points(m.group(1)):
             return m.group(1).strip("\"'")
@@ -1570,8 +1589,10 @@ def transcript_write_target(raw_cmd: str, payload: dict) -> str:
         head = os.path.basename(words[0].strip("\"'")).lower()
         args = [w for w in words[1:] if not w.startswith("-")]
         if head == "tee" or (head in _TW_DEST_CMDS and args):
-            for t in (args if head == "tee" else args[-1:]):
-                if points(t):
+            # 12-25 임시 검토자 보완 c: ln 은 마지막 인자만 봐서 «ln -s <세션 기록> 링크» 뒤 링크로 쓰기가 통과 → ln 은 모든 인자 ·
+            #   cp/mv/… 의 대상이 기록 «폴더» 자체(끝 / 또는 폴더 이름)면 .jsonl 이 없어도 그 폴더 안에 쓰는 것 → 차단
+            for t in (args if head in ("tee", "ln") else args[-1:]):
+                if points(t) or (head != "tee" and points_dir(t)):
                     return t.strip("\"'")
         if head == "dd":
             for w in words[1:]:

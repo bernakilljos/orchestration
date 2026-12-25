@@ -243,3 +243,37 @@ def test_a3137f0e_rag_worker_failure_keeps_cache_and_releases_lock(tmp_path, mon
     up.rag_worker()
     assert json.loads((state / "rag-last.json").read_text(encoding="utf-8")) == [{"id": "new", "q": "검색어", "k": 3}]
     assert not (state / "rag-running").exists()
+
+
+def _spawn_rag_probe(tmp_path, monkeypatch, age_sec):
+    import os
+    import subprocess
+    hooks = Path(__file__).resolve().parents[2] / "hooks" / "prompt"
+    monkeypatch.syspath_prepend(str(hooks))
+    sys.modules.pop("user_prompt_auto_planner", None)
+    import user_prompt_auto_planner as up
+    (tmp_path / ".claude" / "scripts").mkdir(parents=True)
+    (tmp_path / ".claude" / "scripts" / "rag-recall.py").write_text("", encoding="utf-8")
+    lock = tmp_path / ".claude" / "state" / "rag-running"
+    lock.parent.mkdir(parents=True)
+    lock.touch()
+    t = lock.stat().st_mtime - age_sec
+    os.utime(lock, (t, t))
+    spawned = []
+    monkeypatch.delenv("PROMPT_DISPATCH_NO_SPAWN", raising=False)
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: spawned.append(a))
+    up._spawn_rag(tmp_path, "검색어")
+    return spawned, lock
+
+
+def test_rag_stale_lock_does_not_block_forever(tmp_path, monkeypatch):
+    """12-25 결함 점검 영역4: 워커가 강제 종료돼 잠금(rag-running)이 남으면 잠금 존재만 보고 영영 건너뛰었다
+    (실기록: 10-28 잠금 잔존 · rag-last.json 10-28 정지) → 오래된 잠금은 무시하고 다시 띄운다."""
+    spawned, lock = _spawn_rag_probe(tmp_path, monkeypatch, 3600)
+    assert len(spawned) == 1
+    assert lock.exists()
+
+
+def test_rag_fresh_lock_still_skips(tmp_path, monkeypatch):
+    spawned, _ = _spawn_rag_probe(tmp_path, monkeypatch, 5)
+    assert spawned == []

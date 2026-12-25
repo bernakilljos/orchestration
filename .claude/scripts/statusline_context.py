@@ -728,7 +728,9 @@ def _req_progress(cwd: str):
             st = c
         done, start_ts, stage_ts = set(st["done"]), st["start_ts"], st["stage_ts"]
         # kit 자체 작업은 전파·대상검증까지가 한 세트라 6단계 유지 · 대상 폴더에서만 전파 없는 요청의 분모에서 뺀다
-        _is_kit = os.path.isdir(os.path.join(cwd, "plugins", "exec_orch")) and os.path.isfile(os.path.join(cwd, ".claude-plugin", "plugin.json"))
+        # 12-25 B12: 키트 판정 정본 lib/paths.is_kit_repo (plugins/exec_orch·plugin.json 은 전파 대상에도 있어 대상도 키트로 봤다)
+        from paths import is_kit_repo as _is_kit_repo
+        _is_kit = _is_kit_repo(cwd)
         stages = [n for n, _ in _STAGES if _is_kit or st.get("kit_req") or n not in _KIT_ONLY]
         done &= set(stages)
         stage_ts = {k: v for k, v in stage_ts.items() if k in done}

@@ -41,6 +41,42 @@ def _clean_env(base: dict | None = None) -> dict:
     return env
 
 
+def _with_git_bash_path(env: dict) -> dict:
+    """12-25 B10 게이트 6차: PowerShell 에서 띄운 게이트의 PATH 에는 Git\\cmd 만 있고 bash 폴더가 없어
+    상태줄 성능 측정(["bash", …])이 4ms 만에 실패(perf_unmeasured)하고 시험 3건이 FileNotFoundError 로 «분리 실행에서만» 실패했다
+    (세션 Bash 도구 = Git Bash PATH 라 같은 시험 4 passed). → PATH 의 bash 가 없거나 Windows 폴더(WSL 실행기)·WindowsApps 별칭이면
+    git.exe 위치에서 Git\\bin · Git\\usr\\bin 을 찾아 앞에 넣는다 (있는 폴더만 · 못 찾으면 그대로 = 종전 동작). Windows 만."""
+    if os.name != "nt":
+        return env
+    env = dict(env)
+    path = env.get("PATH") or env.get("Path") or ""
+    win = env.get("SystemRoot") or env.get("WINDIR") or os.environ.get("SystemRoot") or ""
+    _lib = str(Path(__file__).resolve().parent / "lib")
+    if _lib not in sys.path:
+        sys.path.insert(0, _lib)
+    import paths as _pp   # 경로 비교 정본 (직접 normcase 금지 래칫)
+
+    def _ok(b):
+        if not b:
+            return False
+        return not ((win and _pp.is_under(b, win)) or (os.sep + "windowsapps" + os.sep) in _pp.canon(b))
+    if _ok(shutil.which("bash", path=path)):
+        return env
+    g = shutil.which("git", path=path)
+    if not g:
+        return env
+    add = []
+    for root in list(Path(g).resolve().parents)[1:3]:      # Git\cmd\git.exe → Git · Git\mingw64\bin\git.exe → Git
+        add = [str(d) for d in (root / "bin", root / "usr" / "bin") if (d / "bash.exe").is_file()]
+        if add:
+            break
+    if add:
+        for k in [k for k in env if k.upper() == "PATH"]:
+            env.pop(k)
+        env["PATH"] = os.pathsep.join(add + ([path] if path else []))
+    return env
+
+
 def _git(cwd: Path, *args: str, timeout: int = 600, isolated: bool = False, env_extra: dict | None = None) -> str | None:
     env = _clean_env() if isolated else None
     if env_extra:
@@ -1130,17 +1166,37 @@ def _gate_tmp(wt: Path) -> Path:
     return wt.parent / f"{base}~{h}"
 
 
+def _rmtree_force(p: Path) -> None:
+    """폴더 통째 삭제 · 읽기 전용 파일은 쓰기 가능으로 바꾼 뒤 다시 지움 (남으면 조용히 둠 = 종전과 같은 실패 처리).
+    12-25 결함 점검: rmtree(ignore_errors=True) 가 시험이 만든 읽기 전용 파일(.git/objects · svn db/format)을 Windows 가 거부해도
+    넘어가 정상 종료한 게이트의 임시 폴더 16개(약 2.7GB)가 남았다 (own-cleanup.py 의 chmod 후 재시도와 같은 방식)."""
+    import stat
+
+    def _retry(func, path, _exc):
+        try:
+            os.chmod(path, stat.S_IWRITE)
+            func(path)
+        except OSError:
+            pass
+    try:
+        shutil.rmtree(p, onexc=_retry)                       # 3.12+
+    except TypeError:
+        shutil.rmtree(p, onerror=_retry)                     # 옛 판 파이썬
+    except OSError:
+        pass
+
+
 def _drop_worktree(repo: Path, wt: Path) -> None:
     """스냅샷 게이트·게시 검사용 worktree 와 그 임시 폴더 정리 (이 도구가 만든 <기본>-<트리> 폴더만 · 기본 단일 게이트 폴더는 대상 아님)."""
     if _git(repo, "worktree", "remove", "--force", str(wt), isolated=True) is None and wt.exists():
-        shutil.rmtree(wt, ignore_errors=True)
+        _rmtree_force(wt)
         _git(repo, "worktree", "prune", isolated=True)
-    shutil.rmtree(_gate_tmp(wt), ignore_errors=True)
-    shutil.rmtree(Path(str(wt) + ".tmp"), ignore_errors=True)   # 12-24 전 판이 남긴 옛 임시 폴더도 정리
+    _rmtree_force(_gate_tmp(wt))
+    _rmtree_force(Path(str(wt) + ".tmp"))   # 12-24 전 판이 남긴 옛 임시 폴더도 정리
 
 
 def _default_runner(wt: Path, isolate: bool = False) -> int:
-    env = {**_clean_env(), "REGRESSION_GATE_TIMEOUT_SEC": _timeout_sec(),
+    env = {**_with_git_bash_path(_clean_env()), "REGRESSION_GATE_TIMEOUT_SEC": _timeout_sec(),
            # 4de34d67-4: 일꾼 peak 이력은 격리 worktree(임시)가 아니라 메인 저장소 state 에 누적 (임시 폴더면 매번 0건)
            "ORCH_GATE_HISTORY_DIR": str(Path(__file__).resolve().parents[1] / "state")}
     env.pop("CLAUDE_PROJECT_DIR", None)

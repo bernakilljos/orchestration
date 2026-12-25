@@ -488,6 +488,7 @@ def test_r356_req_progress_incremental_equals_full(tmp_path, monkeypatch):
     (r / ".claude/state").mkdir()
     (r / ".claude/logs").mkdir()
     (r / "plugins/exec_orch").mkdir(parents=True)                                  # kit 표지 = 6단계 고정
+    (r / "setup/modules").mkdir(parents=True)                                      # 12-25 B12: kit 판정 = setup/modules + manifest 없음
     (r / ".claude-plugin").mkdir()
     (r / ".claude-plugin/plugin.json").write_text("{}", encoding="utf-8")
     shutil.copy(KIT / ".claude/scripts/lib/trace.py", r / ".claude/scripts/lib/trace.py")

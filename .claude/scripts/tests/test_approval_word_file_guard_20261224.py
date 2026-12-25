@@ -46,11 +46,18 @@ def test_write_or_set_word_is_hard_blocked(tmp_root, cmd):
     assert r is not None and r.rc == 2 and "승인어 보호" in r.err, cmd
 
 
-def test_mention_in_ledger_note_is_not_blocked(tmp_root):
-    """12-24 실측 오탐: 원장 기록 글 속 «user_approval.py set-word» 낱말(실행 아님)을 차단했다."""
+def test_mention_in_ledger_note_is_not_blocked(tmp_root, monkeypatch):
+    """12-24 실측 오탐: 원장 기록 글 속 «user_approval.py set-word» 낱말(실행 아님)을 차단했다.
+    12-26 게이트 9bf16baf 실측: auto-save-next-actions.py 를 고친 묶음은 스냅샷이 HEAD 와 달라 «HEAD 와 같은 내용» 판정이
+    거짓 → 언급을 가리지 않아 실패(제품 결함 아님 · 작업본 상태 의존). HEAD 대조는 test_approval_gate_mentions.py::test_review_bypasses_stay_blocked·test_r375_same_as_head_crlf_file_and_changes 가 따로 검증하므로
+    여기서는 «이 kit 의 그 파일» 인지만 보는 판정으로 바꿔 언급 가리기 범위만 시험한다 (test_approval_gate_p0._bg_ledger_only 와 같은 방식)."""
+    import os
+    want = KIT / ".claude" / "scripts" / "auto-save-next-actions.py"
+    monkeypatch.setattr(agd, "_kit_script_unchanged",
+                        lambda p: os.path.normcase(os.path.realpath(p)) == os.path.normcase(os.path.realpath(want)))
     note = ("python -X utf8 .claude/scripts/auto-save-next-actions.py manual-add "
             "\"메모 user_approval.py set-word 와 " + H + " 차단\"")
-    r = agd.run(_ctx(note, str(KIT)))          # 기록 스크립트가 있는 kit 위치 (HEAD 와 같은 내용일 때만 언급으로 봄)
+    r = agd.run(_ctx(note, str(KIT)))          # 기록 스크립트가 있는 kit 위치 (HEAD 대조는 위에서 «kit 의 그 파일인가» 로 바꿔 끼움)
     assert r is None or "승인어 보호" not in (r.err or ""), r.err
     r2 = agd.run(_ctx("echo \"user_approval.py set-word\" > " + H, str(tmp_root)))   # 출력 전용이라도 리다이렉트는 막힘
     assert r2 is not None and r2.rc == 2 and "승인어 보호" in r2.err
