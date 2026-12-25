@@ -185,3 +185,24 @@ def test_backlog_skips_line_marked_resolved(tmp_path):
 def test_backlog_keeps_plain_pending(tmp_path):
     m = _backlog_mod(tmp_path, "- 후보 D 미착수 · 다음 = 코드 수정\n")
     assert m._dev_backlog() == ["후보 D 미착수"]
+
+
+# 12-25 실측 3 (d09a9756): 절 머리 «외부/사용자 결정 —» 뒤의 «독립 검토 불합격»(이미 나온 결과)이 판정 대기로 잡혀 hard 빈 칸
+D09 = ("BLOCKED: 외부/사용자 결정 — 재설계 2차 독립 검토 불합격(evidence/R375/x_design.md) · 동일작업 비교는 무작위 배정 없이는 "
+       "측정 불가 · 재평가 조건 = 사용자가 무작위 배정 허용 여부 결정")
+
+
+def test_label_with_past_review_result_is_external(rl):
+    assert "외부/사용자 결정" in rl._hold_reason_audit(D09, True, {})["valid"]
+
+
+@pytest.mark.parametrize("ev", ["BLOCKED: 외부/사용자 결정 — ChatGPT 판정 대기 · 개발 단계 완료",
+                                "BLOCKED: 외부/사용자 결정: 독립 검토 불합격 뒤 재검토 요청 · 개발 단계 완료"])
+def test_label_with_pending_review_stays_judge(rl, ev):
+    a = rl._hold_reason_audit(ev, True, {})
+    assert (a["judge"], "외부/사용자 결정" in a["valid"]) == (True, False)
+
+
+def test_unlabeled_past_review_result_not_external(rl):
+    a = rl._hold_reason_audit("BLOCKED: 재설계 독립 검토 불합격 · 나중에", True, {})
+    assert "외부/사용자 결정" not in a["valid"]

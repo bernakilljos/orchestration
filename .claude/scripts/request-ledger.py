@@ -2499,7 +2499,11 @@ _CL_JUDGE_RX = re.compile(r"판정\s*대기|판정이?\s*(?:올라오|나오|내
                           r"독립\s*검(?:토|증)\s*(?:대기|우선)|판정\s*요청|(?:ChatGPT|독립)\s*(?:독립\s*)?(?:판정|검토)|"
                           r"종결\s*(?:확인\s*)?요청|검토\s*요청")
 _CL_EXTERNAL_RX = re.compile(r"외부|사용자\s*결정|다른\s*PC|권한|네트워크")
-_CL_EXT_LABEL_RX = re.compile(r"^\s*(?:BLOCKED\s*:\s*)?외부\s*/\s*사용자\s*결정\s*[:(（]")   # 절 머리에 적은 범주 이름
+_CL_EXT_LABEL_RX = re.compile(r"^\s*(?:BLOCKED\s*:\s*)?외부\s*/\s*사용자\s*결정\s*[:(（—–]")   # 절 머리에 적은 범주 이름 (12-25: 줄표도)
+# 12-25 실측(d09a9756 · 세션 116ad088): «외부/사용자 결정 — 재설계 2차 독립 검토 불합격(…)» 의 «독립 검토» 가 판정 대기로 잡혀
+#   절 머리 범주가 무시됨 (hard 빈 칸 → 다음 Stop 재안내) · 이미 나온 검토 결과(불합격·합격·통과·지적·결과)는 대기 아님
+_CL_JUDGE_DONE_RX = re.compile(r"(?:ChatGPT|독립|리뷰어|검토자)\s*(?:독립\s*)?(?:판정|검토|리뷰)\s*(?:\d+\s*차\s*)?"
+                               r"(?:불합격|합격|통과|지적|결과)")
 _CL_EXT_ENV_RX = re.compile(r"(?:다른|외부)\s*(?:PC|장비)")                              # 이 PC 로는 못 하는 조건
 _CL_USER_ORDER_RX = re.compile(r"사용자[^·]{0,10}지시")
 
@@ -2806,6 +2810,11 @@ def _hold_reason_audit(reason: str, blocked: bool = False, facts: "dict | None" 
         if ap:
             valid.append("승인")
             continue
+        if _CL_EXT_LABEL_RX.match(seg) and _CL_JUDGE_DONE_RX.search(seg):
+            rest = _CL_JUDGE_DONE_RX.sub(" ", seg)          # 이미 나온 결과를 빼고도 대기 낱말이 남으면 종전대로 판정 대기
+            if not (_CL_JUDGE_RX.search(rest) or _CL_JUDGE_WIDE_RX.search(rest)) and external(seg):
+                valid.append("외부/사용자 결정")
+                continue
         if _CL_JUDGE_RX.search(seg) or _CL_JUDGE_WIDE_RX.search(seg):
             judge = True                                 # 범주 이름(외부·승인·의존)과 무관하게 판정 대기
             continue
@@ -3205,15 +3214,83 @@ REVIEW_UNKNOWN: set = set()      # 마지막 dispatch_review_wait 에서 검토 
 _HARD_HOLD_CATS = frozenset({"승인", "외부/사용자 결정", "자원(토큰)", "자원(CPU)", "자원(메모리)", "자원(디스크)", "자원"})
 
 
+# 12-25 측정 간섭(설계 2판 · evidence/R375/measure_interference_design5_20261225.md): 유휴 실측 후보를 내 무거운 시험 중에 막을 범주가
+#   없어(CPU 80% 임계 = «바빠서 못 함» 기준) Stop 이 매 턴 재안내 → «BLOCKED: 측정 간섭: pid <n>» 은 기록 때 그 pid 를 psutil 로 직접 재서
+#   interferer 칸에 남기고(사유 글의 값 X), Stop 때 후보가 측정 작업이고 같은 pid 가 같은 시작 시각으로 살아 있을 때만 제외.
+_INTERFERE_RX = re.compile(r"측정\s*간섭\s*:\s*pid\s*(\d+)")
+_INTERFERE_CMD_RX = re.compile(r"pytest|gate-isolated|regression-gate", re.I)       # 실제 무거운 시험만 (셸·편집기 등 오래 사는 pid X)
+_MEASURE_TASK_RX = re.compile(r"실측|계측|벤치|bench|p95|ABBA|부하\s*비교|측정|WPR", re.I)
+
+
+def _blocked_ttl_sec() -> float:
+    try:
+        return max(0.0, float(os.environ.get("ORCH_BLOCKED_CANCEL_TTL_MIN", "90"))) * 60
+    except ValueError:
+        return 90 * 60.0
+
+
+def _interferer_probe(evidence: str, now: float) -> "dict | None":
+    """기록 때 잰 간섭 pid {pid, create_time} — 자기·조상 · TTL 보다 오래 · 무거운 시험 아님 · 조회 실패 = None (제외 근거 없음)."""
+    m = _INTERFERE_RX.search(evidence or "")
+    if not m:
+        return None
+    try:
+        import psutil
+        pid = int(m.group(1))
+        me = psutil.Process(os.getpid())
+        if pid in {me.pid, *(a.pid for a in me.parents())}:
+            return None
+        p = psutil.Process(pid)
+        ct = float(p.create_time())
+        if not p.is_running() or now - ct > _blocked_ttl_sec():
+            return None
+        if not _INTERFERE_CMD_RX.search(" ".join(p.cmdline())):
+            return None
+        return {"pid": pid, "create_time": ct}
+    except Exception:  # noqa: BLE001 — psutil 없음·접근 거부·종료 = 근거 없음 (후보를 숨기지 않는 쪽)
+        return None
+
+
+def _interferer_alive(inf) -> bool:
+    try:
+        import psutil
+        p = psutil.Process(int(inf["pid"]))
+        return p.is_running() and abs(float(p.create_time()) - float(inf["create_time"])) < 0.01
+    except Exception:  # noqa: BLE001 — 조회 실패 = 살아 있다고 보지 않음 (재후보)
+        return False
+
+
+def _candidate_text(cid: str) -> str:
+    """후보 본문 — state.json runnable text(앞 약 200자로 잘림) + review_items_seen 지시 전문 · 없으면 원장 항목(R123#4) text · 못 찾으면 ""."""
+    try:
+        st = json.loads((ROOT / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
+        full = str(((st.get("review_items_seen") or {}).get(cid.partition("@")[2]) or {}).get("text") or "")
+        for c in st.get("runnable") or []:
+            if isinstance(c, dict) and c.get("id") == cid:
+                return " ".join(x for x in (str(c.get("text") or ""), full) if x)
+        if full:
+            return full
+    except (OSError, ValueError, AttributeError):
+        pass
+    rid, _, n = cid.partition("#")
+    if n.isdigit():
+        try:
+            for r in json.loads(LEDGER.read_text(encoding="utf-8")).get("requests") or []:
+                if isinstance(r, dict) and r.get("id") == rid:
+                    for it in r.get("items") or []:
+                        if str(it.get("i")) == n:
+                            return str(it.get("text") or "")
+        except (OSError, ValueError, AttributeError):
+            pass
+    return ""
+
+
 def dispatch_recent_blocked(events: list | None = None, now: float | None = None) -> set:
     """12-25 실측(세션 116ad088): dispatch-end --result cancelled --evidence "BLOCKED: …" 로 막힘을 기록한 후보를 Stop 훅이
     같은 턴에 곧바로 다시 «다음 작업» 으로 내밀었다 (제외 기준이 held·busy 뿐). 마지막 신호가 BLOCKED 취소이고
     ORCH_BLOCKED_CANCEL_TTL_MIN(기본 90분) 안이며 hold-next 와 같은 사유 검증에서 강한 범주가 유효한 후보만 돌려준다
     (근거 없는 취소로 기아 상한을 피하는 구멍 X · 검증 예외·깨진 시각 = 제외하지 않음)."""
-    try:
-        ttl = max(0.0, float(os.environ.get("ORCH_BLOCKED_CANCEL_TTL_MIN", "90"))) * 60
-    except ValueError:
-        ttl = 90 * 60.0
+    ttl = _blocked_ttl_sec()
     now = now if now is not None else datetime.now(timezone.utc).timestamp()
     last: dict = {}
     for e in events if events is not None else _dispatch_events():
@@ -3229,6 +3306,11 @@ def dispatch_recent_blocked(events: list | None = None, now: float | None = None
         except (ValueError, TypeError, KeyError):
             continue
         if now - at > ttl:
+            continue
+        inf = e.get("interferer")
+        if isinstance(inf, dict):          # 측정 간섭: 매 Stop 다시 확인 (hard 칸에 넣지 않음 · pid 끝나면 바로 재후보)
+            if _MEASURE_TASK_RX.search(_candidate_text(cid)) and _interferer_alive(inf):
+                out.add(cid)
             continue
         _h = e.get("hard")
         if isinstance(_h, list):            # 기록 때 잰 강한 범주 — 승인·외부/사용자 결정은 그대로 · 자원 주장만이면 지금 다시 잼
@@ -3442,6 +3524,11 @@ def _cmd_dispatch_locked(op: str, cid: str, agent: str, lane: str, result: str, 
             base["hard"] = sorted(_HARD_HOLD_CATS & set(_hold_reason_audit(evidence.strip()[:300], True).get("valid") or ()))
         except Exception:  # noqa: BLE001 — 검증 실패 = 칸 없음 (읽는 쪽이 종전대로 판정)
             pass
+        inf = _interferer_probe(evidence, datetime.now(timezone.utc).timestamp())
+        if inf:
+            base["interferer"] = inf
+        elif _INTERFERE_RX.search(evidence or ""):
+            print(f"[ledger] 측정 간섭 pid 미기록 — 살아 있는 무거운 시험(pytest·게이트) pid 가 아님 (자기·조상·{int(_blocked_ttl_sec() // 60)}분보다 오래됨·조회 실패 포함) · 후보는 제외되지 않음")
     ok = _dispatch_append({"event": "beat", **base} if op == "beat" else
                           {"event": "end", **base, "result": result, "evidence": evidence.strip()[:300]})
     if not ok:
@@ -3582,6 +3669,23 @@ def _collab_pending_lines(max_age_h: float = 6.0) -> list:
         return [str(x).lstrip("- ").strip() for x in (d.get("lines") or []) if "미처리" in str(x)]
     except (OSError, ValueError, TypeError):
         return []
+
+
+def _collab_unblocked(lines: list) -> list:
+    """12-25 실측(세션 116ad088 · 16:1x~16:4x 매 턴 재안내): 리뷰가 선행 의존(유료 승인·앞 Q)으로 외부 차단을 인정한 협업 항목
+    (R798~R801·R803 · 리뷰 뒤 응답이 문서뿐이라 응답 계약상 계속 pending)을 막힘으로 기록할 길이 없었다 →
+    후보와 같은 규칙(dispatch-end --result cancelled --evidence "BLOCKED: …" · 강한 범주 · TTL · dispatch_recent_blocked)으로
+    «R<n>#collab» 를 기록한 요청 번호의 줄만 뺀다. 조회 실패 = 빼지 않음 (종전 동작 · 숨기지 않는 쪽)."""
+    try:
+        blocked = {c.split("#")[0] for c in dispatch_recent_blocked() if str(c).endswith("#collab")}
+    except Exception:  # noqa: BLE001
+        return list(lines)
+    out = []
+    for x in lines:
+        m = re.search(r"\b(R\d+)\b", x)
+        if not (m and m.group(1) in blocked):
+            out.append(x)
+    return out
 
 
 def _undelivered_work(st: dict) -> list:
@@ -4007,6 +4111,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     #   Stop 은 «정상 대기» 로 통과(이 경로가 미처리 리뷰를 보지 않음)
     if not run and (gate_bg or mine):
         _pl = _collab_pending_lines()
+        _pl = _collab_unblocked(_pl)          # 12-25: «R<n>#collab» BLOCKED 기록 = 안내에서 뺌
         if _pl:
             run = [{"id": "collab-pending", "text": "협업 미처리 " + " | ".join(_pl[:4])
                     + " — 원격 리뷰 전문을 읽고 판정 반영·보완 개발·보고 (리뷰 반영 병합은 게이트 뒤 · 읽기·대조·보고 초안은 지금)"}]
