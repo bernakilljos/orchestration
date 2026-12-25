@@ -11,6 +11,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 
 
+def _gate_names(repo: Path):
+    """12-26 설계 검증 D3: 게이트 폴더 이름을 시험에 직접 적지 않고 gate-isolated 의 정본(worktree_path · 게시 검사 = +"-pub")에서 만든다
+    — 이름 규칙이 바뀌면 이 시험이 잡는다."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_gi_ret", ROOT / ".claude" / "scripts" / "gate-isolated.py")
+    gi = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gi)
+    env = os.environ.pop("ORCH_GATE_WORKTREE", None)
+    try:
+        snap = gi.worktree_path(repo, "0123456789ab" + "0" * 28).name
+        new = gi.worktree_path(repo, "fedcba987654" + "0" * 28).name
+    finally:
+        if env is not None:
+            os.environ["ORCH_GATE_WORKTREE"] = env
+    return snap + "-pub", new + "-pub", snap
+
+
 def _retention_py() -> str:
     """cleanup-pollution.sh 의 보존 규칙 파이썬 본문 (heredoc PYEOF) — 같은 코드로 판정."""
     sh = (ROOT / ".claude" / "scripts" / "cleanup-pollution.sh").read_text(encoding="utf-8")
@@ -36,10 +53,10 @@ def test_old_gate_temp_dirs_removed_fresh_kept(tmp_path):
     tmp.mkdir()
     old = time.time() - 4 * 86400
     made = {}
+    pub_old, pub_new, snap = _gate_names(proj)
     for name in ("orca-gate-nodes-old1", "orca-batch-old1", "orca-gate-nodes-new1", "orca-batch-new1", "orca-other-old1",
                  "orch-gate-abc~old1", "orch-gate-abc~new1", "orch-gate-abc",
-                 "orch-gate-abcdefghij-0123456789ab-pub", "orch-gate-abcdefghij-new000000000-pub",
-                 "orch-gate-abcdefghij-0123456789ab", "orch-gate-other-tool-pub"):
+                 pub_old, pub_new, snap, "orch-gate-other-tool-pub"):
         d = tmp / name
         d.mkdir()
         (d / "outcomes.jsonl").write_text("{}\n", encoding="utf-8")
@@ -48,8 +65,7 @@ def test_old_gate_temp_dirs_removed_fresh_kept(tmp_path):
             ro.parent.mkdir(parents=True)
             ro.write_text("x", encoding="utf-8")
             os.chmod(ro, 0o400)
-        if name.endswith("old1") or name in ("orch-gate-abc", "orch-gate-abcdefghij-0123456789ab-pub",
-                                                   "orch-gate-abcdefghij-0123456789ab", "orch-gate-other-tool-pub"):
+        if name.endswith("old1") or name in ("orch-gate-abc", pub_old, snap, "orch-gate-other-tool-pub"):
             os.utime(d, (old, old))
         made[name] = d
     r = _run(proj, tmp)
@@ -62,7 +78,7 @@ def test_old_gate_temp_dirs_removed_fresh_kept(tmp_path):
     assert not made["orch-gate-abc~old1"].exists()      # 강제 종료로 남은 게이트 전용 임시 폴더 (읽기 전용 파일까지)
     assert made["orch-gate-abc~new1"].exists()
     assert made["orch-gate-abc"].exists()               # ~ 없는 기본 게이트 폴더는 대상 아님
-    assert not made["orch-gate-abcdefghij-0123456789ab-pub"].exists()   # 12-26: 강제 종료로 남은 게시 검사 폴더
-    assert made["orch-gate-abcdefghij-new000000000-pub"].exists()       # 게시 검사 중일 수 있는 새 폴더
-    assert made["orch-gate-abcdefghij-0123456789ab"].exists()   # -pub 없는 스냅샷 게이트 폴더는 대상 아님
+    assert not made[pub_old].exists()   # 12-26: 강제 종료로 남은 게시 검사 폴더
+    assert made[pub_new].exists()       # 게시 검사 중일 수 있는 새 폴더
+    assert made[snap].exists()   # -pub 없는 스냅샷 게이트 폴더는 대상 아님
     assert made["orch-gate-other-tool-pub"].exists()    # 자리 수가 다른 다른 도구 이름은 대상 아님

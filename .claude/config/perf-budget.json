@@ -3,12 +3,12 @@
   "items": [
     {
       "name": "상태줄 1회",
-      "_triggers_doc": "상태줄이 실제로 여는 파일만 (R354 13차: lib/*.py 전체는 무관 모듈 변경에도 측정·차단 · request-ledger.py 는 빠져 있었음) · test_r348_perf_trigger 가 실제 실행으로 누락 검사",
+      "_triggers_doc": "상태줄이 실제로 여는 파일만 (R354 13차: lib/*.py 전체는 무관 모듈 변경에도 측정·차단 · request-ledger.py 는 빠져 있었음) · test_r348_perf_trigger 가 실제 실행으로 누락 검사 · 15차 결함 12·13: 측정 중 동기 자식 drift-detect status 가 해시하는 rules·hooks·agents·CLAUDE.md(정본 = drift-detect 의 glob·CORE_FILES) · seed 의 verify_target · 분리 실행하는 refresh-mcp-status.sh",
       "cmd": ["bash", ".claude/scripts/statusline-wrapper.sh"],
       "stdin": "{}",
       "env": {"STATUSLINE_CACHE_SEC": "0"},
       "_env_doc": "R357: 같은 입력 반복 측정이 렌더 재사용 출력을 재지 않게 끔 (실제 렌더 비용)",
-      "triggers": [".claude/scripts/statusline*", ".claude/scripts/lib/pricing.py", ".claude/scripts/lib/trace.py", ".claude/scripts/lib/redact.py", ".claude/scripts/lib/structured_logger.py", ".claude/scripts/lib/repair_sandbox.py", ".claude/scripts/request-ledger.py", ".claude/hooks/prompt/_common.py", ".claude/scripts/lib/proc_lock.py", ".claude/scripts/lib/claude_env.py", ".claude/scripts/lib/failure_circuit.py", ".claude/scripts/lib/orch_names.py"],
+      "triggers": [".claude/scripts/statusline*", ".claude/scripts/lib/pricing.py", ".claude/scripts/lib/trace.py", ".claude/scripts/lib/redact.py", ".claude/scripts/lib/structured_logger.py", ".claude/scripts/lib/repair_sandbox.py", ".claude/scripts/request-ledger.py", ".claude/hooks/prompt/_common.py", ".claude/scripts/lib/proc_lock.py", ".claude/scripts/lib/claude_env.py", ".claude/scripts/lib/failure_circuit.py", ".claude/scripts/lib/orch_names.py", ".claude/scripts/lib/paths.py", ".claude/hooks/find-python.sh", ".claude/scripts/standing-requirements.py", ".claude/scripts/drift-detect.py", ".claude/scripts/standing-requirements.seed.json", ".claude/scripts/approval-gate.py", ".claude/scripts/merge-to-target.py", ".claude/settings.json", ".claude/config/sandbox-policy.json", ".claude/scripts/health-check.py", ".claude/rules/*.md", ".claude/hooks/*.sh", ".claude/agents/*.md", "CLAUDE.md", ".claude/scripts/refresh-mcp-status.sh"],
       "budget_ms": 900,
       "max_regress_pct": 30,
       "runs": 5

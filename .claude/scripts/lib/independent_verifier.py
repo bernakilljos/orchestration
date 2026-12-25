@@ -5570,6 +5570,7 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
     import uuid as _uuid
     from datetime import datetime, timezone
     run_id = _uuid.uuid4().hex
+    env["ORCH_RUN_ID"] = run_id   # 12-26 R375 9243a099: 자식 시험의 차단 기록(state_db·원장)과 이 실행 기록을 같은 ID 로 잇는다
     run_started_at = datetime.now(timezone.utc).isoformat()
     run_started = _tm.monotonic()
     try:

@@ -36,6 +36,7 @@ def fake_temp(tmp_path, monkeypatch):
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
     monkeypatch.delenv("ORCH_TEST_MODE", raising=False)
     monkeypatch.delenv("LEDGER_ALLOW_OPERATIONAL_WRITE", raising=False)
+    monkeypatch.delenv("ORCH_RUN_CONTEXT", raising=False)   # 12-26 9243a099: 명시 실행 컨텍스트도 시험 신호 → «시험 변수 없는 운영» 모사에서 함께 뺀다 (fixture 끝에 복원)
     return ft
 
 

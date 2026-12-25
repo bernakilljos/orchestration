@@ -37,6 +37,25 @@ def _protected_state_db() -> str:
 
 
 _os.environ.setdefault("ORCH_PROTECTED_STATE_DB", _protected_state_db())
+# 12-26 R375 9243a099: 감사 훅을 첫 시험 전에 설치 (종전: env 만 설정 · 훅은 시험 중 누가 state_db 를 import 했을 때만 걸려
+#   pytest 주 프로세스·xdist 일꾼의 보호가 import 순서에 좌우) · 실행 출처 run_id = 게이트가 넘긴 값 우선, 직접 pytest 는 새로 만듦
+_os.environ.setdefault("ORCH_RUN_ID", __import__("uuid").uuid4().hex)
+try:
+    _lib = str(Path(__file__).resolve().parents[1] / "lib")
+    if _lib not in sys.path:
+        sys.path.insert(0, _lib)
+    import state_db as _state_db_guard  # noqa: F401  (import 시 감사 훅 설치)
+except Exception as _guard_err:   # 12-26 설계 검증 7차 B5: 보호 없이 시험을 돌리지 않는다 (fail closed · 조용한 통과 X)
+    raise RuntimeError("[conftest] state_db 감사 훅 설치 실패 — 운영 DB 쓰기 보호 없이 시험을 돌릴 수 없음: %r" % (_guard_err,))
+
+
+def pytest_runtest_setup(item):
+    """12-26 R375 9243a099 · 설계 검증 7차 B2: 실행 출처를 경계에서 명시 채널로 넘긴다 — 자식 프로세스가 PYTEST_* 를 지워도
+    ORCH_TEST_ID·ORCH_WORKER_ID 는 상속돼 차단 기록(state_db.write_provenance)에 실린다."""
+    _os.environ["ORCH_TEST_ID"] = item.nodeid
+    _w = _os.environ.get("PYTEST_XDIST_WORKER")
+    if _w:
+        _os.environ["ORCH_WORKER_ID"] = _w
 
 
 def _quiet_git_auto_maintenance(env) -> None:

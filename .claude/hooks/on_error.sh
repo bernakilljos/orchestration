@@ -8,7 +8,19 @@ set -uo pipefail
 PROJECT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$PROJECT_DIR"
 # 12-26 설계 검증: python 이 없거나 python3 만 있는 PC 도 기록은 남긴다 (예전 판은 tr 만 써서 python 없이도 기록됐다)
-PY="$(command -v python 2>/dev/null || command -v python3 2>/dev/null || true)"
+PY=""
+# 12-26 설계 검증 3차 D1: 있어도 실행이 안 되면(Windows Store 스텁 등) 없는 것으로 본다 (그대로 쓰면 기록이 «시각,,» 로 빔)
+# 12-26 설계 검증 4차 D3: python 이 깨졌으면(스텁 등) python3 도 실행해 본다 — 둘 다 실행 안 되면 없는 것으로
+# 12-26 설계 검증 5차 D6: command -v 는 PATH 첫 항목만 준다 → 스텁이 앞에 있으면 뒤의 정상 python 을 못 찾았다 · PATH 의 후보 전부를 실행해 본다
+while IFS= read -r _p; do
+  # 11차 결함 5: 실제로 쓰는 꼴(-X utf8 · json)로 탐침 — `-c ""` 만 통과하는 python2·스텁을 고르면 기록이 «시각,,» 로 빔
+  # 12차 F9: 종료 코드만 보면 아무것도 안 하고 0 으로 끝나는 python 을 골라 기록이 빔 → 출력까지 대조
+  # 13차 결함 5: 고정 글자 «ok» 대조는 printf ok 만 하는 가짜도 통과 → 매번 다른 수를 계산·JSON 으로 내게 해 대조
+  _n=$((RANDOM + 1000))
+  if [ -n "$_p" ] && [ "$("$_p" -X utf8 -c "import json, sys; sys.stdout.write(json.dumps([$_n * 7]))" 2>/dev/null)" = "[$((_n * 7))]" ]; then PY="$_p"; break; fi
+done <<EOF_PY
+$(type -aP python python3 py 2>/dev/null)
+EOF_PY
 # 가림 모듈 경로는 Windows 형식으로 넘긴다 (MSYS_NO_PATHCONV=1 이면 /c/... 를 python 이 못 읽어 기록이 통째로 생략되던 것)
 LIBDIR="$PROJECT_DIR/.claude/scripts/lib"
 if command -v cygpath >/dev/null 2>&1; then LIBDIR="$(cygpath -m "$LIBDIR")"; fi
@@ -54,6 +66,7 @@ _clean() {  # $1 = 최대 글자 · $2 = csv(한 줄) | log(줄바꿈 유지) ·
   "$PY" -X utf8 -c "import re, sys
 sys.path.insert(0, sys.argv[3])
 t = sys.stdin.buffer.read().decode('utf-8', 'replace')
+t = t[:int(sys.argv[1]) + 3072]   # 12-26 설계 검증 5차 D7: 가림 정규식이 긴 본문에서 제곱으로 느려져(64KB 15초) 훅 시간을 넘김 → 자를 길이 + 여유 3KB 까지만 가림 (경계 비밀값은 여유 안에서 가려짐)
 try:
     from redact import mask
     t = mask(t)

@@ -1292,8 +1292,10 @@ def _cli(argv: list) -> int:
             p = {}
         ti = p.get("tool_input") or {}
         brief = ti.get("command") or ti.get("file_path") or ""
-        emit("tool", step=p.get("tool_name") or "tool", status="fail", error=str(p.get("error") or p.get("tool_response") or "")[:1000],
-             detail={"input": str(brief)[:300]}, evidence="transcript:" + str(p.get("tool_use_id") or ""))
+        # 12-26 R375 B14: 가린 뒤 자른다 (먼저 자르면 경계에 걸친 토큰이 20자 미만 조각으로 남아 가림 패턴에 안 걸림)
+        # 12-26 설계 검증 5차 D7: 가림 정규식이 긴 본문에서 제곱으로 느려짐(64KB 15초) → 자를 길이 + 여유 약 3KB 까지만 가림
+        emit("tool", step=p.get("tool_name") or "tool", status="fail", error=_mask(str(p.get("error") or p.get("tool_response") or "")[:4096])[:1000],
+             detail={"input": _mask(str(brief)[:3372])[:300]}, evidence="transcript:" + str(p.get("tool_use_id") or ""))
         return 0
     if cmd == "current":
         print(json.dumps(get_current(), ensure_ascii=False))

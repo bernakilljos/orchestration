@@ -136,3 +136,137 @@ def test_without_python_marks_omission(tmp_path):
                        stdin=subprocess.DEVNULL)
     assert r.returncode == 0, r.stderr
     assert _rows(tmp_path)[1][1:] == ["src.py", "[python 없음 · 비밀값 가림 불가 · 원문 생략]"]
+
+
+def test_python_present_but_broken_marks_omission(tmp_path):
+    """12-26 설계 검증 3차 D1: python 이 PATH 에 있지만 실행이 안 되면(Windows Store 스텁 등) 기록이 «시각,,» 로 비던 것."""
+    import os
+    stub = tmp_path / "stub"
+    stub.mkdir()
+    for name in ("python", "python3", "py"):   # 4차 D3·5차 D6: PATH 의 후보 전부를 찾으므로 전부 깨진 PC (Git 기본 도구만 뒤에)
+        (stub / name).write_text("#!/bin/sh\necho 'Python was not found' >&2\nexit 9009\n", encoding="utf-8", newline="\n")
+        os.chmod(stub / name, 0o755)
+    import shutil as _sh
+    bash = Path(_sh.which("bash"))
+    tools = bash.parent if (bash.parent / "tr.exe").exists() or (bash.parent / "tr").exists() else bash.parent.parent / "usr" / "bin"
+    env = dict(os.environ, PATH=str(stub) + os.pathsep + str(tools))
+    hooks = _setup(tmp_path)
+    r = subprocess.run([str(bash), str(hooks / "on_error.sh"), "인자 메시지", "src.py"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, env=env,
+                       stdin=subprocess.DEVNULL)
+    assert r.returncode == 0, r.stderr
+    assert _rows(tmp_path)[1][1:] == ["src.py", "[python 없음 · 비밀값 가림 불가 · 원문 생략]"]
+
+
+def test_python_broken_but_python3_works_still_records(tmp_path):
+    """12-26 설계 검증 4차 D3: python 만 깨지고 python3 는 정상인 PC 는 python3 로 가려서 기록한다 (생략 표시 X)."""
+    import os
+    import sys
+    stub = tmp_path / "stub"
+    stub.mkdir()
+    (stub / "python").write_text("#!/bin/sh\nexit 9009\n", encoding="utf-8", newline="\n")
+    real = Path(sys.executable).as_posix()
+    (stub / "python3").write_text('#!/bin/sh\nexec "%s" "$@"\n' % real, encoding="utf-8", newline="\n")
+    for name in ("python", "python3"):
+        os.chmod(stub / name, 0o755)
+    env = dict(os.environ, PATH=str(stub) + os.pathsep + os.environ.get("PATH", ""))
+    hooks = _setup(tmp_path)
+    r = subprocess.run(["bash", str(hooks / "on_error.sh"), "인자 메시지", "src.py"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, env=env,
+                       stdin=subprocess.DEVNULL)
+    assert r.returncode == 0, r.stderr
+    assert _rows(tmp_path)[1][1:] == ["src.py", "인자 메시지"]
+
+
+def test_broken_python_first_working_python_later_on_path_records(tmp_path):
+    """12-26 설계 검증 5차 D6: command -v 는 PATH 첫 항목만 줘서 스텁 뒤의 정상 python 을 못 찾았다 (python3 없는 PC)."""
+    import os
+    import sys
+    import shutil as _sh
+    bash = Path(_sh.which("bash"))
+    tools = bash.parent if (bash.parent / "tr.exe").exists() or (bash.parent / "tr").exists() else bash.parent.parent / "usr" / "bin"
+    stub, good = tmp_path / "stub", tmp_path / "good"
+    stub.mkdir()
+    good.mkdir()
+    (stub / "python").write_text("#!/bin/sh\nexit 9009\n", encoding="utf-8", newline="\n")
+    (good / "python").write_text('#!/bin/sh\nexec "%s" "$@"\n' % Path(sys.executable).as_posix(), encoding="utf-8", newline="\n")
+    for f in (stub / "python", good / "python"):
+        os.chmod(f, 0o755)
+    env = dict(os.environ, PATH=os.pathsep.join([str(stub), str(good), str(tools)]))
+    hooks = _setup(tmp_path)
+    r = subprocess.run([str(bash), str(hooks / "on_error.sh"), "인자 메시지", "src.py"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, env=env,
+                       stdin=subprocess.DEVNULL)
+    assert r.returncode == 0, r.stderr
+    assert _rows(tmp_path)[1][1:] == ["src.py", "인자 메시지"]
+
+
+def test_slow_mask_pattern_finishes_within_hook_budget(tmp_path):
+    """12-26 설계 검증 5차 D7: 가림 정규식(scheme://user:pass@)이 긴 본문에서 제곱으로 느려져 64KB 에 15초 · 1MB 는 60초+ 기록 없음."""
+    import time
+    t0 = time.time()
+    _run(tmp_path, stdin=json.dumps({"hook_event_name": "PostToolUseFailure", "tool_name": "Bash",
+                                      "error": ("a" * 30 + "://c:d") * 30000}))
+    assert time.time() - t0 < 10, "느린 가림 본문이 훅 시간 안에 끝나지 않음"
+
+
+def test_shallow_probe_python_first_still_records(tmp_path):
+    """12-26 설계 검증 11차 결함 5: `-c ""` 만 통과하고 `-X utf8` 은 실패하는 python(python2 류)이 PATH 앞에 있으면
+    그것을 골라 기록이 «시각,,» 로 비었다 → 뒤의 정상 python 으로 tool·error 가 기록돼야 한다."""
+    import os
+    import sys
+    bash = Path(shutil.which("bash"))
+    tools = bash.parent if (bash.parent / "cat.exe").exists() or (bash.parent / "cat").exists() else bash.parent.parent / "usr" / "bin"
+    old, good = tmp_path / "old", tmp_path / "good"
+    old.mkdir()
+    good.mkdir()
+    (old / "python").write_text('#!/bin/sh\ncase " $* " in *" -X "*) exit 2;; esac\nexit 0\n', encoding="utf-8", newline="\n")
+    (good / "python").write_text('#!/bin/sh\nexec "%s" "$@"\n' % Path(sys.executable).as_posix(), encoding="utf-8", newline="\n")
+    for f in (old / "python", good / "python"):
+        os.chmod(f, 0o755)
+    env = dict(os.environ, PATH=os.pathsep.join([str(old), str(good), str(tools)]))
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    stdin = json.dumps({"tool_name": "Bash", "error": "Exit code 1\nshallowprobe boom"})
+    line = _run(proj, stdin=stdin, env=env)
+    assert "Bash" in line and "shallowprobe boom" in line, line
+
+
+def test_silent_exit0_python_first_still_records(tmp_path):
+    """12차 F9: 아무것도 안 하고 0 으로 끝나는 python 이 PATH 앞에 있으면 탐침이 통과해 기록이 «시각,,» 로 비었다."""
+    import os
+    import sys
+    bash = Path(shutil.which("bash"))
+    tools = bash.parent if (bash.parent / "cat.exe").exists() or (bash.parent / "cat").exists() else bash.parent.parent / "usr" / "bin"
+    dud, good = tmp_path / "dud", tmp_path / "good"
+    dud.mkdir()
+    good.mkdir()
+    (dud / "python").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8", newline="\n")
+    (good / "python").write_text('#!/bin/sh\nexec "%s" "$@"\n' % Path(sys.executable).as_posix(), encoding="utf-8", newline="\n")
+    for f in (dud / "python", good / "python"):
+        os.chmod(f, 0o755)
+    env = dict(os.environ, PATH=os.pathsep.join([str(dud), str(good), str(tools)]))
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    line = _run(proj, stdin=json.dumps({"tool_name": "Bash", "error": "Exit code 1\ndudprobe boom"}), env=env)
+    assert "Bash" in line and "dudprobe boom" in line, line
+
+
+def test_fake_python_printing_ok_is_not_chosen(tmp_path):
+    """13차 결함 5: printf ok 만 하는 가짜 python 이 앞에 있으면 탐침이 통과해 행이 «시각,ok,ok» 로 남았다."""
+    import os
+    import sys
+    bash = Path(shutil.which("bash"))
+    tools = bash.parent if (bash.parent / "cat.exe").exists() or (bash.parent / "cat").exists() else bash.parent.parent / "usr" / "bin"
+    fake, good = tmp_path / "fake", tmp_path / "good"
+    fake.mkdir()
+    good.mkdir()
+    (fake / "python").write_text("#!/bin/sh\nprintf ok\n", encoding="utf-8", newline="\n")
+    (good / "python").write_text('#!/bin/sh\nexec "%s" "$@"\n' % Path(sys.executable).as_posix(), encoding="utf-8", newline="\n")
+    for f in (fake / "python", good / "python"):
+        os.chmod(f, 0o755)
+    env = dict(os.environ, PATH=os.pathsep.join([str(fake), str(good), str(tools)]))
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    line = _run(proj, stdin=json.dumps({"tool_name": "Bash", "error": "Exit code 1\nfakeprobe boom"}), env=env)
+    assert "Bash" in line and "fakeprobe boom" in line, line

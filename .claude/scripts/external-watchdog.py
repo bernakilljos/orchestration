@@ -157,7 +157,7 @@ def run_once(root: Path) -> int:
     if code_alive and hb_age is not None and hb_age > STALE_THRESHOLD_SEC:
         log(root, f"HANG_SUSPECTED — {state}", "warn")
         if notify:
-            windows_toast(toast_title("경고", root), f"VSCode hang 의심 (hb {hb_age}s)")
+            windows_toast(toast_title("경고", root), f"VS Code 멈춤 의심 (작동 신호 {hb_age}초 없음)")
         if auto_restart:
             restart_vscode(root)
         return 2

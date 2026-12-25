@@ -34,7 +34,7 @@ Proceed? [y/N]
 
 ## 우리 워크플로우 통합
 
-### 1. 24/7 자동화 (Orca)
+### 1. 24/7 자동화 (ORCH)
 - codex/haiku worker 도 Write/Edit 호출 → sec_guidance 가드
 - 위험 패턴 매치 시 worker 작업 중단 + approval gate 등록 (`.claude/rules/approval-gate-rules.md` 와 정합)
 

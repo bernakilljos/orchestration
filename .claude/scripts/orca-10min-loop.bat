@@ -10,7 +10,7 @@ REM 동적 Python 검색 + NO-SCHTASKS killswitch
 REM 2026-10-27: @echo on + 창 타이틀 + 단계별 표시 (사용자 "글씨 보이게 해")
 REM     백그라운드 전환 (S4U) 은 관리자 권한 필요 · 현재 non-admin → echo on fallback
 REM ============================================================================
-title ORCH 10-Min Memory Loop · %date% %time%
+title ORCH 10분 메모리 점검 · %date% %time%
 color 0A
 
 setlocal enabledelayedexpansion

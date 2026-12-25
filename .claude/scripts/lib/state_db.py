@@ -138,10 +138,19 @@ def _attach_from_coverage() -> bool:
   return False
 
 
+def write_provenance() -> str:
+  """차단 기록에 붙일 실행 출처 (12-26 R375 9243a099 · 리뷰 3843·3844 «run_id/worker_id/test_id … writer provenance»).
+  run = 게이트가 자식 pytest 에 넘긴 ORCH_RUN_ID (직접 pytest 는 conftest 가 채움) · worker = xdist 일꾼 · test = 실행 중 시험 nodeid."""
+  # 12-26 설계 검증 7차 B2: 자식이 PYTEST_* 를 지워도 남도록 conftest 가 시험마다 ORCH_TEST_ID·ORCH_WORKER_ID 로 넘긴다 (먼저 봄)
+  test = os.environ.get("ORCH_TEST_ID") or os.environ.get("PYTEST_CURRENT_TEST", "").rsplit(" (", 1)[0]
+  worker = os.environ.get("ORCH_WORKER_ID") or os.environ.get("PYTEST_XDIST_WORKER")
+  return "run=%s worker=%s test=%s" % (os.environ.get("ORCH_RUN_ID") or "-", worker or "-", test or "-")
+
+
 def _guard_audit(event, args):
   if event == "sqlite3.connect" and args and _operational_write_attempt(args[0]):
     raise PermissionError(f"[state_db] 시험 실행(ORCH_RUN_CONTEXT=test)에서 운영 DB 쓰기 연결 차단: {args[0]} "
-                          f"— ORCHESTRATION_ROOT 를 임시 폴더로 지정하거나 읽기는 URI mode=ro 사용")
+                          f"— ORCHESTRATION_ROOT 를 임시 폴더로 지정하거나 읽기는 URI mode=ro 사용 [{write_provenance()}]")
 
 
 if not getattr(_sys_names, "_orch_state_db_guard", False):

@@ -184,4 +184,10 @@ def test_learn_summarize_counts_and_synced_copies(tmp_path):
         assert (cmds / name).read_bytes() == (ROOT / ".claude" / "commands" / name).read_bytes(), name
     a = (ROOT / "plugins" / "exec_learning" / "hooks" / "hook-worker-failure.sh").read_text(encoding="utf-8").splitlines()
     b = (ROOT / ".claude" / "hooks" / "hook-worker-failure.sh").read_text(encoding="utf-8").splitlines()
-    assert [i for i, (x, y) in enumerate(zip(a, b)) if x != y] == [14] and len(a) == len(b)   # 저장소 최상위 계산 한 줄만 다름
+    diff = [i for i, (x, y) in enumerate(zip(a, b)) if x != y]
+    # 저장소 최상위 계산 한 줄만 다름 (12-26 설계 검증 12차 F8: 줄 번호가 아니라 그 줄 내용으로 대조 · 앞쪽 주석이 늘면 번호만 바뀜)
+    # 13차 결함 7: 한쪽(plugins)만 보면 .claude 사본의 그 줄이 무엇으로 바뀌어도 통과 → 두 사본 모두 REPO_ROOT 대입 한 줄이어야 한다
+    assert len(diff) == 1 and len(a) == len(b), diff
+    import re as _re
+    rx = _re.compile(r'^REPO_ROOT="\$\{CLAUDE_PROJECT_DIR:-\$\(cd "\$\(dirname "\$0"\)(?:/\.\.)+" && pwd\)\}"$')
+    assert rx.match(a[diff[0]]) and rx.match(b[diff[0]]), (a[diff[0]], b[diff[0]])

@@ -260,7 +260,9 @@ def _strip_root(root: Path, t: str) -> str:
 def record_bash(root: Path, sid: str, command: str, output: str) -> None:
     if "pytest" not in (command or ""):
         return
-    targets = sorted({t.replace("\\", "/").rstrip("/") for t in re.findall(r"[\w./\\-]*tests[\w./\\-]*", command)
+    # 12-26 R375 B14: 경로 글자에 ~ 포함 — 게이트 전용 임시 폴더(<기본>~<해시6>)에서 ~ 앞이 잘려
+    #   저장소 밖 경로로 남아 통과 기록이 계약 시험에 연결되지 않았다 (게이트에서만 test_contract_tests_abs_path 실패 · 8.3 짧은 이름은 _strip_root 가 긴 이름으로 펴 비교하므로 여전히 안 맞음 = 범위 밖)
+    targets = sorted({t.replace("\\", "/").rstrip("/") for t in re.findall(r"[\w./\\~-]*tests[\w./\\~-]*", command)
                       if t.endswith(".py") or not Path(t).suffix})
     if not targets:
         return
@@ -296,10 +298,48 @@ def _run_ok(run: dict):
     p = run.get("bg_out")
     if p:
         try:
-            return _verdict(Path(p).read_text(encoding="utf-8", errors="replace"))
+            return _verdict_file(Path(p))
         except OSError:
             return None
     return None
+
+
+_VERDICT_CACHE: dict = {}
+
+
+def _verdict_file(p: Path):
+    """12-26 결함 점검 영역2 N1: 백그라운드 출력이 89.7MB(요약 줄 뒤에 드라이브 전체 find 출력)인 실행 1건을 판정마다 통째로 읽어
+    1.6초 × 반복 · Stop 원장 게이트 TIMEOUT. 설계 검증 17차: 앞뒤 일부만 읽으면 중간 요약·경계 걸침에서 판정이 달라졌다(실패→통과)
+    → 판정은 통째 읽기와 같게(요약 줄은 한 줄 · 마지막 요약 기준) 줄 단위로 끝까지 훑고, (경로·크기·수정 시각)이 같으면 프로세스 안에서 재사용."""
+    st = p.stat()
+    key = (str(p), st.st_size, st.st_mtime_ns)
+    if key in _VERDICT_CACHE:
+        return _VERDICT_CACHE[key]
+    last = None
+    with open(p, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            low = line.lower()
+            # 18차 A2: re.I 는 ſ·İ 같은 비ASCII 글자도 같은 글자로 보는데 lower() 거르기는 못 봐 판정이 달라짐 → 비ASCII 줄은 «=» 만 보고 정규식에 넘김
+            if (" in " in low and ("passed" in low or "failed" in low or "error" in low or "no tests ran" in low)) \
+                    or (not line.isascii() and "=" in line):
+                for m in _RX_SUMMARY.finditer(line):
+                    last = m.group(0)
+    v = _verdict(last) if last else None
+    if len(_VERDICT_CACHE) > 256:
+        _VERDICT_CACHE.clear()
+    _VERDICT_CACHE[key] = v
+    return v
+
+
+def _tail_text(p: Path, chars: int) -> str:
+    """파일 끝 chars 글자 (통째로 읽지 않음 · UTF-8 한 글자 최대 4바이트).
+    18차 A1: read_text 처럼 줄바꿈(\\r\\n·\\r)을 \\n 으로 맞춘 뒤 자른다 — 안 맞추면 CRLF 가 많은 끝에서 «exited with code» 가 밀려나
+    끝난 실행을 실행 중으로 봤다 (줄인 뒤에도 chars 이상 남음: ASCII 4×chars 바이트 → 최소 2×chars 글자)."""
+    size = p.stat().st_size
+    with open(p, "rb") as f:
+        if size > chars * 4:
+            f.seek(size - chars * 4)
+        return f.read().decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")[-chars:]
 
 
 def _iso(ts: float) -> str:
@@ -609,6 +649,15 @@ def pending(root: Path, sid: str) -> dict:
     d = _load(root, sid)
     out = {}
     legacy_runs = list(d.get("runs") or [])
+    # 12-26 Stop 원장 게이트 TIMEOUT 실측(25초 초과 3회): 시험(768)마다 실행 기록(200)을 돌며 _run_ok 가 백그라운드 출력 파일을
+    #   매번 다시 읽었다(덮는지 보기 전에) → 실행 기록마다 판정을 한 번만 낸다 (판정 기준 동일 · 호출 1회 안에서만 · 다음 호출은 새로 읽음)
+    _ok_memo: dict = {}
+
+    def _lr_ok(r):
+        k = id(r)
+        if k not in _ok_memo:
+            _ok_memo[k] = _run_ok(r)
+        return _ok_memo[k]
     nodeid_runs = _nodeid_runs(root, sid)
     edits = dict(d.get("edits") or {})
     consumed = set(d.get("consumed_run_ids") or [])
@@ -671,7 +720,7 @@ def pending(root: Path, sid: str) -> dict:
                     continue
                 left.append(test)
                 continue
-            if any(_run_ok(r) is True and any(_covers(x, test) for x in r.get("targets") or [])
+            if any(any(_covers(x, test) for x in r.get("targets") or []) and _lr_ok(r) is True
                    for r in lr_e):
                 continue
             left.append(test)
@@ -704,7 +753,7 @@ def _in_flight(run: dict, now: float, _memo: dict = None) -> bool:
         f = Path(p)
         if now - f.stat().st_mtime > _RUNNING_MAX_S and now - float(run.get("at") or 0) > _RUNNING_MAX_S:
             return False
-        if "exited with code" in f.read_text(encoding="utf-8", errors="replace")[-2000:]:
+        if "exited with code" in _tail_text(f, 2000):
             return False
     except (OSError, ValueError):
         return False

@@ -44,7 +44,9 @@ AFFECTING_PREFIXES = ("REGRESSION_GATE_", _legacy("GATE_"), "ORCH_")   # 레거�
 AFFECTING_IGNORED = ("ORCH_GATE_WORKTREE", "ORCH_GATE_HISTORY_DIR",
                      # 12-22 9bb9e8c3: 내부 통로·시험 가드를 ORCH_ 로 전환 → ORCH_ 접두사 규칙에 걸려도 지문 제외 (값 = 실행마다 다른 임시 경로)
                      "ORCH_BATCH_OUTCOMES", "ORCH_BATCH_PLANNED", "ORCH_BATCH_STATUS", "ORCH_PSF",
-                     "ORCH_GATE_TIMING_TESTS", "ORCH_TEST_MODE")
+                     "ORCH_GATE_TIMING_TESTS", "ORCH_TEST_MODE",
+                     # 12-26 R375 9243a099: 실행 출처 ID — 실행마다 다른 값 · 바깥 시험 안에서 돈 게이트 지문이 흔들리지 않게
+                     "ORCH_RUN_ID", "ORCH_TEST_ID", "ORCH_WORKER_ID")
 
 
 # R375 0489578f 잔여(12-21): 재사용 «스위치» 는 지문 입력이 아니라 판정 제어 — 일반 검증기(_env_fp_calc)는 NO_REUSE 를 빼고 스위치로

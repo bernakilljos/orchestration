@@ -19,12 +19,16 @@ _S = r"[ \t\n\r\f\v]"
 _I = re.I
 _RE_COMMENT = re.compile(r"^" + _S + r"*(rem" + _S + r"|::|#)", _I)
 _RE_START = re.compile(r"(^|[ \t\n\r\f\v&|(])start" + _S, _I)
+# 18차 B1: 해석기 글(os.system('start …'))·백틱(`start x`)을 펼치면 start 앞이 따옴표·백틱 → 명령줄 판정만 경계에 포함
+#   19차 #1: 파일 안 줄(.bat/.ps1)은 따옴표를 지우지 않으므로 넓힌 경계를 쓰면 `echo "start cmd here"` 설명 글을 막았다 → 종전 경계
+_RE_START_CMDLINE = re.compile(r"(^|[ \t\n\r\f\v&|('\"`])start" + _S, _I)
 # `npm run start`·`next start`·`yarn start` 는 cmd 의 start 가 아니라 하위 명령이다
 #   (2026-10-17: start-3000.bat:63 의 Hidden 줄을 이것 때문에 막아 3000 재기동이 막혔다)
 _RE_SUBCMD_START = re.compile(r"\b(run|next|npm|yarn|pnpm)" + _S + r"+start\b", _I)
 _RE_HIDDEN_START = re.compile(_S + r"//?(b|min)(" + _S + r"|\Z)", _I)   # 11-29: Git Bash 의 //b(MSYS 가 /b 로 되돌림) 도 창 없음
 _RE_PROG = re.compile(r'(cmd|powershell|pwsh|python|py' + _S + r'|\.exe|\.bat|\.cmd|%PY%|"%)', _I)
-_RE_CMDK = re.compile(r"cmd(\.exe)?" + _S + r"+//?k(" + _S + r"|\Z)", _I)
+# 19차 #4: `cmd /d /k`·`cmd /q /k` 처럼 /k 앞에 다른 스위치가 와도 창이 뜬다
+_RE_CMDK = re.compile(r"cmd(\.exe)?(?:" + _S + r"+//?[a-jl-z](?::\S*)?)*" + _S + r"+//?k(" + _S + r"|\Z)", _I)
 # 2026-10-26 외부 AI 지적: cmd //c "start ..." Git Bash 패턴 추가 감지
 _RE_CMDC_START = re.compile(r"cmd(\.exe)?" + _S + r"+//?c" + _S + r"+[\"']?start" + _S, _I)
 _RE_SP = re.compile(r"Start-Process", _I)
@@ -36,16 +40,68 @@ _RE_SP = re.compile(r"Start-Process", _I)
 _RE_MSYS_OFF = re.compile(r"MSYS_NO_PATHCONV=1|MSYS2_ARG_CONV_EXCL=", _I)
 _RE_DBL_SLASH_B = re.compile(_S + r"//(b|min)(" + _S + r"|\Z)", _I)
 _RE_SHELL_QUOTED = re.compile(r'"[^"]*"|\'[^\']*\'')   # 셸 따옴표 문자열(인자 하나 · 명령 아님)
-#: 12-25: 바로 뒤 따옴표 문자열을 «실행할 글» 로 받는 꼴 (bash -c "…" · cmd //c "…" · powershell -Command "…" · eval "…")
-_RE_INTERP_ARG = re.compile(r"(\b(bash|sh|zsh|cmd(\.exe)?|powershell(\.exe)?|pwsh(\.exe)?)\b[^;&|\n]*?"
-                            r"[ \t](-c|//?c|-command|-encodedcommand)|\beval)[ \t]*$", re.I)
+#: 17차 설계 검증: 해석기 꼴을 -c·-Command 로만 좁히자 `powershell "Start-Process x"`·`bash -lc`·`python -c`·`node -e` 가 지워졌다 →
+#   조각의 명령이 해석기이고 그 앞에 스크립트 파일 인자가 없으면(= 따옴표가 실행할 글일 수 있음) 내용을 본다 · 큰따옴표 안 $( )·백틱은 늘 실행
+_RE_INTERP_WORD = re.compile(r"(^|[\s/\\])(bash|sh|zsh|dash|ksh|cmd(\.exe)?|powershell(\.exe)?|pwsh(\.exe)?|python[0-9.]*(\.exe)?|py|"
+                             r"node(\.exe)?|deno|perl|ruby|wsl(\.exe)?|eval|source|\.)(\s|$)", re.I)
+_RE_SCRIPT_ARG = re.compile(r"\S\.(py|pyw|js|mjs|cjs|ts|sh|bash|ps1|psm1|bat|cmd|pl|rb)(\s|$)", re.I)
+
+
+def _quoted_is_code(prefix: str, q: str) -> bool:
+    """bash 명령줄의 따옴표 문자열 q 가 실행될 글인지 (prefix = 그 앞 글).
+    True = 내용을 판정에 넣는다 · False = 인자 하나(설명·검색어)라 지운다.
+    18차 B2: 해석기 뒤에 위치 인자(스크립트 파일 · 확장자 없어도)나 python -m 모듈이 먼저 오면 따옴표는 그 스크립트의 인자 →
+      내용을 보지 않는다 (`python -m pytest -k "start cmd"`·`sh ./configure "…"` 오탐) · 코드 옵션(-c·-lc·-e·-Command·/c·/k) 이 먼저면 코드."""
+    if q.startswith('"') and ("$(" in q or "`" in q):
+        return True
+    seg = re.split(r"[;&|\n(]", _RE_SHELL_QUOTED.sub(" ", prefix))[-1]
+    m = _RE_INTERP_WORD.search(seg)
+    if not m:
+        return False
+    name = m.group(2).lower()
+    if name in ("eval", "source", "."):
+        return not _RE_SCRIPT_ARG.search(seg[m.end() - 1:])
+    toks = seg[m.end() - 1:].split()
+    takes_arg = {"-x", "-w", "-o", "--rcfile", "--init-file", "-r", "--require", "-executionpolicy"}
+    skip = False
+    for t in toks:
+        if skip:
+            skip = False
+            continue
+        lt = t.lower()
+        if lt in ("/c", "//c", "/k", "//k", "-command", "-c", "-e", "-encodedcommand", "--eval", "-p", "--print") \
+                or re.fullmatch(r"-[a-z]*[ce]", lt):
+            return True
+        if lt == "-m" and name.startswith(("python", "py")):
+            return False
+        if lt.startswith("-") or lt.startswith("/"):
+            if lt in takes_arg:
+                skip = True
+            continue
+        if _RE_INTERP_WORD.fullmatch(" " + t + " ") or _RE_INTERP_WORD.search(" " + t.replace("\\", "/").rsplit("/", 1)[-1] + " "):
+            # 19차 #2: `wsl cmd.exe /c "start x"` — 위치 인자가 또 다른 해석기면 스크립트가 아니라 다음 해석기
+            name = _RE_INTERP_WORD.search(" " + t.replace("\\", "/").rsplit("/", 1)[-1] + " ").group(2).lower()
+            continue
+        return False   # 위치 인자 = 스크립트 파일 → 따옴표는 그 인자
+    return True
+
+
 _RE_QUOTED_START = re.compile(r"""cmd(\.exe)?""" + _S + r"""+//?c""" + _S + r"""+["'][^"']*\bstart\b""", _I)
 _RE_SP_HIDDEN = re.compile(r"(-WindowStyle" + _S + r"+Hidden|-NoNewWindow)", _I)
 _RE_CDQ = re.compile(r'cd' + _S + r'+"([^"]+)"', _I)
 _RE_CD = re.compile(r"cd" + _S + r"+([^ \t\n\r\f\v&;]+)", _I)
 _RE_FILE = re.compile(r"([A-Za-z]:[\\/][^\"' \t\n\r\f\v]*|[^\"' \t\n\r\f\v]*)\.(bat|cmd|ps1)", _I)
 
-_GATE = ("start", "START", "Start", "cmd /k", "cmd //k", "cmd /c", "cmd //c", ".bat", ".BAT", ".cmd", ".ps1")
+# 18차 B3: `cmd.exe /k`·`CMD /K`·`sTart` 가 대소문자·.exe 때문에 사전 거르기에서 빠져 검사 없이 통과 → 소문자로 비교
+_GATE = ("start", "cmd /k", "cmd //k", "cmd /c", "cmd //c", "cmd.exe", ".bat", ".cmd", ".ps1")
+
+
+_RE_GATE_CMD = re.compile(r"\bcmd(\.exe)?\b", _I)   # 19차 #4: `cmd  /k`·`cmd /d /k` 는 부분 문자열 «cmd /k» 에 안 걸림
+
+
+def _gate_hit(s: str) -> bool:
+    low = s.lower()
+    return any(g in low for g in _GATE) or bool(_RE_GATE_CMD.search(low))
 
 # 읽기만 하는 명령 — 인자는 글·파일 경로일 뿐 실행되지 않는다. 이 명령으로 시작하는 조각은 판정에서 뺀다.
 #   (2026-10-25 사이클 881: `grep -n taskkill memcheck.ps1` · `grep "Start-Process\|start " x.ps1` ·
@@ -144,9 +200,13 @@ def _without_heredoc_body(seg: str) -> str:
 
 
 def _is_reader(seg: str) -> bool:
+    # 17차 설계 검증 결함 6: `echo "$(cmd /k x)"` 처럼 읽기 명령 인자 안의 명령 치환은 셸이 실행한다 → 읽기 조각으로 빼지 않는다
+    #   (heredoc 본문은 stdin 데이터라 명령 줄만 본다)
+    if "$(" in _without_heredoc_body(seg) or "`" in _without_heredoc_body(seg):
+        return False
     for w in seg.split():
         w = w.lstrip("({!")
-        if not w or _RE_ASSIGN.match(w) or w in _PREFIX_WORDS:
+        if not w or _RE_ASSIGN.match(w) or w in _PREFIX_WORDS or w in ("do", "then", "else", "elif"):   # 셸 예약어 뒤가 실제 명령
             continue
         w = w.strip("'\"").replace("\\", "/").rsplit("/", 1)[-1].lower()
         if w.endswith(".exe"):
@@ -177,8 +237,9 @@ def _opens_window(line: str, in_bash: bool = False) -> bool:
     #   해석기(bash/sh -c · cmd /c · powershell -Command · eval)에 넘기는 따옴표 문자열은 따옴표만 벗겨 내용을 본다
     #   (종전엔 따옴표 바로 뒤 start 가 낱말 경계로 안 잡혀 bash -c "start x.exe" 를 놓침) · 파일 안 줄(in_bash=False)은 그대로
     probe = _RE_SHELL_QUOTED.sub(
-        lambda m: (" " + m.group(0)[1:-1] + " ") if _RE_INTERP_ARG.search(bare[:m.start()]) else " ", bare) if in_bash else bare
-    if _RE_START.search(probe) and not _RE_HIDDEN_START.search(probe) and _RE_PROG.search(probe):
+        lambda m: (" " + m.group(0)[1:-1] + " ") if _quoted_is_code(bare[:m.start()], m.group(0)) else " ", bare) if in_bash else bare
+    rs = _RE_START_CMDLINE if in_bash else _RE_START
+    if rs.search(probe) and not _RE_HIDDEN_START.search(probe) and _RE_PROG.search(probe):
         return True
     # 2026-11-29 오탐(kit 세션 지적): 따옴표 문자열 안의 글자(request-ledger --evidence "… 창 차단 …")는 인자 하나일 뿐 명령이
     #   아니다 → 셸 따옴표 문자열을 지운 글에서만 bare start 를 본다 (approval_gate_detect R256 «실행되지 않는 언급» 과 같은 원리).
@@ -187,12 +248,15 @@ def _opens_window(line: str, in_bash: bool = False) -> bool:
     if (in_bash and _RE_START.search(unq) and _RE_HIDDEN_START.search(unq) and _RE_PROG.search(unq)
             and not _RE_MSYS_OFF.search(line) and not _RE_DBL_SLASH_B.search(unq)):
         return True   # 2026-11-29: bash 의 bare `start … /b` = MSYS 가 /b 를 B:/ 로 바꿔 창 + 드라이브 오류
-    if _RE_CMDK.search(line):
+    # 12-26 결함 점검 영역2 N2: start 만 따옴표를 지운 글로 보고 cmd /k·cmd //c start·Start-Process 는 원래 줄로 봐서
+    #   manual-add "…(Start-Process 숨김)…" 같은 설명 인자에 막혔다 → Bash 명령줄은 세 판정 모두 probe(해석기 인자만 펼침) 기준
+    view = probe if in_bash else line
+    if _RE_CMDK.search(view):
         return True
     # 2026-10-26: cmd //c "start ..." Git Bash 패턴 (/b·/min 없이)
-    if _RE_CMDC_START.search(line) and not _RE_HIDDEN_START.search(line):
+    if _RE_CMDC_START.search(view) and not _RE_HIDDEN_START.search(view):
         return True
-    if _RE_SP.search(line) and not _RE_SP_HIDDEN.search(line):
+    if _RE_SP.search(view) and not _RE_SP_HIDDEN.search(view):
         return True
     return False
 
@@ -239,7 +303,7 @@ def _posix_to_win(p: str) -> str:
 
 def _run_inner(ctx):
     inp = bash_read(ctx.raw)
-    if not any(g in inp for g in _GATE):
+    if not _gate_hit(inp):
         return None
     if "ALLOW_VISIBLE_WINDOW=1" in inp:
         return None
@@ -271,6 +335,15 @@ def _run_inner(ctx):
         #   이름(데이터)을 실행 대상으로 읽어 막았다 → 따옴표 문자열은 그 자체가 스크립트 경로일 때만 남긴다
         #   (-File "C:\a b\x.ps1" · "run.bat" 은 유지 · 문장 속 언급은 제거 · 위 bare start 판정과 같은 원리).
         rest = _RE_SHELL_QUOTED.sub(_keep_script_path_quote, "\n".join(run_segs))
+        # 12-26 결함 점검 영역2 N2: `for f in install.bat:486; do …` 의 목록 낱말은 실행 대상이 아니다 (그 파일 안 줄로 막던 오탐)
+        #   단 결함 점검 영역3 S4: 본문이 그 변수를 실행하면(`for f in a.bat; do cmd //c "$f"; done`) 목록 파일이 실행 대상 → 남긴다
+        #   (읽기 명령·변수 대입 조각에서만 쓰이면 목록은 데이터)
+        def _for_list(m):
+            ref = re.compile(r"\$\{?" + re.escape(m.group(1)) + r"\b")
+            runs = [x for x in run_segs if ref.search(x) and not re.match(r"\s*(?:do\s+)?\w+=\S*\s*$", x)
+                    and not re.match(r"\s*for\s", x)]
+            return m.group(0) if runs or "$(" in m.group(0) or "`" in m.group(0) else " "   # 목록 안 명령 치환은 실행된다
+        rest = re.sub(r"\bfor\s+(\w+)\s+in\s+[^;\n]*", _for_list, rest)
         while True:
             m = _RE_FILE.search(rest)
             if not m:
@@ -278,6 +351,7 @@ def _run_inner(ctx):
             f = m.group(0)
             k = rest.find(f)
             rest = rest[k + len(f):] if k >= 0 else ""
+            f = re.sub(r"^[$(`<=]+", "", f)   # $(./x.bat) · `./x.bat` · <x.bat — 명령 치환·리다이렉션 기호는 경로가 아님
             f = _msys_to_win(f.replace("\\", "/"))
             if re.match(r"[A-Za-z]:/", f):
                 p = f
@@ -337,13 +411,22 @@ def run(ctx):
         # fail-closed: GATE 매치 명령에서 hook 오류 발생 시 BLOCK (위험 쪽 default)
         try:
             inp = bash_read(ctx.raw)
-            if any(g in inp for g in _GATE) and "ALLOW_VISIBLE_WINDOW=1" not in inp:
+            if _gate_hit(inp) and "ALLOW_VISIBLE_WINDOW=1" not in inp:
                 return Result(2, "",
                     "BLOCKED(창 예방 · fail-closed): hook 검사 중 오류 발생 — 안전상 차단\n"
                     f"  → err: {type(e).__name__}: {str(e)[:120]}\n"
                     "  → 확실히 안전하면 ALLOW_VISIBLE_WINDOW=1 로 bypass\n")
         except Exception:
-            pass
+            # 결함 점검 영역3 S2: 막는 쪽 처리에서 다시 실패하면 그대로 통과했다 → 원문 글자로 한 번 더 보고, 그것도 안 되면 막는다
+            safe = False
+            try:
+                raw = str(getattr(ctx, "raw", "") or "")
+                safe = bool(raw) and (not _gate_hit(raw) or "ALLOW_VISIBLE_WINDOW=1" in raw)
+            except Exception:  # noqa: BLE001
+                safe = False
+            if not safe:
+                return Result(2, "", "BLOCKED(창 예방 · fail-closed): hook 검사와 입력 읽기 모두 실패 — 안전상 차단\n"
+                                     "  → 확실히 안전하면 ALLOW_VISIBLE_WINDOW=1 로 bypass\n")
         return None  # non-GATE 명령은 통과 (평상 동작 유지)
 
 if __name__ == "__main__":   # block-visible-windows.sh 껍데기가 부른다 (stdin = 훅 페이로드)

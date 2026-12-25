@@ -117,6 +117,11 @@ def _strip_git_commit_message(cmd: str) -> str:
 _SEARCH_CMDS = ("grep", "egrep", "fgrep", "rg", "ag", "findstr")
 
 
+def _bash_drive(p: str) -> str:
+    """Git Bash 드라이브 꼴 /c/... → c:/... (12-26 경로 래칫: 같은 변환 두 곳을 한 곳으로)."""
+    return re.sub(r"^/([a-zA-Z])/", r"\1:/", p)
+
+
 def _leading_cd_base(parts: list) -> str:
     """§84 첫 세그먼트가 `cd <절대 경로>` 이고 그 뒤에 작업 위치를 바꾸는 명령이 더 없으며 폴더가 실제로 있을 때만 그 경로.
     (2026-11-11 재현: `cd /c/pjt/orchestration_v1; python .claude/scripts/auto-save-next-actions.py manual-add "…Git…push…"`
@@ -128,8 +133,68 @@ def _leading_cd_base(parts: list) -> str:
     if not m or any(_RX_CHDIR.search(x) for x in segs[1:]):
         return ""
     d = m.group(1).strip("\"'")
-    d = re.sub(r"^/([a-zA-Z])/", r"\1:/", d)
+    d = _bash_drive(d)
     return d if os.path.isabs(d) and os.path.isdir(d) else ""
+
+
+# 12-26 설계 검증 6차: 금지 목록(위치 바꿀 수단 열거)은 `\cd`·`c''d`·`${U:-cd}`·env --chdir·python -c os.chdir 등 15종으로 뚫림
+#   → 허용 목록으로 바꿈: 아래 꼴과 정확히 맞을 때만 맨 앞 cd 를 인정하고 그 밖은 전부 종전처럼 거부
+#   `cd <드라이브 경로(/c/… 또는 C:/…) · 역슬래시·$·백틱 없음> && <셸·파이썬> [옵션] <상대 스크립트> [인자…] [2>&1] [| 읽기 필터…]`
+_LEAD_CD_INTERP = {"bash", "sh", "python", "python3", "py"}
+# 12-26 설계 검증 9차 1·2: sort(--compress-program·-o)·uniq(출력 파일 인자)는 다른 프로그램 실행·파일 쓰기가 돼 제외
+_LEAD_CD_FILTERS = {"head", "tail", "grep", "wc", "cat"}
+# 12-26 설계 검증 7차 A1: 경로의 `[ ] ? * ~ { } # !` 는 셸이 펼침·주석·기록 확장으로 바꿀 수 있어 cd 경로에서도 제외
+#   12-26 B14 3차 게이트: `~` 는 단어 맨 앞에서만 펼쳐진다(bash) · 이 경로는 `/`·드라이브로 시작하므로 중간 `~` 는 그대로 →
+#   허용 (게이트 임시 폴더 `orch-gate-…~해시`·8.3 짧은 이름 `JA205~1` 경로가 거부되던 것) · 뒤쪽 인자의 `~` 거부는 그대로
+_RX_LEAD_CD_HEAD = re.compile(r"cd[ \t]+(/[a-zA-Z]/[^\s;&|'\"\\$`\[\]?*{}#!]*|[A-Za-z]:/[^\s;&|'\"\\$`\[\]?*{}#!]*)[ \t]*&&[ \t]*")
+_RX_LEAD_CD_OPT = re.compile(r"-(?:[uBEI]+|X)$")  # python 옵션 중 위치·실행 대상을 바꾸지 않는 것만 (-c·-m·-S X · bash -s 는 표준 입력을 실행 = X · 12-26 점검)
+
+
+def _lead_cd_unsafe(cmd: str) -> bool:
+    """맨 앞 `cd` 를 지문 기준 폴더로 인정할 수 없으면 True — 허용 목록 꼴이 아니면 전부 True (12-26 설계 검증 4차 D1 · 6차 F1~F16)."""
+    import shlex
+    c = cmd.strip()
+    m = _RX_LEAD_CD_HEAD.match(c)
+    if not m:
+        return True
+    rest = c[m.end():]
+    # 12-26 설계 검증 7차 A4: `2>&1` 은 독립 낱말일 때만 뺀다 (문자열 치환은 `x2>&1.sh` 의 리다이렉션을 숨겼다)
+    norm = re.sub(r"(?<!\S)2>&1(?!\S)", " ", rest)
+    # 셸이 펼치거나 풀어 쓰는 글자는 어디에 있든(따옴표 안 포함) 거부 — 실행 대상을 셸 단계에서 바꿀 수 있음
+    #   7차 A1·A2: 경로 펼침 `[ ] ? * ~` · 주석 `#` · 기록 확장 `!` 도 포함
+    if re.search(r"[\\$`\n\r;<>&(){}\[\]?*~#!]|\|\|", norm):
+        return True
+    stages = norm.split("|")
+    try:
+        toks = [shlex.split(s) for s in stages]
+    except ValueError:
+        return True
+    if not toks or any(not t for t in toks):
+        return True
+    main = toks[0]
+    if main[0] not in _LEAD_CD_INTERP or main[0] != stages[0].split()[0]:
+        return True  # 첫 낱말에 따옴표·경로 장식이 붙은 꼴('bash'·/bin/bash 등)도 거부
+    i = 1
+    while i < len(main) and main[i].startswith("-"):
+        if not _RX_LEAD_CD_OPT.match(main[i]):
+            return True
+        i += 2 if main[i] == "-X" else 1
+    if i >= len(main):
+        return True
+    script = main[i]
+    # 12-26 설계 검증 9차 3: 지문(_RX_SCRIPT)이 잡는 꼴(.sh·.py 로 끝남)만 — `run.py.`·확장자 없음은 지문이 비어 승인 뒤 내용 바뀜을 못 잡음
+    if not re.fullmatch(r"[\w./-]+\.(?:sh|py)", script):
+        return True
+    if os.path.isabs(script) or re.match(r"^(?:/|[A-Za-z]:|~)", script) or ".." in script.replace("\\", "/").split("/"):
+        return True
+    # 7차 A3·A5: cd 폴더 안에 실제 파일로 있어야 한다 — 없으면 bash 는 PATH 에서 찾아 실행하고, python 은 폴더·zip 의 __main__ 을 실행
+    base = _bash_drive(m.group(1))
+    if not os.path.isfile(os.path.join(base, script)):
+        return True
+    for t in toks[1:]:
+        if t[0] not in _LEAD_CD_FILTERS:
+            return True
+    return False
 
 
 def _shell_quote_spans(seg: str):
@@ -308,7 +373,7 @@ def _strip_inert_text(cmd: str, cwd: str = "") -> str:
     parts = re.split(r"(\s*(?:&&|\|\||;|\n)\s*)", cmd)
     base = _leading_cd_base(parts)
     if not base and cwd and not _RX_CHDIR.search(cmd):
-        c = re.sub(r"^/([a-zA-Z])/", r"\1:/", cwd.replace("\\", "/"))
+        c = _bash_drive(cwd.replace("\\", "/"))
         base = c if os.path.isabs(c) and os.path.isdir(c) else ""
     for i, seg in enumerate(parts):
         words = seg.strip().split()
@@ -431,7 +496,7 @@ def _inert_args_segment(seg: str, base: str = "") -> bool:
             return False
     if len(rest) < 2:
         return False
-    script = re.sub(r"^/([a-zA-Z])/", r"\1:/", rest[0])
+    script = _bash_drive(rest[0])
     name = os.path.basename(script).lower()
     if (name, rest[1].lower()) not in _INERT_KIT_SCRIPTS:
         return False
@@ -468,6 +533,15 @@ def _artifacts(cmd: str, raw_cwd: str) -> dict:
     spec.loader.exec_module(bom)
     paths: list = []
     chdir = bool(_RX_CHDIR.search(cmd))
+    # 12-26 R375 B14: 맨 앞 `cd <있는 절대 폴더>` 1회뿐이면 셸이 실행할 파일이 확정된다 → 그 폴더 기준으로 지문 (§84 정본 재사용)
+    #   종전엔 cd 가 하나라도 있으면 거부(승인으로도 안 풀림 · 24h 18회) · 중간 cd·cd 2번·없는 폴더·상대 cd 는 그대로 거부
+    lead = _leading_cd_base(re.split(r"(\s*(?:&&|\|\||;|\n)\s*)", cmd)) if chdir else ""
+    if lead and _lead_cd_unsafe(cmd):
+        # 12-26 설계 검증 4차 D1·D8: 구간 첫 낱말만 보는 _RX_CHDIR 는 `{ cd B;}`·`command cd`·`eval`·`.`/source·`-c`·`||` 를 못 봐
+        #   지문(A 기준)과 실제 실행(B)이 갈림 → 뒤쪽 어디에든 위치 바꿀 수단이 있으면 맨 앞 cd 를 인정하지 않는다 (종전처럼 거부)
+        lead = ""
+    if lead:
+        chdir, raw_cwd = False, lead
     for m in _RX_SCRIPT.finditer(cmd):
         raw = next(g for g in m.groups() if g).strip()
         expanded = os.path.expandvars(os.path.expanduser(raw))

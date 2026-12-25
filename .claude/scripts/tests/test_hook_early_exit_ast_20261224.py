@@ -68,7 +68,7 @@ ALLOW = {
     ("block_screen_capture", "run", "'ALLOW_SCREEN_CAPTURE=1' in cmd or _READ_ONLY.match(cmd) or (not _CAPTURE.search(cmd))"):
         "판정 결과(캡처 아님·읽기 전용) + 문서화된 우회 — 명령 글자 우회는 증거 문서 «별도 검토» 참조",
     # block_visible_windows
-    ("block_visible_windows", "_run_inner", "not any((g in inp for g in _GATE))"): "판정 결과 — 창 여는 낱말 없음",
+    ("block_visible_windows", "_run_inner", "not _gate_hit(inp)"): "판정 결과 — 창 여는 낱말 없음 (12-26 18차 B3: 대소문자 무시 함수로)",
     ("block_visible_windows", "_run_inner", "'ALLOW_VISIBLE_WINDOW=1' in inp"): "문서화된 사용자 우회 (no-visible-windows.md §4) — 증거 문서 «별도 검토» 참조",
     ("block_visible_windows", "_run_inner", "not run_segs"): "판정 결과 — 실행 조각이 읽기 전용뿐",
     # block_version_suffix

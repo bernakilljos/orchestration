@@ -21,7 +21,14 @@ SLACK_DIR="$PROJECT/.claude/state/slack-outbox"
 mkdir -p "$NOTION_DIR" "$SLACK_DIR"
 
 NOW=$(date '+%Y-%m-%dT%H:%M:%S')
-TS=$(date '+%Y%m%d-%H%M%S')
+# 12-26 R375 B14: 같은 초 두 기록이 서로 덮어쓰던 것 → 프로세스 번호를 붙이고 그래도 있으면 번호를 더 붙인다
+TS_BASE="$(date '+%Y%m%d-%H%M%S')-$$"
+TS="$TS_BASE"
+n=0
+while [ -e "$NOTION_DIR/$TS.md" ] || [ -e "$SLACK_DIR/$TS.json" ]; do
+  n=$((n + 1))
+  TS="$TS_BASE-$n"
+done
 
 # .env 로드 (선택 — SLACK_WEBHOOK_URL 있으면 즉시 발송)
 [ -f "$PROJECT/.env" ] && set -a && . "$PROJECT/.env" 2>/dev/null && set +a

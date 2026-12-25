@@ -5,7 +5,7 @@ allowed-tools: Bash(bash:*)
 
 ## Context
 
-- Orca 상태: !`bash .claude/scripts/orca-status.sh`
+- ORCH 워커 상태: !`bash .claude/scripts/orca-status.sh`
 
 ## Your task
 

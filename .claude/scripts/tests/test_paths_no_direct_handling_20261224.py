@@ -18,7 +18,7 @@ _HOME_RX = re.compile(r"[Cc]:[\\/]+Users[\\/]+(?!<|%|\{|\$|x\b|u\b|you\b|user\b|
 # 12-24 사용처 목록 (git grep · 시험 폴더 제외) — 이전하면 줄인다
 BASELINE = {
     ".claude/scripts/merge-to-target.py": 31,   # 12-25 설계 검증 P1·P3: 전파 목록 읽기·쓰기를 paths 로 (33 → 31)
-    ".claude/hooks/tool/approval_gate_detect.py": 31,
+    ".claude/hooks/tool/approval_gate_detect.py": 29,   # 12-26 설계 검증 12차 F7: 드라이브 변환 4곳을 _bash_drive 1곳으로 (31→29)
     ".claude/scripts/mcp-direct-launch.py": 10,
     ".claude/scripts/own-cleanup.py": 10,
     ".claude/scripts/statusline_context.py": 6,

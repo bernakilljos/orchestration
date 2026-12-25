@@ -735,11 +735,98 @@ _ENV_CLASSES = frozenset({"not_found", "permission", "environment", "dll_init", 
 VERDICT_KO = {"NORMAL": "정상", "TRANSIENT": "일시적(간헐)", "DETERMINISTIC": "결정적", "ENVIRONMENT": "환경", "UNKNOWN": "판정 불가",
               "HELD_RUNNING": "보류: 같은 명령 실행 중", "HELD_REPEAT": "보류: 같은 실패 반복 상한", "HELD_RESOURCE": "보류: 자원"}
 
-_UNP_FAIL_RX = re.compile(r"실패|failed|\bFAIL|오류|timeout|timed out|시간 초과", re.I)
+_UNP_FAIL_RX = re.compile(r"실패|failed|\bFAIL|오류|\b\d+\s+errors?\b|(?<![\w.\-\\/])errors?(?::|\s+(?:0[xX][0-9a-fA-F]+|code\b|\d))|(?-i:\bERROR\b)|timeout|timed out|시간 초과", re.I)
+# 15차 결함 8: 13차에 넣은 errors? 가 «error handling»·폴더 이름 error 까지 실패로 셌다 → «2 errors»·«error:»·대문자 ERROR 만   # 13차 결함 2: «2 errors» 도 실패 · 14차 결함 5: error.log·on-error 같은 이름은 낱말 아님
+# 12-26 설계 검증 8차 D4: «실패 0건»·«0 failed»·«실패 없음» 은 실패가 아니다 (전부 통과 보고에 [추정] 이 있으면 원인 미확인으로 오판)
+_UNP_FW = r"(?:실패|오류|failed|failures?|fail|errors?|timeouts?|timed out|시간 초과)"
+_UNP_NEG = r"\s*(?:이|가|은|는)?\s*(?:아니|아닌|아님|아닙|않)"   # 15차 결함 6: «0은 아니다»·«0건은 아닙니다»   # 14차 결함 2: «아닙니다»(닙) 도 부정
+_UNP_MORE = r"\s*(?:중|초과|이상|넘|보다\s*많)"   # 15차 결함 10: «0건 이상»·«0건 넘게»·«0보다 많다» = 실패 있음
+_UNP_ZERO_TAIL = r"(?!" + _UNP_NEG + r"|" + _UNP_MORE + r")"   # 14차 결함 8: «0건 초과» = 실패 있음
+_UNP_Z0 = r"(?<![0-9.])0+(?:\.0+)?(?![0-9]|\.[0-9]|[xX][0-9a-fA-F])"   # 15차 결함 9: 0.0%·00건 도 0   # 14차 결함 1: 0x80070005 같은 16진 오류 코드는 0건이 아님
+# 13차 결함 1: possessive `?+` 는 Python 3.11+ 전용(pyproject >=3.10) → 단위 있음/없음 두 갈래로 나눠 역추적으로 단위를 버리지 못하게 함
+_UNP_ZERO = (_UNP_Z0 + r"(?:\s*(?:건|개|회)" + _UNP_ZERO_TAIL + r"|(?!\s*(?:건|개|회))" + _UNP_ZERO_TAIL + r")")   # 12차 F4: «영»(영역·영향) 제외 · 0.5% 제외 · «0이 아니다»·«0건 중» 제외
+_UNP_NOFAIL_RX = re.compile("|".join((
+    _UNP_FW + r"(?:\s*(?:한 시험|건수|tests?|cases?)|율|률)?\s*(?:는|가|도|이|은)?\s*[:=]?\s*" + _UNP_ZERO,   # 14차 결함 4: 실패율 0%
+    _UNP_Z0 + r"(?:\s*(?:건|개|tests?|cases?|items?))?\s*" + _UNP_FW + r"(?!" + _UNP_NEG + r"|" + _UNP_MORE + r")",   # 14차 결함 4: 0 tests failed
+    _UNP_FW + r"(?:\s*(?:한 시험|한 항목|건수))?\s*(?:는|가|도|이|은)?\s*없(?:음|었|습|다|어|이)",   # 14차 결함 4: 실패한 항목 없음
+    r"\b(?:no|zero) (?:failures?|errors?|failed(?: tests?| cases?)?)\b")), re.I)   # 14차 결함 4: no failed tests · zero failures
+
+
+def _has_fail(x: str) -> bool:
+    # 15차 결함 5: 표 «| 실패 | 0 |» 의 칸 구분자 때문에 0건 꼴이 안 잡혀 실패로 남았다 (HEAD 에도 있던 동작) → | 를 공백으로 보고 판정
+    return bool(_UNP_FAIL_RX.search(_UNP_NOFAIL_RX.sub(" ", x.replace("|", " "))))
 _UNP_CAUSE_RX = re.compile(
-    r"원인[^.\n]{0,12}(미확인|확인하지 못|확인 못|모르|불명|알 수 없)|\[추정\]|부하 (탓|때문)|간헐|flaky|우연|재현 필요|"
+    r"원인[^.\n]{0,12}(미확인|확인하지 못|확인 못|모르|불명|알 수 없)|부하 (탓|때문)|간헐|flaky|우연|재현 필요|"
     r"cause[^.\n]{0,30}(unknown|unclear|not (been )?(determined|identified|confirmed|found))|"
     r"(could not|couldn't|unable to) (determine|identify|find)[^.\n]{0,30}cause", re.I)
+# 12-26 R375 B14: 사실 표기 [추정] 은 같은 문장(표 칸)에 실패·원인 낱말이 있을 때만 «원인 미확인» —
+#   보고 전체 동시 출현으로 세면 실패와 무관한 곁 관찰의 [추정] 까지 걸렸다 (12-25 18:08 설계 검증 보고 오판)
+_UNP_EST_RX = re.compile(r"\[추정\]")
+_UNP_SENT_SPLIT_RX = re.compile(r"(?<=[.!?。])\s+|\n|\|")
+
+
+_UNP_CAUSE_WORD_RX = re.compile(r"원인|이유|때문|탓|\bcause|\bbecause\b|\bdue to\b", re.I)
+_UNP_STATUS_CELL_RX = re.compile(r"\W*(?:실패|failed|fail|오류|error|timeout|시간 초과)\W*", re.I)
+_UNP_LIST_RX = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s")
+
+
+def _estimate_on_failure(t: str) -> bool:
+    # 12-26 설계 검증 4차 D2: 같은 단위만 보면 «실패 → 다음 문장·다음 표 칸·다음 목록 줄의 [추정]» 을 놓친다
+    #   → [추정] 단위 또는 바로 앞 단위에 실패 낱말이 있으면 원인 미확인 (곁 관찰은 앞 단위가 실패와 무관)
+    # 12-26 설계 검증 5차 D5: 원인 낱말(때문·이유)만 있는 [추정] 은 실패와 무관한 곁 관찰일 수 있어 세지 않는다 (실패 낱말이 근처에 있어야)
+    # 12-26 설계 검증 5차 D4: 표 행에 칸 전체가 «실패» 같은 상태 칸이 있으면 그 행의 [추정] 전부 · 목록은 실패가 있는 부모 줄의 하위 줄 전부
+    #   (서술 칸 속 «실패» 는 상태가 아니라 설명일 수 있어 바로 앞 단위 규칙만 적용 — 곁 관찰 표 오판 사례)
+    for para in re.split(r"\n\s*\n", t):   # 바로 앞 단위는 같은 문단 안에서만 (빈 줄 너머 앞 문단의 실패는 곁 관찰과 무관)
+        # 15차 결함 11: 표의 앞 행 마지막 칸을 다음 행 첫 칸의 «바로 앞 단위» 로 봤다 → 표 행은 행마다 따로, 그 밖 글은 이어서
+        flat, blocks, buf = [], [], []
+        for line in para.split("\n"):
+            if line.lstrip().startswith("|"):
+                if buf:
+                    blocks.append("\n".join(buf))
+                    buf = []
+                blocks.append(line)
+            else:
+                buf.append(line)
+        if buf:
+            blocks.append("\n".join(buf))
+        for bi, b in enumerate(blocks):
+            units = [x for x in _UNP_SENT_SPLIT_RX.split(b) if x and x.strip()]
+            if any(_UNP_EST_RX.search(x) and (_has_fail(x) or (i > 0 and _has_fail(units[i - 1])))
+                   for i, x in enumerate(units)):
+                return True
+            # 18차 D1: 표 행 단위는 (행 번호)를 달아 둔다 — 아래 원인 규칙이 표의 다른 행끼리 잇지 않게
+            tid = bi if b.lstrip().startswith("|") else None
+            flat.extend((u, tid) for u in units)
+        # 15차 결함 7: «1건 실패했습니다. 로그를 봤습니다. 원인은 [추정] 부하입니다.» — 원인을 말하는 [추정] 은 같은 문단 앞쪽 실패까지 본다
+        #   (원인 낱말만 있는 곁 관찰은 앞에 실패가 없으면 세지 않음 = 5차 D5 유지)
+        #   18차 D1: 표 행의 [추정] 은 다른 표 행의 실패와 잇지 않는다 (같은 행·표 밖 글의 실패만)
+        if any(_UNP_EST_RX.search(x) and _UNP_CAUSE_WORD_RX.search(x)
+               and any(_has_fail(y) for y, ty in flat[:i] if tx is None or ty is None or ty == tx)
+               for i, (x, tx) in enumerate(flat)):
+            return True
+    stack: list = []   # (들여쓰기, 실패 여부) — 목록 부모 줄
+    for line in t.splitlines():
+        if line.lstrip().startswith("|"):
+            cells = line.strip().strip("|").split("|")
+            # 14차 결함 4: «| 실패 | 0 | [추정] … |» 처럼 상태 칸 옆이 0건이면 실패 행이 아니다 (행 전체를 _has_fail 로 다시 본다)
+            if (_UNP_EST_RX.search(line) and any(_UNP_STATUS_CELL_RX.fullmatch(c.strip()) for c in cells if c.strip())
+                    and _has_fail(" ".join(c.strip() for c in cells))):
+                return True
+            continue
+        m = _UNP_LIST_RX.match(line)
+        if not m:
+            if line.strip():
+                stack = []
+            continue
+        ind = len(m.group(1).expandtabs(4))
+        while stack and stack[-1][0] >= ind:
+            stack.pop()
+        if _UNP_EST_RX.search(line) and any(f for _, f in stack):
+            return True
+        stack.append((ind, _has_fail(line)))
+    return False
+
+
 _UNP_NEG_RERUN_RX = re.compile(
     r"(재실행|재현|단독 실행|반복 실행)\s*(은|을|이|는|도)?\s*(하지\s*(않|못)|안\s*했|못\s*했|못했|필요|없이|없음|예정|권장)|다시 돌리지|"
     r"(did not|didn't|not|without|no|needs?( a)?) (rerun|re-run|re-ran|retry|reproduc\w+)", re.I)
@@ -753,8 +840,8 @@ def unproven_failure(text: str) -> Dict[str, Any]:
     인용(따옴표·코드 블록) 안 문구는 보고자의 주장이 아니므로 뺀다 · «재실행은 하지 않았습니다»·«재현 필요» 는 흔적이 아니다."""
     t = re.sub(r"```.*?```", " ", str(text or ""), flags=re.S)
     t = re.sub(r"[\"“”‘’«»`][^\"“”‘’«»`\n]{0,200}[\"“”‘’«»`]", " ", t)
-    fail = bool(_UNP_FAIL_RX.search(t))
-    cause = bool(_UNP_CAUSE_RX.search(t))
+    fail = _has_fail(t)
+    cause = bool(_UNP_CAUSE_RX.search(t)) or _estimate_on_failure(t)
     rerun = bool(_UNP_RERUN_RX.search(_UNP_NEG_RERUN_RX.sub(" ", t)))
     return {"unproven": fail and cause and not rerun, "fail": fail, "cause_unproven": cause, "rerun_evidence": rerun}
 

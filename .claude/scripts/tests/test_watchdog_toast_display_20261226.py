@@ -60,3 +60,16 @@ def test_no_legacy_display_name_in_script_titles():
             continue
         hits += ["%s: %s" % (f, m.group(0).strip()) for m in rx.finditer(text)]
     assert hits == []
+
+
+def test_hang_toast_body_is_korean(monkeypatch, tmp_path):
+    """12-26 설계 검증 4차 D7: 멈춤 의심 알림 본문은 한글 (옛 «VSCode hang suspected» 영문 X)."""
+    mod = _load()
+    sent = []
+    monkeypatch.setattr(mod, "find_process", lambda n: True)
+    monkeypatch.setattr(mod, "heartbeat_age_sec", lambda r: mod.STALE_THRESHOLD_SEC + 7)
+    monkeypatch.setattr(mod, "windows_toast", lambda t, m: sent.append(m))
+    monkeypatch.setenv("WATCHDOG_NOTIFY", "1")
+    monkeypatch.delenv("WATCHDOG_AUTO_RESTART", raising=False)
+    assert mod.run_once(tmp_path) == 2
+    assert sent == ["VS Code 멈춤 의심 (작동 신호 %d초 없음)" % (mod.STALE_THRESHOLD_SEC + 7)]

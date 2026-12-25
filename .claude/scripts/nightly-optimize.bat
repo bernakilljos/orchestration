@@ -9,7 +9,7 @@ REM S4U 환경에서 python PATH 없음 → 동적 검색 (where py / where pyth
 REM 2026-10-27: FAIL 0x80070002 수정
 
 setlocal EnableExtensions
-title ORCH Nightly Optimize · %date% %time%
+title ORCH 야간 최적화 · %date% %time%
 set "SCRIPT_DIR=%~dp0"
 set "PROJECT_ROOT=%SCRIPT_DIR%..\.."
 

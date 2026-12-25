@@ -98,7 +98,10 @@ class LedgerError(RuntimeError):
 
 
 def _is_test_process() -> bool:
-    return bool(os.environ.get("PYTEST_CURRENT_TEST") or _orch_names.env_get("ORCH_TEST_MODE"))   # 12-22 9bb9e8c3: 구버전 호출자(레거시 이름)도 가드 유지
+    # 12-26 R375 9243a099: 명시 실행 컨텍스트(ORCH_RUN_CONTEXT=test · conftest 가 설정 · 자식 상속)도 시험 — state_db 판정과 같은 신호
+    #   (종전엔 PYTEST_CURRENT_TEST·ORCH_TEST_MODE 를 지운 자식이 운영 원장에 썼다 · 기존 두 신호는 그대로)
+    return bool(os.environ.get("PYTEST_CURRENT_TEST") or _orch_names.env_get("ORCH_TEST_MODE")   # 12-22 9bb9e8c3: 구버전 호출자(레거시 이름)도 가드 유지
+                or os.environ.get("ORCH_RUN_CONTEXT", "").strip().lower() == "test")
 
 
 def _under_tmp(p: "Path") -> bool:
@@ -126,7 +129,16 @@ def _guard_operational(path: "Path | None" = None) -> None:
     if not (by_env or _is_temp_copy_script()):
         return
     if not _under_tmp(target):
-        raise LedgerError("시험 실행 중 운영 원장 쓰기 차단(상태 파일 포함) — CLAUDE_PROJECT_DIR 를 임시 폴더로 지정할 것: " + str(target))
+        try:   # 실행 출처 문자열 정본 = state_db.write_provenance (차단 경로에서만 불러옴 · 평소 원장 실행엔 감사 훅을 걸지 않는다)
+            _lib = str(Path(__file__).resolve().parent / "lib")
+            if _lib not in sys.path:
+                sys.path.append(_lib)   # 뒤에 붙인다 — lib 의 trace.py 등이 표준 라이브러리 이름을 가리지 않게 (설계 검증 7차 B6)
+            from state_db import write_provenance
+            prov = write_provenance()
+        except Exception as e:   # 출처를 못 붙여도 차단은 그대로 (fail closed) · 못 붙인 사유를 남긴다
+            prov = "출처 미기록: %s" % type(e).__name__
+        raise LedgerError("시험 실행 중 운영 원장 쓰기 차단(상태 파일 포함) — CLAUDE_PROJECT_DIR 를 임시 폴더로 지정할 것: "
+                          + str(target) + " [" + prov + "]")
 
 
 class _Lock:

@@ -35,6 +35,7 @@ ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().par
 STATE = ROOT / ".claude" / "state"
 SERVER_FILE = STATE / "web-control.json"
 IDLE_S = int(os.environ.get("ORCH_WEB_CONTROL_IDLE_S", "1800"))
+GRACE_S = 60.0   # 8차 D9: 열기 직전 유예 — 브라우저가 페이지를 받기까지만 (받으면 "/" 가 활동으로 last_hit 갱신)
 TAB_ALIVE_S = 15          # 이 시간 안에 탭이 조회했으면 새 탭을 열지 않음 (탭이 스스로 갱신)
 STALE_S = 6 * 3600        # 요청이 이보다 오래 갱신 없으면 STALE
 DESC_MAX = 120
@@ -1015,6 +1016,9 @@ class _Srv(ThreadingHTTPServer):
     token = ""
     last_hit = 0.0
     last_tab = 0.0
+    grace_until = 0.0   # 12-26 설계 검증 8차 D9: 브라우저 열기 직전 짧은 유예 (활동 시각 last_hit 는 늘리지 않음)
+    end_timer = False   # 14차 결함 6: 남은 유예 끝에 내려갈 예약이 이미 있는가 (중복 예약 X)
+    grace_at = -1.0     # 13차 결함 3: 유예를 준 시각 — «마지막 활동 뒤 한 번» 판정은 끝나는 시각이 아니라 준 시각으로
     rid = None
     STATE_REUSE_SEC = 1.0   # 12-22: 동시에 온 상태 요청은 계산 1개로 합침 (부하 중 snapshot 3~14초가 겹쳐 쌓여 첫 화면 30초+ 미표시 재현)
     _state_lock = threading.Lock()
@@ -1059,13 +1063,45 @@ class _H(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if u.path == "/health":
-            self.server.last_hit = time.time()
+            # 12-26 결함 점검 영역4: 생존 확인은 활동이 아니다 — 지시마다 open_control 이 /health 를 불러 유휴 종료가 31시간 안 걸림
             body = json.dumps({"ok": True, "tab_age": time.time() - self.server.last_tab}).encode()
             ctype = "application/json"
         elif not hmac.compare_digest(tok, self.server.token):
             return self._deny(403)
+        elif u.path == "/touch":
+            # 8차 D9: 열기 직전 확인은 활동이 아니다 — 예전엔 "/" 를 불러 last_hit 를 갱신해 브라우저가 실패해도 지시마다 수명이 30분씩 늘었다
+            # 12차 F3: 유예는 마지막 활동 뒤 한 번만 — 60초보다 자주 부르면 매번 늘어나 브라우저가 실패해도 서버가 영영 살았다
+            # 13차 결함 3: 앞 유예가 활동보다 늦게 끝나도 그 뒤 활동이 있었으면 새 유예를 준다 (끝나는 시각으로 보면 유예 없이 True 를 돌려줘
+            #   브라우저를 여는 사이 서버가 꺼졌다) · 유예를 못 주고 남은 수명도 GRACE_S 보다 짧으면 grace=false 로 알리고 바로 내려가
+            #   open_control 이 새 서버를 띄우게 한다
+            now = time.time()
+            srv = self.server
+            granted = srv.grace_at <= srv.last_hit
+            if granted:
+                srv.grace_at, srv.grace_until = now, now + GRACE_S
+            life = max(srv.grace_until, srv.last_hit + IDLE_S) - now
+            grace = granted or life >= GRACE_S / 2
+            body = json.dumps({"ok": True, "grace": grace, "wait": 0 if grace else round(max(life, 0.0), 1)}).encode()
+            if not grace:
+                # 14차 결함 6: 다른 호출자가 받은 유예가 남아 있는데 바로 내려가 그쪽 브라우저 첫 요청이 죽었다 →
+                #   남은 수명이 끝나는 시각에, 그사이 활동이 없을 때만 내려간다 (이 호출자는 wait 동안 다시 확인하거나 종료를 기다린다)
+                if life <= 0:
+                    threading.Thread(target=srv.shutdown, daemon=True).start()
+                elif not srv.end_timer:
+                    def _end_if_idle():
+                        t2 = time.time()
+                        srv.end_timer = False
+                        if t2 - srv.last_hit > IDLE_S and t2 >= srv.grace_until:
+                            srv.shutdown()
+                    srv.end_timer = True
+                    tm = threading.Timer(life + 0.2, _end_if_idle)
+                    tm.daemon = True
+                    tm.start()
+            ctype = "application/json"
         elif u.path == "/":
-            self.server.last_hit = time.time()
+            # 18차 F1: 탭이 "/" 만 받고 아직 /api/state 를 부르기 전이면 tab_age 가 커서 기다리던 쪽이 탭을 하나 더 열었다
+            #   → 페이지를 받은 것도 탭 활동 (tab_age 는 «새 탭을 열지 않음» 판정에만 쓰인다)
+            self.server.last_hit = self.server.last_tab = time.time()
             body = PAGE.replace("__TOKEN__", html.escape(self.server.token)).encode("utf-8")
             ctype = "text/html; charset=utf-8"
         elif u.path == "/api/key":           # R375 3fec6744: key 단계 연결 (같은 토큰·loopback 보호)
@@ -1101,7 +1137,8 @@ def serve(rid: str | None = None) -> int:
     def _idle():
         while True:
             time.sleep(min(30, IDLE_S))
-            if time.time() - srv.last_hit > IDLE_S:
+            now = time.time()
+            if now - srv.last_hit > IDLE_S and now > srv.grace_until:
                 srv.shutdown()
                 return
     threading.Thread(target=_idle, daemon=True).start()
@@ -1124,6 +1161,23 @@ def _probe(info: dict) -> dict | None:
             return json.loads(r.read().decode())
     except Exception:
         return None
+
+
+def _touch(info: dict, out: dict | None = None) -> bool | None:
+    """브라우저를 열기 직전 활동 시각 갱신 (12-26 설계 검증 5차 D8: 유휴 시간이 지났지만 점검(최대 30초) 전인 서버에 /health 가
+    성공 → 브라우저를 여는 사이 서버가 꺼져 죽은 탭). 8차 D9: 활동 시각은 갱신하지 않고 열기 직전 유예(GRACE_S)만 준다 · 실패 = 서버가 이미 내려감.
+    13차 결함 3: True = 유예 확보 · None = 서버는 응답했지만 유예를 못 줘 스스로 내려가는 중 · False = 응답 없음."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{info['port']}/touch?t={info['token']}", timeout=2) as r:
+            if r.status != 200:
+                return False
+            d = json.loads(r.read().decode() or "{}")
+            if out is not None:
+                out["wait"] = float(d.get("wait") or 0)
+            return None if d.get("grace") is False else True
+    except Exception:
+        return False
 
 
 def _spawn_server(rid: str | None) -> None:
@@ -1153,21 +1207,56 @@ def _spawn_server(rid: str | None) -> None:
 def open_control(rid: str | None = None, browser=None, wait_s: float = 8.0) -> dict:
     """서버 재사용(없으면 기동) → 살아 있는 탭이 없을 때만 브라우저를 연다. 실패해도 개발은 막지 않는다."""
     info = _read_json(SERVER_FILE, {}) or {}
-    health = _probe(info) if info.get("port") and _pid_alive(info.get("pid")) else None
+    # 15차 결함 16: 생존 확인 불가(None · proc_lock 못 불러옴)를 «죽음» 으로 보면 옛 서버를 두고 새로 띄웠다 → 모름은 응답(probe)으로 판단
+    health = _probe(info) if info.get("port") and _pid_alive(info.get("pid")) is not False else None
     started = False
-    if not health:
+
+    def _old_up(pid) -> bool:
+        a = _pid_alive(pid)
+        return bool(_probe(info)) if a is None else a
+
+    def _tab_alive_now():   # 15차 결함 14: 기다리는 사이 다른 호출자가 탭을 열었으면 또 열지 않는다
+        h = _probe(info)
+        return bool(h) and h.get("tab_age", 1e9) < TAB_ALIVE_S
+
+    def _start():
+        nonlocal info
         _spawn_server(rid)
-        started = True
         deadline = time.time() + wait_s
         while time.time() < deadline:
             time.sleep(0.2)
             info = _read_json(SERVER_FILE, {}) or {}
-            if info.get("port") and info.get("pid") and (health := _probe(info)):
-                break
+            if info.get("port") and info.get("pid") and (h := _probe(info)):
+                return h
+        return None
+    if not health:
+        health, started = _start(), True
     if not health:
         return {"ok": False, "reason": "서버 기동 확인 실패", "started": started}
-    url = f"http://127.0.0.1:{info['port']}/?t={info['token']}"
     if health.get("tab_age", 1e9) < TAB_ALIVE_S:
+        url = f"http://127.0.0.1:{info['port']}/?t={info['token']}"
+        return {"ok": True, "opened": False, "reason": "열린 탭이 스스로 갱신 중", "url": url, "started": started}
+    tw: dict = {}
+    t = _touch(info, tw)
+    if t is None:   # 14차 결함 6: 다른 호출자 유예가 끝날 때까지 — 그사이 활동이 생기면 다시 확인해 그 서버를 쓰고, 내려가면 새로 띄운다
+        old_pid = info.get("pid")
+        end = time.time() + min(max(wait_s, tw.get("wait", 0) + 3), GRACE_S / 2 + 5)
+        while time.time() < end and _old_up(old_pid):
+            time.sleep(0.3)
+            if _touch(info) is True:
+                t = True
+                break
+    if t is not True:   # 5차 D8: 확인과 열기 사이에 유휴 종료된 서버 → 새로 띄운 뒤 연다 · 13차: 유예 없음(None)이면 옛 서버가 내려간 뒤 띄운다
+        old_pid = info.get("pid")
+        if t is None:
+            end = time.time() + wait_s
+            while time.time() < end and _old_up(old_pid):
+                time.sleep(0.1)
+        health, started = _start(), True
+        if not health or _touch(info) is not True:
+            return {"ok": False, "reason": "서버 기동 확인 실패", "started": started}
+    url = f"http://127.0.0.1:{info['port']}/?t={info['token']}"
+    if _tab_alive_now():
         return {"ok": True, "opened": False, "reason": "열린 탭이 스스로 갱신 중", "url": url, "started": started}
     try:
         if browser is None:
