@@ -46,7 +46,7 @@ def test_render_coverage_script_starts(tmp_path):
 
 
 @pytest.mark.skipif(shutil.which("ruff") is None and importlib.util.find_spec("ruff") is None,
-                    reason="ruff 미설치 — requirements.txt 의 ruff 를 설치해야 검사 (커밋 훅도 같은 검사)")
+                    reason="ruff 미설치 — requirements.txt 의 ruff 를 설치해야 검사 (커밋은 pre-commit-full-check.sh §6 회귀 게이트 기록 요구로 이 시험을 거침 · 훅 안에 ruff 따로 없음)")
 def test_no_undefined_names_under_claude():
     r = subprocess.run([sys.executable, "-m", "ruff", "check", "--select", "F821", "--no-cache", "--output-format", "concise",
                         str(ROOT / ".claude")], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)

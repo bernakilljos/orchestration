@@ -807,6 +807,11 @@ def _project_root(start: str) -> str:
     env = os.environ.get("CLAUDE_PROJECT_DIR")
     if env and os.path.isdir(env):
         return env
+    try:   # 12-25: Git Bash 꼴(/c/pjt/…)을 그대로 abspath 하면 C:\c\pjt\… 가 돼 엉뚱한 루트에 .claude/state 를 만들었다(11-20·12-01 실측)
+        import paths as _paths
+        start = _paths.from_bash(start) if start else start
+    except Exception:  # noqa: BLE001 — 정본을 못 읽으면 종전 동작
+        pass
     cur = os.path.abspath(start or ".")
     for _ in range(12):
         if os.path.isdir(os.path.join(cur, ".git")):

@@ -25,7 +25,7 @@ paths:
 | **시스템 log** | `.claude/logs/*.log` | 2달력월 (KST · 2026-12-05 R375 사용자 합의 26 · 종전 14일) | 일반 실행 로그만 · approval·audit·ledger·recover 이름 로그 제외 · 날짜 계산 실패 = 정리 안 함 |
 | **완료 task** | `.claude/tasks/done/*` | 30일 | task-instruction 완료 후 |
 | **tool result cache** | `~/.claude/projects/<proj>/tool-results/*` | 7일 | fetch_html·fetch_json 캐시 |
-| **시험·게이트 작업 폴더** | 임시 폴더 아래 `orch-gate-*`·`regress-base-*/wt`·`orca-repair-sandbox-test/*` git worktree | 3일 | 잠금 없음·미커밋 변경 0 만 `git worktree remove`(강제 없음) · 폴더 없는 등록은 prune · 사람이 만든 이름·잠금·변경 있음은 보존 (12-24 · `lib/worktree-cleanup.sh`) |
+| **시험·게이트 작업 폴더** | 임시 폴더 아래 `orch-gate-*`·`regress-base-*/wt`·`orca-repair-sandbox-test/*` git worktree | 3일 | 잠금 없음·미커밋 변경 0 만 `git worktree remove`(강제 없음) · 변경이 추적 파일 삭제(` D`)뿐이면 커밋 내용으로 되살린 뒤 같은 방식으로 제거(12-25 · 반쯤 지운 사본 영구 보존 해소) · 폴더 없는 등록은 prune · 사람이 만든 이름·잠금·변경 있음은 보존 (12-24 · `lib/worktree-cleanup.sh`) |
 | **빈 task 폴더** | `.claude/tasks/{done,locks,...}` (empty) | 즉시 | 잔존 빈 디렉토리 |
 
 ---

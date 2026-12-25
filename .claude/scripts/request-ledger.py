@@ -3616,6 +3616,7 @@ def _undelivered_work(st: dict) -> list:
 
 
 _DEV_BACKLOG_UNKNOWN = False
+_BACKLOG_SETTLED_RX = re.compile(r"\[제약|제약\s*[:=]|\(\s*해결|\[해결|=\s*해결")
 
 
 def _dev_backlog(limit: int = 4) -> list:
@@ -3635,6 +3636,8 @@ def _dev_backlog(limit: int = 4) -> list:
         return []
     out = []
     for ln in txt.splitlines():
+        if _BACKLOG_SETTLED_RX.search(ln):
+            continue   # 12-25: 안내대로 «그 줄에 구체 제약»·해결을 적은 줄은 남은 개발로 다시 내밀지 않음 (적어도 계속 안내되던 것)
         for seg in re.split(r"\s·\s|;\s", ln):
             seg = seg.strip(" -*")
             if "미착수" in seg and not re.search(r"(?<!미)착수\s*완료|미착수\s*0", seg):

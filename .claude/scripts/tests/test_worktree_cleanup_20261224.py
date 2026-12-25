@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 KIT = Path(__file__).resolve().parents[3]
-LIB = KIT / ".claude" / "scripts" / "lib" / "worktree-cleanup.sh"
+LIB = Path(os.environ.get("WTC_LIB") or (KIT / ".claude" / "scripts" / "lib" / "worktree-cleanup.sh"))   # 역검증 때 옛 판
 BASH = shutil.which("bash")
 pytestmark = pytest.mark.skipif(not BASH, reason="bash 없음")
 
@@ -148,3 +148,60 @@ def test_pycache_only_worktree_removed(env):
     os.utime(wt, (t, t))
     out = _run(repo, tmp)
     assert "제거" in out and not wt.exists()
+
+
+# 12-25 후보 ①: 변경이 «추적 파일 삭제» 뿐인 반쯤 지운 사본이 «미커밋 변경» 으로 영구 보존되던 것 (p17-mem-* 12-06 · regress-base 12-22)
+def _age(wt, days=5):
+    t = time.time() - days * 86400
+    os.utime(wt, (t, t))
+
+
+def test_delete_only_worktree_restored_then_removed(env):
+    repo, tmp = env
+    wt = _add(repo, tmp / "orca-repair-sandbox-test" / "p17-mem-1")
+    (wt / "a.txt").unlink()
+    _age(wt)
+    out = _run(repo, tmp)
+    assert "제거" in out and not wt.exists() and _posix(wt) not in _registered(repo)
+
+
+def test_delete_plus_modify_kept(env):
+    repo, tmp = env
+    (repo / "b.txt").write_text("2\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "2")
+    wt = _add(repo, tmp / "regress-base-y2" / "wt")
+    (wt / "a.txt").unlink()
+    (wt / "b.txt").write_text("changed\n", encoding="utf-8")
+    _age(wt)
+    out = _run(repo, tmp)
+    assert "보존 미커밋변경" in out and wt.exists() and (wt / "b.txt").read_text(encoding="utf-8") == "changed\n"
+
+
+def test_delete_plus_untracked_kept(env):
+    repo, tmp = env
+    wt = _add(repo, tmp / "regress-base-y3" / "wt")
+    (wt / "a.txt").unlink()
+    (wt / "new.txt").write_text("mine\n", encoding="utf-8")
+    _age(wt)
+    out = _run(repo, tmp)
+    assert "보존 미커밋변경" in out and (wt / "new.txt").exists()
+
+
+def test_delete_only_human_named_kept(env):
+    repo, tmp = env
+    wt = _add(repo, tmp / "r73wt")
+    (wt / "a.txt").unlink()
+    _age(wt)
+    out = _run(repo, tmp)
+    assert "보존 이름" in out and wt.exists() and not (wt / "a.txt").exists()
+
+
+def test_delete_only_dry_run_touches_nothing(env, monkeypatch):
+    repo, tmp = env
+    wt = _add(repo, tmp / "orch-gate-dry-1")
+    (wt / "a.txt").unlink()
+    _age(wt)
+    monkeypatch.setenv("WT_DRY", "1")
+    out = _run(repo, tmp)
+    assert "제거예정(삭제만" in out and wt.exists() and not (wt / "a.txt").exists()

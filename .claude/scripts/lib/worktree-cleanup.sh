@@ -75,7 +75,18 @@ _wt_judge() {
   local st
   st="$(git -C "$p" status --porcelain 2>/dev/null)" || { echo "보존 상태조회실패 $p_m"; return 0; }
   if [ -n "$st" ]; then
-    echo "보존 미커밋변경 $p_m"; return 0
+    # 12-25 후보 ①: 변경이 전부 «추적 파일 삭제»(' D')뿐 = 중간에 멈춘 정리·희소 사본 — 영구 보존되던 것(p17-mem-* 12-06 · regress-base 12-22 실측)
+    #   → 지운 파일을 커밋 내용으로 되살려(잃는 것 없음 · 이력에 있는 내용) 깨끗한 상태로 만든 뒤 아래 일반 경로(강제 없는 remove)로.
+    #   스테이징·새 파일·수정이 한 줄이라도 있으면 종전대로 보존.
+    if printf '%s\n' "$st" | grep -qv '^ D '; then
+      echo "보존 미커밋변경 $p_m"; return 0
+    fi
+    if [ "${WT_DRY:-}" = "1" ]; then
+      echo "제거예정(삭제만 · 복원 뒤) ${age}일 $p_m"; return 0
+    fi
+    git -C "$p" checkout -- . 2>/dev/null || { echo "보존 삭제복원실패 $p_m"; return 0; }
+    st="$(git -C "$p" status --porcelain 2>/dev/null)"
+    [ -z "$st" ] || { echo "보존 복원뒤변경 $p_m"; return 0; }
   fi
   # 강제 옵션이 없어도 git 은 무시 대상 파일(.gitignore)이 있는 폴더를 지운다 (12-24 재현: *.log 있는 작업 폴더 rc 0 · 폴더 삭제)
   #   → 시험 캐시(__pycache__·.pytest_cache)만 빼고 무시 대상 파일이 하나라도 있으면 보존

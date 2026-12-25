@@ -161,3 +161,27 @@ def test_empty_hard_without_resource_claim_not_remeasured(rl, monkeypatch):
     monkeypatch.setattr(rl, "_hold_measure_cpu", lambda: {"state": "high", "text": "CPU 99% (주입)"})
     assert rl.dispatch_recent_blocked([ev], now.timestamp() + 60) == set()
 
+
+
+# 12-25 실측 4: Stop 안내 «못 하면 그 줄에 구체 제약 기록» 대로 적어도 _dev_backlog 가 «미착수» 낱말만 보고 계속 «남은 개발» 로 내밈
+def _backlog_mod(tmp_path, text):
+    m = _audit_mod()
+    (tmp_path / ".claude" / "state").mkdir(parents=True, exist_ok=True)
+    (tmp_path / ".claude" / "state" / "next-actions.md").write_text(text, encoding="utf-8")
+    m.ROOT = tmp_path
+    return m
+
+
+def test_backlog_skips_line_with_constraint(tmp_path):
+    m = _backlog_mod(tmp_path, "- 후보 A(미착수 [제약: 사용자 결정 대기]) 내용\n- 후보 B(미착수) 다른 내용\n")
+    assert m._dev_backlog() == ["후보 B(미착수) 다른 내용"]
+
+
+def test_backlog_skips_line_marked_resolved(tmp_path):
+    m = _backlog_mod(tmp_path, "- 후보 C 미착수 [해결 · 커밋 abc]\n")
+    assert m._dev_backlog() == []
+
+
+def test_backlog_keeps_plain_pending(tmp_path):
+    m = _backlog_mod(tmp_path, "- 후보 D 미착수 · 다음 = 코드 수정\n")
+    assert m._dev_backlog() == ["후보 D 미착수"]
