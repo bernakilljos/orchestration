@@ -152,3 +152,15 @@
 - 다른 PC 의 도구 유무 (전파 대상 · 제외)
 - WSL 상태 (출력 글자 깨짐 · `--install` 안내로 미설치 추정)
 - 사용자 «40개» 가 사본 40 을 뜻했는지 (12-23 시점 발언이라 그렇게 추정)
+
+## 12-25 13:4x 재측정 (HEAD f2934209 · 같은 명령)
+| # | 12-24 (HEAD b3f3dd23 / 작업본) | 12-25 HEAD f2934209 [확인] |
+|---|---|---|
+| A·B 원본 사본·고유 | HEAD 40·19 / 작업본 48·27 | **48 · 27** (작업본도 같음) |
+| 배포본 `.claude/agents/*.md` | HEAD 19 / 작업본 27 | **27** |
+| C `load_agents()` | 40 (고유 40) | **40 (고유 40)** |
+| J `agent-manifest.yaml` | 미커밋 | **커밋됨 (3ac3e174 · 12-24)** |
+| F `roles` | 52 · 선택 32 · 선언만 19 · main 1 · 오류 0 | **같음** |
+| L Q03·R793 시험 | 67 passed (4파일) | **125 passed** (`test_q03_*`·`test_r793_*` 전체) |
+- 결론: 12-24 문서의 «40 이 두 뜻(HEAD 원본 사본 40 · 작업본 로드 40)» 겹침은 3ac3e174 커밋 뒤 해소 — 지금 HEAD 원본 사본 48(고유 27)·로드 40 으로 서로 다른 숫자. 46(사용자 원문 목록)은 그대로 UNKNOWN 유지(리뷰 지시).
+- 6절 능력 지원 범위표 근거 재확인 (12-25 13:4x · R793#2) [확인]: 역할 선택 performance·technology-research 선택됨 · ios·android·mobile = «역할 없음» · 도구 python·node·java·git 있음 / dotnet·gradle·adb·xcodebuild·swift·kotlinc·flutter·docker 없음 · `toolchain detect: dynamic` 은 여전히 모양 검사(agent_sdk.py:228·275)만 = 표 값 변화 없음. 표의 «제안 4건»(iOS·Android 전담 역할 여부 등)은 사용자·검토자 결정 대상 그대로.

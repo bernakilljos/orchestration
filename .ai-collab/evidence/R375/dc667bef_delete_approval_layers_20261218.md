@@ -24,9 +24,9 @@
 → 결론: bypass 에서도 Claude Code 가 «critical-path rm» 으로 인식한 삭제는 어떤 모드·Hook allow 로도 자동 승인되지 않는다. 지시 3항대로 ORCH 는 이 확인을 우회하지 않는다(자동 Yes·명령 은닉·다른 실행기 우회 금지). «critical path» 의 정확한 정의(작업 폴더 상대 glob 포함 여부)는 원문에서 확인 못함 [미확인].
 
 ## 3. 계층 표 (구분 기준)
-| 계층 | 판단 주체 | 근거 | bypass/백금루비로 풀림 |
+| 계층 | 판단 주체 | 근거 | bypass/(승인어)로 풀림 |
 |---|---|---|---|
-| ORCH 승인 게이트 | `approval_gate_detect.py` · `approval-gate.py` | 정본 패턴 + routine_kind(임시 폴더 삭제·일반 push) | 일반 작업만 (사용자 직접 지시 OR bypass) · 위험 명령은 /approve·백금루비 |
+| ORCH 승인 게이트 | `approval_gate_detect.py` · `approval-gate.py` | 정본 패턴 + routine_kind(임시 폴더 삭제·일반 push) | 일반 작업만 (사용자 직접 지시 OR bypass) · 위험 명령은 /approve·(승인어) |
 | Claude Code 자체 확인 | Claude Code | permission-modes «no mode auto-approves» | 안 풀림 (공식) |
 | Deny/managed 정책 | settings deny · 관리 정책 | permission-modes | 안 풀림 |
 | OS 권한 | Windows ACL·UAC | OS | 안 풀림 |
@@ -35,4 +35,4 @@
 ## 남은 일 (2~4항 · 미착수)
 - 사용자 지정 생성물(예: 캡처 run 폴더) 정리를 «정상 삭제» 로 처리할 때의 소유권·정본 경로·목록 검증 설계 (현재 routine_kind 는 %TEMP%/claude 아래만 일반 작업).
 - 실제 ICMAI 세션 Hook 로그·permission_mode 원본 대조.
-- 반례 격리 시험(일반 정리/사용자 지시/백금루비/부모·자식 bypass/deny/불명확 대상/경로 탈출/동시 실행/실패 후 재개).
+- 반례 격리 시험(일반 정리/사용자 지시/(승인어)/부모·자식 bypass/deny/불명확 대상/경로 탈출/동시 실행/실패 후 재개).

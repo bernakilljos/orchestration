@@ -1,0 +1,5193 @@
+{
+ "pin": "f7a8a0950a7dfe8006354ae9547534e706add625",
+ "base_1217": "6f8a34475bb71fdbe4877fcf6e8e04fc6d4c65b6",
+ "points_total": 179,
+ "files_total": 62,
+ "by_consumer_points": {
+  "a_예약_작업_경로": 14,
+  "b_대체된_훅": 5,
+  "c_사람_직접_실행(문서_진입점)": 34,
+  "d_진짜_고아(참조_0)": 6,
+  "e_코드가_자동_실행": 13,
+  "f_참조만_있음(진입점_미확인)": 107
+ },
+ "by_consumer_files": {
+  "a_예약_작업_경로": 5,
+  "b_대체된_훅": 3,
+  "c_사람_직접_실행(문서_진입점)": 10,
+  "d_진짜_고아(참조_0)": 4,
+  "e_코드가_자동_실행": 7,
+  "f_참조만_있음(진입점_미확인)": 33
+ },
+ "cross_consumer_x_1217": {
+  "a_예약_작업_경로|비해당": 1,
+  "a_예약_작업_경로|해당": 13,
+  "b_대체된_훅|미확인": 2,
+  "b_대체된_훅|비해당": 3,
+  "c_사람_직접_실행(문서_진입점)|미확인": 4,
+  "c_사람_직접_실행(문서_진입점)|비해당": 3,
+  "c_사람_직접_실행(문서_진입점)|해당": 27,
+  "d_진짜_고아(참조_0)|미확인": 4,
+  "d_진짜_고아(참조_0)|비해당": 2,
+  "e_코드가_자동_실행|해당": 13,
+  "f_참조만_있음(진입점_미확인)|미확인": 23,
+  "f_참조만_있음(진입점_미확인)|비해당": 26,
+  "f_참조만_있음(진입점_미확인)|해당": 58
+ },
+ "fallback_near_line": {
+  "True": 93,
+  "False": 86
+ },
+ "files": {
+  ".claude/hooks/lookup-history.sh": {
+   "consumer": "b_대체된_훅",
+   "mode_1217": "대체된 훅",
+   "evidence_1217": "retired-hooks.json:14 에 퇴역 등록 · settings.json 등록 없음 · 단 prompt-hooks-presets.json:53 에 실행 명령이 남아 있고 switch-prompt-hooks.py 가 그 프리셋을 적용할 수 있음",
+   "entry_doc_refs": 9,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 21,
+   "stem_only_refs": 15,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    ".claude/rules-ref/solution-reuse.md:5",
+    ".claude/rules-ref/solution-reuse.md:51",
+    ".claude/rules-ref/solution-reuse.md:136",
+    ".claude/rules/solution-reuse.md:5"
+   ],
+   "record_samples": [],
+   "code_samples": [
+    ".claude/hooks/prompt/lookup_history.py:1",
+    ".claude/scripts/prompt-hooks-presets.json:53",
+    ".claude/scripts/retired-hooks.json:14",
+    ".cursorrules:1477"
+   ],
+   "registered_now": {
+    ".claude/settings.json": [],
+    "setup/templates/settings.template.json": []
+   },
+   "retired_list": [
+    14
+   ],
+   "replace_commit": "87877439",
+   "commit_exists": true,
+   "commit_removed_from_settings": true,
+   "replacement": {
+    "file": ".claude/hooks/prompt-dispatch.py",
+    "lines": [
+     44
+    ]
+   },
+   "rollback": {
+    "file": ".claude/scripts/prompt-hooks-presets.json",
+    "lines": [
+     53
+    ]
+   }
+  },
+  ".claude/hooks/suggest-skills.sh": {
+   "consumer": "b_대체된_훅",
+   "mode_1217": "대체된 훅",
+   "evidence_1217": "retired-hooks.json:17 · prompt-hooks-presets.json:74 잔존",
+   "entry_doc_refs": 2,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 6,
+   "stem_only_refs": 4,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:2148",
+    "guide.txt:617"
+   ],
+   "record_samples": [],
+   "code_samples": [
+    ".claude/hooks/prompt/suggest_skills.py:1",
+    ".claude/scripts/prompt-hooks-presets.json:74",
+    ".claude/scripts/retired-hooks.json:17",
+    ".claude/hooks/prompt-dispatch.py:47"
+   ],
+   "registered_now": {
+    ".claude/settings.json": [],
+    "setup/templates/settings.template.json": []
+   },
+   "retired_list": [
+    17
+   ],
+   "replace_commit": "87877439",
+   "commit_exists": true,
+   "commit_removed_from_settings": true,
+   "replacement": {
+    "file": ".claude/hooks/prompt-dispatch.py",
+    "lines": [
+     47
+    ]
+   },
+   "rollback": {
+    "file": ".claude/scripts/prompt-hooks-presets.json",
+    "lines": [
+     74
+    ]
+   }
+  },
+  ".claude/scripts/adaptive-audit.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "메인 가드 · guide.txt 사용 안내",
+   "entry_doc_refs": 2,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 1,
+   "code_string_refs": 3,
+   "stem_only_refs": 2,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:2415",
+    "guide.txt:3214"
+   ],
+   "record_samples": [
+    "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.md:38"
+   ],
+   "code_samples": [
+    ".claude/scripts/integrated-audit.py:266",
+    "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json:127",
+    ".claude/scripts/lookup-rule.py:589"
+   ]
+  },
+  ".claude/scripts/adaptive-measure.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행 + 다른 도구가 하위 프로세스로 실행",
+   "evidence_1217": "adaptive-audit.py:175",
+   "entry_doc_refs": 1,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 2,
+   "code_string_refs": 9,
+   "stem_only_refs": 2,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:2412"
+   ],
+   "record_samples": [
+    "docs/ADAPTIVE_ORCHESTRATION_AUDIT.md:142",
+    "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.md:36"
+   ],
+   "code_samples": [
+    ".claude/scripts/adaptive-audit.py:130",
+    ".claude/scripts/adaptive-audit.py:187",
+    ".claude/scripts/adaptive-audit.py:191",
+    ".claude/scripts/adaptive-audit.py:326"
+   ]
+  },
+  ".claude/scripts/adaptive-schema-migrate.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "메인 가드 · adaptive-audit.py:315 실행 안내 문자열",
+   "entry_doc_refs": 1,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 3,
+   "code_string_refs": 6,
+   "stem_only_refs": 1,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:804"
+   ],
+   "record_samples": [
+    "docs/ADAPTIVE_ORCHESTRATION_AUDIT.md:112",
+    "docs/ADAPTIVE_ORCHESTRATION_AUDIT.md:143",
+    "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.md:37"
+   ],
+   "code_samples": [
+    ".claude/scripts/adaptive-audit.py:130",
+    ".claude/scripts/adaptive-audit.py:327",
+    ".claude/scripts/integrated-audit.py:266",
+    "docs/ADAPTIVE_ORCHESTRATION_AUDIT.json:281"
+   ]
+  },
+  ".claude/scripts/audit-15-axes.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "실행 경로 못 찾음",
+   "evidence_1217": "코드·명령 문서·안내 문서 참조 0 (고아 후보)",
+   "entry_doc_refs": 1,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 0,
+   "stem_only_refs": 1,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:3214"
+   ],
+   "record_samples": [],
+   "code_samples": []
+  },
+  ".claude/scripts/build-arch-lecture-doc.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행(문서 생성)",
+   "evidence_1217": "지점 전부가 강의 본문 문자열",
+   "entry_doc_refs": 5,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 1,
+   "code_string_refs": 4,
+   "stem_only_refs": 1,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    ".claude/skills/auto-layout-fit.md:18",
+    ".claude/skills/skill-image-gen.md:31",
+    "plugins/exec_orch/skills/auto-layout-fit.md:18",
+    "plugins/mcp_image/skills/skill-image-gen.md:31"
+   ],
+   "record_samples": [
+    "docs/DESIGN.md:8"
+   ],
+   "code_samples": [
+    ".claude/scripts/inject-lecturer-intros.py:8",
+    ".claude/scripts/lib/builder_helpers.py:3",
+    ".claude/scripts/reorder-chapters.py:3",
+    ".claude/scripts/reorder-chapters.py:8"
+   ]
+  },
+  ".claude/scripts/claude-auto.bat": {
+   "consumer": "e_코드가_자동_실행",
+   "mode_1217": "감시기가 이름으로 실행(워커)",
+   "evidence_1217": "lib/watchdog_helpers.py:103 · 워커는 기본 꺼짐",
+   "entry_doc_refs": 24,
+   "entry_doc_run_refs": 6,
+   "record_doc_refs": 7,
+   "code_string_refs": 26,
+   "stem_only_refs": 50,
+   "copies": [],
+   "run_samples": [
+    ".claude/commands/check-agents.md:10 - claude-auto: !`where claude-auto 2>/dev/null && echo AVAILABLE || echo NOT FOUND`",
+    ".claude/skills/skill-13-parallel-dispatch.md:127 claude-auto              # 18 workers (default = agent + skill count)",
+    ".claude/skills/skill-13-parallel-dispatch.md:128 claude-auto 20           # 20 workers"
+   ],
+   "entry_samples": [
+    "context/rules.md:14",
+    "guide.txt:2448",
+    "guide.txt:2630",
+    "plugins/exec_orch/rules.md:14"
+   ],
+   "record_samples": [
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:949",
+    "docs/2026-04-23/claude-vs-orchestration-comparison.md:24",
+    "docs/2026-04-23/claude-vs-orchestration-comparison.md:67"
+   ],
+   "code_samples": [
+    ".claude-plugin/plugin.json:114",
+    ".claude/scripts/lib/real_repair_chain.py:238",
+    ".claude/hooks/cleanup-orphans.sh:4",
+    ".claude/hooks/cleanup-orphans.sh:50"
+   ],
+   "chain": [
+    {
+     "file": ".claude/scripts/lib/watchdog_helpers.py",
+     "name_ref": "claude-auto",
+     "lines": [
+      103
+     ],
+     "why": "감시기가 워커 이름으로 실행 (워커 기본 꺼짐)",
+     "found": true
+    }
+   ]
+  },
+  ".claude/scripts/cleanup-on-demand.sh": {
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "mode_1217": "명령 문서의 처리기",
+   "evidence_1217": "plugins/exec_orch/commands/cleanup.md:32",
+   "entry_doc_refs": 5,
+   "entry_doc_run_refs": 2,
+   "record_doc_refs": 0,
+   "code_string_refs": 0,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [
+    ".claude/commands/cleanup.md:32 ## 처리 매트릭스 (handler: `.claude/scripts/cleanup-on-demand.sh`)",
+    "plugins/exec_orch/commands/cleanup.md:32 ## 처리 매트릭스 (handler: `.claude/scripts/cleanup-on-demand.sh`)"
+   ],
+   "entry_samples": [
+    ".claude/commands/cleanup.md:32",
+    ".claude/commands/cleanup.md:75",
+    ".claude/rules/cleanup-policy.md:70",
+    "plugins/exec_orch/commands/cleanup.md:32"
+   ],
+   "record_samples": [],
+   "code_samples": []
+  },
+  ".claude/scripts/codex-auto-global.bat": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행(워커)",
+   "evidence_1217": ".claude/skills/exec_orca-auto.md 사용 안내 · 코드에서 시작하는 곳 없음",
+   "entry_doc_refs": 10,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 4,
+   "code_string_refs": 4,
+   "stem_only_refs": 17,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:284",
+    ".claude/commands/loop-stop.md:16",
+    ".claude/skills/exec_orca-auto.md:64",
+    "CLAUDE.md:199"
+   ],
+   "record_samples": [
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:765",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:793",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:853"
+   ],
+   "code_samples": [
+    ".claude/scripts/gemini-auto-global.bat:7",
+    "setup/modules/04-commands.bat:16",
+    "setup/modules/04-commands.bat:19",
+    "setup/modules/04-commands.bat:32"
+   ]
+  },
+  ".claude/scripts/codex-auto.bat": {
+   "consumer": "e_코드가_자동_실행",
+   "mode_1217": "감시기가 이름으로 실행(워커)",
+   "evidence_1217": "lib/watchdog_helpers.py:100 · 워커는 기본 꺼짐",
+   "entry_doc_refs": 106,
+   "entry_doc_run_refs": 18,
+   "record_doc_refs": 29,
+   "code_string_refs": 42,
+   "stem_only_refs": 153,
+   "copies": [],
+   "run_samples": [
+    ".claude/agents/agent-01-team-lead.md:60 codex-auto 3        # spawns 3 parallel Codex workers",
+    ".claude/commands/check-agents.md:8 - codex-auto: !`where codex-auto 2>/dev/null && echo AVAILABLE || echo NOT FOUND`",
+    ".claude/commands/godmode.md:7 - codex-auto: !`where codex-auto 2>/dev/null && echo AVAILABLE || echo NO`"
+   ],
+   "entry_samples": [
+    ".claude/skills/route_dispatch.md:221",
+    ".claude/skills/skill-38-token-watchdog.md:74",
+    "guide.txt:284",
+    "guide.txt:2444"
+   ],
+   "record_samples": [
+    "docs/2026-04-23/claude-vs-orchestration-comparison.md:35",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:666",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:683"
+   ],
+   "code_samples": [
+    ".claude-plugin/plugin.json:112",
+    ".claude/scripts/codex-auto-global.bat:229",
+    ".claude/scripts/lib/independent_verifier.py:6441",
+    ".claude/scripts/lib/worker_git.py:3"
+   ],
+   "chain": [
+    {
+     "file": ".claude/scripts/lib/watchdog_helpers.py",
+     "name_ref": "codex-auto",
+     "lines": [
+      100
+     ],
+     "why": "감시기가 워커 이름으로 실행 (워커 기본 꺼짐)",
+     "found": true
+    }
+   ]
+  },
+  ".claude/scripts/deploy.bat": {
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "plugins/*/hooks/hook-06-notify.md 사용 안내",
+   "entry_doc_refs": 21,
+   "entry_doc_run_refs": 2,
+   "record_doc_refs": 0,
+   "code_string_refs": 1,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [
+    ".claude/hooks/hook-04-pre-deploy.md:34 echo Run: .claude\\scripts\\deploy.bat --confirmed",
+    "plugins/exec_orch/hooks/hook-04-pre-deploy.md:34 echo Run: .claude\\scripts\\deploy.bat --confirmed"
+   ],
+   "entry_samples": [
+    ".claude/hooks/hook-04-pre-deploy.md:34",
+    ".claude/hooks/hook-06-notify.md:37",
+    ".claude/hooks/hook-06-notify.md:38",
+    ".claude/skills/skill-12-domain-detect.md:149"
+   ],
+   "record_samples": [],
+   "code_samples": [
+    ".claude/scripts/lib/independent_verifier.py:5776"
+   ]
+  },
+  ".claude/scripts/design.bat": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "실행 경로 못 찾음",
+   "evidence_1217": "코드·명령 문서·안내 문서 참조 0",
+   "entry_doc_refs": 0,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 2,
+   "code_string_refs": 0,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [],
+   "record_samples": [
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:779",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:793"
+   ],
+   "code_samples": []
+  },
+  ".claude/scripts/expire-stale.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "실행 경로 못 찾음",
+   "evidence_1217": "메인 가드는 있으나 코드·명령 문서·안내 문서 참조 0",
+   "entry_doc_refs": 1,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 0,
+   "stem_only_refs": 1,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:2417"
+   ],
+   "record_samples": [],
+   "code_samples": []
+  },
+  ".claude/scripts/external-trends-sync.sh": {
+   "consumer": "a_예약_작업_경로",
+   "mode_1217": "예약 작업 래퍼가 실행",
+   "evidence_1217": "external-trends-sync.bat:32 · 이 PC 예약 등록 여부는 저장소 밖",
+   "entry_doc_refs": 18,
+   "entry_doc_run_refs": 4,
+   "record_doc_refs": 1,
+   "code_string_refs": 5,
+   "stem_only_refs": 13,
+   "copies": [],
+   "run_samples": [
+    ".claude/skills/external-trends-sync.md:61 CronCreate(cron=\"17 * * * *\", prompt=\"외부 트렌드 sync 체크: bash .claude/scripts/external-trends-sync.sh — 변경 있으면 결과",
+    "plugins/exec_orch/skills/external-trends-sync.md:61 CronCreate(cron=\"17 * * * *\", prompt=\"외부 트렌드 sync 체크: bash .claude/scripts/external-trends-sync.sh — 변경 있으면 결과",
+    ".claude/skills/external-trends-sync.md:4 external-trends-sync"
+   ],
+   "entry_samples": [
+    ".claude/commands/ig-research.md:53",
+    ".claude/rules/gemini-review-policy.md:74",
+    ".claude/skills/external-trends-sync.md:37",
+    ".claude/skills/external-trends-sync.md:61"
+   ],
+   "record_samples": [
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:695"
+   ],
+   "code_samples": [
+    ".claude/scripts/external-trends-sync.bat:34",
+    ".claude/scripts/dedupe-skill.py:61",
+    ".claude/scripts/external-trends-sync.bat:2",
+    ".claude/scripts/register-external-trends-task.ps1:2"
+   ],
+   "chain": [
+    {
+     "file": ".claude/scripts/external-trends-sync.bat",
+     "name_ref": "external-trends-sync.sh",
+     "lines": [
+      34
+     ],
+     "why": "예약 래퍼가 실행",
+     "found": true
+    },
+    {
+     "file": ".claude/scripts/register-external-trends-task.ps1",
+     "name_ref": "external-trends-sync.bat",
+     "lines": [
+      2,
+      18
+     ],
+     "why": "등록 스크립트(사람이 실행)",
+     "found": true
+    }
+   ],
+   "task_name": null
+  },
+  ".claude/scripts/external-watchdog-unregister.bat": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "external-watchdog-register.bat:63 해제 안내",
+   "entry_doc_refs": 0,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 2,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [],
+   "record_samples": [],
+   "code_samples": [
+    ".claude/scripts/external-watchdog-register.bat:15",
+    ".claude/scripts/external-watchdog-register.bat:63"
+   ]
+  },
+  ".claude/scripts/final-verification.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "실행 경로 못 찾음",
+   "evidence_1217": "메인 가드는 있으나 코드·명령 문서·안내 문서 참조 0",
+   "entry_doc_refs": 1,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 0,
+   "stem_only_refs": 1,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:3214"
+   ],
+   "record_samples": [],
+   "code_samples": []
+  },
+  ".claude/scripts/gemini-auto-global.bat": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행(워커)",
+   "evidence_1217": ".claude/skills/exec_orca-auto.md 사용 안내 · 코드에서 시작하는 곳 없음",
+   "entry_doc_refs": 7,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 4,
+   "code_string_refs": 3,
+   "stem_only_refs": 14,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    ".claude/skills/exec_orca-auto.md:65",
+    "CLAUDE.md:199",
+    "guide.txt:222",
+    "guide.txt:1177"
+   ],
+   "record_samples": [
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:779",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:793",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:853"
+   ],
+   "code_samples": [
+    "setup/modules/04-commands.bat:16",
+    "setup/modules/04-commands.bat:19",
+    "setup/modules/04-commands.bat:32"
+   ]
+  },
+  ".claude/scripts/gemini-auto.bat": {
+   "consumer": "e_코드가_자동_실행",
+   "mode_1217": "감시기가 이름으로 실행(워커)",
+   "evidence_1217": "lib/watchdog_helpers.py:101 · 워커는 기본 꺼짐",
+   "entry_doc_refs": 89,
+   "entry_doc_run_refs": 19,
+   "record_doc_refs": 16,
+   "code_string_refs": 36,
+   "stem_only_refs": 127,
+   "copies": [],
+   "run_samples": [
+    ".claude/agents/agent-01-team-lead.md:61 gemini-auto 2       # spawns 2 parallel Gemini verifiers",
+    ".claude/commands/check-agents.md:9 - gemini-auto: !`where gemini-auto 2>/dev/null && echo AVAILABLE || echo NOT FOUND`",
+    ".claude/commands/gemini-verify.md:7 - gemini-auto 가용: !`where gemini-auto 2>/dev/null && echo YES || echo NO`"
+   ],
+   "entry_samples": [
+    ".claude/skills/route_dispatch.md:221",
+    ".claude/skills/skill-38-token-watchdog.md:98",
+    "guide.txt:2446",
+    "guide.txt:2448"
+   ],
+   "record_samples": [
+    "docs/2026-04-23/claude-vs-orchestration-comparison.md:35",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:667",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:855"
+   ],
+   "code_samples": [
+    ".claude-plugin/plugin.json:113",
+    ".claude/scripts/lib/independent_verifier.py:6433",
+    "setup/setup.iss:122",
+    ".claude-plugin/plugin.json:22"
+   ],
+   "chain": [
+    {
+     "file": ".claude/scripts/lib/watchdog_helpers.py",
+     "name_ref": "gemini-auto",
+     "lines": [
+      101
+     ],
+     "why": "감시기가 워커 이름으로 실행 (워커 기본 꺼짐)",
+     "found": true
+    }
+   ]
+  },
+  ".claude/scripts/hook-profile.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "메인 가드 · .claude/rules/auto-optimization.md 사용 안내",
+   "entry_doc_refs": 6,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 3,
+   "stem_only_refs": 3,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    ".claude/rules-ref/auto-optimization.md:6",
+    ".claude/rules-ref/auto-optimization.md:71",
+    ".claude/rules/auto-optimization.md:6",
+    ".github/copilot-instructions.md:1377"
+   ],
+   "record_samples": [],
+   "code_samples": [
+    ".cursorrules:1377",
+    ".windsurfrules:1377",
+    ".claude/scripts/verify-hook-scope.py:46"
+   ]
+  },
+  ".claude/scripts/hourglass-audit.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "메인 가드 · guide.txt",
+   "entry_doc_refs": 2,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 2,
+   "code_string_refs": 5,
+   "stem_only_refs": 5,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:2390",
+    "guide.txt:2391"
+   ],
+   "record_samples": [
+    "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.md:41",
+    "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.md:129"
+   ],
+   "code_samples": [
+    ".claude/scripts/integrated-audit.py:266",
+    "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json:130",
+    ".claude/scripts/integrated-audit.py:339",
+    ".claude/scripts/integrated-audit.py:550"
+   ]
+  },
+  ".claude/scripts/hourly-report.sh": {
+   "consumer": "a_예약_작업_경로",
+   "mode_1217": "예약 작업 래퍼가 실행",
+   "evidence_1217": "hourly-report.bat:36 · 이 PC 예약 등록 여부는 저장소 밖",
+   "entry_doc_refs": 0,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 5,
+   "stem_only_refs": 4,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [],
+   "record_samples": [],
+   "code_samples": [
+    ".claude/scripts/hourly-report.bat:38",
+    ".claude/scripts/hourly-report.bat:2",
+    ".claude/scripts/hourly-report.bat:33",
+    ".claude/scripts/run-official-features-check.bat:14"
+   ],
+   "chain": [
+    {
+     "file": ".claude/scripts/hourly-report.bat",
+     "name_ref": "hourly-report.sh",
+     "lines": [
+      38
+     ],
+     "why": "예약 래퍼가 실행 (등록 스크립트는 저장소에서 못 찾음)",
+     "found": true
+    }
+   ],
+   "task_name": null
+  },
+  ".claude/scripts/inject-experience.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "메인 가드 · guide.txt (훅은 이식본 hooks/prompt/inject_experience.py 를 씀)",
+   "entry_doc_refs": 4,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 1,
+   "code_string_refs": 4,
+   "stem_only_refs": 6,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:786",
+    "guide.txt:2855",
+    ".claude/rules/execution-contract.md:276",
+    "guide.txt:2417"
+   ],
+   "record_samples": [
+    "docs/FINAL_VERIFICATION.md:105"
+   ],
+   "code_samples": [
+    ".claude/hooks/prompt/inject_experience.py:3",
+    ".claude/hooks/prompt-dispatch.py:55",
+    ".claude/scripts/final-verification.py:183",
+    "docs/FINAL_VERIFICATION.json:73"
+   ]
+  },
+  ".claude/scripts/inject-lecturer-intros.py": {
+   "consumer": "d_진짜_고아(참조_0)",
+   "mode_1217": "실행 경로 못 찾음",
+   "evidence_1217": "지점 전부가 강의 본문 문자열 · 참조 0",
+   "entry_doc_refs": 0,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 0,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [],
+   "record_samples": [],
+   "code_samples": []
+  },
+  ".claude/scripts/install-tools.sh": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "guide.txt 사용 안내",
+   "entry_doc_refs": 1,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 0,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:1950"
+   ],
+   "record_samples": [],
+   "code_samples": []
+  },
+  ".claude/scripts/integrated-audit.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "메인 가드 · guide.txt",
+   "entry_doc_refs": 3,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 3,
+   "code_string_refs": 5,
+   "stem_only_refs": 3,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:2416",
+    "guide.txt:2541",
+    "guide.txt:3214"
+   ],
+   "record_samples": [
+    "docs/HARDCODING_AUDIT_2026-10-28.md:34",
+    "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.md:44",
+    "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.md:129"
+   ],
+   "code_samples": [
+    ".claude/scripts/final-verification.py:186",
+    ".claude/scripts/verify-fresh-clone.py:474",
+    "docs/FINAL_VERIFICATION.json:76",
+    "docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.json:133"
+   ]
+  },
+  ".claude/scripts/kit-stats.py": {
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "메인 가드 · guide.txt",
+   "entry_doc_refs": 3,
+   "entry_doc_run_refs": 1,
+   "record_doc_refs": 3,
+   "code_string_refs": 4,
+   "stem_only_refs": 1,
+   "copies": [],
+   "run_samples": [
+    "guide.txt:2123 - python .claude/scripts/kit-stats.py [db|cost|hooks|sessions|solutions|files|kit|logs|mcp|all]"
+   ],
+   "entry_samples": [
+    "guide.txt:2122",
+    "guide.txt:2123",
+    "guide.txt:3091"
+   ],
+   "record_samples": [
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:1094",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:1382",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:1676"
+   ],
+   "code_samples": [
+    ".claude/hooks/prompt/suggest_skills.py:28",
+    ".claude/hooks/prompt/suggest_skills.py:29",
+    ".claude/hooks/suggest-skills.sh:70",
+    ".claude/hooks/suggest-skills.sh:74"
+   ]
+  },
+  ".claude/scripts/learn-style.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행(주 1회 예약은 «예정»)",
+   "evidence_1217": "CLAUDE.md § 3.1 · 메인 가드",
+   "entry_doc_refs": 5,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 1,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "CLAUDE.md:109",
+    "guide.txt:488",
+    "setup/templates/user_style_profile.md:3",
+    "setup/templates/user_style_profile.md:114"
+   ],
+   "record_samples": [],
+   "code_samples": [
+    ".claude/scripts/learn-user-patterns.py:9"
+   ]
+  },
+  ".claude/scripts/learn-user-patterns.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "plugins/exec_orch/commands/walkthrough.md:36 · 메인 가드",
+   "entry_doc_refs": 4,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 1,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    ".claude/commands/ai-system-stages.md:39",
+    ".claude/commands/walkthrough.md:36",
+    "plugins/design_ppt/commands/ai-system-stages.md:39",
+    "plugins/exec_orch/commands/walkthrough.md:36"
+   ],
+   "record_samples": [],
+   "code_samples": [
+    ".claude/scripts/suggest-learned-patterns.py:42"
+   ]
+  },
+  ".claude/scripts/lib/broker.py": {
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "mode_1217": "사람이 직접 실행 + 별도 계정 사본",
+   "evidence_1217": "docstring 사용법(19~21행) · broker-setup.ps1:53 이 사본 배치",
+   "entry_doc_refs": 1,
+   "entry_doc_run_refs": 1,
+   "record_doc_refs": 8,
+   "code_string_refs": 3,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [
+    "guide.txt:524 Broker 요청 함 (1110)          Agent: python .claude\\scripts\\lib\\broker.py submit <저장소> <repo_id> <브랜치> (요청 함 = O"
+   ],
+   "entry_samples": [
+    "guide.txt:524"
+   ],
+   "record_samples": [
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:1446",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:1514",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:1525"
+   ],
+   "code_samples": [
+    ".claude/scripts/broker-setup.ps1:7",
+    ".claude/scripts/broker-setup.ps1:53",
+    ".claude/scripts/stage1-agent-isolation-check.ps1:127"
+   ]
+  },
+  ".claude/scripts/lib/platform_api.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "메인 가드(166행 사용법) · guide.txt",
+   "entry_doc_refs": 2,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 6,
+   "code_string_refs": 3,
+   "stem_only_refs": 9,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:2610",
+    "guide.txt:2774"
+   ],
+   "record_samples": [
+    "docs/OPERATIONS_REVIEW_2026-10-30.md:97",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:115",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:155"
+   ],
+   "code_samples": [
+    ".claude/scripts/approval-gate.py:84",
+    ".claude/scripts/init-state-db.py:167",
+    ".claude/scripts/lib/agent_registry.py:887"
+   ]
+  },
+  ".claude/scripts/lib/watchdog_helpers.py": {
+   "consumer": "e_코드가_자동_실행",
+   "mode_1217": "감시기가 불러 씀",
+   "evidence_1217": "watchdog.py:33 import",
+   "entry_doc_refs": 3,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 1,
+   "code_string_refs": 2,
+   "stem_only_refs": 5,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    ".claude/tasks/codex-r375-3day-20261216.md:76",
+    "CLAUDE.md:233",
+    "guide.txt:3068"
+   ],
+   "record_samples": [
+    "docs/upgrade-notes-2026-04-23.md:49"
+   ],
+   "code_samples": [
+    ".claude/scripts/test-watchdog.py:36",
+    ".claude/scripts/watchdog.py:33"
+   ],
+   "chain": [
+    {
+     "file": ".claude/scripts/watchdog.py",
+     "name_ref": "watchdog_helpers",
+     "lines": [
+      33
+     ],
+     "why": "감시기가 import",
+     "found": true
+    },
+    {
+     "file": ".claude/scripts/watchdog-start.bat",
+     "name_ref": "watchdog.py",
+     "lines": [
+      37,
+      51
+     ],
+     "why": "감시기 시작 배치",
+     "found": true
+    },
+    {
+     "file": ".claude/hooks/force-restart-stale-watchdog.sh",
+     "name_ref": "watchdog-start.bat",
+     "lines": [
+      6,
+      9,
+      13,
+      62
+     ],
+     "why": "훅이 시작 배치 실행",
+     "found": true
+    },
+    {
+     "file": ".claude/settings.json",
+     "name_ref": "force-restart-stale-watchdog",
+     "lines": [
+      127
+     ],
+     "why": "settings.json 훅 등록",
+     "found": true
+    }
+   ]
+  },
+  ".claude/scripts/mark-applied.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "hooks/prompt/inject_experience.py:168 실행 안내 · guide.txt",
+   "entry_doc_refs": 2,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 2,
+   "code_string_refs": 10,
+   "stem_only_refs": 5,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:2859",
+    "guide.txt:3162"
+   ],
+   "record_samples": [
+    "docs/FINAL_VERIFICATION.md:24",
+    "docs/FINAL_VERIFICATION.md:102"
+   ],
+   "code_samples": [
+    ".claude/hooks/prompt/_common.py:577",
+    ".claude/hooks/prompt/inject_experience.py:168",
+    ".claude/scripts/final-verification.py:80",
+    ".claude/scripts/final-verification.py:180"
+   ]
+  },
+  ".claude/scripts/memory-candidate.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "메인 가드 · guide.txt",
+   "entry_doc_refs": 2,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 11,
+   "stem_only_refs": 4,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:2555",
+    "guide.txt:2559"
+   ],
+   "record_samples": [],
+   "code_samples": [
+    ".claude/scripts/test-phase1-e2e-real.py:214",
+    ".claude/scripts/test-phase1-e2e-real.py:215",
+    ".claude/scripts/test-workflow-full-chain-e2e.py:145",
+    ".claude/scripts/test-workflow-full-chain-e2e.py:146"
+   ]
+  },
+  ".claude/scripts/migrate-approval-gate.py": {
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": ".claude/rules/approval-gate-rules.md 마이그레이션 안내",
+   "entry_doc_refs": 3,
+   "entry_doc_run_refs": 1,
+   "record_doc_refs": 0,
+   "code_string_refs": 0,
+   "stem_only_refs": 1,
+   "copies": [],
+   "run_samples": [
+    ".claude/rules/approval-gate-rules.md:61 마이그레이션: `python .claude/scripts/migrate-approval-gate.py`"
+   ],
+   "entry_samples": [
+    ".claude/rules/approval-gate-rules.md:61",
+    ".claude/rules/approval-gate-rules.md:138",
+    "guide.txt:804"
+   ],
+   "record_samples": [],
+   "code_samples": []
+  },
+  ".claude/scripts/monitor.bat": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "plugins/*/hooks/hook-06-notify.md 사용 안내",
+   "entry_doc_refs": 8,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 0,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    ".claude/hooks/hook-06-notify.md:40",
+    "plugins/design_excel/hooks/hook-06-notify.md:40",
+    "plugins/design_word/hooks/hook-06-notify.md:40",
+    "plugins/exec_learning/hooks/hook-06-notify.md:40"
+   ],
+   "record_samples": [],
+   "code_samples": []
+  },
+  ".claude/scripts/nightly-optimize.py": {
+   "consumer": "a_예약_작업_경로",
+   "mode_1217": "예약 작업 래퍼가 실행",
+   "evidence_1217": "nightly-optimize.bat:33 · 이 PC 예약 등록 여부는 저장소 밖",
+   "entry_doc_refs": 10,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 1,
+   "code_string_refs": 13,
+   "stem_only_refs": 7,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    ".claude/rules-ref/auto-optimization.md:39",
+    ".claude/rules-ref/auto-optimization.md:87",
+    ".claude/rules-ref/auto-optimization.md:125",
+    ".github/copilot-instructions.md:1345"
+   ],
+   "record_samples": [
+    "docs/operational-checklist.md:131"
+   ],
+   "code_samples": [
+    ".claude/scripts/nightly-optimize.bat:2",
+    ".claude/scripts/nightly-optimize.bat:32",
+    ".claude/scripts/nightly-optimize.bat:33",
+    ".cursorrules:1345"
+   ],
+   "chain": [
+    {
+     "file": ".claude/scripts/nightly-optimize.bat",
+     "name_ref": "nightly-optimize.py",
+     "lines": [
+      2,
+      32,
+      33
+     ],
+     "why": "예약 래퍼가 실행",
+     "found": true
+    },
+    {
+     "file": ".claude/scripts/fix-s4u-task-actions.ps1",
+     "name_ref": "nightly-optimize.bat",
+     "lines": [
+      13
+     ],
+     "why": "작업 Orca_NightlyOptimize 의 동작으로 지정",
+     "found": true
+    }
+   ],
+   "task_name": "Orca_NightlyOptimize"
+  },
+  ".claude/scripts/notify.bat": {
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "plugins/*/hooks/hook-06-notify.md 사용 안내",
+   "entry_doc_refs": 38,
+   "entry_doc_run_refs": 28,
+   "record_doc_refs": 0,
+   "code_string_refs": 0,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [
+    ".claude/hooks/hook-05-post-deploy.md:51 .claude\\scripts\\notify.bat good \"Deploy success: %TARGET_ENV% - http://%REMOTE_HOST%:%SERVICE_PORT%\"",
+    ".claude/hooks/hook-06-notify.md:9 .claude\\scripts\\notify.bat good    \"Deploy success\"",
+    ".claude/hooks/hook-06-notify.md:10 .claude\\scripts\\notify.bat warning \"Auto rollback executed\""
+   ],
+   "entry_samples": [
+    ".claude/hooks/hook-05-post-deploy.md:51",
+    ".claude/hooks/hook-06-notify.md:9",
+    ".claude/hooks/hook-06-notify.md:10",
+    ".claude/hooks/hook-06-notify.md:11"
+   ],
+   "record_samples": [],
+   "code_samples": []
+  },
+  ".claude/scripts/orca-10min-loop.bat": {
+   "consumer": "a_예약_작업_경로",
+   "mode_1217": "예약 작업으로 등록되는 래퍼",
+   "evidence_1217": "setup/modules/19-orca-10min-loop.bat:19",
+   "entry_doc_refs": 16,
+   "entry_doc_run_refs": 2,
+   "record_doc_refs": 12,
+   "code_string_refs": 13,
+   "stem_only_refs": 34,
+   "copies": [],
+   "run_samples": [
+    "guide.txt:640 멈춘 고아 python 자동 정리 (1014)        `python --version` 까지 이틀 멈춘 것 실측 = 원인은 스크립트가 아니라 이 PC 의 python 기동(환경) → 예방(ho",
+    "guide.txt:2192 - 테스트: python .claude/scripts/orca-10min-loop.py --dry-run"
+   ],
+   "entry_samples": [
+    "guide.txt:2193",
+    "guide.txt:2498",
+    "guide.txt:2598",
+    "setup/BUILD.md:105"
+   ],
+   "record_samples": [
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:344",
+    "docs/OPERATIONS_REVIEW_2026-10-30.md:135",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:46"
+   ],
+   "code_samples": [
+    "setup/modules/19-orca-10min-loop.bat:28",
+    ".claude/hooks/prompt/_common.py:210",
+    ".claude/hooks/prompt/surface_log_errors.py:3",
+    ".claude/scripts/lib/ops_metrics.py:4"
+   ],
+   "chain": [
+    {
+     "file": "setup/modules/19-orca-10min-loop.bat",
+     "name_ref": "schtasks /create",
+     "lines": [
+      55,
+      59
+     ],
+     "why": "설치 모듈이 예약 등록",
+     "found": true
+    },
+    {
+     "file": "setup/modules/19-orca-10min-loop.bat",
+     "name_ref": "orca-10min-loop.bat",
+     "lines": [
+      28
+     ],
+     "why": "등록 대상 래퍼",
+     "found": true
+    }
+   ],
+   "task_name": "Orca_10MinLoop"
+  },
+  ".claude/scripts/promote-experience.py": {
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "mode_1217": "실행 경로 못 찾음",
+   "evidence_1217": "메인 가드는 있으나 코드·명령 문서·안내 문서 참조 0",
+   "entry_doc_refs": 5,
+   "entry_doc_run_refs": 1,
+   "record_doc_refs": 0,
+   "code_string_refs": 1,
+   "stem_only_refs": 5,
+   "copies": [],
+   "run_samples": [
+    "guide.txt:3176 - 2026-12-18 R375 Skill Distillation (d09a9756): `promote-experience.py distill [--dry]` = 독립 승인(verified) 사례 "
+   ],
+   "entry_samples": [
+    "guide.txt:3176",
+    "guide.txt:2417",
+    "guide.txt:2859",
+    "guide.txt:3162"
+   ],
+   "record_samples": [],
+   "code_samples": [
+    ".claude/scripts/mark-applied.py:73"
+   ]
+  },
+  ".claude/scripts/promote-solutions.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "실행 경로 못 찾음",
+   "evidence_1217": "메인 가드는 있으나 코드·명령 문서·안내 문서 참조 0",
+   "entry_doc_refs": 2,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 1,
+   "code_string_refs": 1,
+   "stem_only_refs": 3,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:804",
+    "guide.txt:2695"
+   ],
+   "record_samples": [
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:298"
+   ],
+   "code_samples": [
+    ".claude/scripts/lib/state_db.py:1483"
+   ]
+  },
+  ".claude/scripts/quality-baseline.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "메인 가드 · guide.txt",
+   "entry_doc_refs": 5,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 1,
+   "stem_only_refs": 3,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:2828",
+    "guide.txt:2829",
+    "guide.txt:2830",
+    "guide.txt:2831"
+   ],
+   "record_samples": [],
+   "code_samples": [
+    ".claude/scripts/lib/tech_discovery.py:1050"
+   ]
+  },
+  ".claude/scripts/rag-graph.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "메인 가드 · guide.txt",
+   "entry_doc_refs": 13,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 1,
+   "code_string_refs": 4,
+   "stem_only_refs": 16,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:1939",
+    ".claude/skills/ai-risk-lighthouse.md:94",
+    ".claude/skills/feature-discovery.md:37",
+    ".claude/skills/graphrag-behavior.md:149"
+   ],
+   "record_samples": [
+    "docs/ssj/solution-capability-audit.md:107"
+   ],
+   "code_samples": [
+    ".claude/scripts/build-arch-lecture-doc.py:1277",
+    ".claude/hooks/brief-unused-features.sh:29",
+    ".claude/hooks/detect-efficiency.sh:76",
+    ".claude/hooks/prompt/detect_efficiency.py:21"
+   ]
+  },
+  ".claude/scripts/rag-multimodal.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "메인 가드 · guide.txt",
+   "entry_doc_refs": 3,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 3,
+   "stem_only_refs": 4,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:1940",
+    "docs/install/README.md:136",
+    "plugins/ai_rag/README.md:31"
+   ],
+   "record_samples": [],
+   "code_samples": [
+    ".claude/scripts/build-arch-lecture-doc.py:1274",
+    ".claude/hooks/detect-efficiency.sh:76",
+    ".claude/hooks/prompt/detect_efficiency.py:21"
+   ]
+  },
+  ".claude/scripts/render-motion.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "메인 가드 · guide.txt",
+   "entry_doc_refs": 1,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 0,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:2823"
+   ],
+   "record_samples": [],
+   "code_samples": []
+  },
+  ".claude/scripts/smoke-test-screen.sh": {
+   "consumer": "e_코드가_자동_실행",
+   "mode_1217": "훅이 실제로 띄움",
+   "evidence_1217": ".claude/hooks/tool/post_edit_bg.py:81 (_detach) · tool-dispatch.py:97 등록 — 12-17 정적 분석이 놓친 연결",
+   "entry_doc_refs": 11,
+   "entry_doc_run_refs": 5,
+   "record_doc_refs": 1,
+   "code_string_refs": 16,
+   "stem_only_refs": 1,
+   "copies": [],
+   "run_samples": [
+    ".claude/rules-ref/screen-verify.md:51 bash .claude/scripts/smoke-test-screen.sh <changed_file>",
+    ".github/copilot-instructions.md:823 | **DB schema** (CREATE/ALTER/DROP TABLE) | 영향 endpoint grep → 각 endpoint curl → 응답 status·null·schema 검사 | `s",
+    ".github/copilot-instructions.md:824 | **API controller** (.java/.py/.rb/.go 컨트롤러) | 해당 endpoint curl (세션 포함) → 응답 status·body·null 검사 | `smoke-tes"
+   ],
+   "entry_samples": [
+    ".claude/rules-ref/screen-verify.md:10",
+    ".claude/rules-ref/screen-verify.md:51",
+    ".claude/rules-ref/screen-verify.md:93",
+    ".claude/rules/screen-verify.md:10"
+   ],
+   "record_samples": [
+    "docs/2026-06-16/tooling-comparison.md:27"
+   ],
+   "code_samples": [
+    ".claude/hooks/auto-smoke-test.sh:43",
+    ".claude/hooks/prompt/suggest_skills.py:27",
+    ".claude/hooks/suggest-skills.sh:66",
+    ".claude/hooks/tool/post_edit_bg.py:8"
+   ],
+   "chain": [
+    {
+     "file": ".claude/hooks/tool/post_edit_bg.py",
+     "name_ref": "smoke-test-screen",
+     "lines": [
+      8,
+      80
+     ],
+     "why": "편집 후 훅 모듈이 분리 실행",
+     "found": true
+    },
+    {
+     "file": ".claude/hooks/tool-dispatch.py",
+     "name_ref": "post_edit_bg",
+     "lines": [
+      99
+     ],
+     "why": "도구 훅 디스패처가 그 모듈 등록",
+     "found": true
+    },
+    {
+     "file": ".claude/settings.json",
+     "name_ref": "tool-dispatch.py",
+     "lines": [
+      240,
+      252,
+      265,
+      401,
+      416
+     ],
+     "why": "settings.json 훅 등록",
+     "found": true
+    }
+   ]
+  },
+  ".claude/scripts/stage1-agent-isolation-check.ps1": {
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "guide.txt 사용 안내",
+   "entry_doc_refs": 1,
+   "entry_doc_run_refs": 1,
+   "record_doc_refs": 4,
+   "code_string_refs": 0,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [
+    "guide.txt:518 Stage 1 격리 검사 (1109)       orca-agent 로 로그인 후 powershell -NoProfile -ExecutionPolicy Bypass -File .claude\\scri"
+   ],
+   "entry_samples": [
+    "guide.txt:518"
+   ],
+   "record_samples": [
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:1301",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:1302",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:1423"
+   ],
+   "code_samples": []
+  },
+  ".claude/scripts/watchdog-start.bat": {
+   "consumer": "e_코드가_자동_실행",
+   "mode_1217": "훅이 다시 띄움",
+   "evidence_1217": "plugins/exec_orch/hooks/force-restart-stale-watchdog.sh:62 · settings.json:127 등록",
+   "entry_doc_refs": 14,
+   "entry_doc_run_refs": 11,
+   "record_doc_refs": 4,
+   "code_string_refs": 16,
+   "stem_only_refs": 13,
+   "copies": [],
+   "run_samples": [
+    "guide.txt:688 .claude/scripts/watchdog-start.bat",
+    ".claude/commands/exec_remote-deploy.md:42 - `bash .claude/scripts/watchdog-start.sh` (워커 heartbeat 백그라운드)",
+    ".claude/commands/exec_remote-status.md:37 | Heartbeat 5분 이상 정지 | `bash .claude/scripts/watchdog-start.sh` 재실행 |"
+   ],
+   "entry_samples": [
+    ".claude/rules/file-locking-policy.md:99",
+    "CLAUDE.md:216",
+    "README.md:30",
+    "guide.txt:688"
+   ],
+   "record_samples": [
+    "docs/upgrade-notes-2026-04-23.md:39",
+    "docs/upgrade-notes-2026-04-23.md:141",
+    "docs/upgrade-notes-2026-04-23.md:190"
+   ],
+   "code_samples": [
+    ".claude/hooks/force-restart-stale-watchdog.sh:6",
+    ".claude/hooks/force-restart-stale-watchdog.sh:9",
+    ".claude/hooks/force-restart-stale-watchdog.sh:13",
+    ".claude/hooks/force-restart-stale-watchdog.sh:62"
+   ],
+   "chain": [
+    {
+     "file": ".claude/hooks/force-restart-stale-watchdog.sh",
+     "name_ref": "watchdog-start.bat",
+     "lines": [
+      6,
+      9,
+      13,
+      62
+     ],
+     "why": "훅이 다시 띄움",
+     "found": true
+    },
+    {
+     "file": ".claude/settings.json",
+     "name_ref": "force-restart-stale-watchdog",
+     "lines": [
+      127
+     ],
+     "why": "settings.json 훅 등록",
+     "found": true
+    }
+   ]
+  },
+  ".claude/scripts/web-cli-auto-bridge.py": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "실행 경로 못 찾음",
+   "evidence_1217": "메인 가드는 있으나 코드·명령 문서·안내 문서 참조 0",
+   "entry_doc_refs": 0,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 3,
+   "code_string_refs": 0,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [],
+   "record_samples": [
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:949",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:1013",
+    "docs/FINAL_AUDIT_PLAN_2026-11-03.md:1386"
+   ],
+   "code_samples": []
+  },
+  ".claude/scripts/workflow-test-repair.py": {
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "mode_1217": "사람이 직접 실행",
+   "evidence_1217": "메인 가드 · guide.txt",
+   "entry_doc_refs": 2,
+   "entry_doc_run_refs": 1,
+   "record_doc_refs": 0,
+   "code_string_refs": 0,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [
+    ".claude/workflows/README.md:34 python .claude/scripts/workflow-test-repair.py"
+   ],
+   "entry_samples": [
+    ".claude/workflows/README.md:34",
+    "guide.txt:2494"
+   ],
+   "record_samples": [],
+   "code_samples": []
+  },
+  "plugins/design_ppt/hooks/hook-09-ocr-verify.sh": {
+   "consumer": "e_코드가_자동_실행",
+   "mode_1217": "훅이 같은 내용의 사본을 띄움",
+   "evidence_1217": ".claude/hooks/tool/hook_09_ocr_verify.py:22 (Spawn) · tool-dispatch.py:86 · 원본과 사본 내용 같음(12-17 해시 대조)",
+   "entry_doc_refs": 4,
+   "entry_doc_run_refs": 4,
+   "record_doc_refs": 0,
+   "code_string_refs": 10,
+   "stem_only_refs": 1,
+   "copies": [],
+   "run_samples": [
+    ".claude/commands/design_ppt.md:335 \"hooks\": [{ \"type\": \"command\", \"command\": \"bash .claude/hooks/hook-09-ocr-verify.sh\", \"timeout\": 60 }]",
+    ".claude/hooks/hook-09-ocr-verify.md:40 \"command\": \"bash .claude/hooks/hook-09-ocr-verify.sh\",",
+    "plugins/design_ppt/commands/design_ppt.md:335 \"hooks\": [{ \"type\": \"command\", \"command\": \"bash .claude/hooks/hook-09-ocr-verify.sh\", \"timeout\": 60 }]"
+   ],
+   "entry_samples": [
+    ".claude/commands/design_ppt.md:335",
+    ".claude/hooks/hook-09-ocr-verify.md:40",
+    "plugins/design_ppt/commands/design_ppt.md:335",
+    "plugins/design_ppt/hooks/hook-09-ocr-verify.md:40"
+   ],
+   "record_samples": [],
+   "code_samples": [
+    ".claude/hooks/tool/hook_09_ocr_verify.py:1",
+    ".claude/hooks/tool/hook_09_ocr_verify.py:22",
+    ".claude/scripts/audit-all.py:218",
+    ".claude/scripts/prompt-hooks-presets.json:436"
+   ],
+   "chain": [
+    {
+     "file": ".claude/hooks/tool/hook_09_ocr_verify.py",
+     "name_ref": "hook-09-ocr-verify",
+     "lines": [
+      1,
+      22
+     ],
+     "why": "훅 모듈이 같은 내용 사본을 실행",
+     "found": true
+    },
+    {
+     "file": ".claude/hooks/tool-dispatch.py",
+     "name_ref": "hook_09_ocr_verify",
+     "lines": [
+      87
+     ],
+     "why": "디스패처 등록",
+     "found": true
+    },
+    {
+     "file": ".claude/settings.json",
+     "name_ref": "tool-dispatch.py",
+     "lines": [
+      240,
+      252,
+      265,
+      401,
+      416
+     ],
+     "why": "settings.json 훅 등록",
+     "found": true
+    }
+   ]
+  },
+  "plugins/design_video/scripts/check-ffmpeg.sh": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "실행 경로 못 찾음",
+   "evidence_1217": "코드·명령 문서·안내 문서 참조 0",
+   "entry_doc_refs": 1,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 0,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "plugins/design_video/SPEC.md:12"
+   ],
+   "record_samples": [],
+   "code_samples": []
+  },
+  "plugins/exec_orch/hooks/hook-05-post-deploy.sh": {
+   "consumer": "b_대체된_훅",
+   "mode_1217": "대체된 훅",
+   "evidence_1217": "retired-hooks.json:124·139 퇴역 · settings 등록·.claude/hooks 사본·프리셋 모두 없음 (사람이 직접 실행할 가능성은 배제 못 함)",
+   "entry_doc_refs": 5,
+   "entry_doc_run_refs": 4,
+   "record_doc_refs": 0,
+   "code_string_refs": 3,
+   "stem_only_refs": 6,
+   "copies": [],
+   "run_samples": [
+    ".claude/agents/agent-05-monitor.md:59 hook-05-post-deploy",
+    "plugins/exec_orch/agents/agent-05-monitor.md:59 hook-05-post-deploy",
+    "plugins/exec_voice/agents/agent-05-monitor.md:59 hook-05-post-deploy"
+   ],
+   "entry_samples": [
+    ".claude/agents/agent-05-monitor.md:59",
+    "plugins/exec_orch/README.md:42",
+    "plugins/exec_orch/agents/agent-05-monitor.md:59",
+    "plugins/exec_voice/agents/agent-05-monitor.md:59"
+   ],
+   "record_samples": [],
+   "code_samples": [
+    ".claude/scripts/retired-hooks.json:124",
+    ".claude/scripts/retired-hooks.json:139",
+    "\"docs/2026-04-19/\\355\\224\\214\\353\\237\\254\\352\\267\\270\\354\\235\\270.txt\":68"
+   ],
+   "registered_now": {
+    ".claude/settings.json": [],
+    "setup/templates/settings.template.json": []
+   },
+   "retired_list": [
+    124,
+    139
+   ],
+   "replace_commit": "e6ef32b3",
+   "commit_exists": true,
+   "commit_removed_from_settings": true,
+   "replacement": null,
+   "rollback": null
+  },
+  "plugins/exec_remote/scripts/bootstrap-vps.sh": {
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "mode_1217": "명령 문서 절차(원격 서버에서 실행)",
+   "evidence_1217": "plugins/exec_remote/commands/deploy.md:20",
+   "entry_doc_refs": 9,
+   "entry_doc_run_refs": 2,
+   "record_doc_refs": 0,
+   "code_string_refs": 3,
+   "stem_only_refs": 1,
+   "copies": [],
+   "run_samples": [
+    ".claude/commands/exec_remote-deploy.md:20 scp plugins/exec_remote/scripts/bootstrap-vps.sh orch-vps:~/bootstrap.sh",
+    "plugins/exec_remote/commands/deploy.md:20 scp plugins/exec_remote/scripts/bootstrap-vps.sh orch-vps:~/bootstrap.sh"
+   ],
+   "entry_samples": [
+    ".claude/commands/exec_remote-deploy.md:17",
+    ".claude/commands/exec_remote-deploy.md:20",
+    ".claude/skills/ssh-hardening.md:112",
+    "guide.txt:61"
+   ],
+   "record_samples": [],
+   "code_samples": [
+    "\"docs/2026-05-07/4\\354\\243\\274\\354\\260\\250-\\354\\233\\220\\352\\262\\251\\354\\240\\234\\354\\226\\264.md\":41",
+    "plugins/exec_remote/scripts/deploy-kit.sh:44",
+    "\"docs/2026-05-07/4\\354\\243\\274\\354\\260\\250-\\354\\233\\220\\352\\262\\251\\354\\240\\234\\354\\226\\264.md\":99"
+   ]
+  },
+  "plugins/exec_scheduler/scripts/register-task.sh": {
+   "consumer": "d_진짜_고아(참조_0)",
+   "mode_1217": "실행 경로 못 찾음",
+   "evidence_1217": "코드·명령 문서·안내 문서 참조 0",
+   "entry_doc_refs": 0,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 0,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [],
+   "record_samples": [],
+   "code_samples": []
+  },
+  "plugins/mcp_social/scripts/check-mcp.sh": {
+   "consumer": "d_진짜_고아(참조_0)",
+   "mode_1217": "실행 경로 못 찾음",
+   "evidence_1217": "코드·명령 문서·안내 문서 참조 0",
+   "entry_doc_refs": 0,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 0,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [],
+   "record_samples": [],
+   "code_samples": []
+  },
+  "plugins/music_studio/scripts/check-tools.sh": {
+   "consumer": "d_진짜_고아(참조_0)",
+   "mode_1217": "실행 경로 못 찾음",
+   "evidence_1217": "코드·명령 문서·안내 문서 참조 0",
+   "entry_doc_refs": 0,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 0,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [],
+   "record_samples": [],
+   "code_samples": []
+  },
+  "setup/modules/10-video-restore.bat": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "실행 경로 못 찾음",
+   "evidence_1217": "setup.bat 이 호출하지 않음 · 안내 문서 0",
+   "entry_doc_refs": 1,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 0,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "plugins/design_video/SPEC.md:14"
+   ],
+   "record_samples": [],
+   "code_samples": []
+  },
+  "setup/modules/18-daily-artifact-refresh.bat": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행(설치 모듈)",
+   "evidence_1217": "CLAUDE.md § 3.7 Install 안내 · setup.bat 은 호출하지 않음",
+   "entry_doc_refs": 5,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 1,
+   "stem_only_refs": 1,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    ".claude/rules-ref/artifact-freshness-check.md:61",
+    "CLAUDE.md:218",
+    "docs/install/README.md:425",
+    "guide.txt:1596"
+   ],
+   "record_samples": [],
+   "code_samples": [
+    "docs/build_claude_process_100.py:189"
+   ]
+  },
+  "setup/modules/19-orca-10min-loop.bat": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "사람이 직접 실행(설치 모듈)",
+   "evidence_1217": "guide.txt:622 · setup.bat 은 호출하지 않음",
+   "entry_doc_refs": 8,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 0,
+   "stem_only_refs": 6,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:622",
+    "guide.txt:623",
+    "guide.txt:3052",
+    "guide.txt:3097"
+   ],
+   "record_samples": [],
+   "code_samples": []
+  },
+  "setup/modules/19-webtech-sync.bat": {
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "mode_1217": "실행 경로 못 찾음",
+   "evidence_1217": "setup.bat 이 호출하지 않음 · 사용 안내 문서 0",
+   "entry_doc_refs": 1,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 0,
+   "stem_only_refs": 1,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:3052"
+   ],
+   "record_samples": [],
+   "code_samples": []
+  },
+  "setup/scripts/auto-dev-wrapper.bat": {
+   "consumer": "a_예약_작업_경로",
+   "mode_1217": "예약 작업으로 등록되는 래퍼",
+   "evidence_1217": "setup/modules/15-auto-dev.bat:30~51 (복사 후 등록)",
+   "entry_doc_refs": 2,
+   "entry_doc_run_refs": 0,
+   "record_doc_refs": 0,
+   "code_string_refs": 6,
+   "stem_only_refs": 0,
+   "copies": [],
+   "run_samples": [],
+   "entry_samples": [
+    "guide.txt:1840",
+    "guide.txt:3096"
+   ],
+   "record_samples": [],
+   "code_samples": [
+    "setup/modules/15-auto-dev.bat:10",
+    "setup/modules/15-auto-dev.bat:29",
+    "setup/modules/15-auto-dev.bat:30",
+    "setup/modules/15-auto-dev.bat:31"
+   ],
+   "chain": [
+    {
+     "file": "setup/modules/15-auto-dev.bat",
+     "name_ref": "auto-dev-wrapper.bat",
+     "lines": [
+      10,
+      29,
+      30,
+      31,
+      32
+     ],
+     "why": "설치 모듈이 복사",
+     "found": true
+    },
+    {
+     "file": "setup/modules/15-auto-dev.bat",
+     "name_ref": "schtasks /create",
+     "lines": [
+      49,
+      52
+     ],
+     "why": "설치 모듈이 예약 등록",
+     "found": true
+    }
+   ],
+   "task_name": null
+  }
+ },
+ "points": [
+  {
+   "file": ".claude/hooks/lookup-history.sh",
+   "ledger_line": 34,
+   "base_line": 34,
+   "pin_line": 34,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "b_대체된_훅",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": ".exists(",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/hooks/lookup-history.sh",
+   "ledger_line": 38,
+   "base_line": 38,
+   "pin_line": 38,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "b_대체된_훅",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": ".exists(",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/hooks/suggest-skills.sh",
+   "ledger_line": 70,
+   "base_line": 70,
+   "pin_line": 70,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "b_대체된_훅",
+   "verdict_1217": "비해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/adaptive-audit.py",
+   "ledger_line": 29,
+   "base_line": 29,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": "timeout=",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))"
+  },
+  {
+   "file": ".claude/scripts/adaptive-audit.py",
+   "ledger_line": 42,
+   "base_line": 42,
+   "pin_line": "여러 곳 [54, 86, 150]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))"
+  },
+  {
+   "file": ".claude/scripts/adaptive-audit.py",
+   "ledger_line": 74,
+   "base_line": 74,
+   "pin_line": "여러 곳 [54, 86, 150]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/adaptive-audit.py",
+   "ledger_line": 138,
+   "base_line": 138,
+   "pin_line": "여러 곳 [54, 86, 150]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/adaptive-measure.py",
+   "ledger_line": 37,
+   "base_line": 37,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))"
+  },
+  {
+   "file": ".claude/scripts/adaptive-measure.py",
+   "ledger_line": 43,
+   "base_line": 43,
+   "pin_line": 55,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": ".exists(",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/adaptive-measure.py",
+   "ledger_line": 46,
+   "base_line": 46,
+   "pin_line": "여러 곳 [58, 194]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/adaptive-measure.py",
+   "ledger_line": 182,
+   "base_line": 182,
+   "pin_line": "여러 곳 [58, 194]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": "try:",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))"
+  },
+  {
+   "file": ".claude/scripts/adaptive-schema-migrate.py",
+   "ledger_line": 28,
+   "base_line": 28,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))"
+  },
+  {
+   "file": ".claude/scripts/adaptive-schema-migrate.py",
+   "ledger_line": 47,
+   "base_line": 47,
+   "pin_line": 59,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": ".exists(",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/adaptive-schema-migrate.py",
+   "ledger_line": 51,
+   "base_line": 51,
+   "pin_line": 63,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": "timeout=",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/audit-15-axes.py",
+   "ledger_line": 144,
+   "base_line": 144,
+   "pin_line": 144,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": ".exists(",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/audit-15-axes.py",
+   "ledger_line": 145,
+   "base_line": 145,
+   "pin_line": 145,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": ".exists(",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/audit-15-axes.py",
+   "ledger_line": 148,
+   "base_line": 148,
+   "pin_line": 148,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": ".exists(",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "ledger_line": 909,
+   "base_line": 909,
+   "pin_line": 909,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "ledger_line": 951,
+   "base_line": 951,
+   "pin_line": 951,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "ledger_line": 952,
+   "base_line": 952,
+   "pin_line": 952,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "ledger_line": 962,
+   "base_line": 962,
+   "pin_line": 962,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "ledger_line": 1009,
+   "base_line": 1009,
+   "pin_line": 1009,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "ledger_line": 1010,
+   "base_line": 1010,
+   "pin_line": 1010,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "ledger_line": 1014,
+   "base_line": 1014,
+   "pin_line": 1014,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "ledger_line": 1060,
+   "base_line": 1060,
+   "pin_line": 1060,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "ledger_line": 1117,
+   "base_line": 1117,
+   "pin_line": 1117,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "ledger_line": 1168,
+   "base_line": 1168,
+   "pin_line": 1168,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/build-arch-lecture-doc.py",
+   "ledger_line": 1277,
+   "base_line": 1277,
+   "pin_line": 1277,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/claude-auto.bat",
+   "ledger_line": 170,
+   "base_line": 170,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "ai_cli",
+   "target": "claude",
+   "consumer": "e_코드가_자동_실행",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "AI 도구=claude CLI 설치·로그인"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": true,
+   "fallback_token": "errorlevel",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))"
+  },
+  {
+   "file": ".claude/scripts/claude-auto.bat",
+   "ledger_line": 182,
+   "base_line": 182,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "ai_cli",
+   "target": "claude",
+   "consumer": "e_코드가_자동_실행",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "AI 도구=claude CLI 설치·로그인"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": true,
+   "fallback_token": "if exist",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))"
+  },
+  {
+   "file": ".claude/scripts/claude-auto.bat",
+   "ledger_line": 189,
+   "base_line": 189,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "ai_cli",
+   "target": "claude",
+   "consumer": "e_코드가_자동_실행",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "AI 도구=claude CLI 설치·로그인"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": true,
+   "fallback_token": "2>nul",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))"
+  },
+  {
+   "file": ".claude/scripts/cleanup-on-demand.sh",
+   "ledger_line": 31,
+   "base_line": 31,
+   "pin_line": 31,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "비해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/codex-auto-global.bat",
+   "ledger_line": 220,
+   "base_line": 220,
+   "pin_line": 220,
+   "class": "ai_cli",
+   "target": "codex",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "AI 도구=codex CLI 설치·로그인",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": true,
+   "fallback_token": "if exist",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))"
+  },
+  {
+   "file": ".claude/scripts/codex-auto.bat",
+   "ledger_line": 271,
+   "base_line": 271,
+   "pin_line": 283,
+   "class": "ai_cli",
+   "target": "codex",
+   "consumer": "e_코드가_자동_실행",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "AI 도구=codex CLI 설치·로그인",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": true,
+   "fallback_token": "if exist",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))"
+  },
+  {
+   "file": ".claude/scripts/deploy.bat",
+   "ledger_line": 43,
+   "base_line": 43,
+   "pin_line": 43,
+   "class": "ext_cmd",
+   "target": "npm",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=npm PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "if exist",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": ".claude/scripts/deploy.bat",
+   "ledger_line": 65,
+   "base_line": 65,
+   "pin_line": 65,
+   "class": "ext_cmd",
+   "target": "curl",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=curl PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사"
+  },
+  {
+   "file": ".claude/scripts/design.bat",
+   "ledger_line": 59,
+   "base_line": 59,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "ai_cli",
+   "target": "gemini",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "AI 도구=gemini CLI 설치·로그인"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)"
+  },
+  {
+   "file": ".claude/scripts/design.bat",
+   "ledger_line": 66,
+   "base_line": 66,
+   "pin_line": 66,
+   "class": "ai_cli",
+   "target": "gemini",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "AI 도구=gemini CLI 설치·로그인"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)"
+  },
+  {
+   "file": ".claude/scripts/design.bat",
+   "ledger_line": 77,
+   "base_line": 77,
+   "pin_line": 77,
+   "class": "ai_cli",
+   "target": "gemini",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "AI 도구=gemini CLI 설치·로그인"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)"
+  },
+  {
+   "file": ".claude/scripts/design.bat",
+   "ledger_line": 92,
+   "base_line": 92,
+   "pin_line": 92,
+   "class": "ai_cli",
+   "target": "gemini",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "AI 도구=gemini CLI 설치·로그인"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)"
+  },
+  {
+   "file": ".claude/scripts/expire-stale.py",
+   "ledger_line": 27,
+   "base_line": 27,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))"
+  },
+  {
+   "file": ".claude/scripts/expire-stale.py",
+   "ledger_line": 37,
+   "base_line": 37,
+   "pin_line": "여러 곳 [49, 92]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/expire-stale.py",
+   "ledger_line": 80,
+   "base_line": 80,
+   "pin_line": "여러 곳 [49, 92]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/external-trends-sync.sh",
+   "ledger_line": 45,
+   "base_line": 45,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "ext_cmd",
+   "target": "curl",
+   "consumer": "a_예약_작업_경로",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=curl PATH",
+    "git=파일 안에서 git 실행",
+    "HEAD=파일 안에 HEAD 참조"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "--max-time",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": ".claude/scripts/external-trends-sync.sh",
+   "ledger_line": 166,
+   "base_line": 166,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "ext_cmd",
+   "target": "gh",
+   "consumer": "a_예약_작업_경로",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=gh PATH",
+    "git=파일 안에서 git 실행",
+    "HEAD=파일 안에 HEAD 참조"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "2>/dev/null",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": ".claude/scripts/external-trends-sync.sh",
+   "ledger_line": 185,
+   "base_line": 185,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "ext_cmd",
+   "target": "gh",
+   "consumer": "a_예약_작업_경로",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=gh PATH",
+    "git=파일 안에서 git 실행",
+    "HEAD=파일 안에 HEAD 참조"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "||",
+   "ledger_alt_generic": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사"
+  },
+  {
+   "file": ".claude/scripts/external-watchdog-unregister.bat",
+   "ledger_line": 4,
+   "base_line": 4,
+   "pin_line": 4,
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=schtasks PATH",
+    "OS=Windows 전용 명령"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "errorlevel",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": ".claude/scripts/final-verification.py",
+   "ledger_line": 20,
+   "base_line": 20,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": "timeout=",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))"
+  },
+  {
+   "file": ".claude/scripts/final-verification.py",
+   "ledger_line": 55,
+   "base_line": 55,
+   "pin_line": 67,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))"
+  },
+  {
+   "file": ".claude/scripts/final-verification.py",
+   "ledger_line": 170,
+   "base_line": 170,
+   "pin_line": 182,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/gemini-auto-global.bat",
+   "ledger_line": 166,
+   "base_line": 166,
+   "pin_line": 166,
+   "class": "ai_cli",
+   "target": "gemini",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "AI 도구=gemini CLI 설치·로그인"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": true,
+   "fallback_token": "if exist",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))"
+  },
+  {
+   "file": ".claude/scripts/gemini-auto.bat",
+   "ledger_line": 63,
+   "base_line": 63,
+   "pin_line": 63,
+   "class": "ai_cli",
+   "target": "gemini",
+   "consumer": "e_코드가_자동_실행",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "AI 도구=gemini CLI 설치·로그인"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": true,
+   "fallback_token": "where gemini >nul",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))"
+  },
+  {
+   "file": ".claude/scripts/gemini-auto.bat",
+   "ledger_line": 66,
+   "base_line": 66,
+   "pin_line": 66,
+   "class": "ai_cli",
+   "target": "claude",
+   "consumer": "e_코드가_자동_실행",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "AI 도구=claude CLI 설치·로그인"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": true,
+   "fallback_token": "where gemini >nul",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))"
+  },
+  {
+   "file": ".claude/scripts/gemini-auto.bat",
+   "ledger_line": 297,
+   "base_line": 297,
+   "pin_line": 309,
+   "class": "ai_cli",
+   "target": "gemini",
+   "consumer": "e_코드가_자동_실행",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "AI 도구=gemini CLI 설치·로그인"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": true,
+   "fallback_token": "if exist",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))"
+  },
+  {
+   "file": ".claude/scripts/hook-profile.py",
+   "ledger_line": 24,
+   "base_line": 24,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/hook-profile.py",
+   "ledger_line": 43,
+   "base_line": 43,
+   "pin_line": 56,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": ".exists(",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/hook-profile.py",
+   "ledger_line": 47,
+   "base_line": 47,
+   "pin_line": "여러 곳 [60, 144]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": "try:",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/hook-profile.py",
+   "ledger_line": 72,
+   "base_line": 72,
+   "pin_line": 85,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": ".exists(",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/hook-profile.py",
+   "ledger_line": 84,
+   "base_line": 84,
+   "pin_line": 97,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": "try:",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/hook-profile.py",
+   "ledger_line": 131,
+   "base_line": 131,
+   "pin_line": "여러 곳 [60, 144]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": "try:",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/hourglass-audit.py",
+   "ledger_line": 178,
+   "base_line": 178,
+   "pin_line": 178,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/hourglass-audit.py",
+   "ledger_line": 182,
+   "base_line": 182,
+   "pin_line": 182,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/hourly-report.sh",
+   "ledger_line": 26,
+   "base_line": 26,
+   "pin_line": 26,
+   "class": "ext_cmd",
+   "target": "tasklist",
+   "consumer": "a_예약_작업_경로",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=tasklist PATH",
+    "OS=Windows 전용 명령",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "2>/dev/null",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": ".claude/scripts/hourly-report.sh",
+   "ledger_line": 50,
+   "base_line": 50,
+   "pin_line": 50,
+   "class": "ext_cmd",
+   "target": "curl",
+   "consumer": "a_예약_작업_경로",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=curl PATH",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "--max-time",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": ".claude/scripts/hourly-report.sh",
+   "ledger_line": 54,
+   "base_line": 54,
+   "pin_line": 54,
+   "class": "ext_cmd",
+   "target": "curl",
+   "consumer": "a_예약_작업_경로",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=curl PATH",
+    "git=파일 안에서 git 실행"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "[ -f",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": ".claude/scripts/inject-experience.py",
+   "ledger_line": 32,
+   "base_line": 32,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))"
+  },
+  {
+   "file": ".claude/scripts/inject-experience.py",
+   "ledger_line": 69,
+   "base_line": 69,
+   "pin_line": 81,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/inject-lecturer-intros.py",
+   "ledger_line": 32,
+   "base_line": 32,
+   "pin_line": 32,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "d_진짜_고아(참조_0)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/inject-lecturer-intros.py",
+   "ledger_line": 37,
+   "base_line": 37,
+   "pin_line": 37,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "d_진짜_고아(참조_0)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/install-tools.sh",
+   "ledger_line": 17,
+   "base_line": 17,
+   "pin_line": 17,
+   "class": "ext_cmd",
+   "target": "playwright",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=playwright PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "2>/dev/null",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": ".claude/scripts/install-tools.sh",
+   "ledger_line": 18,
+   "base_line": 18,
+   "pin_line": 18,
+   "class": "ext_cmd",
+   "target": "pip",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=pip PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "2>/dev/null",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": ".claude/scripts/install-tools.sh",
+   "ledger_line": 25,
+   "base_line": 25,
+   "pin_line": 25,
+   "class": "ext_cmd",
+   "target": "ollama",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=ollama PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "command -v",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": ".claude/scripts/install-tools.sh",
+   "ledger_line": 38,
+   "base_line": 38,
+   "pin_line": 38,
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=ffmpeg PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "command -v",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": ".claude/scripts/install-tools.sh",
+   "ledger_line": 38,
+   "base_line": 38,
+   "pin_line": 38,
+   "class": "ext_cmd",
+   "target": "tesseract",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=tesseract PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "command -v",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "ledger_line": 40,
+   "base_line": 40,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "경로=하드 절대 경로 있음"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": "timeout=",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))"
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "ledger_line": 59,
+   "base_line": 59,
+   "pin_line": "여러 곳 [71, 214]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림",
+    "경로=하드 절대 경로 있음"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "ledger_line": 200,
+   "base_line": 200,
+   "pin_line": 212,
+   "class": "ai_cli",
+   "target": "codex",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "AI 도구=codex CLI 설치·로그인",
+    "경로=하드 절대 경로 있음"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": true,
+   "fallback_token": "try:",
+   "ledger_alt_generic": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)"
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "ledger_line": 202,
+   "base_line": 202,
+   "pin_line": "여러 곳 [71, 214]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림",
+    "경로=하드 절대 경로 있음"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": "try:",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "ledger_line": 349,
+   "base_line": 349,
+   "pin_line": 361,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "경로=하드 절대 경로 있음"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": ".exists(",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/integrated-audit.py",
+   "ledger_line": 542,
+   "base_line": 542,
+   "pin_line": 554,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "경로=하드 절대 경로 있음"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/kit-stats.py",
+   "ledger_line": 22,
+   "base_line": 22,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))"
+  },
+  {
+   "file": ".claude/scripts/kit-stats.py",
+   "ledger_line": 30,
+   "base_line": 30,
+   "pin_line": 42,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": ".exists(",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))"
+  },
+  {
+   "file": ".claude/scripts/kit-stats.py",
+   "ledger_line": 86,
+   "base_line": 86,
+   "pin_line": 98,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": ".exists(",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/kit-stats.py",
+   "ledger_line": 93,
+   "base_line": 93,
+   "pin_line": 105,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/kit-stats.py",
+   "ledger_line": 104,
+   "base_line": 104,
+   "pin_line": 116,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/learn-style.py",
+   "ledger_line": 29,
+   "base_line": 29,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/learn-style.py",
+   "ledger_line": 64,
+   "base_line": 64,
+   "pin_line": 77,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": ".exists(",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/learn-user-patterns.py",
+   "ledger_line": 18,
+   "base_line": 18,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/learn-user-patterns.py",
+   "ledger_line": 54,
+   "base_line": 54,
+   "pin_line": 66,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": ".exists(",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/learn-user-patterns.py",
+   "ledger_line": 59,
+   "base_line": 59,
+   "pin_line": 71,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": "try:",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/learn-user-patterns.py",
+   "ledger_line": 80,
+   "base_line": 80,
+   "pin_line": 92,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/lib/broker.py",
+   "ledger_line": 144,
+   "base_line": 144,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "HEAD=파일 안에 HEAD 참조"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/lib/broker.py",
+   "ledger_line": 146,
+   "base_line": 146,
+   "pin_line": 166,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림",
+    "HEAD=파일 안에 HEAD 참조"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/lib/broker.py",
+   "ledger_line": 497,
+   "base_line": 497,
+   "pin_line": "여러 곳 [517, 537, 641]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림",
+    "HEAD=파일 안에 HEAD 참조"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/lib/broker.py",
+   "ledger_line": 517,
+   "base_line": 517,
+   "pin_line": "여러 곳 [517, 537, 641]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림",
+    "HEAD=파일 안에 HEAD 참조"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/lib/broker.py",
+   "ledger_line": 621,
+   "base_line": 621,
+   "pin_line": "여러 곳 [517, 537, 641]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림",
+    "HEAD=파일 안에 HEAD 참조"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/lib/broker.py",
+   "ledger_line": 631,
+   "base_line": 631,
+   "pin_line": "여러 곳 [517, 537, 641]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림",
+    "HEAD=파일 안에 HEAD 참조"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/lib/platform_api.py",
+   "ledger_line": 24,
+   "base_line": 24,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/lib/platform_api.py",
+   "ledger_line": 53,
+   "base_line": 53,
+   "pin_line": "여러 곳 [69, 97, 134]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/lib/platform_api.py",
+   "ledger_line": 76,
+   "base_line": 76,
+   "pin_line": "여러 곳 [69, 97, 134]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": "try:",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/lib/platform_api.py",
+   "ledger_line": 107,
+   "base_line": 107,
+   "pin_line": "여러 곳 [69, 97, 134]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/lib/platform_api.py",
+   "ledger_line": 117,
+   "base_line": 117,
+   "pin_line": "여러 곳 [69, 97, 134]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/lib/watchdog_helpers.py",
+   "ledger_line": 204,
+   "base_line": 217,
+   "pin_line": 217,
+   "class": "ext_cmd",
+   "target": "tasklist",
+   "consumer": "e_코드가_자동_실행",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "외부 명령=tasklist PATH",
+    "OS=Windows 전용 명령"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "try:",
+   "ledger_alt_generic": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사"
+  },
+  {
+   "file": ".claude/scripts/lib/watchdog_helpers.py",
+   "ledger_line": 327,
+   "base_line": 341,
+   "pin_line": 341,
+   "class": "ext_cmd",
+   "target": "taskkill",
+   "consumer": "e_코드가_자동_실행",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "외부 명령=taskkill PATH",
+    "OS=Windows 전용 명령"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "try:",
+   "ledger_alt_generic": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사"
+  },
+  {
+   "file": ".claude/scripts/mark-applied.py",
+   "ledger_line": 28,
+   "base_line": 28,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))"
+  },
+  {
+   "file": ".claude/scripts/mark-applied.py",
+   "ledger_line": 47,
+   "base_line": 47,
+   "pin_line": "여러 곳 [59, 88]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/mark-applied.py",
+   "ledger_line": 73,
+   "base_line": 73,
+   "pin_line": "여러 곳 [59, 88]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/memory-candidate.py",
+   "ledger_line": 41,
+   "base_line": 41,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/memory-candidate.py",
+   "ledger_line": 49,
+   "base_line": 49,
+   "pin_line": 61,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": ".exists(",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/memory-candidate.py",
+   "ledger_line": 53,
+   "base_line": 53,
+   "pin_line": 65,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": ".exists(",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/memory-candidate.py",
+   "ledger_line": 94,
+   "base_line": 94,
+   "pin_line": 106,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/migrate-approval-gate.py",
+   "ledger_line": 31,
+   "base_line": 31,
+   "pin_line": 31,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": "timeout=",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/monitor.bat",
+   "ledger_line": 31,
+   "base_line": 31,
+   "pin_line": 31,
+   "class": "ext_cmd",
+   "target": "curl",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=curl PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사"
+  },
+  {
+   "file": ".claude/scripts/nightly-optimize.py",
+   "ledger_line": 20,
+   "base_line": 20,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "a_예약_작업_경로",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/nightly-optimize.py",
+   "ledger_line": 55,
+   "base_line": 55,
+   "pin_line": 67,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "a_예약_작업_경로",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": "timeout=",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/nightly-optimize.py",
+   "ledger_line": 56,
+   "base_line": 56,
+   "pin_line": 68,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "a_예약_작업_경로",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": "timeout=",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/nightly-optimize.py",
+   "ledger_line": 105,
+   "base_line": 105,
+   "pin_line": "여러 곳 [121, 138]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "a_예약_작업_경로",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/nightly-optimize.py",
+   "ledger_line": 118,
+   "base_line": 118,
+   "pin_line": "여러 곳 [121, 138]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "a_예약_작업_경로",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": ".exists(",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/notify.bat",
+   "ledger_line": 30,
+   "base_line": 30,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "ext_cmd",
+   "target": "curl",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=curl PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사"
+  },
+  {
+   "file": ".claude/scripts/notify.bat",
+   "ledger_line": 42,
+   "base_line": 42,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "ext_cmd",
+   "target": "curl",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=curl PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사"
+  },
+  {
+   "file": ".claude/scripts/orca-10min-loop.bat",
+   "ledger_line": 54,
+   "base_line": 54,
+   "pin_line": 54,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "a_예약_작업_경로",
+   "verdict_1217": "비해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": "ERRORLEVEL",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/promote-experience.py",
+   "ledger_line": 33,
+   "base_line": 33,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "미확인",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림",
+    "HEAD=파일 안에 HEAD 참조"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))"
+  },
+  {
+   "file": ".claude/scripts/promote-experience.py",
+   "ledger_line": 46,
+   "base_line": 46,
+   "pin_line": "여러 곳 [64, 104, 120]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "미확인",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림",
+    "HEAD=파일 안에 HEAD 참조"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/promote-experience.py",
+   "ledger_line": 86,
+   "base_line": 86,
+   "pin_line": "여러 곳 [64, 104, 120]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "미확인",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림",
+    "HEAD=파일 안에 HEAD 참조"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/promote-experience.py",
+   "ledger_line": 102,
+   "base_line": 102,
+   "pin_line": "여러 곳 [64, 104, 120]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "미확인",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림",
+    "HEAD=파일 안에 HEAD 참조"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/promote-solutions.py",
+   "ledger_line": 26,
+   "base_line": 26,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X))"
+  },
+  {
+   "file": ".claude/scripts/promote-solutions.py",
+   "ledger_line": 96,
+   "base_line": 96,
+   "pin_line": 108,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": ".exists(",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "ledger_line": 208,
+   "base_line": 208,
+   "pin_line": 208,
+   "class": "db",
+   "target": "sessions.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sessions.db 존재·sqlite3 로 열림",
+    "HEAD=파일 안에 HEAD 참조"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "ledger_line": 209,
+   "base_line": 209,
+   "pin_line": 209,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림",
+    "HEAD=파일 안에 HEAD 참조"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "ledger_line": 216,
+   "base_line": 216,
+   "pin_line": 216,
+   "class": "db",
+   "target": "sessions.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sessions.db 존재·sqlite3 로 열림",
+    "HEAD=파일 안에 HEAD 참조"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "ledger_line": 217,
+   "base_line": 217,
+   "pin_line": 217,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림",
+    "HEAD=파일 안에 HEAD 참조"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/quality-baseline.py",
+   "ledger_line": 335,
+   "base_line": 335,
+   "pin_line": 335,
+   "class": "db",
+   "target": "sessions.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sessions.db 존재·sqlite3 로 열림",
+    "HEAD=파일 안에 HEAD 참조"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/rag-graph.py",
+   "ledger_line": 14,
+   "base_line": 14,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/rag-graph.py",
+   "ledger_line": 55,
+   "base_line": 55,
+   "pin_line": 68,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "비해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/rag-graph.py",
+   "ledger_line": 56,
+   "base_line": 56,
+   "pin_line": "여러 곳 [69, 111]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/rag-graph.py",
+   "ledger_line": 98,
+   "base_line": 98,
+   "pin_line": "여러 곳 [69, 111]",
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/rag-multimodal.py",
+   "ledger_line": 26,
+   "base_line": 26,
+   "pin_line": "여러 곳 [26, 56]",
+   "class": "ai_api",
+   "target": "chromadb",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "파이썬 패키지=chromadb"
+   ],
+   "ledger_assume": "해당 파이썬 패키지(anthropic·chromadb)가 설치돼 있음",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "import 실패 = 기능 끔(의미 검색 기본 OFF · BM25 경로)"
+  },
+  {
+   "file": ".claude/scripts/rag-multimodal.py",
+   "ledger_line": 56,
+   "base_line": 56,
+   "pin_line": "여러 곳 [26, 56]",
+   "class": "ai_api",
+   "target": "chromadb",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "파이썬 패키지=chromadb"
+   ],
+   "ledger_assume": "해당 파이썬 패키지(anthropic·chromadb)가 설치돼 있음",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "import 실패 = 기능 끔(의미 검색 기본 OFF · BM25 경로)"
+  },
+  {
+   "file": ".claude/scripts/render-motion.py",
+   "ledger_line": 30,
+   "base_line": 30,
+   "pin_line": 30,
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "외부 명령=ffmpeg PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": ".claude/scripts/smoke-test-screen.sh",
+   "ledger_line": 115,
+   "base_line": 115,
+   "pin_line": 115,
+   "class": "ext_cmd",
+   "target": "curl",
+   "consumer": "e_코드가_자동_실행",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=curl PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "2>/dev/null",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": ".claude/scripts/stage1-agent-isolation-check.ps1",
+   "ledger_line": 122,
+   "base_line": 122,
+   "pin_line": 122,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=PowerShell (Windows)",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/stage1-agent-isolation-check.ps1",
+   "ledger_line": 123,
+   "base_line": 123,
+   "pin_line": 123,
+   "class": "db",
+   "target": "sessions.db",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=PowerShell (Windows)",
+    "DB=sessions.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/stage1-agent-isolation-check.ps1",
+   "ledger_line": 125,
+   "base_line": 125,
+   "pin_line": 125,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=PowerShell (Windows)",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/stage1-agent-isolation-check.ps1",
+   "ledger_line": 162,
+   "base_line": 162,
+   "pin_line": 162,
+   "class": "ext_cmd",
+   "target": "gh",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=PowerShell (Windows)",
+    "외부 명령=gh PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "ErrorAction",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": ".claude/scripts/watchdog-start.bat",
+   "ledger_line": 24,
+   "base_line": 24,
+   "pin_line": 24,
+   "class": "ext_cmd",
+   "target": "tasklist",
+   "consumer": "e_코드가_자동_실행",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=tasklist PATH",
+    "OS=Windows 전용 명령"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "if exist",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": ".claude/scripts/web-cli-auto-bridge.py",
+   "ledger_line": 38,
+   "base_line": 38,
+   "pin_line": 38,
+   "class": "ai_api",
+   "target": "anthropic",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "런타임=Python 3",
+    "파이썬 패키지=anthropic"
+   ],
+   "ledger_assume": "해당 파이썬 패키지(anthropic·chromadb)가 설치돼 있음",
+   "fallback_near_line": true,
+   "fallback_token": "try:",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (import 실패 = 기능 끔(의미 검색 기본 OFF · BM25 경로))"
+  },
+  {
+   "file": ".claude/scripts/workflow-test-repair.py",
+   "ledger_line": 37,
+   "base_line": 37,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": ".claude/scripts/workflow-test-repair.py",
+   "ledger_line": 123,
+   "base_line": 123,
+   "pin_line": 136,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "런타임=Python 3",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": "try:",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": "plugins/design_ppt/hooks/hook-09-ocr-verify.sh",
+   "ledger_line": 186,
+   "base_line": 186,
+   "pin_line": 209,
+   "class": "db",
+   "target": "orca.db",
+   "consumer": "e_코드가_자동_실행",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "DB=orca.db 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": "[ -f",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": "plugins/design_ppt/hooks/hook-09-ocr-verify.sh",
+   "ledger_line": 193,
+   "base_line": 193,
+   "pin_line": 216,
+   "class": "db",
+   "target": "sqlite3.connect",
+   "consumer": "e_코드가_자동_실행",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "DB=sqlite 파일 존재·sqlite3 로 열림"
+   ],
+   "ledger_assume": "kit 상태 DB(.claude/state/*.db)가 있고 sqlite3 로 열림",
+   "fallback_near_line": true,
+   "fallback_token": "try:",
+   "ledger_alt_generic": "ensure-state.sh·init-state-db.py 가 SessionStart 에 스키마 생성 · 열기 실패 = 기록 생략(작업 차단 X)"
+  },
+  {
+   "file": "plugins/design_video/scripts/check-ffmpeg.sh",
+   "ledger_line": 5,
+   "base_line": 5,
+   "pin_line": 5,
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=ffmpeg PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "command -v",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "plugins/design_video/scripts/check-ffmpeg.sh",
+   "ledger_line": 6,
+   "base_line": 6,
+   "pin_line": 6,
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=ffmpeg PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "command -v",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "plugins/exec_orch/hooks/hook-05-post-deploy.sh",
+   "ledger_line": 18,
+   "base_line": 18,
+   "pin_line": 18,
+   "class": "ext_cmd",
+   "target": "curl",
+   "consumer": "b_대체된_훅",
+   "verdict_1217": "비해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=curl PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "[ -n",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "plugins/exec_orch/hooks/hook-05-post-deploy.sh",
+   "ledger_line": 20,
+   "base_line": 20,
+   "pin_line": 20,
+   "class": "ext_cmd",
+   "target": "curl",
+   "consumer": "b_대체된_훅",
+   "verdict_1217": "비해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=curl PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "[ -n",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "ledger_line": 21,
+   "base_line": 21,
+   "pin_line": 21,
+   "class": "ext_cmd",
+   "target": "node",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=node PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "command -v",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "ledger_line": 22,
+   "base_line": 22,
+   "pin_line": 22,
+   "class": "ext_cmd",
+   "target": "curl",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=curl PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "command -v",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "ledger_line": 25,
+   "base_line": 25,
+   "pin_line": 25,
+   "class": "ext_cmd",
+   "target": "node",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=node PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": false,
+   "fallback_token": null,
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "ledger_line": 26,
+   "base_line": 26,
+   "pin_line": 26,
+   "class": "ext_cmd",
+   "target": "npm",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=npm PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "command -v",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "ledger_line": 29,
+   "base_line": 29,
+   "pin_line": 29,
+   "class": "ai_cli",
+   "target": "claude",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "AI 도구=claude CLI 설치·로그인"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": true,
+   "fallback_token": "command -v",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))"
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "ledger_line": 30,
+   "base_line": 30,
+   "pin_line": 30,
+   "class": "ext_cmd",
+   "target": "curl",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=curl PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "command -v",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "plugins/exec_remote/scripts/bootstrap-vps.sh",
+   "ledger_line": 37,
+   "base_line": 37,
+   "pin_line": 37,
+   "class": "ai_cli",
+   "target": "claude",
+   "consumer": "c_사람_직접_실행(문서_진입점)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "AI 도구=claude CLI 설치·로그인"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": true,
+   "fallback_token": "||",
+   "ledger_alt_generic": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)"
+  },
+  {
+   "file": "plugins/exec_scheduler/scripts/register-task.sh",
+   "ledger_line": 25,
+   "base_line": 25,
+   "pin_line": 25,
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "consumer": "d_진짜_고아(참조_0)",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=schtasks PATH",
+    "OS=Windows 전용 명령"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "command -v",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "plugins/exec_scheduler/scripts/register-task.sh",
+   "ledger_line": 27,
+   "base_line": 27,
+   "pin_line": 27,
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "consumer": "d_진짜_고아(참조_0)",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=schtasks PATH",
+    "OS=Windows 전용 명령"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "command -v",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "plugins/mcp_social/scripts/check-mcp.sh",
+   "ledger_line": 5,
+   "base_line": 5,
+   "pin_line": 5,
+   "class": "ai_cli",
+   "target": "claude",
+   "consumer": "d_진짜_고아(참조_0)",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "AI 도구=claude CLI 설치·로그인"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": true,
+   "fallback_token": "command -v",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))"
+  },
+  {
+   "file": "plugins/music_studio/scripts/check-tools.sh",
+   "ledger_line": 5,
+   "base_line": 5,
+   "pin_line": 5,
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "consumer": "d_진짜_고아(참조_0)",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=bash (Windows 는 Git Bash)",
+    "외부 명령=ffmpeg PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "command -v",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "setup/modules/10-video-restore.bat",
+   "ledger_line": 76,
+   "base_line": 76,
+   "pin_line": "여러 곳 [77, 88]",
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=ffmpeg PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "where ffmpeg >nul",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "setup/modules/10-video-restore.bat",
+   "ledger_line": 81,
+   "base_line": 81,
+   "pin_line": 82,
+   "class": "ext_cmd",
+   "target": "winget",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=winget PATH",
+    "OS=Windows 전용 명령"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "where winget >nul",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "setup/modules/10-video-restore.bat",
+   "ledger_line": 83,
+   "base_line": 83,
+   "pin_line": 84,
+   "class": "ext_cmd",
+   "target": "winget",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=winget PATH",
+    "OS=Windows 전용 명령"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "where winget >nul",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "setup/modules/10-video-restore.bat",
+   "ledger_line": 87,
+   "base_line": 87,
+   "pin_line": "여러 곳 [77, 88]",
+   "class": "ext_cmd",
+   "target": "ffmpeg",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=ffmpeg PATH"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "where ffmpeg >nul",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "setup/modules/18-daily-artifact-refresh.bat",
+   "ledger_line": 24,
+   "base_line": 24,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=schtasks PATH",
+    "OS=Windows 전용 명령"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": ">nul 2>&1",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "setup/modules/18-daily-artifact-refresh.bat",
+   "ledger_line": 25,
+   "base_line": 25,
+   "pin_line": 25,
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=schtasks PATH",
+    "OS=Windows 전용 명령"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": ">nul 2>&1",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "setup/modules/19-orca-10min-loop.bat",
+   "ledger_line": 27,
+   "base_line": 27,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=schtasks PATH",
+    "OS=Windows 전용 명령"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": ">nul 2>&1",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "setup/modules/19-orca-10min-loop.bat",
+   "ledger_line": 35,
+   "base_line": 36,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=schtasks PATH",
+    "OS=Windows 전용 명령"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": ">nul 2>&1",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "setup/modules/19-orca-10min-loop.bat",
+   "ledger_line": 39,
+   "base_line": 40,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=schtasks PATH",
+    "OS=Windows 전용 명령"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "errorlevel",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "setup/modules/19-webtech-sync.bat",
+   "ledger_line": 26,
+   "base_line": 26,
+   "pin_line": 33,
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=schtasks PATH",
+    "OS=Windows 전용 명령"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "2>nul",
+   "ledger_alt_generic": "shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사"
+  },
+  {
+   "file": "setup/modules/19-webtech-sync.bat",
+   "ledger_line": 34,
+   "base_line": 34,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=schtasks PATH",
+    "OS=Windows 전용 명령"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "errorlevel",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "setup/modules/19-webtech-sync.bat",
+   "ledger_line": 35,
+   "base_line": 35,
+   "pin_line": 33,
+   "class": "ext_cmd",
+   "target": "schtasks",
+   "consumer": "f_참조만_있음(진입점_미확인)",
+   "verdict_1217": "미확인",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "외부 명령=schtasks PATH",
+    "OS=Windows 전용 명령"
+   ],
+   "ledger_assume": "그 외부 명령이 PATH 에 있고 Windows/bash 에서 같은 인자로 동작",
+   "fallback_near_line": true,
+   "fallback_token": "2>nul",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (shutil.which/command -v/where 로 먼저 확인 · 없으면 건너뜀 기록(미측정) · 실패 rc 검사)"
+  },
+  {
+   "file": "setup/scripts/auto-dev-wrapper.bat",
+   "ledger_line": 13,
+   "base_line": 13,
+   "pin_line": 31,
+   "class": "ai_cli",
+   "target": "claude",
+   "consumer": "a_예약_작업_경로",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "AI 도구=claude CLI 설치·로그인"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": true,
+   "fallback_token": "where claude >nul",
+   "ledger_alt_generic": "같은 줄 근처에 확인·예외 처리 있음 (which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11))"
+  },
+  {
+   "file": "setup/scripts/auto-dev-wrapper.bat",
+   "ledger_line": 33,
+   "base_line": 48,
+   "pin_line": "같은 줄 없음(수정됨)",
+   "class": "ai_cli",
+   "target": "claude",
+   "consumer": "a_예약_작업_경로",
+   "verdict_1217": "해당",
+   "env": [
+    "셸=cmd.exe (Windows 전용)",
+    "AI 도구=claude CLI 설치·로그인"
+   ],
+   "ledger_assume": "claude/codex/gemini CLI 가 설치·로그인돼 있음",
+   "fallback_near_line": true,
+   "fallback_token": ">nul 2>&1",
+   "ledger_alt_generic": "which 확인 뒤 없으면 그 AI 경로 끔(라우터 fallback · 워커 기본 꺼짐 12-11)"
+  }
+ ],
+ "observed_this_pc": {
+  "at": "2026-12-23T11:17:05",
+  "tasks": [
+   {
+    "name": "ClaudeOrcaExternalWatchdog",
+    "state": "Ready",
+    "last_run": "2026-12-23T11:17:01",
+    "last_result": "267009",
+    "action": "wscript.exe"
+   },
+   {
+    "name": "Orca_10MinLoop",
+    "state": "Ready",
+    "last_run": "2026-12-23T11:10:02",
+    "last_result": "0",
+    "action": "<KIT>\\.claude\\scripts\\orca-10min-loop.bat"
+   },
+   {
+    "name": "Orca_DailyArtifactRefresh",
+    "state": "Disabled",
+    "last_run": "2026-12-10T04:00:01",
+    "last_result": "0",
+    "action": "\"<KIT>\\.claude\\scripts\\daily-artifact-refresh.bat\""
+   },
+   {
+    "name": "Orca_NightlyOptimize",
+    "state": "Ready",
+    "last_run": "2026-12-23T03:00:01",
+    "last_result": "0",
+    "action": "<KIT>\\.claude\\scripts\\nightly-optimize.bat"
+   },
+   {
+    "name": "Orca_WeeklyAudit",
+    "state": "Ready",
+    "last_run": "2026-12-20T04:00:00",
+    "last_result": "0",
+    "action": "<KIT>\\.claude\\scripts\\weekly-audit.bat"
+   },
+   {
+    "name": "OrchestrationV1-OfficialFeaturesCheck",
+    "state": "Ready",
+    "last_run": "2026-12-23T09:00:01",
+    "last_result": "0",
+    "action": "\"<KIT>\\.claude\\scripts\\run-official-features-check.bat\""
+   }
+  ],
+  "logs": {
+   "nightly-optimize.log": {
+    "tail": [
+     "[nightly-optimize] NO-SCHTASKS present, skipping. ",
+     "[nightly-optimize] NO-SCHTASKS present, skipping. ",
+     "[nightly-optimize] NO-SCHTASKS present, skipping. "
+    ],
+    "skip_lines": 7,
+    "last_real": [
+     "[2026-12-16 03:00:17] VACUUM + ANALYZE ok",
+     "[2026-12-16 03:00:17] === done (실패 0) ==="
+    ]
+   },
+   "orca-10min-loop-wrapper.log": {
+    "tail": [
+     "[2026-12-23 10:50:02.29] NO-SCHTASKS detected. Exit 0. ",
+     "[2026-12-23 11:00:02.21] NO-SCHTASKS detected. Exit 0. ",
+     "[2026-12-23 11:10:10.97] NO-SCHTASKS detected. Exit 0. "
+    ],
+    "skip_lines": 915,
+    "last_real": [
+     "[2026-12-17  0:50:01.64] Running: <USERPROFILE>\\AppData\\Local\\Programs\\Python\\Python314\\python.exe <KIT>\\.claude\\scripts\\orca-10min-loop.py ",
+     "[2026-12-17T00:50:18.557561] [WARN] orphan (소유 흔적 있음 · CPU 사용 중) 종료 안 함: pid=16104 cmd=<USERPROFILE>/AppData/Local/Programs/Python/Python314/python.exe -X utf8 <KIT>/.claude/scripts/extern"
+    ]
+   }
+  },
+  "no_schtasks_killswitch": true,
+  "orca_stopped": true,
+  "ps_rc": 0
+ }
+}

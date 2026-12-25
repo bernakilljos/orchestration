@@ -58,3 +58,14 @@
 - active_by_kind: state_db 661 · flag_or_config_file 224 · product_mention 203 · script_name 125 · command_skill 87 · python_identifier 86 · global_queue 76 · scheduler_or_os_name 54 · **env_or_const 35** · orcl_orcr 3
 - env_or_const 35 = 이름 18종: `guide.txt` 25곳(옛 ORCA_GATE_WORKERS·ORCA_GATE_MEM_*·ORCA_HOOK_DB_TIMEOUT·ORCA_IMPACT_INDEX·ORCA_TEST_MODE 등 17종 표기) · `lib/orch_names.py` 4곳(옛 이름 호환층 · 이행용 유지) · 접두 목록 4곳(broker.py:49 · repair_sandbox.py:40 · state_db.py:27 · request-ledger.py:58 · 호환용 여부 [미확인]) · 시험 2곳
 - 다음 (b) 한 단위: guide.txt 25곳을 새 이름(ORCH_*)으로 적고 «옛 ORCA_* 도 읽음» 한 줄 · 접두 목록 4곳 본문 확인 · guide.txt 는 B6 게이트 스테이징에 있어 B6 커밋 뒤
+
+## 12-25 11:5x 재집계 (R375@4a1c8d29·9e99f0da · 생성기 읽기 전용 · base aa7b7159 · 작업 트리 기준 · 출력 scratchpad)
+- 07:4x 판이 남긴 다음 단위(guide.txt 옛 ORCA_ 25곳) 실행: 21곳 → ORCH_ (옛 이름을 일부러 설명하는 3136·3205·3254 줄 유지) · 시험 `test_9e99f0da_guide_env_names_20261225.py` (고치기 전 1 fail → 후 2 passed · ② guide 가 안내하는 ORCH_ 이름이 코드에 실제로 있음 검사)
+- active_by_kind env_or_const **35 → 19** [확인] · 남은 19 내역 = 전부 의도된 자리:
+  | 자리 | 줄 | 성격 |
+  |---|---|---|
+  | `lib/orch_names.py` | 4·5·26·56 | 옛 접두 alias 정의 정본 (`LEGACY_ENV_PREFIX`) |
+  | `lib/broker.py:49` · `lib/repair_sandbox.py:40` · `lib/state_db.py:27` · `request-ledger.py:58` | 각 1 | orch_names 를 import 못 하는 단독 사본용 대체 함수 (ORCH_ 우선 · ORCA_ 예비) |
+  | guide.txt | 3136·3205·3254 | 옛 이름 설명 줄 (이행 기록) |
+  | 시험 2파일 | — | 옛 이름 거부·호환 검사 자체 |
+- 활성 실행 경로에서 옛 ORCA_ 이름만 읽는 곳 0 (모두 ORCH_ 우선 + 이행용 예비) · 남은 단계 (d) 파일 rename · (e) 물리 이름 이동(승인 대기)은 그대로

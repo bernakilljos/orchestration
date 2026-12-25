@@ -88,6 +88,9 @@ def scan(root, rev=None):
         for p in run(root, "ls-files", "--others", "--exclude-standard").split("\n"):
             if not p:
                 continue
+            # 12-24 3490ba71 재집계: 추적 전 «소음» (백업 패치·JVM 오류 로그) 이 활성 수치를 부풀림 → 뺀다 (12-18 판엔 없던 파일이라 그 수치 불변)
+            if p.startswith(".claude/backups/") or p.endswith(".log"):
+                continue
             try:
                 with open(os.path.join(root, p), "rb") as f:
                     raw = f.read()
