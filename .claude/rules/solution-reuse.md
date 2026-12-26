@@ -1,4 +1,5 @@
 ---
+scope: kit
 paths:
   - ".claude/scripts/save_solution.py"
   - ".claude/hooks/save-*"

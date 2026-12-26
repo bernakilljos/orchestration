@@ -204,3 +204,56 @@ def test_14_targets_file_read_same_as_run_all(m, tmp_path):
     (root / ".claude/state/merge-targets.txt").write_bytes(b"\xef\xbb\xbf" + (str(tgt) + "\n").encode("utf-8"))
     assert m._read_targets_lines(root / ".claude/state/merge-targets.txt") == [str(tgt)]   # _run_all 도 같은 정본
     assert _pend(m, root, calls) == 1 and calls == [TIP]
+
+
+def test_12b_dead_running_marker_removed_even_when_nothing_to_retry(m, tmp_path):
+    """12-26 결함 점검 영역4: 재시도할 것이 없으면 끝난 pid 표식이 지워지지 않고 영원히 남았다."""
+    root = _root(tmp_path)
+    tgt = str(tmp_path / "tgt")
+    (root / ".claude/logs/merge-to-target-runs.jsonl").write_text(_runs((tgt, TIP, "ok"))[0] + "\n", encoding="utf-8")
+    mk = root / ".claude/state/propagate-retry.running.json"
+    mk.write_text(json.dumps({"pid": 999999, "at": NOW - 7200, "pin": TIP}), encoding="utf-8")
+    calls = []
+    assert _pend(m, root, calls, alive=lambda pid: False) == 0 and calls == []
+    assert not mk.exists()
+
+
+def test_12c_alive_running_marker_kept(m, tmp_path):
+    root = _root(tmp_path)
+    mk = root / ".claude/state/propagate-retry.running.json"
+    mk.write_text(json.dumps({"pid": 4242, "at": NOW - 60, "pin": TIP}), encoding="utf-8")
+    _pend(m, root, [], alive=lambda pid: pid == 4242)
+    assert mk.exists()
+
+
+def test_12d_broken_marker_removed(m, tmp_path):
+    """37차 D3: 깨진 표식(dict 아님·JSON 손상)은 끝난 것으로 정리."""
+    root = _root(tmp_path)
+    mk = root / ".claude/state/propagate-retry.running.json"
+    for raw in ("[1,2]", "{broken"):
+        mk.write_text(raw, encoding="utf-8")
+        _pend(m, root, [], alive=lambda pid: True)
+        assert not mk.exists() or mk.read_text(encoding="utf-8") != raw
+
+
+def test_12e_dead_marker_removed_without_targets_file(m, tmp_path):
+    """37차 D4: 대상 목록이 없어 일찍 끝나도 끝난 표식은 정리."""
+    root = _root(tmp_path, targets=None)
+    mk = root / ".claude/state/propagate-retry.running.json"
+    mk.write_text(json.dumps({"pid": 999999, "at": NOW - 60, "pin": TIP}), encoding="utf-8")
+    assert _pend(m, root, [], alive=lambda pid: False) == 0
+    assert not mk.exists()
+
+
+def test_12f_marker_rewritten_between_read_and_delete_kept(m, tmp_path):
+    """37차 D2: 읽은 뒤 다른 판정이 새 표식을 썼으면 지우지 않는다."""
+    root = _root(tmp_path)
+    mk = root / ".claude/state/propagate-retry.running.json"
+    mk.write_text(json.dumps({"pid": 999999, "at": NOW - 60, "pin": TIP}), encoding="utf-8")
+    new = json.dumps({"pid": 4242, "at": NOW, "pin": TIP})
+
+    def alive(pid):
+        mk.write_text(new, encoding="utf-8")          # 판정 사이에 다른 판정이 새 실행 표식을 씀
+        return False
+    m._retry_running_alive(mk, NOW, alive)
+    assert mk.read_text(encoding="utf-8") == new

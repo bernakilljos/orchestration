@@ -1,4 +1,5 @@
 ---
+scope: kit
 paths:
   - ".mcp.json"
   - "plugins/mcp_*/**"

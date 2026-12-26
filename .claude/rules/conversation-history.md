@@ -1,4 +1,5 @@
 ---
+scope: kit
 paths:
   - ".claude/scripts/lib/conversation_logger.py"
   - ".claude/hooks/save-*"

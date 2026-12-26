@@ -40,11 +40,14 @@ if !errorlevel! LSS 0 (
 )
 rem >>> claude-md
 rem 2026-12-19 R375 01f4a79d: CLAUDE.md 는 대상에 없을 때만 복사 · 있으면 대상 고유본 보존 (install.bat·install.sh 와 같은 규칙)
+rem R1149 항목 4: 새 대상에는 대상 전용 짧은 템플릿 · 템플릿 없는 옛 키트면 키트 CLAUDE.md
+set "CLAUDE_SRC=%SCRIPT_DIR%CLAUDE.md"
+if exist "%SCRIPT_DIR%setup\templates\target-CLAUDE.md" set "CLAUDE_SRC=%SCRIPT_DIR%setup\templates\target-CLAUDE.md"
 if exist "%SCRIPT_DIR%CLAUDE.md" (
   if exist "%TARGET%\CLAUDE.md" (
     echo       [KEEP] CLAUDE.md ^(target-custom preserved^)
   ) else (
-    copy /Y "%SCRIPT_DIR%CLAUDE.md" "%TARGET%\CLAUDE.md" >nul
+    copy /Y "%CLAUDE_SRC%" "%TARGET%\CLAUDE.md" >nul
     if errorlevel 1 (
       echo [FAIL] CLAUDE.md copy failed - 01-core
       exit /b 1
@@ -52,6 +55,8 @@ if exist "%SCRIPT_DIR%CLAUDE.md" (
   )
 )
 rem <<< claude-md
+rem R1149 33차 #4: .claude 통째 복사로 들어간 키트 전용 규칙(scope: kit) 사본 정리 - 키트 판과 바이트가 같은 것만 (실패해도 설치 계속)
+where python >nul 2>&1 && if exist "%SCRIPT_DIR%.claude\scripts\lib\target_scope.py" python -X utf8 "%SCRIPT_DIR%.claude\scripts\lib\target_scope.py" prune-kit-rules "%SCRIPT_DIR%." "%TARGET%"
 
 rem --- Plugin manifest (.claude-plugin/) ---
 if exist "%SCRIPT_DIR%.claude-plugin" (

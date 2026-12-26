@@ -132,7 +132,7 @@ if [ ${#ENCF[@]} -gt 0 ]; then
 fi
 
 # 4. config.py/settings.json 변경 여부 체크
-_PROT_DIFF="$(git diff --name-only HEAD~1 2>/dev/null)"   # R357: 보호 파일마다 같은 git diff 를 3번 → 1번
+_PROT_DIFF="$(git diff --name-only HEAD 2>/dev/null)"   # R357: 보호 파일마다 같은 git diff 를 3번 → 1번 · 12-26 결함 점검: HEAD~1 은 직전 커밋 변경까지 넣어 다음 커밋 전까지 Write 마다 거짓 실패 → 작업본(스테이징 포함) 변경만
 for protected in config.py .claude/settings.json .env; do
   if printf '%s\n' "$_PROT_DIFF" | grep -qxF -- "$protected"; then   # R375: 부분 일치라 statusline_config.py·.env.example 도 «보호 파일 수정» 이었다
     echo "[VERIFY FAIL] Protected file modified: $protected"

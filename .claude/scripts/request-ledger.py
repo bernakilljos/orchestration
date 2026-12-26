@@ -72,6 +72,14 @@ LOCK = LEDGER.with_name(LEDGER.name + ".lock")
 _LEDGER0, _BACKUP0, _LOCK0 = LEDGER, BACKUP, LOCK
 
 
+
+def _one_line(desc) -> str:
+    """표시용 한 줄 — 공백·줄바꿈을 하나로 접고 붙여넣기 표지(<pasted_content …>)는 뺀다 (저장 값은 그대로)."""
+    import re as _re
+    # 43차 #9: 0·False 를 빈칸으로 보이던 것 → None 만 빈 값 · 붙여넣기 표지는 대소문자 무관
+    t = _re.sub(r"</?pasted_content[^>]*>", " ", "" if desc is None else str(desc), flags=_re.I)
+    return " ".join(t.split()) or "(설명 없음)"   # 44차 #13: 붙여넣기 표지·공백뿐인 설명이 빈 제목으로 보이던 것
+
 def _sp(cur: Path, default: Path) -> Path:
     """6874944c P0: 상태 파일 경로가 import 때 LEDGER 기준으로 고정돼, LEDGER 만 임시 폴더로 바꾼 시험이 운영 dispatch-log·
     원장 백업(prev.json)·세션 상태 파일에 쓰던 결함 (12-18 14:27·14:31 실측: prev.json 1건 원장으로 덮임 · 가짜 pause 73건 ·
@@ -1343,7 +1351,7 @@ def cmd_complete(rid: str, evidence: str = "", verification: str = "", user_appr
             r["verification"] = verification  # 명시된 PASS 값만 저장
             _save(data)
             _trace_end(r, verification, evidence)
-            print(f"[ledger] ✓ {rid}: {r['desc'][:60]} · evidence 확보")
+            print(f"[ledger] ✓ {rid}: {_one_line(r.get('desc'))[:60]} · evidence 확보")
             return 0
     print(f"[ledger] {rid} not found", file=sys.stderr)
     return 2
@@ -1553,7 +1561,7 @@ def cmd_status() -> int:
         elif st == "invalid_registration":
             suffix = f" [INVALID by={r.get('invalid_detected_by','?')}: {r.get('invalid_reason','?')[:60]}]"
         tag = " (로컬)" if r["id"] in collab and (r.get("prompt_sha256") or r.get("prompt_hash")) else ""   # ② 같은 번호 협업 요청 있음 = 출처 표시 (저장 키 그대로)
-        print(f"  {mark} {r['id']}{tag}: {r['desc'][:100]}{suffix}")
+        print(f"  {mark} {r['id']}{tag}: {_one_line(r.get('desc'))[:100]}{suffix}")   # 12-26 결함 점검 영역 5 #4: 줄바꿈으로 시작하는 설명 = 빈 제목
     return 0
 
 
@@ -4648,7 +4656,7 @@ def _cmd_gate_core() -> int:
     pending = blocking
     msg = f"[request-ledger] {done}/{total} 완료 · 미완료 {len(pending)}건:\n"
     for r in pending[:5]:
-        msg += f"  ☐ {r['id']}: {r['desc'][:80]}\n"
+        msg += f"  ☐ {r['id']}: {_one_line(r.get('desc'))[:80]}\n"
     fin = [r["id"] for r in pending if r.get("report_mode") == "final_once"]
     if fin:   # R335: 사용자 지시가 Hook 기본 정책보다 우선 — 하위 1/N 완료·PARTIAL 은 최종 보고 사유가 아님
         msg += (f"[사용자 지시] {','.join(fin[:5])} = '전부 끝내고 마지막에 한 번 보고' — 남은 실행 가능한 일을 이어서 진행 · "

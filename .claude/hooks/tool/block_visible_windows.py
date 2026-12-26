@@ -301,6 +301,16 @@ def _posix_to_win(p: str) -> str:
         return ""
 
 
+_RE_BASH_N_ONLY = re.compile(r"bash(?:\.exe)?(?:\s+--no(?:rc|profile))*\s+-n(?:\s+--no(?:rc|profile))*\s+[A-Za-z0-9_./:\\-]+")
+
+
+def _bash_n_only(cmd: str) -> bool:
+    """명령 전체가 `bash -n <파일>` 하나 (앞 변수 대입·연결·치환·따옴표·리다이렉션 없음 · BASH_ENV·ENV 환경 없음)."""
+    if os.environ.get("BASH_ENV") or os.environ.get("ENV"):
+        return False
+    return bool(_RE_BASH_N_ONLY.fullmatch(cmd.strip()))
+
+
 def _run_inner(ctx):
     inp = bash_read(ctx.raw)
     if not _gate_hit(inp):
@@ -321,6 +331,11 @@ def _run_inner(ctx):
         if _opens_window(_without_heredoc_body(s), in_bash=True):
             reason = "명령이 보이는 창을 연다: " + s.strip()[:120]
             break
+    # 12-26 설계 검증 44차: 읽기 전용 명령을 «데이터»로 보는 완화(heredoc 본문·for 목록·python 스크립트 분석)는
+    #   함수·별칭·따옴표 cd·export·바꿔치기·git 설정으로 HEAD 가 막던 실행을 통과시켰다(39·40·43·44차 반복) → 모두 걷어냄 ·
+    #   예외는 명령 전체가 `bash -n <파일 1개>` 하나뿐일 때만 (문법 검사 = 실행 안 함 · 연결·치환·변수·리다이렉션 없음)
+    if not reason and _bash_n_only(cmd):
+        return None
     if not reason:
         base = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
         m = _RE_CDQ.search(cmd)

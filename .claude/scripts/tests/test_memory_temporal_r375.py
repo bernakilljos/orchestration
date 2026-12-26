@@ -232,7 +232,7 @@ def test_a3137f0e_rag_worker_failure_keeps_cache_and_releases_lock(tmp_path, mon
     up.rag_worker()                                                    # 예외가 밖으로 나오지 않음
     assert json.loads((state / "rag-last.json").read_text(encoding="utf-8")) == [{"id": "old"}]   # 캐시 보존
     assert not (state / "rag-running").exists()                        # 잠금 해제
-    assert not (state / "rag-last.json.tmp").exists()
+    assert not list(state.glob("rag-last.json.tmp*"))                 # 32차 W3: 임시 이름이 pid 별(.tmp.<pid>)로 바뀜 — 옛 이름만 보면 항상 참
 
     class Ok:
         @staticmethod

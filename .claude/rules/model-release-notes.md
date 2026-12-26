@@ -1,4 +1,5 @@
 ---
+scope: kit
 paths:
   - ".claude/scripts/route.py"
   - ".claude/scripts/lib/router.py"

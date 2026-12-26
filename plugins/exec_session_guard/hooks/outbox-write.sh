@@ -100,4 +100,15 @@ EOF
   fi
 fi
 
+# 12-26 결함 점검 N3: 3일 지난 대기 파일 보관 이동은 SessionStart(process-outbox)에서만 돌아, 며칠 이어지는 세션에선
+#   PostToolUseFailure 마다 쌓기만 했다(대기 5,274개·48MB 실측) → 여기서도 1시간에 한 번 같은 규칙(-mtime +3 → archive/)으로 옮긴다
+MARK="$NOTION_DIR/.archive-mark"
+if [ -z "$(find "$MARK" -maxdepth 0 -mmin -60 2>/dev/null)" ]; then
+  : > "$MARK" 2>/dev/null
+  for d in "$NOTION_DIR" "$SLACK_DIR"; do
+    mkdir -p "$d/archive" 2>/dev/null
+    find "$d" -maxdepth 1 -type f \( -name '*.md' -o -name '*.json' \) -mtime +3 -exec mv -n -t "$d/archive/" {} + 2>/dev/null
+  done
+fi
+
 exit 0

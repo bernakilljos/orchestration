@@ -46,7 +46,7 @@
    ".claude/rules/cleanup-policy.md": 1,
    ".claude/rules/conversation-history.md": 2,
    ".claude/rules/embedding-strategy.md": 1,
-   ".claude/rules/execution-contract.md": 1,
+   ".claude/rules/execution-contract-kit.md": 1,
    ".claude/rules/gemini-review-policy.md": 1,
    ".claude/scripts/adaptive-audit.py": 1,
    ".claude/scripts/adaptive-measure.py": 3,

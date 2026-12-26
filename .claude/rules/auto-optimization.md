@@ -1,4 +1,5 @@
 ---
+scope: kit
 paths:
   - ".claude/scripts/*optimiz*"
   - ".claude/scripts/nightly*"

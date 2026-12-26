@@ -1,4 +1,5 @@
 ---
+scope: kit
 paths:
   - "**/CLAUDE.md"
 ---

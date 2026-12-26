@@ -45,7 +45,23 @@ def _once(ctx, key: str) -> bool:
             f.write("1")
     except OSError:
         pass
+    _sweep_notices(os.path.dirname(p))
     return True
+
+
+NOTICE_KEEP_SEC = 7 * 86400   # 32차 W4: 세션마다 1개씩 쌓이고 지우는 곳이 없었다 — 새 표식을 만들 때 7일 지난 것만 정리
+
+
+def _sweep_notices(state_dir: str) -> None:
+    import glob
+    import time
+    now = time.time()
+    for q in glob.glob(os.path.join(glob.escape(state_dir), "target-scope-notice-*")):
+        try:
+            if now - os.path.getmtime(q) > NOTICE_KEEP_SEC:
+                os.remove(q)
+        except OSError:
+            pass  # 다른 세션이 먼저 지움
 
 
 def _note(ctx, key: str, msg: str):
@@ -71,10 +87,30 @@ def _after(ti: dict, path: str) -> str:
     return text
 
 
+def _run_shell(ctx, cmd: str):
+    """32차 W2: Bash·PowerShell 로 키트 파일 쓰기·삭제·이동(전파 기록 삭제 포함) — Edit 와 같은 판정으로 막는다."""
+    if not os.path.isfile(os.path.join(REPO, ".claude", "state", "kit-merge-manifest.json")):
+        return None   # 전파 기록 없음(키트·새 클론) = 판정이 deny 일 수 없음 → 모듈 import 없이 끝 (매 Bash 호출 46ms 실측)
+    try:
+        if not _scope().is_target(REPO):                # 키트 저장소 = 명령 해석도 하지 않음 (매 Bash 호출 비용 0)
+            return None
+        verdict, why, path = _scope().shell_verdict(REPO, cmd)
+    except Exception:  # noqa: BLE001 — 판정 모듈을 못 부르면 막지 않음 (Edit 쪽이 이미 «확인 못 함» 알림)
+        return None
+    if verdict != "deny":
+        return None
+    return Result(2, "", (
+        "[전파 대상] %s — 셸 명령으로도 수정·삭제 불가 · 키트에서 고치세요: %s\n"
+        "키트 문제는 신고함에 1줄 기록 후 제품 개발 계속:\n"
+        '  python -X utf8 .claude/scripts/lib/target_scope.py report "<증상>" %s\n') % (why, path, path))
+
+
 def run(ctx):
     ti = ctx.payload.get("tool_input") if isinstance(ctx.payload, dict) else None
     if not isinstance(ti, dict):
         return None
+    if str(ctx.payload.get("tool_name") or "") in ("Bash", "PowerShell"):
+        return _run_shell(ctx, str(ti.get("command") or ""))
     path = ti.get("file_path") or ti.get("notebook_path") or ""
     if not isinstance(path, str) or not path:
         return None

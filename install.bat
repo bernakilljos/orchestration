@@ -177,17 +177,22 @@ if !errorlevel! LSS 0 (
 )
 
 rem R375 01f4a79d: CLAUDE.md = target-custom - copy only when missing (updates via install-to / merge-to-target)
+rem R1149 item 4: new target gets the short target template (kit CLAUDE.md = kit docs) - old kit without template: kit CLAUDE.md
+set "CLAUDE_SRC=%SCRIPT_DIR%CLAUDE.md"
+if exist "%SCRIPT_DIR%setup\templates\target-CLAUDE.md" set "CLAUDE_SRC=%SCRIPT_DIR%setup\templates\target-CLAUDE.md"
 if exist "%SCRIPT_DIR%CLAUDE.md" (
   if exist "%TARGET%\CLAUDE.md" (
     echo       [KEEP] CLAUDE.md ^(target-custom preserved^)
   ) else (
-    copy /Y "%SCRIPT_DIR%CLAUDE.md" "%TARGET%\CLAUDE.md" >nul
+    copy /Y "%CLAUDE_SRC%" "%TARGET%\CLAUDE.md" >nul
     if errorlevel 1 (
       echo [FAIL] CLAUDE.md copy failed - install
       exit /b 1
     )
   )
 )
+rem R1149 33rd #4: remove kit-only rules (scope: kit) copied with .claude - only copies identical to the kit (install continues on failure)
+where python >nul 2>&1 && if exist "%SCRIPT_DIR%.claude\scripts\lib\target_scope.py" python -X utf8 "%SCRIPT_DIR%.claude\scripts\lib\target_scope.py" prune-kit-rules "%SCRIPT_DIR%." "%TARGET%"
 echo       Done
 
 rem -----------------------------------------

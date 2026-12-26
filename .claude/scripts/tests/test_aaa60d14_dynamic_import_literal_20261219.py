@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import independent_verifier as iv  # noqa: E402
 # 사유 있는 예외만 (경로: 사유) — 영향도 판정 대상이 아닌 증거 재현 스크립트
 _ALLOW = {
+    ".claude/scripts/tests/test_rag_lock_owner_20261226.py": "역검증 시험 · 대상 = 환경 변수 UPAP_PATH 로 준 user_prompt_auto_planner 옛 판 사본 · 없으면 정본 모듈(_mod) · kit 가 import 하지 않음",
     ".ai-collab/evidence/R375/52603ca4_decision_replay_20261218.py": "증거 재생 스크립트 · 대상 = 명령줄로 준 ai-collab-report 수정 전/후 판 · kit 가 import 하지 않음 (12-23 정정: 종전엔 문자열 조각으로 통과)",
     ".ai-collab/evidence/R375/d9a7f80d_fp_bench_20261222.py": "증거 측정 스크립트 · 대상 = 명령줄로 준 statusline_context 사본(수정 전/후 비교) · kit 가 import 하지 않음",
     ".ai-collab/evidence/R375/r824_t06_batch_bench_20261222.py": "증거 측정 스크립트 · 대상 = 같은 파일 안 측정 대상 표(script) · kit 가 import 하지 않음",

@@ -1,3 +1,7 @@
+---
+scope: kit
+---
+
 # 대상 확정 우선 룰 (Direction-First)
 
 > **근거**: 2026-08-12 세션 — 헌장 통합 지시받고 orchestration_v1 kit 자체를 감사한 삽질. 사용자는 setup/templates 또는 install target 을 원했음.

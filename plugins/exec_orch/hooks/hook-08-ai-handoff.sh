@@ -15,7 +15,17 @@ if [ "$PHASE" = "auto" ]; then
   if [ -d "$TASK_DIR" ] && ls "$TASK_DIR"/task-*.md >/dev/null 2>&1; then
     HANDOFF_LOG="$TASK_DIR/handoff-log.md"
     LATEST="$(ls -t "$TASK_DIR"/task-*.md 2>/dev/null | head -1)"
-    [ -n "$LATEST" ] && echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] [HANDOFF auto] task: $(basename "$LATEST")" >> "$HANDOFF_LOG"
+    # 12-26 결함 점검 영역0: 응답이 끝날 때마다 같은 task 를 덧붙여 7,762줄이 모두 한 줄 반복이었다 (task 파일은 11-16 이후 그대로)
+    #   → 가장 최근 task 의 «이름·수정 시각» 이 지난번 기록과 다를 때만 남긴다 (표지 = .claude/state/handoff-auto-last)
+    if [ -n "$LATEST" ]; then
+      KEY="$(basename "$LATEST"):$(stat -c %Y "$LATEST" 2>/dev/null || date -r "$LATEST" +%s 2>/dev/null)"
+      MARK="$PROJECT/.claude/state/handoff-auto-last"
+      if [ "$(cat "$MARK" 2>/dev/null)" != "$KEY" ]; then
+        echo "[$(date -u '+%Y-%m-%dT%H:%M:%SZ')] [HANDOFF auto] task: $(basename "$LATEST")" >> "$HANDOFF_LOG"
+        mkdir -p "$PROJECT/.claude/state" 2>/dev/null
+        printf '%s' "$KEY" > "$MARK.tmp.$$" 2>/dev/null && mv -f "$MARK.tmp.$$" "$MARK" 2>/dev/null
+      fi
+    fi
   fi
   exit 0
 fi

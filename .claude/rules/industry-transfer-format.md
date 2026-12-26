@@ -1,4 +1,5 @@
 ---
+scope: kit
 paths:
   - "docs/ssj/**"
   - "docs/**/*산업*"

@@ -45,7 +45,7 @@ sys.path.insert(0, os.path.join(HOOKS_DIR, "prompt"))
 PRE = [
     ("detect-asset-creation", "detect_asset_creation", "Edit|Write", 3, None),
     ("protect-critical-files", "protect_critical_files", "Edit|Write", 60, None),
-    ("block-kit-file-edit", "block_kit_file_edit", "Edit|MultiEdit|Write|NotebookEdit", 3, None),   # 12-26 R1149: 전파 대상에서 키트가 넣은 파일 수정 차단 (키트 저장소에선 통과)
+    ("block-kit-file-edit", "block_kit_file_edit", "Edit|MultiEdit|Write|NotebookEdit|Bash|PowerShell", 3, None),   # 32차 W2: 셸 쓰기 우회도   # 12-26 R1149: 전파 대상에서 키트가 넣은 파일 수정 차단 (키트 저장소에선 통과)
     ("block-version-suffix", "block_version_suffix", "Edit|Write", 3, None),
     ("check-mojibake", "check_mojibake", "Edit|Write", 3, None),
     ("block-tricks", "block_tricks", "Edit|Write", 3, None),
@@ -929,6 +929,145 @@ def _no_dev_turn_block(payload: dict, root: str = ROOT, ledger=None) -> str:
         return ""
 
 
+# 12-26 결함 점검 영역2 #1: 응답마다 뜨는 stop-async 실행기가 서로 겹쳐(오늘 133회 중 99회 · 최대 5개 동시) 훅 15개가
+#   CPU 를 다퉈 save-session-summary 20~55초·auto-update-stats 시간 초과 8회·같은 로그 덧쓰기 손상이 났다
+#   → 한 번에 하나만 (커널 잠금 = 주인이 죽으면 OS 가 풂). 돌고 있으면 최신 입력만 대기 파일에 남기고 끝내고,
+#   돌던 쪽이 끝난 뒤 그 입력으로 한 번 더 돈다 (중간 응답은 건너뜀 = 최신 상태로 1회). 잠금 판정 불가 = 종전처럼 그냥 실행.
+STOP_ASYNC_LOCK = os.path.join(ROOT, ".claude", "state", "stop-async.lock")
+STOP_ASYNC_PENDING = os.path.join(ROOT, ".claude", "state", "stop-async.pending")
+# 45차 D3: 상한 3 이면 남은 마지막 입력을 처리할 주체가 없었다 → 넉넉히 · 남은 입력은 버리지 않으므로 다음 실행이 이어 처리
+STOP_ASYNC_RERUN_MAX = 10
+
+
+def _stop_async_once(raw_bytes: bytes, log: str, t_start: float, note: str = "") -> None:
+    from _common import ts_iso_tz, write_dispatch_log
+    results, timings, problems = _stop_run(STOP_ASYNC, raw_bytes)
+    lines = [f"[{ts_iso_tz()}] stop-async total={(time.perf_counter() - t_start) * 1000:.0f}ms {note}".rstrip() + " "
+             + " ".join(f"{n}={ms:.0f}" for n, ms in timings)]
+    lines += [f"[{ts_iso_tz()}]   {p}" for p in problems]
+    lines += [f"[{ts_iso_tz()}]   rc {n}={r.rc}" for n, r in results if r is not None and r.rc not in (0,)]
+    write_dispatch_log(log, lines)
+
+
+def _stop_async_key(raw_bytes: bytes) -> str:
+    """45차 D1: 대기 입력은 세션마다 따로 (한 파일이면 다른 세션 입력이 덮이거나 «오래된 것» 으로 버려져 그 세션 요약이 빠졌다)."""
+    import hashlib
+    try:
+        sid = json.loads(raw_bytes.decode("utf-8", "replace")).get("session_id")
+    except Exception:  # noqa: BLE001 — JSON 아님·dict 아님 = 세션 모름
+        sid = None
+    return hashlib.sha256(str(sid).encode("utf-8")).hexdigest()[:12] if sid else "nosid"
+
+
+def _stop_async_pending_path(key: str) -> str:
+    return f"{STOP_ASYNC_PENDING}.{key}.in"
+
+
+def _stop_async_put_pending(raw_bytes: bytes) -> None:
+    """그 세션의 최신 입력을 대기 파일로 (임시 이름에 다 쓴 뒤 이름 바꾸기 = 반쯤 쓴 파일을 읽지 않음 · 같은 세션 앞 입력만 덮음)."""
+    key = _stop_async_key(raw_bytes)
+    tmp = f"{STOP_ASYNC_PENDING}.{key}.{os.getpid()}.tmp"
+    try:
+        os.makedirs(os.path.dirname(STOP_ASYNC_PENDING), exist_ok=True)
+        with open(tmp, "wb") as fh:
+            fh.write(raw_bytes)
+        os.replace(tmp, _stop_async_pending_path(key))
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+
+def _stop_async_pending_files() -> list:
+    """대기 입력(.in)과 주인이 죽어 남은 가져오기 파일(.take) — 가져오기는 잠금 주인만 하므로 잠금을 쥔 동안 보이는 .take 는 고아 (45차 D4)."""
+    d, base = os.path.split(STOP_ASYNC_PENDING)
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return []
+    out = []
+    for n in names:
+        if n.startswith(base + ".") and (n.endswith(".in") or n.endswith(".take")):
+            fp = os.path.join(d, n)
+            try:
+                out.append((os.path.getmtime(fp), fp))
+            except OSError:
+                pass
+    return [fp for _t, fp in sorted(out)]
+
+
+def _stop_async_take_pending():
+    """가장 오래된 대기 입력 하나를 가져오고 지운다 (.in 은 이름을 먼저 바꿔 겹쳐 읽지 않음 · 고아 .take 는 그대로 읽음) · 없으면 None."""
+    for fp in _stop_async_pending_files():
+        if fp.endswith(".in"):
+            mine = fp[:-3] + f".{os.getpid()}.take"
+            try:
+                os.replace(fp, mine)
+            except OSError:
+                continue
+        else:
+            mine = fp
+        try:
+            with open(mine, "rb") as fh:
+                return fh.read()
+        except OSError:
+            continue
+        finally:
+            try:
+                os.unlink(mine)
+            except OSError:
+                pass
+    return None
+
+
+def _stop_async_single(raw_bytes, log: str, t_start: float) -> int:
+    from _common import ts_iso_tz, write_dispatch_log
+    try:
+        lib = os.path.join(ROOT, ".claude", "scripts", "lib")
+        if lib not in sys.path:
+            sys.path.insert(0, lib)
+        import proc_lock as _pl
+    except Exception:  # noqa: BLE001 — 잠금 도구 없음 = 종전 동작
+        if raw_bytes is not None:
+            _stop_async_once(raw_bytes, log, t_start, "(잠금 없음)")
+        return 0
+    data, runs, queued = raw_bytes, 0, False
+    while True:
+        st, fd = _pl.lock_state(STOP_ASYNC_LOCK)
+        if st == _pl.BUSY:
+            if data is not None and not queued:
+                _stop_async_put_pending(data)
+                write_dispatch_log(log, [f"[{ts_iso_tz()}] stop-async coalesced: 앞 실행이 도는 중 — 대기 입력으로 남김"])
+                data, queued = None, True
+                continue          # 45차 D2: 쓴 뒤 한 번 더 잡아 본다 (그 사이 주인이 놓고 대기 파일 확인을 지나쳤으면 내가 처리)
+            return 0
+        if st != _pl.ACQUIRED:
+            if data is not None:
+                _stop_async_once(data, log, t_start, "(잠금 판정 불가)")
+            return 0
+        try:
+            if data is not None:
+                try:                                  # 같은 세션의 남은 대기 입력 = 내 입력보다 오래된 것 → 버림 (다른 세션 것은 둠)
+                    os.unlink(_stop_async_pending_path(_stop_async_key(data)))
+                except OSError:
+                    pass
+                _stop_async_once(data, log, t_start)
+                runs += 1
+            while runs < STOP_ASYNC_RERUN_MAX:
+                nxt = _stop_async_take_pending()
+                if nxt is None:
+                    break
+                _stop_async_once(nxt, log, time.perf_counter(), "(대기 입력)")
+                runs += 1
+        finally:
+            _pl.release(fd)
+        data = None
+        # 놓는 사이 들어온 대기 입력 = 다시 잡아 처리 (못 잡으면 지금 주인이 이어서 · 상한이면 다음 실행이 — 버리지 않음)
+        if runs >= STOP_ASYNC_RERUN_MAX or not _stop_async_pending_files():
+            return 0
+
+
 def _stop_main(event: str) -> int:
     """stop = 비동기 실행기 분리 + 동기 3개 차단 판정 · stop-async = 비동기 15개 실행 (출력 없음)."""
     from _common import ts_iso_tz, write_dispatch_log
@@ -944,13 +1083,7 @@ def _stop_main(event: str) -> int:
         write_dispatch_log(log, [f"[{ts_iso_tz()}] stop-async skipped: {in_problem}"])
         return 0
     if event == "stop-async":
-        results, timings, problems = _stop_run(STOP_ASYNC, raw_bytes)
-        lines = [f"[{ts_iso_tz()}] stop-async total={(time.perf_counter() - t_start) * 1000:.0f}ms "
-                 + " ".join(f"{n}={ms:.0f}" for n, ms in timings)]
-        lines += [f"[{ts_iso_tz()}]   {p}" for p in problems]
-        lines += [f"[{ts_iso_tz()}]   rc {n}={r.rc}" for n, r in results if r is not None and r.rc not in (0,)]
-        write_dispatch_log(log, lines)
-        return 0
+        return _stop_async_single(raw_bytes, log, t_start)
     # R375 25차: 동기 판정 3개를 먼저 끝내고 비동기 15개를 분리 실행 — 동시에 띄우면 프로세스 15개와 CPU 를 다퉈
     #   응답 끝 대기(p50 2.1초)가 단독 실행(약 0.8초)보다 길어졌다 · 비동기 훅은 응답을 붙잡지 않으므로 순서만 뒤로
     #   R375 26차 검토: 동기 판정이 늦거나 이 프로세스가 끊기면 비동기가 아예 시작 안 될 위험 → 실행기는 먼저 띄우고
@@ -988,9 +1121,7 @@ def _stop_main(event: str) -> int:
         _fixed.append((name, r))
     results = _fixed
     if not detached:   # 분리 실행이 막힌 환경: 응답이 늦어지더라도 비동기 훅이 빠지지 않게 여기서 돌린다
-        r2, t2, p2 = _stop_run(STOP_ASYNC, raw_bytes)
-        timings += t2
-        problems += p2
+        _stop_async_single(raw_bytes, log, time.perf_counter())   # 45차 D5: 이 경로도 같은 잠금 (돌고 있는 실행과 겹치지 않게)
     reasons, others = [], []
     for name, r in results:
         if r is None:

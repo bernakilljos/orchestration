@@ -1,4 +1,5 @@
 ---
+scope: kit
 paths:
   - ".claude/scripts/lib/structured_logger.py"
   - ".claude/scripts/lib/trace.py"

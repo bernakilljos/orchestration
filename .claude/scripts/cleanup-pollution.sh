@@ -54,6 +54,16 @@ find "$PROJECT_ROOT" -mindepth 2 -maxdepth 7 -type d -name .claude   -not -path 
   fi
 done
 
+# 2c. 12-26 결함 점검 영역 0: LOCALAPPDATA 없이 프로젝트 루트에서 PowerShell 이 돌면 모듈 분석 캐시를
+#     <루트>/Microsoft/Windows/PowerShell/ModuleAnalysisCache 에 쓴다 → 그 캐시 파일만 든 Microsoft/ 일 때만 지운다
+#     (다른 파일이 하나라도 있으면 프로젝트 자산일 수 있어 그대로 두고 로그만)
+if [ -d "$PROJECT_ROOT/Microsoft" ]; then
+  _ms_other=$(find "$PROJECT_ROOT/Microsoft" -type f ! -path "$PROJECT_ROOT/Microsoft/Windows/PowerShell/ModuleAnalysisCache" 2>/dev/null | head -1)
+  if [ -z "$_ms_other" ] && [ -f "$PROJECT_ROOT/Microsoft/Windows/PowerShell/ModuleAnalysisCache" ]; then
+    find "$PROJECT_ROOT/Microsoft" -depth -delete 2>/dev/null && log "stray PowerShell cache: Microsoft/"
+  fi
+fi
+
 # 3. 3일+ 임시 파일 (*.bak / *.orig / *.tmp / *.swp / *~)
 DAYS=3
 find "$PROJECT_ROOT" -maxdepth 5 -type f \

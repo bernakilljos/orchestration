@@ -1,4 +1,5 @@
 ---
+scope: kit
 paths:
   - ".claude/settings.json"
   - ".claude/hooks/**"

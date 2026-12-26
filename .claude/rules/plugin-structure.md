@@ -1,4 +1,5 @@
 ---
+scope: kit
 paths:
   - "plugins/**"
   - ".claude-plugin/**"

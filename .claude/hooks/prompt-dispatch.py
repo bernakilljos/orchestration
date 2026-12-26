@@ -220,6 +220,20 @@ def main(argv) -> int:
     deadline = t_start + TOTAL_BUDGET_SEC  # monotonic(perf_counter) 기준 전체 기한
     order = [h for h in HOOKS if h[0] in REQUIRED_HOOKS] + [h for h in HOOKS if h[0] not in REQUIRED_HOOKS]
     scheduled = _agent_scheduled(ctx)
+    if scheduled:  # R1149 항목 6: 대상 저장소에서는 키트 점검 주기 반복을 막는다 (사람 입력·키트는 그대로)
+        try:
+            _lib = os.path.join(ROOT, ".claude", "scripts", "lib")
+            if _lib not in sys.path:
+                sys.path.insert(0, _lib)
+            from target_scope import kit_loop_block
+            why = kit_loop_block(str((ctx.payload or {}).get("prompt") or ""), ROOT)
+        except Exception:  # noqa: BLE001 — 판정 실패 = 막지 않음
+            why = ""
+        if why:
+            sys.stdout.buffer.write(json.dumps({"decision": "block", "reason": why}, ensure_ascii=False).encode("utf-8"))
+            sys.stdout.buffer.flush()
+            _write_log([f"[{ts_iso_tz()}] kit-loop-block {why[:80]}"])
+            return 0
     for name, modname in order:
         required = name in REQUIRED_HOOKS
         if _skip_for_scheduled(name, scheduled):

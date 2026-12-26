@@ -73,6 +73,7 @@ OTHER_EXEMPT = {
     "setup/modules/01-core.bat": "check-infra-sync 안내문 글자 (kit 인프라 점검용 · 읽지 않음)",
     "setup/modules/03-settings.bat": "hook-00-init 안내문 글자 (전역 설정은 kit 설치기만 배포)",
     "setup/templates/user_style_profile.md": "merge-to-target 이 대상 .claude/state 로 복사 · inject-user-style 1순위가 그 사본",
+    "setup/templates/target-CLAUDE.md": "merge-to-target·install 이 키트 스냅샷에서 읽어 대상 루트 CLAUDE.md 로 씀 (R1149 항목 4 · 대상 쪽 코드는 읽지 않음)",
     "setup/templates/settings.template.json": "kit 감사 도구 audit-15-axes 전용 (kit 에서만 실행)",
     "setup/modules/register-official-features-task.ps1":
         "대상 PC 예약 작업 등록 = 시스템 변경(승인 범주) · 대상 전파 여부 미결정 — 대상 훅은 «ps1 not found» WARN 로그만 남김 (12-22 보고)",

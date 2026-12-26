@@ -311,3 +311,108 @@ def test_inbox_rewritten_file_is_read_from_start(tmp_path):
     assert len(items) == 30 and items[0]["symptom"] == "s10"
     inbox.write_text("".join(line(i) for i in range(4)) + line(4), encoding="utf-8")  # 같은 앞부분 + 1건 = 새 1건만
     assert [x["symptom"] for x in ts.read_reports(tmp_path, mark)[0]] == ["s04"]
+
+
+def test_design_review_32_w1_hook_registration_change_denied(tmp_path):
+    """32차 W1: 키트 훅 등록의 command 만 남기고 matcher·이벤트 키·type·timeout 을 바꿔 사실상 끄는 것도 거부 ·
+    프로젝트 훅 추가와 env 변경은 허용."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ts_w1", ROOT / ".claude" / "scripts" / "lib" / "target_scope.py")
+    ts = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ts)
+    man = tmp_path.joinpath(".claude", "state", "kit-merge-manifest.json")
+    man.parent.mkdir(parents=True)
+    man.write_text(json.dumps({".claude/hooks/tool-dispatch.py": "x"}), encoding="utf-8")   # 실제 형식 = 경로 → 해시
+    cmd = 'python -X utf8 "$CLAUDE_PROJECT_DIR/.claude/hooks/tool-dispatch.py" pre'
+    base = {"hooks": {"PreToolUse": [{"matcher": "Edit|Write|Bash", "hooks": [{"type": "command", "command": cmd, "timeout": 30}]}]}}
+    st = tmp_path / ".claude" / "settings.json"
+    st.write_text(json.dumps(base), encoding="utf-8")
+
+    def verdict(d):
+        return ts._settings_verdict(tmp_path, ".claude/settings.json", json.dumps(d))[0]
+
+    import copy
+    for change in ("matcher", "event", "type", "timeout"):
+        d = copy.deepcopy(base)
+        g = d["hooks"]["PreToolUse"][0]
+        if change == "matcher":
+            g["matcher"] = "NeverMatches"
+        elif change == "event":
+            d["hooks"] = {"PreToolUseX": d["hooks"]["PreToolUse"]}
+        elif change == "type":
+            g["hooks"][0]["type"] = "prompt"
+        else:
+            g["hooks"][0]["timeout"] = 0.001
+        assert verdict(d) == "deny", change
+    d = copy.deepcopy(base)
+    d["env"] = {"MY_APP_PORT": "3000"}
+    d["hooks"]["PostToolUse"] = [{"matcher": "Write", "hooks": [{"type": "command", "command": "npm run lint"}]}]
+    assert verdict(d) == "allow"
+
+
+def test_design_review_32_w5_inbox_symptoms_shown(tmp_path):
+    """32차 W5: 모은 신고를 건수만이 아니라 증상·파일까지 전파 출력에 보인다 (앞 5건 + 나머지 건수)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("mtt_w5", os.environ.get("W5_MTT_PATH") or MTT)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    t, kit = tmp_path / "tgt", tmp_path / "kit"
+    inbox = t / ".claude" / "state" / "kit-inbox.jsonl"
+    inbox.parent.mkdir(parents=True)
+    rows = [{"at": "t", "symptom": "증상%02d" % i, "file": "f%02d.py" % i} for i in range(7)]
+    inbox.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    (kit / ".claude" / "scripts").mkdir(parents=True)
+    shutil.copytree(ROOT / ".claude" / "scripts" / "lib", kit / ".claude" / "scripts" / "lib")
+    out = m._collect_inbox(t, kit)
+    assert out.startswith("신고함: 새 7건")
+    assert "증상00 (f00.py)" in out and "증상04 (f04.py)" in out and "증상05" not in out and "외 2건" in out
+
+
+def test_design_review_32_w7_retired_list_cleared_on_failure(tmp_path):
+    """32차 W7: 은퇴 목록을 못 쓰면(스냅샷 빈 목록·쓰기 오류) 옛 목록을 지운다 — 남으면 다시 들어온 키트 파일이 수정 허용됨."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("mtt_w7", os.environ.get("W7_MTT_PATH") or MTT)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    p = tmp_path / ".claude" / "state" / "kit-merge-retired.json"
+    p.parent.mkdir(parents=True)
+    p.write_text(json.dumps([".claude/hooks/back.py"]), encoding="utf-8")
+
+    class Empty:
+        def paths(self, tree):
+            return []
+    m._write_retired(tmp_path, {".claude/hooks/back.py": "x"}, Empty())
+    assert not p.exists()
+
+
+def test_design_review_32_w2_shell_write_to_kit_file_denied(tmp_path, monkeypatch):
+    """32차 W2: Bash·PowerShell 로 키트 파일 쓰기·삭제·전파 기록 삭제는 거부 · 읽기·제품 파일 쓰기·확정 못 하는 대상은 통과."""
+    import importlib.util
+    hook = os.environ.get("W2_HOOK_PATH") or str(ROOT / ".claude" / "hooks" / "tool" / "block_kit_file_edit.py")
+    sys.path[:0] = [str(ROOT / ".claude" / "hooks" / "prompt"), str(ROOT / ".claude" / "scripts" / "lib")]
+    spec = importlib.util.spec_from_file_location("bkfe_w2", hook)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    t = tmp_path / "proj"
+    (t / ".claude" / "hooks").mkdir(parents=True)
+    (t / ".claude" / "hooks" / "guard.py").write_text("x", encoding="utf-8")
+    (t / ".claude" / "state").mkdir(parents=True)
+    (t / ".claude" / "state" / "kit-merge-manifest.json").write_text(json.dumps({".claude/hooks/guard.py": "h"}), encoding="utf-8")
+    (t / "app").mkdir()
+    monkeypatch.setattr(m, "REPO", str(t))
+    monkeypatch.chdir(t)
+
+    class C:
+        def __init__(self, tool, cmd):
+            self.payload = {"tool_name": tool, "tool_input": {"command": cmd}, "session_id": "w2"}
+
+    def rc(tool, cmd):
+        r = m.run(C(tool, cmd))
+        return r.rc if r is not None else 0
+
+    assert rc("Bash", "echo x > .claude/hooks/guard.py") == 2
+    assert rc("Bash", "rm .claude/state/kit-merge-manifest.json") == 2
+    assert rc("PowerShell", "Set-Content -Path .claude/hooks/guard.py -Value 1") == 2
+    assert rc("Bash", "cat .claude/hooks/guard.py") == 0
+    assert rc("Bash", "echo x > app/main.py") == 0
+    assert rc("Bash", "echo x > $F") == 0

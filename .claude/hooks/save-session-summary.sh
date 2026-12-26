@@ -3,6 +3,8 @@
 # 근거: 히스토리 DB 관리 정책 (2026-09-02) · 사용자 지적 (2026-09-03) assistant 응답 유실
 set -eu
 PROJECT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+# 아래 python 이 CLAUDE_PROJECT_DIR 로 lib·상태 DB 를 찾음 — 없으면 cwd 기준이라 요약 저장이 조용히 실패하던 것 (12-26 E3)
+export CLAUDE_PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$PROJECT_ROOT}"
 LOG="$PROJECT_ROOT/.claude/logs/conversation-save.log"
 mkdir -p "$PROJECT_ROOT/.claude/logs"
 

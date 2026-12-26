@@ -47,9 +47,17 @@ fi
 if [ ! -f "$SCRIPT_DIR/CLAUDE.md" ]; then
   :
 elif [ ! -f "$TARGET/CLAUDE.md" ]; then
-  cp "$SCRIPT_DIR/CLAUDE.md" "$TARGET/CLAUDE.md" || { echo "[FAIL] CLAUDE.md copy failed - install"; exit 1; }
+  # R1149 항목 4: 새 대상에는 대상 전용 짧은 템플릿 (키트 CLAUDE.md 는 키트 설명 26K) · 템플릿이 없는 옛 키트면 종전대로
+  CLAUDE_SRC="$SCRIPT_DIR/CLAUDE.md"
+  [ -f "$SCRIPT_DIR/setup/templates/target-CLAUDE.md" ] && CLAUDE_SRC="$SCRIPT_DIR/setup/templates/target-CLAUDE.md"
+  cp "$CLAUDE_SRC" "$TARGET/CLAUDE.md" || { echo "[FAIL] CLAUDE.md copy failed - install"; exit 1; }
 else
   echo "      [KEEP] CLAUDE.md (target-custom preserved)"
+fi
+# R1149 33차 #4: .claude 통째 복사로 들어간 키트 전용 규칙(scope: kit) 사본 정리 — 키트 판과 바이트가 같은 것만 (실패해도 설치 계속)
+_kp=$(command -v python 2>/dev/null || command -v python3 2>/dev/null || true)
+if [ -n "$_kp" ] && [ -f "$SCRIPT_DIR/.claude/scripts/lib/target_scope.py" ]; then
+  "$_kp" -X utf8 "$SCRIPT_DIR/.claude/scripts/lib/target_scope.py" prune-kit-rules "$SCRIPT_DIR" "$TARGET" || true
 fi
 # <<< kit-copy
 echo "      Done"

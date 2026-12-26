@@ -19,12 +19,14 @@ mkdir -p "$PROJECT/docs/adr" \
 _h00_py=$(command -v python 2>/dev/null || command -v python3 2>/dev/null || true)
 if [ -n "$_h00_py" ] && [ -f "$PROJECT/.claude/scripts/lib/target_scope.py" ]; then
   if _h00_rules=$("$_h00_py" -X utf8 "$PROJECT/.claude/scripts/lib/target_scope.py" session-rules "$PROJECT" 2>/dev/null); then
-    if [ -n "$_h00_rules" ]; then printf '%s\n' "$_h00_rules"; fi
+    if [ -n "$_h00_rules" ]; then printf '%s\n' "$_h00_rules"; H00_IS_TARGET=1; fi
   else
     echo "[전파 대상 규칙] 확인 못 함 (판정 모듈 실행 실패) — 이 프로젝트의 제품 개발만 하고 키트 파일은 고치지 않는다"
+    [ -f "$PROJECT/.claude/state/kit-merge-manifest.json" ] && H00_IS_TARGET=1   # 36차 #15: python 없음 분기와 같게
   fi
 elif [ -f "$PROJECT/.claude/state/kit-merge-manifest.json" ]; then
   echo "[전파 대상 규칙] 확인 못 함 (python 없음) — 이 프로젝트의 제품 개발만 하고 키트 파일은 고치지 않는다"
+  H00_IS_TARGET=1
 fi
 
 # 2026-12-03 R594: SessionStart 에서 10.7초로 3회 버려짐 — init.bat 은 cmd.exe + where.exe 6번(빈 기계 0.5초)이라
@@ -99,6 +101,10 @@ F (kit 고유): F1 .claude/ 직접 X - F3 Zero-touch - F5 auto-planner 5단계 -
 
 상세: .claude/rules/*.md - CLAUDE.md § 7
 
+REMINDER
+# 33차 #8: «대상 확정 4갈래» 는 키트 작업 대상 고르기 — 전파 대상에서는 대상 = 이 프로젝트 하나 (한 줄로 대신)
+if [ -z "${H00_IS_TARGET:-}" ]; then
+cat <<'REMINDER'
 ==============================
  [WARN] 대상 확정 0순위 (매 사용자 지시)
 ==============================
@@ -120,6 +126,12 @@ F (kit 고유): F1 .claude/ 직접 X - F3 Zero-touch - F5 auto-planner 5단계 -
 상세: .claude/rules/direction-first.md
       feedback_confirm_target_first.md
 
+REMINDER
+else
+  echo "[대상] 작업 대상 = 이 프로젝트 하나 (키트의 대상 4갈래·키트 개선은 키트 저장소의 일)"
+  echo
+fi
+cat <<'REMINDER'
 ==============================
  [WARN] 전수조사 5단계 의무 (사용자 지시 처리)
 ==============================

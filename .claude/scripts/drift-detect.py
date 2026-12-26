@@ -159,6 +159,14 @@ def _with_kit_propagation(cur: dict, base: dict) -> dict:
     except (OSError, ValueError):
         return base
     out = {k: (dict(v) if isinstance(v, dict) else v) for k, v in base.items()}
+    try:   # 33차 #6: 전파가 지운 사본(kit-merge-removed.json)은 승인된 삭제 — 기준선에서도 뺀다
+        with open(os.path.join(ROOT, ".claude", "state", "kit-merge-removed.json"), encoding="utf-8") as f:
+            gone = {x for x in json.load(f) if isinstance(x, str)}
+    except (OSError, ValueError, TypeError):
+        gone = set()
+    for cat in ("core", "rule", "hook", "agent"):
+        for rel in [r for r in out.get(cat, {}) if r in gone and r not in cur.get(cat, {})]:
+            out[cat].pop(rel, None)
     for cat in ("core", "rule", "hook", "agent"):
         for rel, h in cur.get(cat, {}).items():
             if h == out.get(cat, {}).get(rel) or not isinstance(man.get(rel), str):

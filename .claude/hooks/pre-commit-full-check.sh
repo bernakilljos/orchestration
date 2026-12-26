@@ -161,7 +161,7 @@ if [ "${PRECOMMIT_PREFLIGHT:-0}" != 1 ] && { echo "$STAGED" | grep -v '^\.ai-col
 try: d=json.load(open('.claude/state/regression-gate.json',encoding='utf-8'))
 except Exception: print('none'); sys.exit()
 st=d.get('status')
-st='no_tests' if st=='blocked' and str(d.get('reason') or '').startswith('시험 없음') else st
+st='no_tests' if st=='blocked' and (d.get('no_tests') is True or str(d.get('reason') or '').startswith('시험 없음')) else st   # 32차 W8: 표지 우선 (사유 문구가 바뀌어도) · 옛 결과 파일은 문구로
 if d.get('tree')==sys.argv[1]: print(st); sys.exit()
 ext=('.py','.sh','.ps1','.psm1','.bat','.cmd','.js','.ts','.tsx','.vue','.jsx','.mjs','.cjs','.json','.java','.xml','.yml','.yaml','.go','.vbs')
 out=subprocess.run(['git','-c','core.quotepath=off','ls-files','-s'],capture_output=True,text=True,encoding='utf-8',errors='replace').stdout

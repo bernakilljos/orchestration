@@ -90,9 +90,35 @@ def test_open_touch_does_not_extend_activity(wc):
     t, info = _start(wc, 1)
     deadline = time.time() + 8
     while t.is_alive() and time.time() < deadline:
-        assert wc._touch(info) is not False or not t.is_alive()   # 13차: None = 응답했지만 유예 없이 내려가는 중
+        if wc._touch(info) is False:   # 13차: None = 응답했지만 유예 없이 내려가는 중 · False = 응답 없음
+            # 12-26 게이트 f1bb87e2: shutdown 뒤 serve 스레드 마무리(finally) 중에 확인이 오면 False 인데 스레드는 아직 살아 있음
+            #   (부하 때 실측 1회) → False 는 «내려가는 중» 일 때만 허용: 곧 스레드가 끝나야 한다
+            t.join(timeout=5)
+            assert not t.is_alive(), "확인이 응답 없음(False)인데 서버가 계속 살아 있음"
+            break
         time.sleep(0.3)
     assert not t.is_alive(), "열기 직전 확인만 반복되는데 서버가 유휴 종료되지 않음"
+
+
+def test_open_touch_during_shutdown_finally_is_not_failure(wc, monkeypatch):
+    """게이트 반례 재현: serve_forever 가 끝난 뒤 finally 가 느리면(부하) _touch 는 False 인데 스레드는 살아 있다 → 정상 종료 과정."""
+    wc.GRACE_S = 0.0
+    real = wc._read_json
+    def slow(*a, **k):
+        time.sleep(2.5)
+        return real(*a, **k)
+    monkeypatch.setattr(wc, "_read_json", slow)
+    t, info = _start(wc, 1)
+    deadline = time.time() + 10
+    seen_false_alive = False
+    while t.is_alive() and time.time() < deadline:
+        r = wc._touch(info)
+        if r is False and t.is_alive():
+            seen_false_alive = True
+            t.join(timeout=5)
+            break
+        time.sleep(0.3)
+    assert (seen_false_alive, t.is_alive()) == (True, False)
 
 
 def test_open_touch_gives_short_grace(wc):

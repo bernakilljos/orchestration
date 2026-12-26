@@ -13,7 +13,8 @@ from pathlib import Path
 import pytest
 
 KIT = Path(__file__).resolve().parents[3]
-SRC = KIT / ".claude" / "scripts" / "cleanup-pollution.sh"
+import os
+SRC = Path(os.environ.get("CLEANUP_SRC") or KIT / ".claude" / "scripts" / "cleanup-pollution.sh")
 BASH = shutil.which("bash")
 pytestmark = pytest.mark.skipif(not BASH, reason="bash 없음")
 
@@ -82,3 +83,18 @@ def test_gate_residue_under_wrong_root_removed(kit):
     _run(kit)
     assert not bad.exists()
     assert (mixed / "state" / "note.md").exists()
+
+
+def test_round39_powershell_cache_at_root_removed(kit):
+    """12-26 결함 점검 영역 0: 루트에서 PowerShell 이 쓴 모듈 분석 캐시(Microsoft/Windows/PowerShell/ModuleAnalysisCache)만 든
+    Microsoft/ 는 지운다 · 다른 파일이 섞이면 남긴다."""
+    c = kit / "Microsoft" / "Windows" / "PowerShell"
+    c.mkdir(parents=True)
+    (c / "ModuleAnalysisCache").write_bytes(b"x" * 64)
+    _run(kit)
+    assert not (kit / "Microsoft").exists()
+    c.mkdir(parents=True)
+    (c / "ModuleAnalysisCache").write_bytes(b"x")
+    (kit / "Microsoft" / "app.cs").write_text("// 프로젝트 파일", encoding="utf-8")
+    _run(kit)
+    assert (kit / "Microsoft" / "app.cs").exists()

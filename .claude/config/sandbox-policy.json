@@ -266,7 +266,7 @@
       "task_state",
       "next-actions",
       "watchdog",
-      "ini_markers", "supervisor", "contract_tests", "interpreter", "negative_rc", "orch_loop_rc", "adaptive_shadow", "improvement_db", "paths_canon", "web-control", "cleanup-pollution"
+      "ini_markers", "supervisor", "contract_tests", "interpreter", "negative_rc", "orch_loop_rc", "adaptive_shadow", "improvement_db", "paths_canon", "web-control", "cleanup-pollution", "bat-lint", "broker_lock", "prune_kit_rules"
     ]
   }
 }

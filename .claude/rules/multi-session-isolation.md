@@ -1,4 +1,5 @@
 ---
+scope: kit
 paths:
   - "docs/SETUP_OTHER_PC.md"
   - "**/ask_web*"

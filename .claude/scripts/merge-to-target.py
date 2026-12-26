@@ -85,6 +85,29 @@ def _is_kit_test_rel(rel: str) -> bool:
     return len(p) >= 4 and p[0] == "plugins" and "tests" in p[2:-1]
 
 
+def _is_kit_scope(rel: str, data) -> bool:
+    """R1149 항목 4: 규칙 frontmatter 최상위 `scope: kit` = 키트 전용 규칙 — 대상에 전파하지 않는다 (판정 정본 lib/target_scope.is_kit_scope)."""
+    _lib = str(Path(__file__).resolve().parent / "lib")   # 이 스크립트와 같은 저장소의 판정 모듈 (시험이 KIT 을 바꿔도)
+    if _lib not in sys.path:
+        sys.path.insert(0, _lib)
+    try:
+        import target_scope
+    except ImportError:
+        # 12-26 일괄 시험 12건 실패: 판정 모듈이 없는 키트(부분 설치·시험의 가짜 키트)에서 전파 전체가 예외로 멈췄다 →
+        #   정본이 없을 때만 같은 규칙(최상위 `scope: kit`)으로 판정 · 정본은 target_scope.is_kit_scope
+        r = str(rel).replace("\\", "/")
+        if not (r.startswith(".claude/rules/") and r.endswith(".md")) or not data:
+            return False
+        t = data[:4096].decode("utf-8", "replace").replace("\r\n", "\n").lstrip("\ufeff")
+        end = t.find("\n---", 3) if t.startswith("---\n") else -1
+        return end >= 0 and any(ln[:1] not in (" ", "\t") and ln.replace(" ", "").strip() in ("scope:kit", 'scope:"kit"', "scope:'kit'")
+                                for ln in t[4:end].split("\n"))
+    return target_scope.is_kit_scope(rel, data)
+
+
+TARGET_CLAUDE_TEMPLATE = "setup/templates/target-CLAUDE.md"   # R1149 항목 4: 대상에 까는 CLAUDE.md 원본 (2,000자 이하)
+
+
 # 새 대상용 시험 틀 (setup/templates/target-tests/ → 대상 루트) — 대상에 pytest 설정도 tests/ 도 없을 때만
 TARGET_TEST_TEMPLATE = (("pytest.ini", "setup/templates/target-tests/pytest.ini"),
                         ("tests/test_example.py", "setup/templates/target-tests/tests/test_example.py"))
@@ -2149,19 +2172,94 @@ def _write_retired(target: Path, manifest: dict, snap) -> None:
     """12-26 R1149 검토 #8: 키트가 지운 파일도 전파 기록에 남아 대상 훅이 «키트에서 고치세요» 로 계속 막았다(키트엔 그 파일이 없음)
     → 이번 키트 스냅샷에 없는 기록 경로를 kit-merge-retired.json 에 적는다 (전파 기록은 그대로 · 대상 훅이 프로젝트 소유로 봄).
     임시 이름에 쓰고 교체 · 실패는 전파 결과를 바꾸지 않음 (훅은 목록이 없으면 종전처럼 판정)."""
+    p = target / ".claude" / "state" / "kit-merge-retired.json"
     try:
         kit_rels = set()
         for tree in TREES:
             kit_rels.update(snap.paths(tree))
         if not kit_rels:
-            return
+            raise ValueError("키트 스냅샷 목록이 비어 있음")
         retired = sorted(k for k in manifest if k not in kit_rels)
-        p = target / ".claude" / "state" / "kit-merge-retired.json"
         tmp = p.with_name(p.name + ".tmp")
         tmp.write_text(json.dumps(retired, ensure_ascii=False, indent=0), encoding="utf-8")
         os.replace(tmp, p)
     except Exception as e:  # noqa: BLE001
-        print("  [경고] 키트에서 지운 파일 목록(kit-merge-retired.json) 기록 실패: %s" % e)
+        # 32차 W7: 옛 목록이 남으면 키트에 다시 들어온 파일도 «프로젝트 소유» 로 보여 수정이 허용됐다 → 옛 목록을 지움
+        #   (목록 없음 = 전파 기록 기준 판정 = 보수적으로 막는 쪽)
+        try:
+            p.unlink()
+        except OSError:
+            pass
+        print("  [경고] 키트에서 지운 파일 목록(kit-merge-retired.json) 기록 실패 — 옛 목록 지움: %s" % e)
+
+
+def _kit_paths(snap) -> set:
+    """대상에 실제로 깔리는 키트 경로 — kit-merge-removed 에서 «다시 들어온 경로» 를 뺄 때 쓴다.
+    38차 D9: 키트 스냅샷 전체를 쓰면 키트 전용 규칙(scope: kit)·키트 시험도 들어가 다음 전파에서 삭제 기록이 지워졌다 → 둘은 뺀다."""
+    out = set()
+    try:
+        for tree in TREES:
+            for rel in snap.paths(tree):
+                if _is_kit_test_rel(rel):
+                    continue
+                if rel.startswith(".claude/rules/") and rel.endswith(".md"):
+                    try:
+                        if _is_kit_scope(rel, snap.get(rel)):
+                            continue
+                    except OSError:
+                        continue            # 읽지 못하면 «다시 들어옴» 으로 보지 않는다 (삭제 기록 유지 쪽)
+                out.add(rel)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def _write_removed(target: Path, removed: set, present: set = frozenset()) -> bool:
+    """33차 #6: 전파가 지운 사본(키트 전용 규칙·키트 시험·키트에서 지운 규칙)을 대상 kit-merge-removed.json 에 누적 —
+    대상 상태줄 DRIFT 가 이 삭제를 «승인된 변경» 으로 흡수한다 (종전: 전파 뒤 rule·core 삭제가 계속 경고).
+    임시 이름에 쓰고 교체 · 실패는 전파 결과를 바꾸지 않음 (경고 1줄)."""
+    p = target / ".claude" / "state" / "kit-merge-removed.json"
+    if not removed and not p.exists():
+        return True
+    try:
+        def _keep_broken(why):
+            # 39차 #11 · 40차 #5: 깨진·목록 아닌 기록은 보존 뒤 새로 쓴다 · 이미 .broken 이 있으면 시각 붙인 새 이름 (이전 보존본 덮어쓰기 X)
+            import time as _t
+            dst = p.with_name(p.name + ".broken")
+            n = 0
+            while dst.exists():   # 44차 #12: 시각·pid 이름도 이미 있으면 덮었다 → 빈 이름이 나올 때까지 번호를 붙인다
+                n += 1
+                dst = p.with_name(p.name + ".broken." + _t.strftime("%Y%m%d%H%M%S") + f".{os.getpid()}" + (f".{n}" if n > 1 else ""))
+            os.replace(p, dst)
+            print(f"  [경고] kit-merge-removed.json 이 {why} {dst.name} 으로 보존하고 새로 씀")
+        try:
+            old = json.loads(p.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            old = []
+        except OSError as e:
+            # 40차 #5: 권한·잠금으로 못 읽은 기록을 빈 목록으로 보고 덮어써 이력을 잃었다 → 이번에는 쓰지 않는다 (다음 전파가 다시 씀)
+            print("  [경고] kit-merge-removed.json 을 읽지 못해 이번 기록을 건너뜀: %s" % e)
+            return False
+        except ValueError:
+            old = []
+            _keep_broken("깨져 있어")
+        if not isinstance(old, list):
+            _keep_broken("목록이 아니라")
+            old = []
+        # 35차 #8: 키트에 다시 들어온(이번 스냅샷에 있는) 경로는 뺀다 — 남으면 대상이 직접 지운 키트 규칙을 DRIFT 가 숨김
+        cur = sorted((set(x for x in old if isinstance(x, str)) - set(present)) | set(removed))
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text(json.dumps(cur, ensure_ascii=False, indent=0), encoding="utf-8")
+        os.replace(tmp, p)
+        return True
+    except Exception as e:  # noqa: BLE001
+        try:     # 39차 #12: 교체 실패 때 임시 파일이 남던 것
+            p.with_name(p.name + ".tmp").unlink()
+        except OSError:
+            pass
+        print("  [경고] 전파가 지운 사본 목록(kit-merge-removed.json) 기록 실패: %s" % e)
+        return False
 
 
 def _collect_inbox(target: Path, kit: Path = None) -> str:
@@ -2191,7 +2289,11 @@ def _collect_inbox(target: Path, kit: Path = None) -> str:
         tmp = off_p.with_name(off_p.name + ".tmp")
         tmp.write_text(str(end), encoding="utf-8")
         os.replace(tmp, off_p)
-        return "신고함: 새 %d건 → %s" % (len(items), d / (key + ".jsonl"))
+        # 32차 W5: 건수만 보여 주고 내용을 읽는 곳이 없었다 → 앞 5건의 증상·파일을 전파 출력에 그대로 (키트 세션이 읽고 처리)
+        show = ["    - %s%s" % (str(x.get("symptom") or x.get("raw") or "")[:120],
+                                (" (" + str(x.get("file"))[:80] + ")") if x.get("file") else "") for x in items[:5]]
+        more = ["    … 외 %d건" % (len(items) - 5)] if len(items) > 5 else []
+        return "\n".join(["신고함: 새 %d건 → %s" % (len(items), d / (key + ".jsonl"))] + show + more)
     except Exception as e:  # noqa: BLE001 — 신고 수집 실패는 전파 결과를 바꾸지 않음 (확인 못 함 표시)
         return "신고함: 확인 못 함 (%s: %s)" % (type(e).__name__, e)
 
@@ -2223,6 +2325,8 @@ def _run_all(rest: list) -> int:
     if _lib not in sys.path:
         sys.path.insert(0, _lib)
     import paths as _paths   # 12-25 B12 D10: 같은 대상 판정 = 정본 canon (점검 쪽 registered_targets 와 같은 수)
+    if "--apply" in rest:          # 38차 D11: 미리보기는 키트 상태도 바꾸지 않는다
+        _sweep_old_merge_locks()      # 12-26 결함 점검 영역4: 3일 지난 주인 없는 대상 잠금 빈 파일 정리 (적용 기록 있는 대상 제외)
     reg = _paths.targets_file(KIT)   # 12-25 B4: 등록 목록 정본 경로 (ORCH_MERGE_TARGETS_FILE 덮기 = 점검과 같은 목록)
     # 12-25 설계 검증 P2: 덮기 경로에 오타가 있으면 «등록 0개 rc=0» 으로 조용히 성공 · 폴더면 Traceback → 둘 다 분명한 오류
     if (os.environ.get(_paths.TARGETS_FILE_ENV) and not reg.is_file()) or (reg.exists() and not reg.is_file()):
@@ -2413,9 +2517,34 @@ def _write_json_atomic(p: Path, obj) -> None:
     os.replace(tmp, p)
 
 
+def _retry_running_alive(mk: Path, now: float, alive_fn) -> bool:
+    """재시도 실행 표식 판정 + 끝난 표식 정리. 살아 있음(4시간 안 · pid 생존) = True.
+    12-26 결함 점검 영역4: 지우는 곳이 없어 끝난 pid 표식이 영원히 남았다. 37차 D2: 읽은 뒤 다른 판정이 새 표식을 썼으면
+    지우지 않는다 (지우기 직전 다시 읽어 같은 바이트일 때만) · D3: 깨진 표식(dict 아님·JSON 손상)도 끝난 것으로 정리."""
+    try:
+        raw = mk.read_bytes()
+    except OSError:
+        return False
+    alive = False
+    try:
+        running = json.loads(raw.decode("utf-8"))
+        if isinstance(running, dict):
+            alive = (now - float(running.get("at") or 0) < _RETRY_RUNNING_MAX_S) and bool(alive_fn(int(running.get("pid") or 0)))
+    except (TypeError, ValueError):
+        alive = False
+    if not alive:
+        try:
+            if mk.read_bytes() == raw:
+                mk.unlink()
+        except OSError:
+            pass
+    return alive
+
+
 def _retry_pending(root: Path, now: float, spawn, tip_fn, alive_fn, min_minutes: float) -> int:
     """파일·표식 경로. 실행했으면 1 · 아니면 0. 판정 불가 = 실행 안 함."""
     st_dir = Path(root) / ".claude" / "state"
+    alive = _retry_running_alive(st_dir / _RETRY_RUNNING, now, alive_fn)   # 37차 D4: 대상 목록·로그 실패로 일찍 끝나도 정리
     _pl = _paths_lib()
     reg = _pl.targets_file(root)   # 12-25 설계 검증 P3: _run_all 과 같은 목록 (덮기 환경 변수 포함)
     if not reg.is_file():
@@ -2430,13 +2559,6 @@ def _retry_pending(root: Path, now: float, spawn, tip_fn, alive_fn, min_minutes:
     except OSError:
         return 0
     state = _read_json_or_none(st_dir / _RETRY_STATE)
-    running = _read_json_or_none(st_dir / _RETRY_RUNNING)
-    alive = False
-    if running:
-        try:
-            alive = (now - float(running.get("at") or 0) < _RETRY_RUNNING_MAX_S) and bool(alive_fn(int(running.get("pid") or 0)))
-        except (TypeError, ValueError):
-            alive = False
     tip = tip_fn() or ""
     go, _why = _retry_decision(targets, lines, tip, state, alive, now, min_minutes)
     if not go:
@@ -2642,7 +2764,44 @@ _SAFE_DIR: dict = {}
 
 
 def _target_lock_path(target: Path) -> Path:
+    """잠금 경로 = 대상 경로만으로 정한다 (37차 D1: 임시 대상 판정은 프로세스 TEMP 에 따라 달라져 같은 대상 잠금이 갈라졌다)."""
     return KIT / ".claude" / "state" / "merge-locks" / (md5(str(target).lower().encode("utf-8"))[:16] + ".lock")
+
+
+_MERGE_LOCK_RX = re.compile(r"^[0-9a-f]{16}\.lock$")
+_OLD_MERGE_LOCK_DAYS = 3
+
+
+def _sweep_old_merge_locks(days: float = _OLD_MERGE_LOCK_DAYS) -> list:
+    """12-26 결함 점검 영역4: 대상마다 생기는 잠금 빈 파일을 지우는 곳이 없어 merge-locks 에 816개 누적 (등록 대상 2개 ·
+    나머지는 시험 임시 대상). 지우는 조건 = 대상 잠금 이름 · days 일 지남 · 그 대상 적용 기록(.state.json) 없음 · 커널 잠금이
+    잡힘(주인 없음) — 하나라도 아니면 그대로 (gate-isolated _sweep_old_locks 와 같은 규칙). 잡은 잠금을 놓은 뒤 지운다
+    (Windows 는 연 파일 삭제 불가 = 그 사이 다른 전파가 열면 삭제 실패로 남음)."""
+    import time as _t
+    gone = []
+    d = KIT / ".claude" / "state" / "merge-locks"
+    pl = _proc_lock()
+    if pl is None or not hasattr(pl, "lock_state"):
+        return gone
+    try:
+        cands = sorted(x for x in d.glob("*.lock") if _MERGE_LOCK_RX.match(x.name))
+    except OSError:
+        return gone
+    for lk in cands:
+        try:
+            if _t.time() - lk.stat().st_mtime < days * 86400:
+                continue
+            if lk.with_name(lk.stem + ".state.json").exists():
+                continue
+            st, fd = pl.lock_state(lk)
+            if st != pl.ACQUIRED:
+                continue
+            pl.release(fd)
+            lk.unlink()
+            gone.append(lk.name)
+        except Exception:  # noqa: BLE001 — 정리 실패 = 빈 파일 그대로 (전파 판정과 무관)
+            continue
+    return gone
 
 
 def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
@@ -2796,7 +2955,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
             _target_dirty = None
     stats = {k: [] for k in ("identical", "stale-kit", "target-custom", "auto-merged", "kit-only", "forced", "force-held",
                              "changed-held", "pinned", "pin-error", "unsafe-held", "kit-uncommitted", "special-held",
-                             "test-removed", "test-kept")}   # test-* = 키트 시험 층 정리(전파 제외) · changed-held = 확인 뒤 쓰기 직전 대상이 바뀌어 덮지 않음 (R375 7차)
+                             "test-removed", "test-kept", "scope-removed", "scope-kept")}   # test-* = 키트 시험 층 정리(전파 제외) · changed-held = 확인 뒤 쓰기 직전 대상이 바뀌어 덮지 않음 (R375 7차)
     # 이 도구가 마지막으로 써 넣은 내용 지문 — 그대로면 kit 소유 (커밋 전 버전을 복사했어도 갱신 가능)
     man_p = target / ".claude" / "state" / "kit-merge-manifest.json"
     try:
@@ -2835,7 +2994,11 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
     provenance = {}
 
     def owned(rel: str, db: bytes) -> bool:
-        return manifest.get(rel) == md5(norm(db)) or md5(db) in git_history_hashes(rel)
+        if manifest.get(rel) == md5(norm(db)) or md5(db) in git_history_hashes(rel):
+            return True
+        # 33차 #5: 설치(install.sh·install.bat·01-core)로 받은 템플릿 판 CLAUDE.md 는 전파 기록이 없어 «대상 수정본» 으로 보존되고
+        #   템플릿을 개정해도 영영 갱신되지 않았다 → 템플릿 파일의 키트 이력 판과 같으면 키트 소유
+        return rel == "CLAUDE.md" and md5(db) in git_history_hashes(TARGET_CLAUDE_TEMPLATE)
 
     def put(rel: str, data: bytes, dst: Path, expect: bytes = None) -> None:
         _pin_guard(target, rel)                          # R375 39차: 쓰기 직전 고정 목록 재확인
@@ -2963,7 +3126,8 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
             except OSError:
                 stats["unsafe-held"].append(rel)
                 continue
-            if _is_kit_test_rel(rel):
+            _layer = "test" if _is_kit_test_rel(rel) else ("scope" if _is_kit_scope(rel, sb) else "")
+            if _layer:                                     # R1149 항목 4: scope: kit 규칙도 같은 정리 경로 (scope-*)
                 # 2026-12-24 시험 층 분리: 키트 시험은 대상에 새로 넣지 않는다. 이미 복사된 사본은 «kit 이력 판과 바이트 동일» 일 때만
                 #   (= stale-kit 판정 owned) 백업 후 삭제 · 대상이 고친 파일은 보존하고 보고.
                 if os.path.lexists(dst):
@@ -2973,7 +3137,9 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                         stats["unsafe-held"].append(rel)
                         continue
                     if not owned(rel, db):
-                        stats["test-kept"].append(rel)
+                        stats[_layer + "-kept"].append(rel)
+                        if apply and _layer == "scope":
+                            manifest.pop(rel, None)   # 33차 #13: 대상이 고친 키트 전용 사본 = 대상 소유 (기록에 남으면 고치지도 지우지도 못함)
                     else:
                         if apply:
                             (backup / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -2982,16 +3148,18 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                                 _pin_guard(target, rel)
                                 if dst.read_bytes() != db:        # 확인 뒤 대상이 바뀜 = 지우지 않음
                                     raise _TargetChanged(str(dst), "삭제 직전 대상 파일이 바뀜 — 지우지 않음", "changed-held")
+                                if not _write_removed(target, {rel}):   # 40차 #4: 먼저 기록 · 44차 #11: 기록 실패면 지우지 않음
+                                    raise _TargetChanged(str(dst), "삭제 기록을 쓰지 못함 — 지우지 않음", "changed-held")
                                 os.unlink(dst)
                             except (_TargetChanged, _PinHeld) as e:
                                 stats[e.kind].append(rel)
                                 continue
                             except OSError as e:
                                 stats["changed-held"].append(rel)
-                                _HELD_WHY[str(dst)] = f"키트 시험 사본 삭제 실패({e.__class__.__name__}) — 그대로 둠"
+                                _HELD_WHY[str(dst)] = f"키트 전용 사본 삭제 실패({e.__class__.__name__}) — 그대로 둠"
                                 continue
                             manifest.pop(rel, None)
-                        stats["test-removed"].append(rel)
+                        stats[_layer + "-removed"].append(rel)
                 continue
             if sb is None:                                 # 커밋에 없음(미추적·새로 만든 kit 파일) = 전파 X
                 stats["kit-uncommitted"].append(rel)
@@ -3073,6 +3241,45 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                 else:
                     stats["target-custom"].append(rel)
 
+    # R1149 항목 4: 키트에서 지운 규칙(.claude/rules/*.md)이 대상에 키트 판 그대로 남아 매 세션 읽혔다 (mcp-integration 5,306자)
+    #   → 전파 기록에 있고 이번 스냅샷에 없으며 키트 이력 판과 같은 것만 백업 후 삭제 · 대상이 고친 것·고정 목록은 보존
+    _kit_now = set()
+    for tree in TREES:
+        _kit_now.update(snap.paths(tree))
+    for rel in sorted(k for k in list(manifest) if k.startswith(".claude/rules/") and k.endswith(".md")
+                      and k not in _kit_now) if _kit_now else []:
+        dst = target / rel
+        if (only and rel not in only) or _pin_key(rel) in pins or not os.path.isfile(dst):
+            continue
+        try:
+            db = dst.read_bytes()
+        except OSError:
+            continue
+        if not owned(rel, db):
+            stats["scope-kept"].append(rel)
+            if apply:
+                manifest.pop(rel, None)       # 33차 #13: 대상이 고친 사본은 대상 소유로 넘김
+            continue
+        if apply:
+            try:
+                (backup / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(dst, backup / rel)
+                _pin_guard(target, rel)
+                if dst.read_bytes() != db:
+                    raise _TargetChanged(str(dst), "삭제 직전 대상 파일이 바뀜 — 지우지 않음", "changed-held")
+                if not _write_removed(target, {rel}):   # 40차 #4: 먼저 기록 · 44차 #11: 기록 실패면 지우지 않음 (다음 전파가 다시)
+                    raise _TargetChanged(str(dst), "삭제 기록을 쓰지 못함 — 지우지 않음", "changed-held")
+                os.unlink(dst)
+            except (_TargetChanged, _PinHeld) as e:
+                stats[e.kind].append(rel)
+                continue
+            except OSError as e:
+                stats["changed-held"].append(rel)
+                _HELD_WHY[str(dst)] = f"키트에서 지운 규칙 사본 삭제 실패({e.__class__.__name__}) — 그대로 둠"
+                continue
+            manifest.pop(rel, None)
+        stats["scope-removed"].append(rel)
+
     for rel in ("CLAUDE.md", "guide.txt"):
         if only and rel not in only:
             continue
@@ -3082,6 +3289,13 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
         except OSError:
             stats["unsafe-held"].append(rel)
             continue
+        if rel == "CLAUDE.md":                         # R1149 항목 4: 대상 CLAUDE.md 원본 = 대상 전용 짧은 템플릿 (키트 설명 26K 가 매 세션 읽혔다)
+            try:                                       #   소유 판정은 그대로 — 키트 판 사본·이전 템플릿 판이면 교체(백업) · 대상이 고친 것은 보존
+                _tpl = snap.get(TARGET_CLAUDE_TEMPLATE)
+            except OSError:
+                _tpl = None
+            if _tpl is not None:
+                sb = _tpl
         if sb is None:
             continue
         if _pin_key(rel) in pins:                    # R375 39차: 루트 문서 경로도 고정 존중 (종전 누락)
@@ -3134,11 +3348,11 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                     man_p.parent.mkdir(parents=True, exist_ok=True)
                     _txn_note(man_p)
                     man_p.write_text(json.dumps(manifest, ensure_ascii=False, indent=0), encoding="utf-8")
-                    _mark_prunable(backup, set(stats["stale-kit"]) | set(stats["test-removed"]))
+                    _mark_prunable(backup, set(stats["stale-kit"]) | set(stats["test-removed"]) | set(stats["scope-removed"]))
                     print(f"  백업: {backup if _has_files(backup) else '(교체 없음)'}{_prune_backups(target)}")
                     _drop_empty(backup, force_backup)
                 return finish(1 if held else 0)
-        _rc = _report_only(target, only, stats, manifest, man_p, backup, apply, force_backup)
+        _rc = _report_only(target, only, stats, manifest, man_p, backup, apply, force_backup, present=_kit_paths(snap))
         return finish(_rc)                               # 47차: 기록의 rc = 최종 rc (보류 rc 1 을 기록에도)
     _merge_settings_file(target, backup, apply, report, writer=derived)
     # .mcp.json
@@ -3201,6 +3415,8 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
 
     if apply:
         man_p.parent.mkdir(parents=True, exist_ok=True)
+        # 39차 #10: 전파 기록을 먼저 쓰고 끊기면 다음 실행이 «외부 변경 보존» 으로 넘어가 삭제 기록이 영구히 빠졌다 → 삭제 기록 먼저
+        _write_removed(target, set(stats["scope-removed"]) | set(stats["test-removed"]), _kit_paths(snap))
         _txn_note(man_p)
         man_p.write_text(json.dumps(manifest, ensure_ascii=False, indent=0), encoding="utf-8")
         _write_retired(target, manifest, snap)
@@ -3245,6 +3461,10 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
         print(f"    키트 시험 사본 " + ("삭제(백업 보존)" if apply else "삭제 예정(적용 시 백업)") + f" {rel}")
     for rel in stats["test-kept"]:
         print(f"    키트 시험 경로지만 대상이 고친 파일 = 보존 {rel}")
+    for rel in stats["scope-removed"]:
+        print(f"    키트 전용·키트에서 지운 규칙 사본 " + ("삭제(백업 보존)" if apply else "삭제 예정(적용 시 백업)") + f" {rel}")
+    for rel in stats["scope-kept"]:
+        print(f"    키트 전용·지운 규칙이지만 대상이 고친 파일 = 보존 {rel}")
     if apply:
         print("  " + _statusline_check(target))
         _sm = _target_smoke(target, apply)
@@ -3264,7 +3484,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
     if rc == 2 and not (stats["pin-error"] or stats["unsafe-held"]):
         return 2
     if apply:
-        _mark_prunable(backup, set(stats["stale-kit"]) | set(stats["test-removed"]))
+        _mark_prunable(backup, set(stats["stale-kit"]) | set(stats["test-removed"]) | set(stats["scope-removed"]))
         print(f"  백업: {backup if _has_files(backup) else '(교체 없음)'}{_prune_backups(target)}")
         _drop_empty(backup, force_backup)
     if stats["pin-error"]:                               # R375 40차: 중간 읽기 오류를 고정 성공으로 숨기지 않음
@@ -4078,7 +4298,7 @@ def _record_apply(target: Path, note: str) -> None:
 
 
 def _report_only(target: Path, only: set, stats: dict, manifest: dict, man_p: Path, backup: Path, apply: bool,
-                 force_backup: Path = None) -> int:
+                 force_backup: Path = None, present: set = frozenset()) -> int:
     """--only 제한 전파 결과: 파일별 판정 + kit·대상 해시 (전후 비교 증거)."""
     kind = {rel: k for k, v in stats.items() for rel in v}
     print(f"=== merge-to-target [{'APPLY' if apply else 'DRY-RUN'} · --only {len(only)}] {target}")
@@ -4090,6 +4310,8 @@ def _report_only(target: Path, only: set, stats: dict, manifest: dict, man_p: Pa
         except OSError:
             sb = None
         k = kind.get(rel, "kit에 없음" if sb is None else "제외(캐시·백업 등)")
+        if rel not in kind and sb is not None and (_is_kit_test_rel(rel) or _is_kit_scope(rel, sb)):
+            k = "키트 전용"   # 33차 #15: 키트 시험·scope: kit 규칙은 일부러 전파하지 않음 = 정상 (종전 «제외(캐시·백업 등)» rc 1)
         hs = md5(norm(sb))[:12] if sb is not None else "-"
         try:                                             # 41차: 대상을 못 읽어도 요약은 끝까지 (예외로 전파 결과 유실 X)
             hd = md5(norm(dst.read_bytes()))[:12] if dst.exists() else "-"
@@ -4105,9 +4327,10 @@ def _report_only(target: Path, only: set, stats: dict, manifest: dict, man_p: Pa
               file=sys.stderr)
     if apply:
         man_p.parent.mkdir(parents=True, exist_ok=True)
+        _write_removed(target, set(stats["scope-removed"]) | set(stats["test-removed"]), present)   # 35차 #9 · 36차 #14 · 39차 #10 (먼저)
         _txn_note(man_p)
         man_p.write_text(json.dumps(manifest, ensure_ascii=False, indent=0), encoding="utf-8")
-        _mark_prunable(backup, set(stats["stale-kit"]) | set(stats["test-removed"]))
+        _mark_prunable(backup, set(stats["stale-kit"]) | set(stats["test-removed"]) | set(stats["scope-removed"]))
         print(f"  백업: {backup if _has_files(backup) else '(교체 없음)'}{_prune_backups(target)}")
         if stats.get("forced") and force_backup is not None:
             print(f"  강제 교체 원본 보존: {force_backup} ({len(stats['forced'])}개)")   # R375 7차: --only 보고에 강제 반영

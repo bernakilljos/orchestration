@@ -70,6 +70,7 @@ ALLOW = {
     # block_visible_windows
     ("block_visible_windows", "_run_inner", "not _gate_hit(inp)"): "판정 결과 — 창 여는 낱말 없음 (12-26 18차 B3: 대소문자 무시 함수로)",
     ("block_visible_windows", "_run_inner", "'ALLOW_VISIBLE_WINDOW=1' in inp"): "문서화된 사용자 우회 (no-visible-windows.md §4) — 증거 문서 «별도 검토» 참조",
+    ("block_visible_windows", "_run_inner", "not reason and _bash_n_only(cmd)"): "판정 결과 — 명령 전체가 bash -n <파일 1개> (문법 검사 · 실행 안 함 · 44차)",
     ("block_visible_windows", "_run_inner", "not run_segs"): "판정 결과 — 실행 조각이 읽기 전용뿐",
     # block_version_suffix
     ("block_version_suffix", "run", "not fp"): "파일 경로 없음",

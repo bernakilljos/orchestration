@@ -9,6 +9,7 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 import time
 
 from _common import (
@@ -55,6 +56,31 @@ OUTPUT_TEMPLATE = (
     "${GUIDE}${SUBAGENT_GUIDE}${MEMORY_GUIDE}${ALARM_GUIDE}${COMPACT_GUIDE}\"}}"
 )
 
+TARGET_DIRECTION = ("[대상] 이 저장소는 키트를 전파받은 프로젝트 — 작업 대상은 이 프로젝트 하나, 제품 개발만 한다 "
+                    "(키트의 대상 4갈래·키트 개선은 키트 저장소의 일).\\n\\n")
+
+
+def _template_for(root) -> str:
+    """R1149 항목 4: 키트의 «대상 확정 4갈래» 블록은 키트 저장소에서만 — 전파 대상에는 한 줄 (매 프롬프트 상시 문맥 절약).
+    판정 정본 target_scope.is_target · 판정 실패 = 종전 문구 (fail-open)."""
+    try:
+        lib = str(Path(__file__).resolve().parents[2] / "scripts" / "lib")   # 이 훅과 같은 저장소의 판정 모듈
+        if lib not in sys.path:
+            sys.path.insert(0, lib)
+        from target_scope import is_target
+        if not is_target(root):
+            return OUTPUT_TEMPLATE
+    except Exception:  # noqa: BLE001
+        return OUTPUT_TEMPLATE
+    try:
+        a = OUTPUT_TEMPLATE.index("[대상 확정 REQUIRED")
+        z = OUTPUT_TEMPLATE.index("[auto-planner ENFORCED]")
+    except ValueError:   # 35차 #17: 표지가 바뀌면 종전 문구 (훅이 예외로 끝나지 않게)
+        return OUTPUT_TEMPLATE
+    return (OUTPUT_TEMPLATE[:a] + TARGET_DIRECTION + OUTPUT_TEMPLATE[z:]).replace(
+        "- 대상 확정 없이 실행 착수 (0순위 위반)\\n", "")   # 35차 #17: 지운 블록을 가리키던 금기 줄도 뺌
+
+
 # 원본 버그 호환 — 키워드 회상 결과가 0건이면 `grep -c ... || echo 0` 이 "0\n0" 을 만들고
 # log-decision.py 가 int("0\n0") 로 죽어 decisions 에 기록되지 않았다 (회상 1건+ 일 때만 기록).
 # 또 log-decision.py 는 인자가 있으면 argv[1] (= "--ai") 을 메시지로 저장한다.
@@ -81,10 +107,10 @@ def _spawn_rag(root, prompt: str) -> None:
     try:
         # 12-25: 워커가 강제 종료되면 finally 가 못 돌아 잠금이 남고, 존재만 보면 갱신이 영영 멈췄다(10-28 잔존 실측)
         #   → 워커 한 번(약 17초)보다 넉넉히 오래된 잠금은 남은 찌꺼기로 보고 다시 띄운다
-        if time.time() - lock.stat().st_mtime < RAG_LOCK_STALE_SEC:
+        if -60 <= time.time() - lock.stat().st_mtime < RAG_LOCK_STALE_SEC:   # 35차 #11: 미래 시각 잠금도 회수 대상 (회수 규칙과 같게)
             return
     except OSError:
-        pass  # 잠금 없음
+        pass  # 잠금 없음 (실제 잡기는 아래 _acquire_rag_lock 이 원자적으로)
     if os.environ.get("PROMPT_DISPATCH_NO_SPAWN") == "1":  # 테스트용
         return
     # 테스트용 생략 확인은 위 한 곳뿐
@@ -95,7 +121,8 @@ def _spawn_rag(root, prompt: str) -> None:
         # 12-26 결함 점검 D4: 600초 넘게 걸린 옛 워커가 끝나며 새 워커의 잠금까지 지워 워커가 겹쳤다
         #   → 잠금에 이번 워커 표식을 적고, 워커는 표식이 같을 때만 지운다
         token = f"{os.getpid()}-{time.time_ns()}"
-        lock.write_text(token, encoding="utf-8")
+        if not _acquire_rag_lock(lock, token):   # 32차 W6: 동시에 두 훅이 오래된 잠금을 봐도 한쪽만 띄운다
+            return
         env = dict(os.environ, AP_PROMPT=prompt, AP_LOCK_TOKEN=token, PYTHONIOENCODING="utf-8")
         kw = {}
         if os.name == "nt":
@@ -142,6 +169,60 @@ def rag_worker() -> None:
             pass  # noqa: BLE001
     finally:
         _release_rag_lock(lock, os.environ.get("AP_LOCK_TOKEN", ""))
+        _sweep_rag_tmp(state)
+
+
+RAG_TMP_STALE_SEC = 600  # 잠금 회수 기준(rag-running 600초)과 같음 — 그보다 오래된 임시 파일의 주인 워커는 이미 끝났다
+
+
+def _sweep_rag_tmp(state) -> None:
+    """32차 N8: 워커가 os.replace 직전에 강제 종료되면 rag-last.json.tmp.<pid> 가 남고 지우는 곳이 없었다 → 오래된 것만 정리."""
+    import time
+    try:
+        for p in state.glob("rag-last.json.tmp*"):
+            try:
+                if time.time() - p.stat().st_mtime > RAG_TMP_STALE_SEC:
+                    p.unlink()
+            except OSError:
+                pass  # noqa: BLE001 — 다른 워커가 먼저 지움
+    except OSError:
+        pass  # noqa: BLE001
+
+
+def _acquire_rag_lock(lock, token: str) -> bool:
+    """잠금을 하나만 잡는다 — «확인 → 오래된 잠금 회수 → 새로 만들기» 구간을 공용 커널 잠금(lib/proc_lock.try_lock ·
+    주인 프로세스가 죽으면 OS 가 풂)으로 직렬화한다 (34차 #1: 이름 바꾸기 회수는 3자 엇갈림에서 워커 2개 · 회수 파일 잔존).
+    구간 잠금을 다른 훅이 쥐고 있으면 그쪽이 띄우는 중 = 이번은 건너뜀. 미래 시각(1분 넘게)의 잠금도 오래된 것으로 본다 (34차 #3)."""
+    try:
+        lib = str(Path(__file__).resolve().parents[2] / "scripts" / "lib")
+        if lib not in sys.path:
+            sys.path.insert(0, lib)
+        from proc_lock import release, try_lock
+    except Exception:  # noqa: BLE001 — 공용 잠금을 못 부르면 O_EXCL 만으로 (대부분의 경쟁은 막힘)
+        try_lock = release = None
+    gate = try_lock(str(lock) + ".spawn") if try_lock else None
+    if try_lock and gate is None:
+        return False
+    try:
+        try:
+            age = time.time() - lock.stat().st_mtime
+            if -60 <= age < RAG_LOCK_STALE_SEC:
+                return False
+            lock.unlink()                         # 구간 잠금 안이라 남이 그사이 새로 잡을 수 없음
+        except FileNotFoundError:
+            pass
+        except OSError:
+            return False
+        try:
+            fd = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except OSError:
+            return False
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(token)
+        return True
+    finally:
+        if release:
+            release(gate)
 
 
 def _release_rag_lock(lock, token: str) -> None:
@@ -334,7 +415,7 @@ def run(ctx):
     ctx.mark("auto-goal-register")
 
     out = (
-        OUTPUT_TEMPLATE.replace("${PROJECT_ROOT}", msys_path(root))
+        _template_for(root).replace("${PROJECT_ROOT}", msys_path(root))
         .replace("${GUIDE}", guide + auto_goal_guide)
         .replace("${SUBAGENT_GUIDE}", subagent)
         .replace("${MEMORY_GUIDE}", memory_guide)

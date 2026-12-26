@@ -120,3 +120,31 @@ def test_core_bat_has_no_unconditional_overwrite():
     s = _CORE.read_text(encoding="utf-8", errors="replace")
     assert not [ln for ln in s.splitlines() if "CLAUDE.md" in ln and "copy /Y" in ln and "if not exist" not in ln
                 and not ln.startswith(" ")], "조건 없는 CLAUDE.md 덮어쓰기 남음"
+
+
+# ── 12-26 R1149 항목 4: 새 대상에는 대상 전용 짧은 템플릿 (setup/templates/target-CLAUDE.md) ──
+def test_install_sh_new_target_gets_target_template(tmp_path):
+    kit, tgt = tmp_path / "kit", tmp_path / "tgt"
+    _w(kit / ".claude" / "scripts" / "a.py", "kit")
+    _w(kit / "CLAUDE.md", "KIT-CLAUDE")
+    _w(kit / "setup" / "templates" / "target-CLAUDE.md", "TARGET-TEMPLATE")
+    r = _run(tmp_path, kit, tgt)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (tgt / "CLAUDE.md").read_text(encoding="utf-8") == "TARGET-TEMPLATE"
+
+
+def test_core_bat_new_target_gets_target_template(tmp_path):
+    import sys as _sys
+    if _sys.platform != "win32":
+        pytest.skip("Windows 전용 배치")
+    s = _CORE.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    blk = s[s.index("rem >>> claude-md"):s.index("rem <<< claude-md")]
+    kit, dst = tmp_path / "kit", tmp_path / "dst"
+    (kit / "setup" / "templates").mkdir(parents=True); dst.mkdir()
+    (kit / "CLAUDE.md").write_text("KIT-VERSION", encoding="utf-8")
+    (kit / "setup" / "templates" / "target-CLAUDE.md").write_text("TARGET-TEMPLATE", encoding="utf-8")
+    bat = tmp_path / "core-claude.bat"
+    bat.write_bytes(("@echo off\nsetlocal enabledelayedexpansion\n"
+                     f'set "SCRIPT_DIR={kit}\\"\nset "TARGET={dst}"\n{blk}\necho DONE\nexit /b 0\n').replace("\n", "\r\n").encode("utf-8"))
+    r = subprocess.run(f'cmd /d /c call "{bat}"', capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
+    assert r.returncode == 0 and (dst / "CLAUDE.md").read_text(encoding="utf-8") == "TARGET-TEMPLATE", r.stdout.decode("utf-8", "replace")

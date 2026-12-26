@@ -46,7 +46,7 @@ def test_auto_explore_triggers_only_explicit_survey_and_no_speed_claim():
 
 def test_policy_docs_have_no_fixed_number_delegation_triggers():
     sub = (ROOT / ".claude" / "rules" / "subagent-delegation.md").read_text(encoding="utf-8")
-    ec = (ROOT / ".claude" / "rules" / "execution-contract.md").read_text(encoding="utf-8")
+    ec = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / ".claude" / "rules").glob("execution-contract*.md"))   # R1149 항목 4: 공통 핵심 + -kit 전문
     for bad in ("= 3배 속도", "general-purpose ×4 병렬", "codex-auto 대체 1순위", "→ Explore 병렬"):
         assert bad not in sub, bad
     assert "**3+ 파일** 동시 수정 필요" not in ec and "**300줄+ 예상** 구현" not in ec

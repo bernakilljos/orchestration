@@ -398,6 +398,9 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
         _old_locks = _sweep_old_locks(state, pl)   # 12-25 ⑤: 3일 지난 주인 없는 트리 잠금 파일
         if _old_locks:
             print(f"[gate-isolated] 3일 지난 트리 잠금 파일 {len(_old_locks)}개 정리")
+        _orphans = _sweep_orphan_snapshots(repo, state, pl, tree[:12] if snap else "")   # 12-26 결함 점검 영역 4 #1
+        if _orphans:
+            print(f"[gate-isolated] 강제 종료로 남은 스냅샷 폴더 {len(_orphans)}개 정리")
         try:   # 같은 입력 대기자가 결과를 공유하도록 진행 중 표시 (주인 판정은 잠금 · 이 파일은 정보용)
             running.write_text(json.dumps({"tree": tree, "head": head, "env": env_key_fresh(), "pid": os.getpid(),
                                            "started": int(_t.time())}), encoding="utf-8")
@@ -564,6 +567,73 @@ def _sweep_stale_markers(state: Path, own: Path, pl, repo: Path = None) -> list:
                 pl.release(fd)
         except Exception:  # noqa: BLE001 — 정리 실패 = 표식 그대로 (정보용 파일 · 게이트 판정과 무관)
             continue
+    return gone
+
+
+def _sweep_orphan_snapshots(repo: Path, state: Path, pl, own12: str = "", min_age: float = _STALE_MIN_AGE_SEC) -> list:
+    """12-26 결함 점검 영역 4 #1: 스냅샷 worktree(<기본>-<트리 12자>)는 finally 의 _drop_worktree 만 지워, 강제 종료된 게이트의
+    폴더 9개(1개 312MB)가 등록된 채 남았다 (같은 트리로 다시 돌 때만 정리). 지우는 조건 = 이 도구의 스냅샷 이름(정확히 12자 16진 ·
+    게시 검사 -pub 제외) · 내 트리 아님 · 10분 지남 · 그 트리 잠금이 잡힘(주인 없음) — 잠금을 쥔 채 지운다 (그 사이 같은 트리 게이트 시작 불가).
+    돌려줌 = 지운 폴더 이름 목록 (실패는 조용히 건너뜀 · 게이트 판정과 무관)."""
+    import time as _t
+    gone = []
+    base = str(worktree_path(repo))
+    out = _git(repo, "worktree", "list", "--porcelain", isolated=True) or ""
+    paths = [ln[len("worktree "):].strip() for ln in str(out).splitlines() if ln.startswith("worktree ")]
+    try:
+        parent = Path(base).parent
+        paths += [str(x) for x in parent.glob(Path(base).name + "-*")]
+    except OSError:
+        pass
+    seen = set()
+    for raw in paths:
+        try:
+            wt = Path(raw)   # 래칫: realpath 직접 호출 금지 · base 는 worktree_path 가 이미 긴 이름 · 목록·glob 도 긴 이름
+            key = str(wt).lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            name, bname = wt.name, Path(base).name
+            if not name.lower().startswith(bname.lower() + "-"):
+                continue
+            t12 = name[len(bname) + 1:]
+            if not re.fullmatch(r"[0-9a-f]{12}", t12) or t12 == own12:
+                continue
+            if wt.exists() and _t.time() - wt.stat().st_mtime < min_age:
+                continue
+            st, fd = pl.lock_state(state / f"gate-isolated.{t12}.lock")
+            if st != pl.ACQUIRED:
+                continue
+            try:
+                _drop_worktree(repo, wt)
+            finally:
+                pl.release(fd)
+            if not wt.exists():
+                gone.append(name)
+        except Exception:  # noqa: BLE001 — 정리 실패 = 그대로 (다음 실행이 다시 봄)
+            continue
+    # 12-26 결함 점검 영역 4 (14:41) #1: 임시 폴더(<기본>~<경로 해시 6자>)는 _drop_worktree 가 지우는 트리 것만 지워,
+    #   worktree 가 먼저 사라진 게이트의 임시 폴더 13개가 남았다 → 지금 있는 폴더(등록 worktree·<기본>-* 폴더·기본 폴더)
+    #   어느 것의 임시 폴더도 아니고 10분 지난 것만 지운다 (살아 있는 게이트의 임시 폴더는 짝 폴더가 있어 남음)
+    try:
+        bpath = Path(base)
+        # 43차 #7: 부모 폴더 표기(짧은/긴 이름)가 달라도 같게 — 임시 폴더는 모두 같은 부모라 이름만 비교
+        live = {_gate_tmp(Path(p)).name.lower() for p in paths}
+        live |= {_gate_tmp(x).name.lower() for x in bpath.parent.glob(bpath.name + "-*")}
+        live.add(_gate_tmp(bpath).name.lower())
+        for tp in bpath.parent.glob(bpath.name + "~*"):
+            try:
+                if not re.fullmatch(re.escape(bpath.name) + r"~[0-9a-f]{6}", tp.name, flags=re.I) or not tp.is_dir():
+                    continue
+                if tp.name.lower() in live or _t.time() - tp.stat().st_mtime < min_age:
+                    continue
+                _rmtree_force(tp)
+                if not tp.exists():
+                    gone.append(tp.name)
+            except OSError:
+                continue
+    except Exception:  # noqa: BLE001 — 정리 실패 = 그대로
+        pass
     return gone
 
 
@@ -1162,12 +1232,22 @@ def _isolation_env(wt: Path) -> dict:
     return {"ORCHESTRATION_ROOT": str(wt), "TEMP": str(t), "TMP": str(t), "TMPDIR": str(t), "ORCH_GATE_SHORT_BASETEMP": "1"}
 
 
+def _path_key(p) -> str:
+    _lib = str(Path(__file__).resolve().parent / "lib")
+    if _lib not in sys.path:
+        sys.path.insert(0, _lib)
+    import paths as _pp   # 경로 비교 정본 (직접 realpath·normcase 금지 래칫)
+    return _pp.real(p)
+
+
 def _gate_tmp(wt: Path) -> Path:
     """게이트 임시 폴더 = <기본 폴더 이름>~<경로 해시 6자> (같은 부모 · scan_paths «기본 경로*» 접두 유지 · 게이트마다 다름).
     12-24 게이트 e634af36: 종전 <worktree>.tmp(이름 37자)에 pytest-of-<사용자>/pytest-N 이 붙고, 시험이 그 경로를 다시
     프로젝트 폴더 이름으로 인코딩해 경로가 두 번 들어가 284자 — 긴 경로 지원이 꺼진 Windows(LongPathsEnabled=0) 한도 260 초과로
     기준선·작업본 모두 7건 실패(FileNotFoundError·git clone 128) · 재현: 같은 TEMP 로 3 failed."""
-    h = hashlib.sha256(str(wt).lower().encode("utf-8")).hexdigest()[:6]
+    # 43차 #7: 같은 폴더를 8.3 짧은 이름·긴 이름으로 적으면 해시가 달라 살아 있는 게이트의 임시 폴더를 남의 것으로 보고 지웠다
+    #   → 해시는 링크·짧은 이름을 푼 정본(lib/paths.real · 없는 폴더는 있는 부분까지)으로
+    h = hashlib.sha256(_path_key(wt).encode("utf-8")).hexdigest()[:6]
     # 기본 이름 = 스냅샷 꼬리(-<트리 12자>)를 뗀 이름 · ORCH_GATE_WORKTREE 로 기본 이름이 길거나 짧아도 scan_paths «기본 경로*» 와 같은 접두
     base = re.sub(r"-[0-9a-f]{12}$", "", wt.name)
     return wt.parent / f"{base}~{h}"
@@ -1213,6 +1293,7 @@ def _default_runner(wt: Path, isolate: bool = False) -> int:
                           "regression-gate"], cwd=str(wt), env=env, stdin=subprocess.DEVNULL,
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     _RUN_INFO["pid"] = p.pid
+    _RUN_INFO["job"] = _kill_on_close_job(p.pid)
     _keep_awake(True)
     try:
         return p.wait()
@@ -1221,6 +1302,56 @@ def _default_runner(wt: Path, isolate: bool = False) -> int:
 
 
 _RUN_INFO: dict = {}
+
+
+def _kill_on_close_job(pid: int):
+    """12-26 실측: 게이트(이 프로세스)를 멈추면 검증기와 그 시험 자식 11개가 고아로 남아 계속 돌았다 (Windows 는 부모 종료가
+    자식에 전파되지 않음). 검증기를 «핸들이 닫히면 안의 프로세스 전부 종료» 작업 객체에 넣는다 — 이 프로세스가 정상·예외·강제 종료
+    어느 쪽으로 끝나도 OS 가 핸들을 닫아 자식 트리가 함께 끝난다 (자식이 띄운 손자도 같은 작업에 들어감).
+    Windows 가 아니거나 실패하면 None (종전 동작 · 게이트는 계속)."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateJobObjectW.restype = wintypes.HANDLE
+        k32.OpenProcess.restype = wintypes.HANDLE
+
+        class _IoCounters(ctypes.Structure):
+            _fields_ = [(n, ctypes.c_ulonglong) for n in ("r", "w", "o", "rb", "wb", "ob")]
+
+        class _Basic(ctypes.Structure):
+            _fields_ = [("PerProcessUserTimeLimit", ctypes.c_longlong), ("PerJobUserTimeLimit", ctypes.c_longlong),
+                        ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                        ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                        ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD), ("SchedulingClass", wintypes.DWORD)]
+
+        class _Ext(ctypes.Structure):
+            _fields_ = [("BasicLimitInformation", _Basic), ("IoInfo", _IoCounters), ("ProcessMemoryLimit", ctypes.c_size_t),
+                        ("JobMemoryLimit", ctypes.c_size_t), ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                        ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+        job = k32.CreateJobObjectW(None, None)
+        if not job:
+            return None
+        info = _Ext()
+        info.BasicLimitInformation.LimitFlags = 0x2000          # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if not k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):   # 9 = ExtendedLimitInformation
+            k32.CloseHandle(job)
+            return None
+        h = k32.OpenProcess(0x0001 | 0x0100, False, pid)          # PROCESS_TERMINATE | PROCESS_SET_QUOTA
+        if not h:
+            k32.CloseHandle(job)
+            return None
+        ok = k32.AssignProcessToJobObject(job, h)
+        k32.CloseHandle(h)
+        if not ok:
+            k32.CloseHandle(job)
+            return None
+        return job          # 닫지 않는다 — 이 프로세스가 끝날 때 OS 가 닫으며 자식 트리 종료
+    except Exception:  # noqa: BLE001 — 실패 = 종전 동작
+        return None
 
 
 def _timeout_sec(repo: Path | None = None) -> str:

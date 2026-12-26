@@ -61,8 +61,13 @@ if _m "$TRIGGER_RE"; then
   #   → 백그라운드로 돌려 결과를 캐시에 쓰고, 다음 프롬프트에서 그 캐시를 읽는다 (창 없음 · 동시 1개).
   RAG_CACHE="$PROJECT_ROOT/.claude/state/rag-last.json"
   RAG_LOCK="$PROJECT_ROOT/.claude/state/rag-running"
-  if [ -f "$RAG_SCRIPT" ] && [ ! -f "$RAG_LOCK" ]; then
-    ( : > "$RAG_LOCK"; printf '%s' "$AP_PROMPT" | python "$RAG_SCRIPT" --top 3 > "$RAG_CACHE.tmp" 2>/dev/null         && mv -f "$RAG_CACHE.tmp" "$RAG_CACHE"; rm -f "$RAG_LOCK" ) >/dev/null 2>&1 &
+  # 12-26 설계 검증 34차 #5: 종전엔 표식 없이 잠금을 만들고 끝나면 무조건 지워 파이썬 판 워커의 잠금까지 지웠다
+  #   → noclobber 로 원자적으로 만들고(이미 있으면 건너뜀) 자기 표식일 때만 지운다 (파이썬 판 _release_rag_lock 과 같은 규칙)
+  RAG_TOK="sh-$$-$(date +%s 2>/dev/null)-$RANDOM"
+  if [ -f "$RAG_SCRIPT" ] && ( set -C; printf '%s' "$RAG_TOK" > "$RAG_LOCK" ) 2>/dev/null; then
+    ( printf '%s' "$AP_PROMPT" | python "$RAG_SCRIPT" --top 3 > "$RAG_CACHE.tmp.$$" 2>/dev/null \
+        && mv -f "$RAG_CACHE.tmp.$$" "$RAG_CACHE"; rm -f "$RAG_CACHE.tmp.$$"
+      [ "$(cat "$RAG_LOCK" 2>/dev/null)" = "$RAG_TOK" ] && rm -f "$RAG_LOCK" ) >/dev/null 2>&1 &
     disown 2>/dev/null || true
   fi
   [ -f "$RAG_CACHE" ] && cp -f "$RAG_CACHE" "$_TMP/rag" 2>/dev/null

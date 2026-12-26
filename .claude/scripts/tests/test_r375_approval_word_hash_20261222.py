@@ -166,7 +166,8 @@ def test_docs_and_commands_do_not_contain_word():
     if not real:
         pytest.skip("로컬 승인어 해시 없음 — 문서 누출 검사 불가")
     paths = [ROOT / ".claude" / "commands" / "approve.md", ROOT / ".claude" / "commands" / "approvals.md",
-             ROOT / ".claude" / "rules" / "approval-gate-rules.md", ROOT / "guide.txt"]
+             ROOT / ".claude" / "rules" / "approval-gate-rules.md", ROOT / ".claude" / "rules" / "approval-gate-rules-kit.md",
+             ROOT / "guide.txt"]
     paths += list((ROOT / "plugins").rglob("*approval*.md")) + list((ROOT / ".claude" / "skills").rglob("*approval*.md"))
     for p in paths:
         if p.is_file():

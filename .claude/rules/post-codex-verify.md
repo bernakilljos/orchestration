@@ -1,4 +1,5 @@
 ---
+scope: kit
 paths:
   - ".claude/tasks/**"
   - "plugins/exec_orch/codex/**"
