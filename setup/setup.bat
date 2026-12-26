@@ -105,6 +105,20 @@ for %%P in ("%SETUP_DIR_NS%") do set "SCRIPT_DIR=%%~dpP"
 :TRIM_TARGET
 if "!TARGET:~-1!"==" "  set "TARGET=!TARGET:~0,-1!" & goto TRIM_TARGET
 if "!TARGET:~-1!"=="\"  set "TARGET=!TARGET:~0,-1!" & goto TRIM_TARGET
+rem 12-27 96차 #6: 빈 값·드라이브 루트(C:\ 를 자르면 C:) 는 %TARGET%\.claude 가 C:\.claude 가 된다 → 중단
+if "!TARGET!"=="" ( echo [ERROR] 설치 대상 경로가 비었습니다 - 중단& echo [ERROR] 설치 대상 경로가 비었습니다 - 중단>> "!LOGFILE!"& exit /b 2 )
+if "!TARGET:~1!"==":" ( echo [ERROR] 설치 대상이 드라이브 루트입니다: !TARGET!\ - 폴더를 지정하세요& echo [ERROR] 설치 대상이 드라이브 루트입니다: !TARGET!\ - 폴더를 지정하세요>> "!LOGFILE!"& exit /b 2 )
+rem 12-27 97차 #3: C:/ · C:\. · C:\Windows\.. · ..\..\ · \\server\share\ 도 풀면 루트 → 정규화(%%~fI) 뒤 경로 부분이 \ 이면 중단
+rem   (for /f 는 따옴표 문자열을 와일드카드로 펼치지 않음 · ? * 가 든 꼴도 같이 판정)
+if "!TARGET:~0,4!"=="\\?\" ( echo [ERROR] 긴 경로 접두 \\?\ 는 cmd 가 풀지 못해 루트 판정을 못 합니다: !TARGET! - 일반 경로로 지정하세요& echo [ERROR] 긴 경로 접두 \\?\ 는 cmd 가 풀지 못해 루트 판정을 못 합니다: !TARGET! - 일반 경로로 지정하세요>> "!LOGFILE!"& exit /b 2 )
+rem 12-27 99차: for /f 는 기본 eol=; 라 ; 로 시작하는 TARGET(;\..\ 반복 = C:\) 은 본문을 건너뛰어 아래 루트 판정이 모두 빠짐 → 먼저 거부
+if "!TARGET:~0,1!"==";" ( echo [ERROR] ; 로 시작하는 설치 경로는 지원하지 않습니다: !TARGET! - 폴더를 지정하세요& echo [ERROR] ; 로 시작하는 설치 경로는 지원하지 않습니다: !TARGET!>> "!LOGFILE!"& exit /b 2 )
+rem 12-27 98차 D2: \\.\ 장치 이름 공간(\\.\C:\.claude = C:\.claude) 도 루트 판정을 못 함 → 거부
+if "!TARGET:~0,4!"=="\\.\" ( echo [ERROR] 장치 이름 공간 접두 \\.\ 는 지원하지 않습니다: !TARGET! - 일반 경로로 지정하세요& echo [ERROR] 장치 이름 공간 접두 \\.\ 는 지원하지 않습니다: !TARGET!>> "!LOGFILE!"& exit /b 2 )
+rem 12-27 98차 D1: UNC 는 %%~d = \\ · %%~pnx = server\share 라 아래 «경로 부분 = \» 판정에 안 걸림 → 정규화한 전체 경로를 \ 로 나눠 셋째 조각(폴더)이 없으면 공유 루트
+for /f "delims=" %%I in ("!TARGET!") do set "TARGET_FULL=%%~fI"
+if "!TARGET_FULL:~0,2!"=="\\" for /f "tokens=1,2,* delims=\" %%a in ("!TARGET_FULL!") do if "%%c"=="" ( echo [ERROR] 설치 대상이 공유 폴더 루트입니다: !TARGET! - 폴더를 지정하세요& echo [ERROR] 설치 대상이 공유 폴더 루트입니다: !TARGET!>> "!LOGFILE!"& exit /b 2 )
+for /f "delims=" %%I in ("!TARGET!") do if "%%~pnxI"=="\" ( echo [ERROR] 설치 대상이 드라이브·공유 루트로 풀립니다: !TARGET! = %%~fI - 폴더를 지정하세요& echo [ERROR] 설치 대상이 드라이브·공유 루트로 풀립니다: !TARGET! = %%~fI - 폴더를 지정하세요>> "!LOGFILE!"& exit /b 2 )
 
 rem --- Self-install 방지: TARGET 이 setup 폴더면 부모 (kit root) 로 자동 변경 ---
 for %%I in ("%TARGET%") do set "TARGET_FULL=%%~fI"
@@ -117,7 +131,9 @@ if /i "!TARGET_FULL!"=="!SETUP_DIR_NOSLASH!" (
   echo.
 )
 
-if not exist "%TARGET%" mkdir "%TARGET%" >nul 2>&1
+if not exist "!TARGET!\" mkdir "!TARGET!" >nul 2>&1
+rem 12-27 99차 범위 밖: mkdir 실패를 확인하지 않고 진행하던 것 → 중단 + 로그 · 101차: %TARGET% 는 괄호·& 경로에서 깨져 지연 확장
+if not exist "!TARGET!\" echo [ERROR] 설치 대상 폴더를 만들지 못했습니다: !TARGET!& echo [ERROR] 설치 대상 폴더를 만들지 못했습니다: !TARGET!>> "!LOGFILE!"& exit /b 1
 
 echo.
 echo ============================================================

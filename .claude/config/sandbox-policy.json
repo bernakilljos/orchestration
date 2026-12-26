@@ -217,6 +217,7 @@
       "gate-isolated",
       "merge-to-target",
       "install-to",
+      "install_target",
       "sync-to-team",
       "_phase\\d",
       "elevated",

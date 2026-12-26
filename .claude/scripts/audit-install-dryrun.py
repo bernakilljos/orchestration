@@ -82,6 +82,8 @@ DESTRUCTIVE = [
     r'^(\s*)(claude\s+)',
     r'^(\s*)(codex\s+)',
     r'^(\s*)(gemini\s+)',
+    r'^(\s*)(volta\s)',          # 12-27 97차 #6: 실제 Volta 조회·조건부 uninstall (VOLTA_HOME 상속)
+    r'^(\s*)(call\s+volta\s)',
     r'^(\s*)(install_codex\.bat)',
     r'^(\s*)(install_gemini\.bat)',
 ]
@@ -93,10 +95,15 @@ SKIP_PATTERNS = [
     r'goto\s+ELEVATE',
 ]
 
+# 12-27 97차 #6: install.bat:54 는 REAL_USERPROFILE 을 «C:\\Users\\<탐색기 소유자>» 로 직접 만든다 → 격리 환경 변수로 안 바뀌어
+#   그 아래 if not exist … mkdir 이 실제 사용자 폴더에 썼다 → 그 정의 줄을 격리 사용자 폴더(%USERPROFILE%)로 바꾼다
+_RE_REAL_PROFILE = re.compile(r'^(\s*)set\s+"REAL_USERPROFILE=[^"]*"', re.IGNORECASE)
+
+
 def transform(content):
     out = []
     for line in content.splitlines():
-        new_line = line
+        new_line = _RE_REAL_PROFILE.sub(lambda m: f'{m.group(1)}set "REAL_USERPROFILE=%USERPROFILE%"', line)
         # destructive 명령 -> echo 로 wrap
         for pat in DESTRUCTIVE:
             m = re.match(pat, new_line, re.IGNORECASE)
@@ -123,9 +130,16 @@ for target in TARGETS:
     content = Path(target).read_text(encoding='utf-8', errors='replace')
     transformed = transform(content)
     # 고유 임시 파일 (종전 고정 이름 _dryrun_<name> — 세션 2~3개가 같은 Stop 시점에 겹치면 서로 덮어씀)
-    _fd, _tmp_name = tempfile.mkstemp(prefix=f'_dryrun_{Path(target).stem}_', suffix='.bat', dir=str(_TMP_DIR))
-    os.close(_fd)
-    tmp = Path(_tmp_name)
+    # 12-27 96차 #2: 감싼 install.bat 도 echo … > 파일·mkdir·copy 는 그대로 실행된다 — 종전엔 cwd = 저장소 루트·실제 사용자 폴더라
+    #   «--dryrun-skip» 이 TARGET(상대 경로)로 풀려 저장소 아래·%USERPROFILE% 에 썼다 → 실행마다 격리 폴더(cwd·TEMP·사용자 폴더)에서만
+    sandbox = Path(tempfile.mkdtemp(prefix=f'_dryrun_sbx_{Path(target).stem}_', dir=str(_TMP_DIR)))
+    for _d in ('home', 'temp', 'appdata', 'localappdata'):
+        (sandbox / _d).mkdir()
+    tmp = sandbox / f'_dryrun_{Path(target).stem}.bat'
+    sbx_env = {**os.environ, 'USERPROFILE': str(sandbox / 'home'), 'HOME': str(sandbox / 'home'),
+               'TEMP': str(sandbox / 'temp'), 'TMP': str(sandbox / 'temp'),
+               'APPDATA': str(sandbox / 'appdata'), 'LOCALAPPDATA': str(sandbox / 'localappdata'),
+               'VOLTA_HOME': str(sandbox / 'localappdata' / 'Volta')}   # 97차 #6: 실제 Volta 설치를 상속하지 않음
     tmp.write_text(transformed, encoding='utf-8')
 
     try:
@@ -134,7 +148,8 @@ for target in TARGETS:
             ['cmd', '/c', str(tmp), '--dryrun-skip'],
             capture_output=True, text=True, timeout=60,
             encoding='utf-8', errors='replace',
-            input='n\nn\nn\n\n\n\n\n\n\n'  # 모든 prompt 에 N
+            input='n\nn\nn\n\n\n\n\n\n\n',  # 모든 prompt 에 N
+            cwd=str(sandbox), env=sbx_env,
         )
         combined = (r.stdout or '') + (r.stderr or '')
         errs = collect_errors(combined)
@@ -147,7 +162,7 @@ for target in TARGETS:
     except Exception as e:
         results.append((target, [f'EXEC_ERR: {e}'], None))
     finally:
-        tmp.unlink(missing_ok=True)
+        shutil.rmtree(sandbox, ignore_errors=True)   # 자기 격리 폴더만 (mkdtemp 로 만든 것)
 
 any_err = False
 for target, errs, output in results:

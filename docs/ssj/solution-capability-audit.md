@@ -230,9 +230,9 @@
 
 ---
 
-## 💡 핵심 통찰
+## 핵심 통찰
 
-### orchestration_v1 의 진짜 강점
+### orchestration_v1 의 실제 강점
 **검증·에이전트·MCP·Constitutional 4축이 이미 완성**. 다른 SI 회사가 따라오기 어려운 자산.
 
 ```text
@@ -265,7 +265,7 @@ NVIDIA·Anthropic·IBM·Palo Alto·Affectiva 한국 1호 파트너 + 통합 운�
 
 ---
 
-## 📋 즉시 실행 권장 7 액션
+## 즉시 실행 권장 액션 7건
 
 | # | 액션 | 기간 |
 |---|---|---|

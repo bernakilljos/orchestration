@@ -6,7 +6,9 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
-from tests._gitkit import git_bash  # noqa: E402 — 12-27 R375#4: CI System32 WSL bash 껍데기 회피
+import sys as _sys_be  # noqa: E402
+_sys_be.path.insert(0, str(Path(__file__).resolve().parents[2] / "hooks" / "prompt"))
+from _common import bash_exe  # noqa: E402  12-27 94차: 정본 재사용 (R346 후속 8 · System32 WSL bash 회피)
 
 SRC = Path(__import__("os").environ.get("ONERR_SRC") or Path(__file__).resolve().parents[2] / "hooks" / "on_error.sh")   # 79차: 옛 판 역검증
 REDACT = Path(__file__).resolve().parents[1] / "lib" / "redact.py"
@@ -34,7 +36,7 @@ def _rows(tmp_path):
 
 def _run(tmp_path, stdin=None, args=(), with_redact=True, env=None):
     hooks = _setup(tmp_path, with_redact)
-    r = subprocess.run([git_bash(), str(hooks / "on_error.sh"), *args], input=stdin, capture_output=True,
+    r = subprocess.run([bash_exe(), str(hooks / "on_error.sh"), *args], input=stdin, capture_output=True,
                        text=True, encoding="utf-8", errors="replace", timeout=60, env=env)
     assert r.returncode == 0, r.stderr
     hist = tmp_path / ".claude" / "logs" / "errors" / "error_history.csv"
@@ -126,8 +128,9 @@ def test_lone_surrogate_keeps_message(tmp_path):
 
 def test_without_python_marks_omission(tmp_path):
     import os
-    import shutil as _sh
-    bash = Path(_sh.which("bash"))
+    if bash_exe() == "bash":                          # 100차 D1: 같은 파일 나머지 3곳도 실행(bash_exe) 기준 · which 는 System32 bash·None 을 줌
+        pytest.skip("Git Bash 없음")
+    bash = Path(bash_exe())
     tools = bash.parent if (bash.parent / "tr.exe").exists() or (bash.parent / "tr").exists() else bash.parent.parent / "usr" / "bin"
     assert not (tools / "python.exe").exists() and not (tools / "python3").exists()
     env = dict(os.environ, PATH=str(tools))     # Git 의 기본 도구만 · python 없음
@@ -147,8 +150,9 @@ def test_python_present_but_broken_marks_omission(tmp_path):
     for name in ("python", "python3", "py"):   # 4차 D3·5차 D6: PATH 의 후보 전부를 찾으므로 전부 깨진 PC (Git 기본 도구만 뒤에)
         (stub / name).write_text("#!/bin/sh\necho 'Python was not found' >&2\nexit 9009\n", encoding="utf-8", newline="\n")
         os.chmod(stub / name, 0o755)
-    import shutil as _sh
-    bash = Path(_sh.which("bash"))
+    if bash_exe() == "bash":                          # 100차 D1: 같은 파일 나머지 3곳도 실행(bash_exe) 기준 · which 는 System32 bash·None 을 줌
+        pytest.skip("Git Bash 없음")
+    bash = Path(bash_exe())
     tools = bash.parent if (bash.parent / "tr.exe").exists() or (bash.parent / "tr").exists() else bash.parent.parent / "usr" / "bin"
     env = dict(os.environ, PATH=str(stub) + os.pathsep + str(tools))
     hooks = _setup(tmp_path)
@@ -172,7 +176,7 @@ def test_python_broken_but_python3_works_still_records(tmp_path):
         os.chmod(stub / name, 0o755)
     env = dict(os.environ, PATH=str(stub) + os.pathsep + os.environ.get("PATH", ""))
     hooks = _setup(tmp_path)
-    r = subprocess.run([git_bash(), str(hooks / "on_error.sh"), "인자 메시지", "src.py"],
+    r = subprocess.run([bash_exe(), str(hooks / "on_error.sh"), "인자 메시지", "src.py"],
                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, env=env,
                        stdin=subprocess.DEVNULL)
     assert r.returncode == 0, r.stderr
@@ -183,8 +187,9 @@ def test_broken_python_first_working_python_later_on_path_records(tmp_path):
     """12-26 설계 검증 5차 D6: command -v 는 PATH 첫 항목만 줘서 스텁 뒤의 정상 python 을 못 찾았다 (python3 없는 PC)."""
     import os
     import sys
-    import shutil as _sh
-    bash = Path(_sh.which("bash"))
+    if bash_exe() == "bash":                          # 100차 D1: 같은 파일 나머지 3곳도 실행(bash_exe) 기준 · which 는 System32 bash·None 을 줌
+        pytest.skip("Git Bash 없음")
+    bash = Path(bash_exe())
     tools = bash.parent if (bash.parent / "tr.exe").exists() or (bash.parent / "tr").exists() else bash.parent.parent / "usr" / "bin"
     stub, good = tmp_path / "stub", tmp_path / "good"
     stub.mkdir()
@@ -216,7 +221,9 @@ def test_shallow_probe_python_first_still_records(tmp_path):
     그것을 골라 기록이 «시각,,» 로 비었다 → 뒤의 정상 python 으로 tool·error 가 기록돼야 한다."""
     import os
     import sys
-    bash = Path(shutil.which("bash"))
+    if bash_exe() == "bash":                          # 98차 D3: 실행(bash_exe)과 같은 기준으로 건너뜀 · which 는 System32 bash·None 을 줌
+        pytest.skip("Git Bash 없음")
+    bash = Path(bash_exe())
     tools = bash.parent if (bash.parent / "cat.exe").exists() or (bash.parent / "cat").exists() else bash.parent.parent / "usr" / "bin"
     old, good = tmp_path / "old", tmp_path / "good"
     old.mkdir()
@@ -237,7 +244,9 @@ def test_silent_exit0_python_first_still_records(tmp_path):
     """12차 F9: 아무것도 안 하고 0 으로 끝나는 python 이 PATH 앞에 있으면 탐침이 통과해 기록이 «시각,,» 로 비었다."""
     import os
     import sys
-    bash = Path(shutil.which("bash"))
+    if bash_exe() == "bash":                          # 98차 D3: 실행(bash_exe)과 같은 기준으로 건너뜀 · which 는 System32 bash·None 을 줌
+        pytest.skip("Git Bash 없음")
+    bash = Path(bash_exe())
     tools = bash.parent if (bash.parent / "cat.exe").exists() or (bash.parent / "cat").exists() else bash.parent.parent / "usr" / "bin"
     dud, good = tmp_path / "dud", tmp_path / "good"
     dud.mkdir()
@@ -257,7 +266,9 @@ def test_fake_python_printing_ok_is_not_chosen(tmp_path):
     """13차 결함 5: printf ok 만 하는 가짜 python 이 앞에 있으면 탐침이 통과해 행이 «시각,ok,ok» 로 남았다."""
     import os
     import sys
-    bash = Path(shutil.which("bash"))
+    if bash_exe() == "bash":                          # 98차 D3: 실행(bash_exe)과 같은 기준으로 건너뜀 · which 는 System32 bash·None 을 줌
+        pytest.skip("Git Bash 없음")
+    bash = Path(bash_exe())
     tools = bash.parent if (bash.parent / "cat.exe").exists() or (bash.parent / "cat").exists() else bash.parent.parent / "usr" / "bin"
     fake, good = tmp_path / "fake", tmp_path / "good"
     fake.mkdir()
@@ -289,7 +300,7 @@ def test_diff_grep_exit1_is_not_error(tmp_path, cmd):
     hooks = _setup(tmp_path)
     if os.environ.get("ONERR_SRC"):
         shutil.copy(os.environ["ONERR_SRC"], hooks / "on_error.sh")
-    r = subprocess.run([git_bash(), str(hooks / "on_error.sh")], input=_bash_fail(cmd, "Exit code 1\n1c1"),
+    r = subprocess.run([bash_exe(), str(hooks / "on_error.sh")], input=_bash_fail(cmd, "Exit code 1\n1c1"),
                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     assert r.returncode == 0, r.stderr
     assert not (tmp_path / ".claude" / "logs" / "errors" / "error_history.csv").exists()

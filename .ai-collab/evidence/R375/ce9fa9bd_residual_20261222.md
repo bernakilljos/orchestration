@@ -10,7 +10,7 @@
 ## 결함 발견 [확인] -> 최소 수정
 - 반례: 표준 json 이 받는 NaN·Infinity·-Infinity·1e400·단독 서로게이트 `\ud83d` 를 orjson 은 `JSONDecodeError`(ValueError) 로 거부 -> 바깥 `except Exception` 이 **조용히 빈 캐시({})** 로 만듦 (orjson 있는 PC 와 없는 PC 결과가 다름).
 - orjson 공식(Context7 /ijl/orjson README "Deserialize"): "raises JSONDecodeError ... if the input contains NaN, Infinity, or -Infinity, which the standard library allows, but is not valid JSON" · JSONDecodeError 는 ValueError 하위.
-- 수정(1파일 · +9/-1): orjson 이 ValueError 를 내면 표준 json 으로 한 번 더. 정말 깨진 파일은 두 번 다 실패 -> 기존대로 빈 캐시.
+- 수정(1파일 · +9/-1): orjson 이 ValueError 를 내면 표준 json 으로 한 번 더. 실제로 깨진 파일은 두 번 다 실패 -> 기존대로 빈 캐시.
 - 수정 전: `test_ce9fa9bd_residual_20261222.py` **5 failed, 24 passed** (NaN·Infinity·-Infinity·1e400·단독 서로게이트 · orjson 경로).
 - 수정 후: 같은 시험 + 기존 `test_ce9fa9bd_scan_load_orjson_20261220.py` = **37 passed**.
 

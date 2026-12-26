@@ -8,7 +8,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from tests._gitkit import git_bash  # noqa: E402 — 12-27 R375#4: CI System32 WSL bash 껍데기 회피
+import sys as _sys_be  # noqa: E402
+_sys_be.path.insert(0, str(Path(__file__).resolve().parents[2] / "hooks" / "prompt"))
+from _common import bash_exe  # noqa: E402  12-27 94차: 정본 재사용 (R346 후속 8 · System32 WSL bash 회피)
 
 ROOT = Path(__file__).resolve().parents[3]
 _spec = importlib.util.spec_from_file_location("gi_p3", ROOT / ".claude" / "scripts" / "gate-isolated.py")
@@ -149,7 +151,7 @@ def _ff_merge_push(tmp_path, kit_markers: str):
     _g(r, "push", "-q", "origin", "main")
     env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", "ORCHESTRATION_ROOT")}
     env["CLAUDE_PROJECT_DIR"] = str(r)
-    subprocess.run([git_bash(), str(ROOT / ".claude" / "scripts" / "install-git-hooks.sh")], cwd=str(r), env=env, capture_output=True)
+    subprocess.run([bash_exe(), str(ROOT / ".claude" / "scripts" / "install-git-hooks.sh")], cwd=str(r), env=env, capture_output=True)
     assert "push-check-kit" in (r / ".git" / "hooks" / "pre-push").read_text(encoding="utf-8")
     _g(r, "checkout", "-qb", "wip/2026-12-24")
     _commit(r, "a.py", "x = 9\n")
@@ -158,21 +160,21 @@ def _ff_merge_push(tmp_path, kit_markers: str):
     return _g(r, "push", "origin", "main", check=False)
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="bash 필요 (설치 스크립트)")
+@pytest.mark.skipif(bash_exe() == "bash", reason="bash 필요 (설치 스크립트)")
 def test_non_kit_repo_main_push_is_not_gated(tmp_path):
     """B3 게이트 실측: 이 설치기로 훅을 받은 kit 아닌 저장소의 main push 까지 «판정 도구 없음» 으로 막혔다 → kit 저장소만 검사."""
     p = _ff_merge_push(tmp_path, kit_markers="none")
     assert p.returncode == 0, p.stderr
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="bash 필요 (설치 스크립트)")
+@pytest.mark.skipif(bash_exe() == "bash", reason="bash 필요 (설치 스크립트)")
 def test_propagated_target_repo_main_push_is_not_gated(tmp_path):
     """12-24 설계 검증 반례: 전파 대상에도 plugins/exec_orch·.claude-plugin·gate-isolated.py 가 복사됨 → 전파 기록이 있으면 kit 아님."""
     p = _ff_merge_push(tmp_path, kit_markers="target")
     assert p.returncode == 0, p.stderr
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="bash 필요 (설치 스크립트)")
+@pytest.mark.skipif(bash_exe() == "bash", reason="bash 필요 (설치 스크립트)")
 def test_real_push_after_ff_merge_of_wip_is_rejected(tmp_path):
     """실제 경로: wip 에 코드 커밋 → main 에서 merge --ff-only → git push origin main 이 pre-push 에서 거부."""
     p = _ff_merge_push(tmp_path, kit_markers="kit")

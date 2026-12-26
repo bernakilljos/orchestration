@@ -3599,6 +3599,18 @@ GATE_PARALLEL_MIN_FILES = 20   # 이보다 작은 묶음은 일꾼 준비 시간
 
 # R375 회귀 성능 P0 계측 (12-14): 병렬 수와 직렬로 떨어진 이유를 결과에 남긴다 — xdist 미설치로 4회 연속 직렬(28~32분)이었는데 기록이 없어 안 보였다
 _LAST_GATE_WORKERS: dict = {}
+# 12-27 R375 ba92800a 임계 경로: «slowest» 는 실행마다 덮어써 게이트 결과에 마지막 pytest(시간 민감 직렬) 것만 남았다 —
+#   영향 단계(907s)·나머지 전체(2160s) 의 느린 시험은 사라짐 → 이 게이트의 pytest 실행마다 따로 쌓아 결과 slowest_by_run 에 남긴다
+_GATE_SLOWEST_RUNS: list = []
+
+
+def _record_slowest(out: str, *, serial: bool, mark: str, workers) -> list:
+    top = [{"sec": float(m.group(1)), "phase": m.group(2), "test": m.group(3).replace("\\", "/")}
+           for m in re.finditer(r"^(\d+\.\d+)s (setup|call|teardown)\s+(\S+)$", out, re.M)][:15]
+    _LAST_GATE_WORKERS["slowest"] = top
+    _GATE_SLOWEST_RUNS.append({"run": len(_GATE_SLOWEST_RUNS) + 1, "role": _GATE_RUN_ROLE, "serial": bool(serial), "mark": mark or "",
+                               "workers": workers, "slowest": top[:10]})
+    return top
 _GATE_RUN_EVENTS: List[Dict[str, Any]] = []
 _GATE_RUN_ROLE = "primary"
 
@@ -5607,8 +5619,7 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
     out = _RX_ANSI.sub("", r.stdout + r.stderr)
     fails = {_nid_slash(m) for m in _RX_FAILED.findall(out)}
     # R375 회귀 성능 P0 계측: 느린 시험 상위 (pytest --durations · 1초 이상만) — 원인 분석·분산 근거
-    _LAST_GATE_WORKERS["slowest"] = [{"sec": float(m.group(1)), "phase": m.group(2), "test": m.group(3).replace("\\", "/")}
-                                     for m in re.finditer(r"^(\d+\.\d+)s (setup|call|teardown)\s+(\S+)$", out, re.M)][:15]
+    _record_slowest(out, serial=serial, mark=mark, workers=workers)
     # R375 8397fe4c: 건너뜀(skip)도 사유와 함께 남긴다 — 관측 실패 skip(UNKNOWN)이 «N skipped» 숫자에만 묻혀 어느 시험인지
     #   확인할 수 없었다 (미측정 ≠ 정상 · -rs 요약 «SKIPPED [n] 파일:줄: 사유»)
     _LAST_GATE_WORKERS["skipped"] = [{"n": int(m.group(1)), "where": m.group(2).replace("\\", "/"), "reason": m.group(3)[:200]}
@@ -6659,6 +6670,7 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
     global _GATE_RUN_ROLE
     import tempfile
     import time as _t
+    _GATE_SLOWEST_RUNS.clear()
     from datetime import datetime, timezone
     gate_started = _t.monotonic()
     gate_started_at = datetime.now(timezone.utc).isoformat()
@@ -6891,6 +6903,7 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
                     res["memory_history"] = (res.get("memory_history") or [])[-4:] + [mem["used_gb"]]
             res["summary"] = summary
             res["parallel"] = dict(_LAST_GATE_WORKERS)          # 계측: 병렬 수·직렬 사유
+            res["slowest_by_run"] = [dict(x) for x in _GATE_SLOWEST_RUNS]   # ba92800a: 단계별 느린 시험 (마지막 것만 남던 것)
             res["failures"] = sorted(fails)
             if rc == 5:
                 # pytest 종료 코드 5 = 시험 0건 수집 (공식 문서 · Exit codes) — 아무것도 검사 안 했으므로 통과 아님

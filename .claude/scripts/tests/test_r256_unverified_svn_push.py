@@ -130,7 +130,7 @@ def _hook(d: Path, cmd: str):
                           encoding="utf-8", errors="replace", timeout=60, env={**os.environ, "CLAUDE_PROJECT_DIR": str(d)})
 
 
-@pytest.mark.skipif(not shutil.which("bash"), reason="bash 없음")
+@pytest.mark.skipif(bash_exe() == "bash", reason="bash 없음")
 def test_git_commit_hook_blocks_syntax_error_then_allows_after_fix(tmp_path, monkeypatch):
     d, g = _repo(tmp_path)
     (d / "plugins").mkdir()

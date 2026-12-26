@@ -7,6 +7,9 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+import sys as _sys_be  # noqa: E402
+_sys_be.path.insert(0, str(Path(__file__).resolve().parents[2] / "hooks" / "prompt"))
+from _common import bash_exe  # noqa: E402  12-27 94차: 정본 재사용 (R346 후속 8 · System32 WSL bash 회피)
 
 import pytest
 
@@ -14,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[3]
 HOOK = Path(os.environ.get("SESSION_SUMMARY_HOOK") or ROOT / ".claude" / "hooks" / "save-session-summary.sh")
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="bash 없음")
+@pytest.mark.skipif(bash_exe() == "bash", reason="bash 없음")
 def test_summary_uses_script_root_without_project_dir_env(tmp_path):
     root = tmp_path / "root"
     (root / ".claude" / "hooks").mkdir(parents=True)
@@ -38,7 +41,7 @@ def test_summary_uses_script_root_without_project_dir_env(tmp_path):
     other.mkdir()
     env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
     r = subprocess.run(
-        ["bash", str(root / ".claude" / "hooks" / "save-session-summary.sh")],
+        [bash_exe(), str(root / ".claude" / "hooks" / "save-session-summary.sh")],
         input="{}", cwd=str(other), env=env, capture_output=True, text=True, timeout=60,
     )
     assert r.returncode == 0

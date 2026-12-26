@@ -49,6 +49,10 @@ atexit.register(lambda: [f.unlink(missing_ok=True) for f in (TMP_LINE, TMP_CTX)]
 errors = []
 
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from bat_echo_safe import echo_text_only  # noqa: E402  12-27 96차 #1: echo 줄을 리다이렉트·파이프째 실행하던 것 (audit-all 과 같은 결함)
+
+
 def run_cmd(bat_path, timeout=10):
     return subprocess.run(
         ['cmd', '/c', str(bat_path)],
@@ -80,7 +84,7 @@ for target in TARGETS:
             continue
         if not re.search(r'[가-힯]', stripped):
             continue
-        TMP_LINE.write_text(f"@echo off\r\nchcp 65001 >nul\r\n{stripped}\r\n", encoding='utf-8')
+        TMP_LINE.write_text(f"@echo off\r\nchcp 65001 >nul\r\n{echo_text_only(stripped)}\r\n", encoding='utf-8')
         try:
             r = run_cmd(TMP_LINE, timeout=5)
             errors.extend(collect_errors((r.stdout or '') + (r.stderr or ''), target, str(i)))
@@ -97,7 +101,7 @@ for target in TARGETS:
             continue
         if re.search(r'[가-힯]', stripped):
             has_korean = True
-        bat_lines.append(stripped)
+        bat_lines.append(echo_text_only(stripped))
     bat_lines.append('exit /b 0')
 
     if has_korean:

@@ -80,41 +80,49 @@ def progress(label):
 
 
 # ===== 1. BAT - cmd parsing context mode =====
-TMP = Path(tempfile.gettempdir()) / '_audit_all.bat'
-for t in BAT_TARGETS:
-    progress(t + ' [bat parsing]')
-    content = Path(t).read_text(encoding='utf-8', errors='replace')
-    # encoding check
-    raw = Path(t).read_bytes()
-    if b'\r\n' not in raw and b'\n' in raw:
-        add('bat_eol', t, 'LF only (cmd needs CRLF)')
-    if REPLACEMENT_CHAR in content:
-        add('encoding', t, 'U+FFFD found in source')
-    # context run
-    lines = ['@echo off', 'chcp 65001 >nul', 'setlocal enabledelayedexpansion']
-    has_ko = False
-    for ln in content.splitlines():
-        s = ln.strip()
-        if not (s.startswith('echo ') or s.startswith('echo.') or s.startswith('rem ')):
-            continue
-        if KOREAN_RE.search(s):
-            has_ko = True
-        lines.append(s)
-    lines.append('exit /b 0')
-    if has_ko:
-        TMP.write_text('\r\n'.join(lines) + '\r\n', encoding='utf-8')
-        try:
-            r = subprocess.run(['cmd', '/c', str(TMP)], capture_output=True, text=True,
-                               timeout=15, encoding='utf-8', errors='replace')
-            out = (r.stdout or '') + (r.stderr or '')
-            for m in re.finditer(r"'([^']+)'\s+is not recognized", out):
-                add('bat_break', t, "NOT_RECOGNIZED: '" + m.group(1) + "'")
-            if 'unexpected at this time' in out:
-                add('bat_break', t, 'UNEXPECTED_AT_THIS_TIME')
-        except Exception as e:
-            add('bat_break', t, 'EXEC_ERR: ' + str(e))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from bat_echo_safe import echo_text_only as _echo_text_only  # noqa: E402  12-27 영역0 #1 · 96차 #3·#4
 
-TMP.unlink(missing_ok=True)
+
+# 12-27 영역3 #5: 고정 이름 _audit_all.bat 은 겹친 실행(SessionEnd 비동기·수동)의 파일을 덮고 지웠다 → 실행마다 고유 이름
+_fd, _tmp_name = tempfile.mkstemp(prefix='_audit_all_', suffix='.bat')
+os.close(_fd)
+TMP = Path(_tmp_name)
+try:
+    for t in BAT_TARGETS:
+        progress(t + ' [bat parsing]')
+        content = Path(t).read_text(encoding='utf-8', errors='replace')
+        # encoding check
+        raw = Path(t).read_bytes()
+        if b'\r\n' not in raw and b'\n' in raw:
+            add('bat_eol', t, 'LF only (cmd needs CRLF)')
+        if REPLACEMENT_CHAR in content:
+            add('encoding', t, 'U+FFFD found in source')
+        # context run
+        lines = ['@echo off', 'chcp 65001 >nul', 'setlocal enabledelayedexpansion']
+        has_ko = False
+        for ln in content.splitlines():
+            s = ln.strip()
+            if not (s.startswith('echo ') or s.startswith('echo.') or s.startswith('rem ')):
+                continue
+            if KOREAN_RE.search(s):
+                has_ko = True
+            lines.append(_echo_text_only(s))
+        lines.append('exit /b 0')
+        if has_ko:
+            TMP.write_text('\r\n'.join(lines) + '\r\n', encoding='utf-8')
+            try:
+                r = subprocess.run(['cmd', '/c', str(TMP)], capture_output=True, text=True,
+                                   timeout=15, encoding='utf-8', errors='replace')
+                out = (r.stdout or '') + (r.stderr or '')
+                for m in re.finditer(r"'([^']+)'\s+is not recognized", out):
+                    add('bat_break', t, "NOT_RECOGNIZED: '" + m.group(1) + "'")
+                if 'unexpected at this time' in out:
+                    add('bat_break', t, 'UNEXPECTED_AT_THIS_TIME')
+            except Exception as e:
+                add('bat_break', t, 'EXEC_ERR: ' + str(e))
+finally:
+    TMP.unlink(missing_ok=True)
 
 
 # ===== 2. SH - bash syntax + shellcheck =====

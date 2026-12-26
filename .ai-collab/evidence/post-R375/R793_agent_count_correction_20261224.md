@@ -25,7 +25,7 @@
   | db_query-opt · data_quality | `.claude/agents/dba.md` |
   | i18n_locale | `.claude/skills/skill-31-i18n.md` |
   | cost_dashboard · ai_embedding | 원래 뜻 확인 뒤 분류 (지금 분류 안 함) |
-  - 나머지 26개: 정말 없음 · 지금 만들지 않음 · 나중에 만든다면 DB 백업 · ISMS-P 점검 · 부하 시험 먼저 (검토자 추천)
+  - 나머지 26개: 실제로 없음 · 지금 만들지 않음 · 나중에 만든다면 DB 백업 · ISMS-P 점검 · 부하 시험 먼저 (검토자 추천)
 
 ## 3. 옛 숫자
 | 숫자 | 정리 |

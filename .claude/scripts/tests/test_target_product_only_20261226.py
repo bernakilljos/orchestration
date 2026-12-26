@@ -54,35 +54,58 @@ def _make(t: Path, kind: str) -> None:
         _w(t / "main.py", "print(1)\n")
 
 
-@pytest.fixture(scope="module")
-def targets(tmp_path_factory):
-    base = tmp_path_factory.mktemp("product_only")
-    out = {}
+def _build_target(base: Path, kind: str) -> Path:
     env = dict(os.environ, PYTHONUTF8="1")
     env.pop("CLAUDE_PROJECT_DIR", None)
-    for kind in KINDS:
-        t = base / kind
-        t.mkdir()
-        _make(t, kind)
-        if kind != "nogit":
-            _git(t, "init", "-q")
-            _git(t, "add", "-A")
-            _git(t, "commit", "-qm", "init")
-        r = subprocess.run([sys.executable, "-X", "utf8", str(MTT), str(t), "--apply"], cwd=str(ROOT), env=env,
-                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
-        assert r.returncode == 0, (kind, r.stdout[-2000:], r.stderr[-1500:])
-        man_p = t / ".claude" / "state" / "kit-merge-manifest.json"
-        man = json.loads(man_p.read_text(encoding="utf-8"))
-        for rel in NEW_FILES:                         # 개발 중(미커밋) 판 덧씌움 — 커밋된 판이면 이미 같은 내용
-            src = (ROOT / rel).read_bytes()
-            dst = t / rel
-            if not dst.exists() or dst.read_bytes() != src:
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                dst.write_bytes(src)
-            man[rel] = hashlib.md5(src.replace(b"\r\n", b"\n")).hexdigest()
-        man_p.write_text(json.dumps(man, ensure_ascii=False, indent=0), encoding="utf-8")
-        out[kind] = t
-    return out
+    t = base / kind
+    t.mkdir()
+    _make(t, kind)
+    if kind != "nogit":
+        _git(t, "init", "-q")
+        _git(t, "add", "-A")
+        _git(t, "commit", "-qm", "init")
+    r = subprocess.run([sys.executable, "-X", "utf8", str(MTT), str(t), "--apply"], cwd=str(ROOT), env=env,
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
+    assert r.returncode == 0, (kind, r.stdout[-2000:], r.stderr[-1500:])
+    man_p = t / ".claude" / "state" / "kit-merge-manifest.json"
+    man = json.loads(man_p.read_text(encoding="utf-8"))
+    for rel in NEW_FILES:                         # 개발 중(미커밋) 판 덧씌움 — 커밋된 판이면 이미 같은 내용
+        src = (ROOT / rel).read_bytes()
+        dst = t / rel
+        if not dst.exists() or dst.read_bytes() != src:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(src)
+        man[rel] = hashlib.md5(src.replace(b"\r\n", b"\n")).hexdigest()
+    man_p.write_text(json.dumps(man, ensure_ascii=False, indent=0), encoding="utf-8")
+    return t
+
+
+class _LazyTargets(dict):
+    """12-27 ba92800a 임계 경로 실측: 이 module fixture 가 시험 하나에도 5종 전부를 실제 merge-to-target 으로 만들어
+    게이트 시간 민감 직렬 단계에서 [server] 한 건의 setup 이 150.13s (직렬 단계 396s 의 38%) · 병렬 단계에서도 이 모듈 시험을 받은
+    일꾼마다 5번 → 처음 쓰는 종류만 만든다 (만든 결과·판정은 종전과 같음 · 종류끼리 공유 상태 없음)"""
+
+    def __init__(self, base: Path):
+        super().__init__()
+        self._base = base
+        self._err: dict = {}
+
+    def __missing__(self, kind: str) -> Path:
+        if kind not in KINDS:
+            raise KeyError(kind)
+        if kind in self._err:          # 99차: 만들다 실패한 종류는 같은 예외를 다시 (반쯤 남은 폴더에 다시 mkdir → FileExistsError 로 원인이 가려지던 것)
+            raise self._err[kind]
+        try:
+            self[kind] = _build_target(self._base, kind)
+        except BaseException as e:     # noqa: BLE001 — 기록 뒤 그대로 다시 올림 (통과로 바꾸지 않음)
+            self._err[kind] = e
+            raise
+        return self[kind]
+
+
+@pytest.fixture(scope="module")
+def targets(tmp_path_factory):
+    return _LazyTargets(tmp_path_factory.mktemp("product_only"))
 
 
 def _pre(t: Path, tool: str, tool_input: dict):
@@ -416,3 +439,22 @@ def test_design_review_32_w2_shell_write_to_kit_file_denied(tmp_path, monkeypatc
     assert rc("Bash", "cat .claude/hooks/guard.py") == 0
     assert rc("Bash", "echo x > app/main.py") == 0
     assert rc("Bash", "echo x > $F") == 0
+
+
+def test_lazy_targets_failed_build_reraises_same_error(tmp_path, monkeypatch):
+    """99차: 지연 생성이 실패하면 같은 종류의 다음 접근이 반쯤 남은 폴더 때문에 FileExistsError 로 원인을 가렸다 → 같은 예외를 다시"""
+    import sys as _sys
+    mod = _sys.modules[__name__]
+    calls = []
+
+    def boom(base, kind):
+        calls.append(kind)
+        (base / kind).mkdir()                       # 실제 첫 동작(mkdir) 뒤 실패하는 경우 재현
+        raise AssertionError("merge 실패 " + kind)
+
+    monkeypatch.setattr(mod, "_build_target", boom)
+    lt = mod._LazyTargets(tmp_path)
+    for _ in range(2):
+        with pytest.raises(AssertionError, match="merge 실패 server"):
+            lt["server"]
+    assert calls == ["server"]                      # 두 번째는 다시 만들지 않고 같은 사유
