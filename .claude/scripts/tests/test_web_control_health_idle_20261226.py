@@ -212,3 +212,23 @@ def test_round18_page_load_counts_as_tab_alive(wc):
     assert wc._probe(info).get("tab_age", 1e9) < wc.TAB_ALIVE_S         # 페이지를 받은 탭 = 살아 있는 탭
     wc.IDLE_S = 0
     t.join(timeout=35)
+
+
+def test_area4_state_reuse_scales_with_compute_cost(wc, monkeypatch):
+    """12-26 영역4: 탭 3초 주기 × 계산 ~0.9초 = 한 코어 31% 상주 → 재사용 창이 계산 시간에 비례해야 한다.
+    0.5초 걸리는 계산 뒤 1.4초에 다시 요청하면 재계산하지 않는다 (새 판 재사용 창 2초 · 옛 판은 1초 고정이라 재계산)."""
+    calls = []
+
+    def slow(rid):
+        calls.append(time.monotonic())
+        time.sleep(0.5)
+        return {"n": len(calls)}
+
+    monkeypatch.setattr(wc, "snapshot", slow)
+    srv = wc._Srv.__new__(wc._Srv)
+    srv.rid = None
+    first = srv.state_body()
+    time.sleep(1.4)
+    second = srv.state_body()
+    assert len(calls) == 1
+    assert second == first

@@ -1021,17 +1021,20 @@ class _Srv(ThreadingHTTPServer):
     grace_at = -1.0     # 13차 결함 3: 유예를 준 시각 — «마지막 활동 뒤 한 번» 판정은 끝나는 시각이 아니라 준 시각으로
     rid = None
     STATE_REUSE_SEC = 1.0   # 12-22: 동시에 온 상태 요청은 계산 1개로 합침 (부하 중 snapshot 3~14초가 겹쳐 쌓여 첫 화면 30초+ 미표시 재현)
+    STATE_COST_FACTOR = 4.0  # 12-26 영역4: 계산 1회 ~0.9초 CPU × 탭 3초 주기 = 한 코어 31% 상주 → 재사용 = 계산 시간의 4배 (계산 ≤ 20%)
     _state_lock = threading.Lock()
-    _state_cache = (0.0, b"")
+    _state_cache = (0.0, b"", 0.0)
 
     def state_body(self) -> bytes:
-        """snapshot 계산은 한 번에 1개 · 기다린 요청은 방금 끝난 결과(1초 이내)를 그대로 받는다."""
+        """snapshot 계산은 한 번에 1개 · 재사용 창 = max(1초, 직전 계산 시간 × 4) 안이면 방금 결과를 그대로 받는다."""
         with self._state_lock:
-            at, body = self._state_cache
-            if body and time.monotonic() - at < self.STATE_REUSE_SEC:
+            at, body, cost = self._state_cache
+            if body and time.monotonic() - at < max(self.STATE_REUSE_SEC, cost * self.STATE_COST_FACTOR):
                 return body
+            t0 = time.monotonic()
             body = json.dumps(snapshot(self.rid), ensure_ascii=False).encode("utf-8")
-            self._state_cache = (time.monotonic(), body)
+            t1 = time.monotonic()
+            self._state_cache = (t1, body, t1 - t0)
             return body
 
 

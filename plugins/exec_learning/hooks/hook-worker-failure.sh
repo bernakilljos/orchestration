@@ -18,19 +18,26 @@ mkdir -p "$LEARNING_DIR"
 
 # 12-26 설계 검증 8차 D8: 앞쪽 python 이 깨져 있으면(Windows Store 스텁 등) 기록이 통째로 사라졌다 → on_error 와 같이 PATH 의 후보 전부를 실행해 본다
 HWF_PY=""
+HWF_CUT=""
 HWF_TO=""; command -v timeout >/dev/null 2>&1 && HWF_TO="timeout"
+# 21차 #1: 탐침 뒤 python 호출(판정·추출·기록)도 훅 제한 10초 안 — 훅 시작부터 7초까지 남은 시간(최소 1초 · SECONDS 는 정수라 최대 1초 늦게 보이고 bash·시간 제한 여유 1초 → 끝 9초 안)
+_hwf_rem() { local r=$((7 - SECONDS)); [ "$r" -lt 1 ] && r=1; echo "$r"; }
 # 18차 C4: 후보마다 3초여도 멈추는 후보가 3개면 훅 제한(10초)을 넘겼다 → 탐침 전체 5초 예산 · 남은 예산이 후보 제한
 _hwf_t0=$SECONDS
 while IFS= read -r _p; do
   _hwf_left=$((5 - (SECONDS - _hwf_t0)))
-  [ "$_hwf_left" -le 0 ] && break
+  [ "$_hwf_left" -le 0 ] && { HWF_CUT=1; break; }   # 20차 #4: 예산이 끝나 뒤 후보를 못 본 것과 python 이 없는 것을 구분
   [ "$_hwf_left" -gt 3 ] && _hwf_left=3
   # 10차 결함 2: 실제로 쓰는 꼴(-X utf8 · json)로 탐침 — `-c ""` 만 통과하는 python2·스텁을 고르면 뒤의 정상 python 을 버리고 조용히 실패
   # 12차 F9: 종료 코드만 보면 아무것도 안 하고 0 으로 끝나는 python 을 골랐다 → 출력까지 대조 · 12차 F2: -I(작업 폴더·사용자 site 를 모듈 경로에서 뺌)
   # 13차 결함 5: 고정 글자 «ok» 대조는 printf ok 만 하는 가짜도 통과 → 매번 다른 수를 계산·JSON 으로 내게 해 대조
   _n=$((RANDOM + 1000))
   # 15차 결함 4: 멈추는 python 이 앞에 있으면 훅 제한(10초)을 넘겼다 → 후보마다 3초 제한
-  if [ -n "$_p" ] && [ "$(${HWF_TO:+$HWF_TO $_hwf_left} "$_p" -X utf8 -I -c "import json, sys; sys.stdout.write(json.dumps([$_n * 7]))" 2>/dev/null)" = "[$((_n * 7))]" ]; then HWF_PY="$_p"; break; fi
+  [ -n "$_p" ] || continue
+  _o=$(${HWF_TO:+$HWF_TO $_hwf_left} "$_p" -X utf8 -I -c "import json, sys; sys.stdout.write(json.dumps([$_n * 7]))" 2>/dev/null) && _rc=0 || _rc=$?   # set -e 아래라 실패 대입이 훅을 끝냈다 → 종료 코드만 받는다
+  if [ "$_o" = "[$((_n * 7))]" ]; then HWF_PY="$_p"; break; fi
+  # 21차 #2: 후보 제한(3초)이 아니라 남은 예산으로 잘린 것이면 «python 없음» 이 아니다 (마지막 후보면 위 break 판정에 안 걸렸다)
+  [ "$_rc" = 124 ] && [ "$_hwf_left" -lt 3 ] && HWF_CUT=1
 done <<EOF_PY
 $(type -aP python python3 py 2>/dev/null)
 EOF_PY
@@ -57,7 +64,7 @@ if [ -z "$HWF_PY" ]; then
       }
       return o
     }
-    BEGIN { for (q = 32; q < 127; q++) HX[sprintf("%02x", q)] = sprintf("%c", q) }
+    BEGIN { for (q = 32; q <= 127; q++) HX[sprintf("%02x", q)] = sprintf("%c", q) }   # 20차 #1: 정규식이 \u007f 도 받으니 표도 127 까지 (빈 글자로 풀려 command\u007f 가 command 가 됐다)
     {
       s = $0; n = length(s); p = index(s, "\"tool_input\""); if (!p) exit
       i = p + 12
@@ -95,14 +102,16 @@ if [ -z "$HWF_PY" ]; then
   HWF_CMD="${HWF_CMD//\\\//\/}"
   HWF_CMD="${HWF_CMD//$'\001'/\\}"
   case "$HWF_CMD" in
-    *codex-auto*|*gemini-auto*|*claude-auto*|*orca-dispatch*) echo '{"continue": true, "systemMessage": "[learning] 실행 가능한 python 없음 — 워커 실패 기록 안 됨"}' ;;
+    *codex-auto*|*gemini-auto*|*claude-auto*|*orca-dispatch*)
+      if [ -n "$HWF_CUT" ]; then echo '{"continue": true, "systemMessage": "[learning] python 확인 시간 초과(멈춘 후보) — 워커 실패 기록 안 됨"}'
+      else echo '{"continue": true, "systemMessage": "[learning] 실행 가능한 python 없음 — 워커 실패 기록 안 됨"}'; fi ;;
     *) echo '{"continue": true}' ;;
   esac
   exit 0
 fi
 
 # 워커 실패 인지 여부 판단: Bash 도구이고 명령이 codex-auto/gemini-auto/claude-auto 포함
-cmd=$(echo "$INPUT" | "$HWF_PY" -X utf8 -I -c "
+cmd=$(echo "$INPUT" | ${HWF_TO:+$HWF_TO $(_hwf_rem)} "$HWF_PY" -X utf8 -I -c "
 import json, sys
 try:
     data = json.load(sys.stdin)
@@ -142,7 +151,7 @@ else
 fi
 if command -v cygpath >/dev/null 2>&1; then HWF_LIBDIR="$(cygpath -m "$HWF_LIBDIR")"; fi
 export HWF_LIBDIR
-fail_data=$(echo "$INPUT" | "$HWF_PY" -X utf8 -I -c "
+fail_data=$(echo "$INPUT" | ${HWF_TO:+$HWF_TO $(_hwf_rem)} "$HWF_PY" -X utf8 -I -c "
 import json, sys, datetime
 try:
     data = json.load(sys.stdin)
@@ -204,7 +213,10 @@ saved=0
     echo '{"failures": []}' > "$PATTERNS_FILE"
   fi
 
-  "$HWF_PY" -X utf8 -I - "$PATTERNS_FILE" "$fail_data" <<'PYEOF'
+  # 20차 #3: 탐침(최대 5초)과 잠금 대기(6초)를 따로 세어 훅 제한 10초를 넘겼다 → 잠금 대기 = 훅 시작부터 8초까지 남은 시간 (최소 1초)
+  #   21차 #1: 기록 python 도 남은 시간으로 제한 (잠금 대기는 그보다 1초 짧게 · 잘리면 저장 실패로 알림 · 결과 파일은 임시 이름→교체라 반쯤 쓴 파일 없음)
+  _hwf_lk=$(_hwf_rem); _hwf_wt=$_hwf_lk; _hwf_lk=$((_hwf_lk - 1)); [ "$_hwf_lk" -lt 1 ] && _hwf_lk=1
+  HWF_LOCK_SEC="$_hwf_lk" ${HWF_TO:+$HWF_TO $_hwf_wt} "$HWF_PY" -X utf8 -I - "$PATTERNS_FILE" "$fail_data" <<'PYEOF'
 import hashlib, json, os, re, sys, time
 path = sys.argv[1]
 entry = json.loads(sys.argv[2])
@@ -244,7 +256,7 @@ def upsert(patterns, e):
 
 # 동시 기록: 읽고-고치고-쓰기를 잠금 파일로 직렬화 (잠금 없이 둘이 겹치면 한쪽 기록이 사라짐) · 훅 제한 10초 안에서만 기다림
 lock = path + ".lock"
-deadline = time.monotonic() + 6
+deadline = time.monotonic() + min(6.0, max(1.0, float(os.environ.get("HWF_LOCK_SEC") or 6)))
 fd = None
 while fd is None:
     try:

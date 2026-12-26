@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -450,9 +451,90 @@ def test_round18_many_hanging_probes_total_budget(tmp_path, copy):
     '{"tool_name":"Bash","tool_input":{"\\u0063ommand":"codex-auto run"},"tool_response":{}}',
     '{"tool_name":"Bash","tool_input":{"comman\\u0064":"codex-auto run"},"tool_response":{}}',
     '{"tool_name":"Bash","tool_input":{"command":"\\u005cu0063odex-auto"},"tool_response":{}}',
+    '{"tool_name":"Bash","tool_input":{"command\\u007f":"codex-auto run"},"tool_response":{}}',
 ])
 def test_round18_key_escapes_and_escaped_backslash_same_as_json(tmp_path, copy, raw):
     d = json.loads(raw)
     warn = "codex-auto" in d["tool_input"].get("command", "")
     out, _ = _np_run(tmp_path, copy, raw.encode())
     assert ("기록 안 됨" in out) is warn, (warn, out)
+
+
+def _hang_dir(tmp_path, name, names=("python", "python3", "py")):
+    d = tmp_path / name
+    d.mkdir()
+    for n in names:
+        (d / n).write_text("#!/bin/sh\nsleep 20\n", encoding="utf-8")
+        os.chmod(d / n, 0o755)
+    return str(d)
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round20_probe_and_lock_wait_share_hook_budget(tmp_path, copy):
+    """20차 #3: 탐침(멈춘 후보 3초)과 잠금 대기(6초 고정)를 따로 세어 훅 전체가 10초를 넘겼다(10.02초) → 잠금 대기는 남은 시간 안에서."""
+    import time
+    bash, tools = _tools_dir()
+    hook = _hook_copy(tmp_path, copy)
+    hang = _hang_dir(tmp_path, "hang", ("python",))
+    lk = tmp_path / ".claude" / "learning"
+    lk.mkdir(parents=True, exist_ok=True)
+    (lk / "failure-patterns.json.lock").write_text("", encoding="utf-8")
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path),
+               PATH=os.pathsep.join([hang, os.path.dirname(sys.executable), str(tools)]))
+    t0 = time.monotonic()
+    subprocess.run([str(bash), str(hook)], input=b'{"tool_name":"Bash","tool_input":{"command":"codex-auto run"},"error":"Exit code 1\\nboom"}',
+                   capture_output=True, env=env, timeout=60)
+    assert time.monotonic() - t0 < 9.5
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round20_probe_budget_cut_is_not_reported_as_no_python(tmp_path, copy):
+    """20차 #4: 멈춘 후보에 예산을 다 써 뒤의 정상 python 을 못 본 것을 «실행 가능한 python 없음» 으로 알렸다 (사실과 다름)."""
+    bash, tools = _tools_dir()
+    hook = _hook_copy(tmp_path, copy)
+    dirs = [_hang_dir(tmp_path, "h0"), _hang_dir(tmp_path, "h1")]
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path),
+               PATH=os.pathsep.join(dirs + [os.path.dirname(sys.executable), str(tools)]))
+    out = subprocess.run([str(bash), str(hook)], input=b'{"tool_name":"Bash","tool_input":{"command":"codex-auto run"},"error":"Exit code 1"}',
+                         capture_output=True, env=env, timeout=60).stdout.decode("utf-8", "replace")
+    assert "python 확인 시간 초과" in out, out
+
+
+def _slow_py_dir(tmp_path, name, delay, pyname="python3"):
+    """시작이 delay 초 걸리는 진짜 python (21차 반례: 멈춘 후보 다음 느린 python)."""
+    d = tmp_path / name
+    d.mkdir()
+    real = sys.executable.replace("\\", "/")
+    (d / pyname).write_text('#!/bin/sh\nsleep %s\nexec "%s" "$@"\n' % (delay, real), encoding="utf-8")
+    os.chmod(d / pyname, 0o755)
+    return str(d)
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round21_last_candidate_cut_by_budget_not_reported_as_no_python(tmp_path, copy):
+    """21차 #2: 멈춘 후보(3초) 다음 마지막 후보가 시작 2.5초 걸려 남은 예산 2초에 잘리면 «python 없음» 이라 알렸다."""
+    bash, tools = _tools_dir()
+    hook = _hook_copy(tmp_path, copy)
+    dirs = [_hang_dir(tmp_path, "h0", ("python",)), _slow_py_dir(tmp_path, "slow", 2.5)]
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), PATH=os.pathsep.join(dirs + [str(tools)]))
+    out = subprocess.run([str(bash), str(hook)], input=b'{"tool_name":"Bash","tool_input":{"command":"codex-auto run"},"error":"Exit code 1"}',
+                         capture_output=True, env=env, timeout=60).stdout.decode("utf-8", "replace")
+    assert "python 확인 시간 초과" in out, out
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round21_slow_python_calls_after_probe_stay_in_hook_budget(tmp_path, copy):
+    """21차 #1: 탐침 뒤 python 호출 3곳(판정·추출·기록)에 시간 제한이 없어 멈춘 후보 + 시작 1.6초 python 이면 11.9초·12.9초."""
+    import time
+    bash, tools = _tools_dir()
+    hook = _hook_copy(tmp_path, copy)
+    dirs = [_hang_dir(tmp_path, "h0", ("python",)), _slow_py_dir(tmp_path, "slow", 1.6)]
+    lk = tmp_path / ".claude" / "learning"
+    lk.mkdir(parents=True, exist_ok=True)
+    (lk / "failure-patterns.json.lock").write_text("", encoding="utf-8")
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), PATH=os.pathsep.join(dirs + [str(tools)]))
+    t0 = time.monotonic()
+    out = subprocess.run([str(bash), str(hook)], input=b'{"tool_name":"Bash","tool_input":{"command":"codex-auto run"},"error":"Exit code 1\\nboom"}',
+                         capture_output=True, env=env, timeout=60).stdout.decode("utf-8", "replace")
+    assert time.monotonic() - t0 < 9.7, out
+    assert "기록됨" not in out, out
