@@ -35,3 +35,10 @@
 - 정정 (12-27 05:43 · 설계 검증 96차 #11·#12): B 묶음에 [ti2-claude] 를 더해 표 합계가 13건이 되어 6·21·33줄 건수를 13건 기준으로 맞춤 · 13줄 «[…ti2-claude]» 의 전체 nodeid = test_worker_failure_mask_20261226.py::test_no_python_worker_command_with_braces_still_warns[ti2-claude].
 
 - 정정 (12-27 06:03 · 설계 검증 97차 #9): 21줄 «10~11건»→12건(A 6·B 5·D 1 · C 1 은 실제 결함 후보) · 22·26줄 «40건»→38건(51−13) · B·D 의 «+» 표기 삭제(합계 13 고정) · 13줄 ti2-claude 전체 이름 본문에 · [extract-…-plugins] 는 annotation 이 줄여 보낸 원문이라 전체 nodeid [미확인]
+
+## C 묶음 원인 (12-27 07:01 · 코드 읽기 판단(Linux 실행 안 함))
+- 대상: test_168e836f_failure_recall_link_20261223::test_concurrent_records_all_kept · 단언 `not glob("*.lock") and not glob("*.tmp.*")`
+- 훅 `plugins/exec_learning/hooks/hook-worker-failure.sh` 끝 finally: 잠금 파일은 `os.name == "nt"` 일 때만 지움 · POSIX 는 «열린 파일도 지워져 두 잠금이 생길 수 있어» 일부러 남김 · 임시 파일 `.tmp.<pid>` 은 finally 에서 모든 OS 삭제
+- 판정: 실제 결함 아님 → **Windows 전제 시험** (A 묶음과 같은 종류) · 남는 것은 빈 잠금 파일 1개 (다음 기록이 다시 잡음)
+- 수정(작업본 · b29 게이트 뒤 커밋): 단언을 셋으로 나눔 — 기록 수 · 임시 파일 0 (모든 OS) · 잠금 파일은 Windows 0 / POSIX 는 남아도 아무도 쥐지 않음(fcntl LOCK_NB 획득 성공) · 실패 메시지에 남은 파일 목록
+- 미확인: Linux 실제 실행 (재현 환경 없음 · push 뒤 CI Test Matrix 결과로 확인) · 분류 갱신 = A 7 · B 5 · C 0 · D 1 (이름 보이는 13건)
