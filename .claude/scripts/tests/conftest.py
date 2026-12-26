@@ -53,9 +53,29 @@ def pytest_runtest_setup(item):
     """12-26 R375 9243a099 · 설계 검증 7차 B2: 실행 출처를 경계에서 명시 채널로 넘긴다 — 자식 프로세스가 PYTEST_* 를 지워도
     ORCH_TEST_ID·ORCH_WORKER_ID 는 상속돼 차단 기록(state_db.write_provenance)에 실린다."""
     _os.environ["ORCH_TEST_ID"] = item.nodeid
-    _w = _os.environ.get("PYTEST_XDIST_WORKER")
+    # 12-27 설계 검증 87차 #7: 일꾼 ID = 이 프로세스가 xdist 일꾼일 때만 (config.workerinput) · 일꾼 안에서 띄운 중첩 pytest 는
+    #   PYTEST_XDIST_WORKER 를 물려받아 바깥 일꾼 이름이 안쪽 시험 출처로 찍혔다
+    _w = (getattr(getattr(item, "config", None), "workerinput", None) or {}).get("workerid")
     if _w:
         _os.environ["ORCH_WORKER_ID"] = _w
+    else:
+        _os.environ.pop("ORCH_WORKER_ID", None)   # 12-27 리뷰 c42018b0 9243a099: 직렬·중첩에서 물려받은 이전 일꾼 ID 가 남던 것
+    # 88차 #5: 이 시험 시작 때 보인 PYTEST_XDIST_WORKER 값 — 자식(conftest 없는 안쪽 xdist 일꾼)이 이와 다른 값을 가지면
+    #   물려받은 것이 아니라 진짜 안쪽 일꾼 → state_db.write_provenance 가 그 값을 쓴다 (같으면 물려받은 바깥 값 = 버림)
+    _os.environ["ORCH_XDIST_SEEN"] = _os.environ.get("PYTEST_XDIST_WORKER", "")
+
+
+_ORCH_ID0 = {k: _os.environ.get(k) for k in ("ORCH_TEST_ID", "ORCH_WORKER_ID", "ORCH_XDIST_SEEN")}   # 세션 시작 때 값 (중첩이면 바깥 시험 출처)
+
+
+def pytest_runtest_logfinish(nodeid, location):
+    """12-27 리뷰 c42018b0 9243a099: teardown 이후 출처 수명 — 시험이 끝나면 그 시험 ID 를 세션 시작 값으로 되돌린다
+    (다음 setup 전·세션 끝 정리 코드의 기록이 끝난 시험 이름으로 남던 것)."""
+    for _k, _v in _ORCH_ID0.items():
+        if _v is None:
+            _os.environ.pop(_k, None)
+        else:
+            _os.environ[_k] = _v
 
 
 def _quiet_git_auto_maintenance(env) -> None:
@@ -115,7 +135,10 @@ def _mark_timing(items):
     if not raw:
         return
     try:
-        want = [t.replace("\\", "/").split("::", 1) for t in json.loads(raw) if isinstance(t, str) and "::" in t]
+        # 12-26 b19: 이름 전체의 \\ 를 / 로 바꾸면 매개변수 안 pytest 이스케이프(\\uacf5)가 망가져 한글 매개변수 시험엔
+        #   timing 표시가 영원히 안 붙었다 → 파일 경로 부분만 바꾼다 (independent_verifier._nid_slash 와 같은 규칙)
+        want = [[t.split("::", 1)[0].replace("\\", "/"), t.split("::", 1)[1]]
+                for t in json.loads(raw) if isinstance(t, str) and "::" in t]
     except ValueError:
         return
     for item in items:

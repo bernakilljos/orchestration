@@ -1,12 +1,6 @@
 ---
 name: skill-06-test
-description: Run all tests
----
-
----
-name: skill-06-test
-description: |
-  skill-06-test
+description: "Automatically generate and execute test code after implementation is complete. Cannot pass hook-02-post-impl quality gate without tests."
 ---
  SKILL-06 — Test (Automated Test Generation and Execution)
 

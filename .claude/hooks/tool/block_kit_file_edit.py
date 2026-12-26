@@ -95,8 +95,13 @@ def _run_shell(ctx, cmd: str):
         if not _scope().is_target(REPO):                # 키트 저장소 = 명령 해석도 하지 않음 (매 Bash 호출 비용 0)
             return None
         verdict, why, path = _scope().shell_verdict(REPO, cmd)
-    except Exception:  # noqa: BLE001 — 판정 모듈을 못 부르면 막지 않음 (Edit 쪽이 이미 «확인 못 함» 알림)
-        return None
+    except Exception as e:  # noqa: BLE001 — 판정 모듈을 못 부르면 막지 않음
+        # 12-26 영역3 #7: 기록 없이 허용하던 것 → Edit 쪽과 같은 «확인 못 함» 알림 (세션당 1회 · Bash 만 쓰는 세션은 몰랐다)
+        return _note(ctx, "error", "[전파 대상] 키트 파일 여부 확인 못 함 (%s) — 셸 명령은 진행됨" % type(e).__name__)
+    if verdict == "error":                               # 52차 #11: 경로 판정 예외 — 모듈 밖 예외와 같은 알림
+        return _note(ctx, "error", "[전파 대상] 키트 파일 여부 확인 못 함 (%s) — 셸 명령은 진행됨" % why)
+    if verdict == "unknown":                             # 52차 #12: 전파 기록 깨짐 — Edit 경로와 같은 알림
+        return _note(ctx, "unknown", "[전파 대상] 전파 기록(kit-merge-manifest.json)이 없거나 깨져 키트 파일인지 확인 못 함 — 수정은 진행됨")
     if verdict != "deny":
         return None
     return Result(2, "", (

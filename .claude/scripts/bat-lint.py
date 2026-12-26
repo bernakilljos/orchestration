@@ -10,7 +10,7 @@
   B6 블록 안 따옴표 없는 set 값에 «)»      블록이 일찍 닫힘 (문법 오류·뒷줄이 블록 밖에서 실행)
   B7 같은 줄 shift 뒤 %1·%~1               줄을 읽을 때 이미 치환 → shift 전 값 (%~2 로)
 사용: python -X utf8 .claude/scripts/bat-lint.py [--staged] [파일...]   (인자 없음 = git 추적 .bat/.cmd 전부 · --staged = 인덱스 내용)
-종료: 0 위반 없음 · 1 위반 있음 (한 줄에 «파일:줄: 코드 설명»)
+종료: 0 위반 없음 · 1 위반 있음 (한 줄에 «파일:줄: 코드 설명») · 2 검사 못 함 (git 목록 실패 · 작업본 모드에서 못 읽은 파일)
 """
 from __future__ import annotations
 
@@ -73,6 +73,12 @@ def lint_text(text: str) -> list:
 def _read(f: str, staged: bool):
     """staged = 커밋될 내용(인덱스 «:경로») · 아니면 작업 폴더 파일 — 스테이징 뒤 작업본만 고친 경우 커밋 내용이 검사되게."""
     if staged:
+        # 52차 #14: 절대 경로를 주면 «git show :C:/…» 가 실패해 검사 0건으로 통과하던 것 → 저장소 기준 상대 경로로
+        if Path(f).is_absolute():
+            try:
+                f = Path(f).resolve().relative_to(ROOT.resolve()).as_posix()
+            except ValueError:
+                return None
         r = subprocess.run(["git", "-C", str(ROOT), "show", f":{f}"], capture_output=True)
         return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
     p = Path(f) if Path(f).is_absolute() else ROOT / f
@@ -83,20 +89,41 @@ def _read(f: str, staged: bool):
 
 
 def main(argv: list) -> int:
+    if any(a in ("-h", "--help") for a in argv):
+        print(__doc__ or "")
+        return 0
     staged = "--staged" in argv
     argv = [a for a in argv if a != "--staged"]
-    files = argv or subprocess.run(["git", "-C", str(ROOT), "ls-files", "*.bat", "*.cmd"],
-                                   capture_output=True, text=True).stdout.split()
+    if argv:
+        files = argv
+    else:
+        # 12-26 영역3 #4: 목록을 못 얻으면 «파일 0 · 위반 0» 통과 X · 공백 든 경로가 잘리지 않게 NUL 구분
+        r = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "*.bat", "*.cmd"], capture_output=True)
+        if r.returncode != 0:
+            print(f"[bat-lint] git ls-files 실패 rc={r.returncode} — 검사 못 함")
+            return 2
+        files = [x for x in r.stdout.decode("utf-8", "replace").split("\0") if x]
     bad = 0
+    checked = 0
+    unread = []
     for f in files:
         text = _read(f, staged)
         if text is None:
+            unread.append(f)   # --staged 에서는 인덱스에 없는(삭제된) 파일 · 아니면 없는·못 읽는 파일
             continue
+        checked += 1
         for n, code, msg in lint_text(text):
             bad += 1
             print(f"{f}:{n}: {code} {msg}")
-    print(f"[bat-lint] 파일 {len(files)} · 위반 {bad}")
-    return 1 if bad else 0
+    print(f"[bat-lint] 검사 {checked} · 못 읽음 {len(unread)} · 위반 {bad}")
+    for f in unread[:10]:
+        print(f"  못 읽음: {f}")
+    if bad:
+        return 1
+    # 12-26 영역3 #4: 읽지 못한 파일을 검사한 것으로 세어 «위반 0» 통과하던 것 (B1 검사 0건 = 통과 X)
+    if unread and not staged:
+        return 2
+    return 0
 
 
 if __name__ == "__main__":

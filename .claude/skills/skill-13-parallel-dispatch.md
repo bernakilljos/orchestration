@@ -1,3 +1,8 @@
+---
+name: skill-13-parallel-dispatch
+description: "작업을 나눠 하위 에이전트로 병렬 실행할지 판단 (기준 정본 execution-contract § 7)"
+---
+
 # SKILL-13 — Parallel Dispatch (Claude Subagent System)
 
 > **SoT (2026-10-26)**: 실행 방식 결정 (직접·병렬·worktree·Codex·순차) 매트릭스는 **`.claude/rules/execution-contract.md § 7 상황 적응형 실행`** 참조. 이 스킬은 Claude Code `Agent` tool 호출 패턴만 보유.
@@ -124,7 +129,7 @@ Report: Return results in this format:
 
 For autonomous execution when user is away:
 ```bash
-claude-auto              # 18 workers (default = agent + skill count)
+claude-auto              # 2 workers (default = orca-workers-config workers.claude)
 claude-auto 20           # 20 workers
 claude-auto 1            # single sequential worker
 ```

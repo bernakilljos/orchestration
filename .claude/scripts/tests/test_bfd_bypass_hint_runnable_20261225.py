@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests._gitkit import git_bash  # noqa: E402 — 12-27 R375#4: CI System32 WSL bash 껍데기 회피
 
 HOOKS = Path(__file__).resolve().parents[2] / "hooks"
 ROOT = HOOKS.parents[1].as_posix()
@@ -63,6 +64,6 @@ def test_without_flag_still_blocked():
 def test_comment_form_really_deletes(tmp_path):
     f = tmp_path / "x.log"
     f.write_text("x", encoding="utf-8")
-    r = subprocess.run(["bash", "-c", f"rm '{f.as_posix()}'  # --force-delete 명분"],
+    r = subprocess.run([git_bash(), "-c", f"rm '{f.as_posix()}'  # --force-delete 명분"],
                        capture_output=True, text=True, timeout=30)
     assert (r.returncode, f.exists()) == (0, False)

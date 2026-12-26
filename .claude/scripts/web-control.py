@@ -34,6 +34,14 @@ from urllib.parse import parse_qs, urlparse
 ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[2])
 STATE = ROOT / ".claude" / "state"
 SERVER_FILE = STATE / "web-control.json"
+# 12-26 결함 점검 영역4: 옛 판 서버(/health 가 활동 시각을 늘리던 판)가 새 클라이언트의 /health 로 51시간째 살아 수정이 안 먹었다
+#   → 서버는 /health 에 자기 코드 지문을 싣고, 클라이언트는 지문이 없거나 다르면 그 서버를 쓰지 않고 새로 띄운다
+#   (옛 서버는 더는 불리지 않아 유휴 시간 뒤 스스로 내려간다 · 남의 프로세스를 죽이지 않음)
+try:
+    import hashlib as _hl
+    CODE_VER = _hl.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
+except OSError:
+    CODE_VER = ""
 IDLE_S = int(os.environ.get("ORCH_WEB_CONTROL_IDLE_S", "1800"))
 GRACE_S = 60.0   # 8차 D9: 열기 직전 유예 — 브라우저가 페이지를 받기까지만 (받으면 "/" 가 활동으로 last_hit 갱신)
 TAB_ALIVE_S = 15          # 이 시간 안에 탭이 조회했으면 새 탭을 열지 않음 (탭이 스스로 갱신)
@@ -1099,7 +1107,7 @@ class _H(BaseHTTPRequestHandler):
             return
         if u.path == "/health":
             # 12-26 결함 점검 영역4: 생존 확인은 활동이 아니다 — 지시마다 open_control 이 /health 를 불러 유휴 종료가 31시간 안 걸림
-            body = json.dumps({"ok": True, "tab_age": time.time() - self.server.last_tab}).encode()
+            body = json.dumps({"ok": True, "tab_age": time.time() - self.server.last_tab, "ver": CODE_VER}).encode()
             ctype = "application/json"
         elif not hmac.compare_digest(tok, self.server.token):
             return self._deny(403)
@@ -1161,6 +1169,17 @@ class _H(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
+def _code_changed() -> bool:
+    """실행 중인 서버의 코드 지문(CODE_VER)과 디스크의 지금 파일이 다르면 True · 읽기 실패·지문 없음 = False(내려가지 않음)."""
+    if not CODE_VER:
+        return False
+    try:
+        import hashlib
+        return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12] != CODE_VER
+    except OSError:
+        return False
+
+
 def serve(rid: str | None = None) -> int:
     srv = _Srv(("127.0.0.1", 0), _H)
     srv.token = secrets.token_urlsafe(24)
@@ -1177,6 +1196,9 @@ def serve(rid: str | None = None) -> int:
             time.sleep(min(30, IDLE_S))
             now = time.time()
             if now - srv.last_hit > IDLE_S and now > srv.grace_until:
+                srv.shutdown()
+                return
+            if _code_changed():   # 77차 R5-a: 옛 탭이 /api/state 를 계속 불러 옛 판 서버가 안 내려감 → 디스크 코드가 바뀌면 스스로 내려감(새 클라이언트가 새 판을 띄움)
                 srv.shutdown()
                 return
     threading.Thread(target=_idle, daemon=True).start()
@@ -1247,6 +1269,8 @@ def open_control(rid: str | None = None, browser=None, wait_s: float = 8.0) -> d
     info = _read_json(SERVER_FILE, {}) or {}
     # 15차 결함 16: 생존 확인 불가(None · proc_lock 못 불러옴)를 «죽음» 으로 보면 옛 서버를 두고 새로 띄웠다 → 모름은 응답(probe)으로 판단
     health = _probe(info) if info.get("port") and _pid_alive(info.get("pid")) is not False else None
+    if health and CODE_VER and health.get("ver") != CODE_VER:   # 옛 판 서버 = 쓰지 않음 (영역4 · 위 CODE_VER 주석)
+        health = None
     started = False
 
     def _old_up(pid) -> bool:
@@ -1264,7 +1288,7 @@ def open_control(rid: str | None = None, browser=None, wait_s: float = 8.0) -> d
         while time.time() < deadline:
             time.sleep(0.2)
             info = _read_json(SERVER_FILE, {}) or {}
-            if info.get("port") and info.get("pid") and (h := _probe(info)):
+            if info.get("port") and info.get("pid") and (h := _probe(info)) and (not CODE_VER or h.get("ver") == CODE_VER):   # 새 서버가 파일을 쓰기 전 옛 서버 응답을 기동 성공으로 보지 않음
                 return h
         return None
     if not health:

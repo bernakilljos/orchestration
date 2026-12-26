@@ -1,14 +1,8 @@
 ---
 name: skill-14-auto-detail
-description: [Project Name] System Architecture Diagram
+description: "짧은 설계도·아키텍처 요청을 프로젝트 맥락으로 자세한 실행 지시로 펼침"
 ---
-
----
-name: skill-14-auto-detail
-description: |
-  skill-14-auto-detail
----
- SKILL-14 — Auto Detail (Request Auto-Expansion)
+# SKILL-14 — Auto Detail (Request Auto-Expansion)
 
 ## Purpose
 When the user gives a short/vague request (e.g., "RMS architecture diagram"),

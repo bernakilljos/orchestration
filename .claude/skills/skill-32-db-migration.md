@@ -1,12 +1,6 @@
 ---
 name: skill-32-db-migration
-description: skill-32-db-migration skill
----
-
----
-name: skill-32-db-migration
-description: |
-  skill-32-db-migration
+description: "DB 스키마 변경을 안전하게 관리한다. 직접 SQL 수정 금지 규칙 보강. 마이그레이션 파일로 버전 관리."
 ---
  Skill 32: DB Migration
 

@@ -1,11 +1,6 @@
 ---
 name: skill-arch-mindmap
 description: |
-  skill-arch-mindmap
----
---
-name: skill-arch-mindmap
-description: |
   중앙 주제에서 사방으로 뻗어나가는 방사형 마인드맵 다이어그램을 1장에 생성한다.
   사용자가 "마인드맵", "한 장에 다 보여줘", "전체 그림", "한눈에 보기", "전체 맵", "한 장 요약", "방사형" 같은 표현을 쓸 때 활성화.
   주제 성격이 "여러 영역을 모두 보여주는 전체뷰" 일 때 자동 선택.

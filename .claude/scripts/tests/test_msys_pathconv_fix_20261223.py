@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests._gitkit import git_bash  # noqa: E402 — 12-27 R375#4: CI System32 WSL bash 껍데기 회피
 
 ROOT = Path(__file__).resolve().parents[3]
 DISPATCH = ROOT / ".claude" / "hooks" / "tool-dispatch.py"
@@ -49,7 +50,7 @@ def test_left_unchanged(cmd):
 
 @pytest.mark.skipif(os.name != "nt" or not shutil.which("bash"), reason="Git Bash 경로 변환은 Windows 전용")
 def test_real_git_bash_bad_fails_fixed_succeeds():
-    run = lambda c: subprocess.run(["bash", "-c", c], cwd=str(ROOT), capture_output=True, timeout=60)
+    run = lambda c: subprocess.run([git_bash(), "-c", c], cwd=str(ROOT), capture_output=True, timeout=60)
     # 실제 추적 파일로 재현 (HEAD 에 있는 파일 · 원격 이름 대신 HEAD 의 «/ 든 별칭» 을 만들 수 없으니 refs/heads 경로 사용)
     # 12-23 gate123: 격리 게이트 사본은 분리된 HEAD → --abbrev-ref 가 'HEAD' 를 돌려 refs/heads/HEAD(없는 참조)로 실패했다 ·
     #   연결된 작업 트리는 브랜치 참조를 공유하므로 «그 파일이 실제로 있는 refs/heads 참조» 를 찾아 쓴다 (없으면 판정 불가 = skip)

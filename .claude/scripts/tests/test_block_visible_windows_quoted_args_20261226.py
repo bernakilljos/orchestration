@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-HOOK = Path(__file__).resolve().parents[2] / "hooks" / "tool" / "block_visible_windows.py"
+# 65차: BVW_SRC 로 옛 판을 지정해 역검증 (실제 파일 교체 금지)
+HOOK = Path(os.environ.get("BVW_SRC") or Path(__file__).resolve().parents[2] / "hooks" / "tool" / "block_visible_windows.py")
 
 
 def _rc(cmd: str, cwd: Path) -> int:
@@ -120,3 +121,65 @@ def test_round19_file_description_text_pass(tmp_path, fname, body, cmd):
 @pytest.mark.parametrize("cmd", ['wsl cmd.exe /c "start x.exe"', "cmd  /k echo", "cmd /d /k echo", "CMD /Q /K echo"])
 def test_round19_forms_blocked(tmp_path, cmd):
     assert _rc(cmd, tmp_path) == 2
+
+
+# 60차(같은 오탐 3회째): 큰따옴표 설명 인자 안에 $( ) 가 하나 있으면 설명 글 전체를 명령으로 봐서 막았다 → 치환 안쪽만 본다
+@pytest.mark.parametrize("cmd", [
+    'python x.py manual-add "12-26 $(date +%H:%M) cmd //c start 꼴 판정 · Start-Process 별칭"',
+    'python x.py note "`date` 뒤 start x.exe 설명"',
+])
+def test_60_description_arg_with_substitution_passes(tmp_path, cmd):
+    assert _rc(cmd, tmp_path) == 0
+
+
+@pytest.mark.parametrize("cmd", [
+    'echo "$(cmd //c start x.exe)"',
+    'python x.py note "$(powershell Start-Process notepad)"',
+])
+def test_60_substitution_body_still_checked(tmp_path, cmd):
+    assert _rc(cmd, tmp_path) == 2
+
+
+# 61차 D1: 치환 안 괄호 겹침·안쪽 따옴표에서 잘린 문자열은 다 뽑지 못해 놓쳤다 (HEAD 는 막음) → 내용 전체를 코드로
+@pytest.mark.parametrize("cmd", ['echo "$(cmd /k "x")"', 'python x.py "$( (cmd /k x) )"', 'echo "$(cd /tmp && (cmd /k x))"'])
+def test_61_nested_or_split_substitution_still_blocked(tmp_path, cmd):
+    assert _rc(cmd, tmp_path) == 2
+
+
+# 65차 회귀: 주석 «#» 안의 «)» 는 치환을 닫지 않아 뒤쪽 cmd /k 가 실제로 실행되는데 일찍 닫힌 것으로 보고 놓쳤다 (HEAD 는 막음)
+@pytest.mark.parametrize("cmd", ['python x.py note "$(echo a # )\ncmd /k x)"', 'echo "$(true # ) start x.exe\ncmd /k y)"',
+                                 # 67차 D1: ${x:-)} 안의 «)» 도 치환을 닫지 않음 (HEAD 는 막음)
+                                 'python x.py note "$(echo ${x:-)}; cmd /k y)"', 'python x.py note "$(echo ${x//)/}; cmd /k y)"',])
+def test_65_comment_paren_in_substitution_still_blocked(tmp_path, cmd):
+    assert _rc(cmd, tmp_path) == 2
+
+
+# 79차 결함 점검: 큰따옴표 안 \" 에서 문자열을 끝내 설명 인자 뒤 글자를 명령으로 봤다 (manual-add 가 1회 막힘)
+@pytest.mark.parametrize("cmd", ['python x.py manual-add "memo cmd /c \\"start \\"A B\\" python X\\" done"',
+                                 'echo "a \\"b\\" start notepad.exe c"'])
+def test_79_escaped_quote_in_description_passes(tmp_path, cmd):
+    assert _rc(cmd, tmp_path) == 0
+
+
+@pytest.mark.parametrize("cmd", ['echo "a\\"" ; start notepad.exe', 'echo "a \\\\" ; start notepad.exe', 'bash -c "start \\"x\\" notepad.exe"'])
+def test_79_escaped_quote_real_window_still_blocked(tmp_path, cmd):
+    assert _rc(cmd, tmp_path) == 2
+
+
+def test_81_tmp_script_checked_even_without_cygpath(tmp_path):
+    """81차 설계 검증 D6: cygpath 를 못 쓰면 /tmp/x.bat 경로를 못 풀어 스크립트 안 검사를 건너뛰었다(판정 불가 = 통과)
+    → Git Bash 의 /tmp = TEMP 폴더로 풀어 본다."""
+    import tempfile
+    d = Path(tempfile.mkdtemp(prefix="bvw81_", dir=tempfile.gettempdir()))
+    try:
+        (d / "x.bat").write_text('start "" cmd /k echo hi\n', encoding="utf-8")
+        raw = json.dumps({"tool_name": "Bash", "tool_input": {"command": "cmd //c /tmp/%s/x.bat" % d.name}}, ensure_ascii=False)
+        env = {k: v for k, v in os.environ.items() if k.upper() != "PATH"}
+        env.update({"PATH": str(Path(sys.executable).parent), "CLAUDE_PROJECT_DIR": str(tmp_path),
+                    "PYTHONPATH": str(HOOK.parents[1] / "prompt")})
+        r = subprocess.run([sys.executable, "-X", "utf8", str(HOOK)], input=raw, capture_output=True, text=True,
+                           encoding="utf-8", cwd=str(tmp_path), env=env)
+        assert r.returncode == 2
+    finally:
+        (d / "x.bat").unlink()
+        d.rmdir()

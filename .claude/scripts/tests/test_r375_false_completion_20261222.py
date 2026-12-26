@@ -160,3 +160,20 @@ def test_judge_waiting_review_key_skipped_for_real_dev_item(rl_real, tmp_path):
     data = {"session_id": SID, "requests": [{"id": "R1", "status": "pending", "session_id": SID, "desc": "R375 이어서"}]}
     out = rl_real.independent_next({"session_id": SID, "background_tasks": []}, data)
     assert "Linux 실패 분류" in out and "판정 대기 key" not in out    # 안내는 후보 설명(text)으로 나옴
+
+
+def test_a3_7_loop_state_guard_error_not_swallowed(tmp_path, monkeypatch):
+    """12-27 결함 점검 영역3 #7: 반복 차단 상태 파일 쓰기의 보호 장치(_guard_operational → LedgerError)를
+    except Exception 이 삼켜 시험이 운영 상태 폴더에 쓰려 해도 드러나지 않았다 → OSError 만 무시."""
+    import os as _os
+    src = _os.environ.get("RL_SRC") or str(SCRIPT)
+    spec = importlib.util.spec_from_file_location("rl_a3_7", src)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    op = SCRIPT.parents[1] / "state" / "zz-a3-7-never-written.json"   # 운영 상태 폴더(TEMP 밖) — 보호 장치가 막아야 함
+    monkeypatch.setattr(m, "_gate_loop_file", lambda sid: op)
+    monkeypatch.setattr(m, "_stop_hook_payload", lambda: {"session_id": "s-a3-7"})
+    monkeypatch.delenv("LEDGER_ALLOW_OPERATIONAL_WRITE", raising=False)
+    with pytest.raises(m.LedgerError):
+        m._gate_loop_exceeded([{"id": "R1", "status": "pending"}])
+    assert not op.exists()

@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import independent_verifier as iv  # noqa: E402
 # 사유 있는 예외만 (경로: 사유) — 영향도 판정 대상이 아닌 증거 재현 스크립트
 _ALLOW = {
+    ".claude/scripts/tests/test_sqlite_workload_20261217.py": "역검증 시험 · 대상 = 환경 변수 NO_SRC 로 준 nightly-optimize 옛 판 사본 · 없으면 정본 모듈(_load) · kit 가 import 하지 않음",
     ".claude/scripts/tests/test_rag_lock_owner_20261226.py": "역검증 시험 · 대상 = 환경 변수 UPAP_PATH 로 준 user_prompt_auto_planner 옛 판 사본 · 없으면 정본 모듈(_mod) · kit 가 import 하지 않음",
     ".ai-collab/evidence/R375/52603ca4_decision_replay_20261218.py": "증거 재생 스크립트 · 대상 = 명령줄로 준 ai-collab-report 수정 전/후 판 · kit 가 import 하지 않음 (12-23 정정: 종전엔 문자열 조각으로 통과)",
     ".ai-collab/evidence/R375/d9a7f80d_fp_bench_20261222.py": "증거 측정 스크립트 · 대상 = 명령줄로 준 statusline_context 사본(수정 전/후 비교) · kit 가 import 하지 않음",
@@ -83,6 +84,12 @@ def test_repo_has_no_opaque_dynamic_import():
             found[rel] = hits
     assert not found, ("이름 리터럴 없는 동적 import — impact_selection 이 참조를 못 찾음 · "
                        "영향도 규칙 보강 또는 _ALLOW 에 사유 추가: %r" % found)
+
+
+def test_allow_list_entries_have_reason():
+    """75차 #9: 사유가 빈 문자열이어도 허용됐다 → 항목마다 사유 글자가 있어야 한다."""
+    empty = [rel for rel, why in _ALLOW.items() if not str(why or "").strip()]
+    assert not empty, empty
 
 
 def test_allow_list_entries_still_exist():

@@ -1,3 +1,8 @@
+---
+name: skill-28-changelog
+description: "git log 로 CHANGELOG.md·릴리스 노트 자동 생성"
+---
+
 # Skill 28: Changelog Generator
 
 ## 목적

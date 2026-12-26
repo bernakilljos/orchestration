@@ -11,21 +11,20 @@ Design, judgment, approval. Does not write code directly.
 - Final merge approval
 
 ## Direct Handling Criteria
-- Implementation under 500 lines
+- Default: the main session implements directly (R337 · no line-count threshold)
 - Writing design documents
 - Writing analysis reports
 
-## Codex Delegation Criteria
-- Implementation over 500 lines
-- Repetitive pattern generation (CRUD, pages)
-- Bulk test code generation
+## Codex Delegation Criteria (R337)
+- Only when the user explicitly names Codex
+- Signals to consider, not automatic: repetitive pattern generation (CRUD, pages), bulk test code
 
 ## Parallel Task Splitting (for Codex x N)
 
 When a task is large enough for parallel execution:
 
 ### When to Split
-- Total implementation > 500 lines
+- The user asked for Codex and the work is large
 - Multiple independent files/modules
 - No cross-file dependencies between subtasks
 
@@ -57,7 +56,7 @@ task-instruction.md            Single task (default)
 
 ### Running N Workers
 ```bash
-codex-auto 3        # spawns 3 parallel Codex workers
+codex-auto          # spawns workers.codex (2) parallel Codex workers
 gemini-auto 2       # spawns 2 parallel Gemini verifiers
 ```
 Each worker auto-picks the next unlocked task. File-based locking prevents collision.

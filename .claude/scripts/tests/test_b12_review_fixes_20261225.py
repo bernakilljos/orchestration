@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests._gitkit import git_bash  # noqa: E402 — 12-27 R375#4: CI System32 WSL bash 껍데기 회피
 
 ROOT = Path(__file__).resolve().parents[3]
 LIB = Path(os.environ.get("B12_LIB") or (ROOT / ".claude" / "scripts" / "lib"))
@@ -97,7 +98,7 @@ def test_broken_python_judge_falls_back_to_shell_rule(tmp_path):
     _g(r, "push", "-q", "origin", "main")
     env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", "ORCHESTRATION_ROOT")}
     env["CLAUDE_PROJECT_DIR"] = str(r)
-    subprocess.run(["bash", str(HOOKS_SH)], cwd=str(r), env=env, capture_output=True)
+    subprocess.run([git_bash(), str(HOOKS_SH)], cwd=str(r), env=env, capture_output=True)
     _w(r / "b.py", "y = 2\n")
     _g(r, "add", "b.py")
     _g(r, "commit", "-qm", "code")
@@ -115,7 +116,7 @@ def test_old_installed_hook_is_replaced(tmp_path):
     _w(hook, "#!/usr/bin/env bash\n# push-check-kit vcs_size_limits (옛 판)\nexit 0\n")
     env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", "ORCHESTRATION_ROOT")}
     env["CLAUDE_PROJECT_DIR"] = str(r)
-    subprocess.run(["bash", str(HOOKS_SH)], cwd=str(r), env=env, capture_output=True)
+    subprocess.run([git_bash(), str(HOOKS_SH)], cwd=str(r), env=env, capture_output=True)
     assert "kit-judge-v2" in hook.read_text(encoding="utf-8")
 
 

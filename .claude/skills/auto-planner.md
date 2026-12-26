@@ -1,11 +1,6 @@
 ---
 name: auto-planner
-description: |
-  auto-planner
----
---
-name: auto-planner
-description: 사용자 요청·결함 지적 받으면 즉시 자동 활성. 5단계 plan (전수조사·분석·실행·확인·보고) 자가 발동, 30+ rule 자가점검, 큰 작업·반복 패턴은 codex/gemini 위임. Generative→Agentic 약점 보완.
+description: 사용자 요청·결함 지적 받으면 즉시 자동 활성. 5단계 plan (전수조사·분석·실행·확인·보고) 자가 발동, 30+ rule 자가점검, Codex 위임은 사용자가 명시할 때만(R337 · 그 밖엔 5축 판단). Generative→Agentic 약점 보완.
 ---
 
 # Auto Planner — 자율 5단계 계획 skill
@@ -35,7 +30,7 @@ description: 사용자 요청·결함 지적 받으면 즉시 자동 활성. 5�
 
 ### Step 3. 실행 (Execution)
 - Plan 한 항목씩 실행
-- 큰 작업 = codex/gemini 한테 task-instruction.md 로 위임
+- 사용자가 Codex 를 명시하면 task-instruction.md 로 위임 (R337 · 그 밖엔 메인 직접 기본 · 5축 판단)
 - 메타 분석 (우리 시스템 매핑 등) 은 Claude 직접
 
 #### Path 2 — Mythos-class 자동 승격 (Opus 5 fail 시)
@@ -89,8 +84,8 @@ python .claude/scripts/route.py --check claude-fable-5
 
 ## codex/gemini 위임 기준
 
-다음 작업은 Claude 가 직접 X, task-instruction.md 로 위임:
-- 코드 500줄+ 작성
+사용자가 Codex·Gemini 를 명시하면 task-instruction.md 로 위임한다. 아래는 **고려 신호**일 뿐 자동 위임 아님 (R337 · execution-contract § 4·7 5축 판단 · 숫자만으로 위임 X):
+- 큰 코드 작성
 - 반복 패턴 적용 (예: 20 챕터 동일 강화)
 - 외부 도구 자동화 스크립트
 - 테스트·검증 코드 작성

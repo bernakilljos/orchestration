@@ -224,3 +224,28 @@ def test_ten_minute_loop_vacuums_only_when_space_can_be_reclaimed(tmp_path, monk
         c.execute("DELETE FROM a")
     c.close()
     assert m.optimize_orca_db() is True and db.stat().st_size < len(before) and logs[-1] == "DB VACUUM: OK"
+
+
+def test_old_backup_sidecar_shm_wal_removed_with_backup(tmp_path, monkeypatch):
+    """12-26 결함 점검 #14: 백업 검사로 생긴 <날짜>-shm·-wal 짝 파일은 날짜가 8자리가 아니라 영구히 남았다(14개 실물).
+    NO_SRC 로 옛 판 역검증."""
+    import os
+    src_path = os.environ.get("NO_SRC")
+    if src_path:
+        spec = importlib.util.spec_from_file_location("no_old_t", src_path)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+    else:
+        m = _load("nightly-optimize")
+    monkeypatch.setattr(m, "log", lambda *_a: None)
+    db = tmp_path / "orca.db"
+    with sqlite3.connect(str(db)) as c:
+        c.execute("CREATE TABLE a(x)")
+    c.close()
+    for suf in ("", "-shm", "-wal"):
+        (tmp_path / f"orca.db.bak.20000101{suf}").write_bytes(b"x")
+    keep = tmp_path / "orca.db.bak.20000101-note"
+    keep.write_bytes(b"x")
+    assert m.backup_one(db, "20990101")
+    left = sorted(p.name for p in tmp_path.glob("orca.db.bak.2000*"))
+    assert left == [keep.name]

@@ -71,7 +71,9 @@ esac
 
 # 4. snapshot.md 에 "Last Hook Record" 섹션 append (없으면 뼈대 생성)
 if [ ! -f "$SNAP" ]; then
-  cat > "$SNAP" <<EOF
+  # 64차 S-2: 뼈대를 .part 로 다 쓴 뒤 이름 바꿈 (끊기면 반쪽 뼈대가 다음 세션 복구 문서가 됨)
+  find "$CACHE_DIR" -maxdepth 1 -name 'session-snapshot.md.part*' -mmin +60 -exec rm -f {} + 2>/dev/null   # 68차 D3
+  cat > "$SNAP.part.$$" <<EOF
 ## Session Snapshot - $TS
 
 ### Current Task
@@ -97,6 +99,11 @@ $(git status -s 2>/dev/null | head -20 | sed 's/^/- /')
 ### Last Hook Record
 [$TS] event=$EVENT branch=$BRANCH
 EOF
+  # 68차 D2: 쓰기 결과를 보지 않고 이름을 바꿔 반쪽 뼈대가 최종 이름이 됐다 · 실패 기록 없음 → rc 확인 · 실패 기록 (D4: 프로세스 번호)
+  if [ $? -eq 0 ] && mv -f "$SNAP.part.$$" "$SNAP" 2>/dev/null; then :; else
+    rm -f "$SNAP.part.$$" 2>/dev/null
+    echo "[$TS] event=$EVENT 스냅샷 뼈대 쓰기 실패 (버림)" >> "$LOG"
+  fi
 else
   # 기존 파일의 "Last Hook Record" 섹션만 갱신 (없으면 append)
   if grep -q "^### Last Hook Record" "$SNAP"; then

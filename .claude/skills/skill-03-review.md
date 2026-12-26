@@ -1,12 +1,6 @@
 ---
 name: skill-03-review
-description: Secret scan
----
-
----
-name: skill-03-review
-description: |
-  skill-03-review
+description: "Verify implementation results with Gemini and collect improvement points. Team Lead decides whether to adopt the findings."
 ---
  SKILL-03 — Review (Verification & Enhancement)
 

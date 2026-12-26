@@ -39,7 +39,8 @@ _RE_SP = re.compile(r"Start-Process", _I)
 #   처럼 따옴표 문자열 안(인자 하나라 변환 안 됨). .bat 파일 안의 `start /b` 는 cmd 가 읽으므로 그대로 창 없음.
 _RE_MSYS_OFF = re.compile(r"MSYS_NO_PATHCONV=1|MSYS2_ARG_CONV_EXCL=", _I)
 _RE_DBL_SLASH_B = re.compile(_S + r"//(b|min)(" + _S + r"|\Z)", _I)
-_RE_SHELL_QUOTED = re.compile(r'"[^"]*"|\'[^\']*\'')   # 셸 따옴표 문자열(인자 하나 · 명령 아님)
+# 79차 결함 점검: 큰따옴표 안 \" 에서 문자열을 끝내 manual-add "… \"제목\" …" 의 뒤 글자를 따옴표 밖 명령으로 봤다 → bash 규칙대로 \ 다음 글자는 건너뜀
+_RE_SHELL_QUOTED = re.compile(r'"(?:[^"\\]|\\.)*"|\'[^\']*\'')   # 셸 따옴표 문자열(인자 하나 · 명령 아님)
 #: 17차 설계 검증: 해석기 꼴을 -c·-Command 로만 좁히자 `powershell "Start-Process x"`·`bash -lc`·`python -c`·`node -e` 가 지워졌다 →
 #   조각의 명령이 해석기이고 그 앞에 스크립트 파일 인자가 없으면(= 따옴표가 실행할 글일 수 있음) 내용을 본다 · 큰따옴표 안 $( )·백틱은 늘 실행
 _RE_INTERP_WORD = re.compile(r"(^|[\s/\\])(bash|sh|zsh|dash|ksh|cmd(\.exe)?|powershell(\.exe)?|pwsh(\.exe)?|python[0-9.]*(\.exe)?|py|"
@@ -47,12 +48,12 @@ _RE_INTERP_WORD = re.compile(r"(^|[\s/\\])(bash|sh|zsh|dash|ksh|cmd(\.exe)?|powe
 _RE_SCRIPT_ARG = re.compile(r"\S\.(py|pyw|js|mjs|cjs|ts|sh|bash|ps1|psm1|bat|cmd|pl|rb)(\s|$)", re.I)
 
 
-def _quoted_is_code(prefix: str, q: str) -> bool:
+def _quoted_is_code(prefix: str, q: str, subst: bool = True) -> bool:
     """bash 명령줄의 따옴표 문자열 q 가 실행될 글인지 (prefix = 그 앞 글).
     True = 내용을 판정에 넣는다 · False = 인자 하나(설명·검색어)라 지운다.
     18차 B2: 해석기 뒤에 위치 인자(스크립트 파일 · 확장자 없어도)나 python -m 모듈이 먼저 오면 따옴표는 그 스크립트의 인자 →
       내용을 보지 않는다 (`python -m pytest -k "start cmd"`·`sh ./configure "…"` 오탐) · 코드 옵션(-c·-lc·-e·-Command·/c·/k) 이 먼저면 코드."""
-    if q.startswith('"') and ("$(" in q or "`" in q):
+    if subst and q.startswith('"') and ("$(" in q or "`" in q):
         return True
     seg = re.split(r"[;&|\n(]", _RE_SHELL_QUOTED.sub(" ", prefix))[-1]
     m = _RE_INTERP_WORD.search(seg)
@@ -228,6 +229,28 @@ MSG_3 = "  → 테스트로 띄운 프로세스는 끝나면 닫는다 (원래 �
 MSG_4 = "  → 사용자가 창을 원하면 명령 앞에 ALLOW_VISIBLE_WINDOW=1\n"
 
 
+_RE_DQ_SUBST = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
+
+
+def _quoted_view(prefix: str, q: str) -> str:
+    """따옴표 문자열을 판정에 넣을 모습 — 코드면 내용 전체 · 스크립트 인자인 큰따옴표면 실제 실행되는 $( )·백틱 안쪽만.
+    60차(같은 오탐 3회째 · 12-26): manual-add "12-26 $(date +%H:%M) … start …" 처럼 큰따옴표 안에 $( ) 가 하나만 있어도
+    설명 글 전체를 명령으로 봐서 막았다 (실행되는 것은 date 뿐)."""
+    if _quoted_is_code(prefix, q, subst=False):
+        return " " + q[1:-1] + " "
+    if q.startswith('"') and ("$(" in q or "`" in q):
+        found = _RE_DQ_SUBST.findall(q)
+        # 61차 D1: 치환 안에 괄호가 겹치거나(`$( (cmd /k x) )`) 안쪽 따옴표에서 문자열이 잘려(`"$(cmd /k "x")"`) 다 뽑지 못하면
+        #   종전처럼 내용 전체를 코드로 본다 (놓치는 쪽보다 막는 쪽)
+        # 62차 D2: 안쪽 따옴표·역슬래시·case 패턴의 «)» 에서 치환이 일찍 닫혀 («$(printf '%s' ')' ; cmd /k x)») 뒤쪽을 놓침 →
+        #   안쪽에 따옴표·역슬래시·case 가 있으면 괄호 짝을 믿을 수 없으니 내용 전체
+        # 65차 회귀: 주석 «#» 안의 «)» 는 치환을 닫지 않는다 («$(echo a # )⏎cmd /k x)») → «#» 가 있어도 내용 전체
+        if len(found) != q.count("$(") + q.count("`") // 2 or any(re.search(r"[('\"\\#{]|\bcase\b", a or b) for a, b in found):
+            return " " + q[1:-1] + " "
+        return " ; " + " ; ".join((a or b) for a, b in found) + " ; "
+    return " "
+
+
 def _opens_window(line: str, in_bash: bool = False) -> bool:
     """in_bash=True 는 Bash 도구 명령줄(Git Bash 가 실행) · False 는 .bat/.ps1 파일 안의 줄."""
     if _RE_COMMENT.search(line):
@@ -237,7 +260,7 @@ def _opens_window(line: str, in_bash: bool = False) -> bool:
     #   해석기(bash/sh -c · cmd /c · powershell -Command · eval)에 넘기는 따옴표 문자열은 따옴표만 벗겨 내용을 본다
     #   (종전엔 따옴표 바로 뒤 start 가 낱말 경계로 안 잡혀 bash -c "start x.exe" 를 놓침) · 파일 안 줄(in_bash=False)은 그대로
     probe = _RE_SHELL_QUOTED.sub(
-        lambda m: (" " + m.group(0)[1:-1] + " ") if _quoted_is_code(bare[:m.start()], m.group(0)) else " ", bare) if in_bash else bare
+        lambda m: _quoted_view(bare[:m.start()], m.group(0)), bare) if in_bash else bare
     rs = _RE_START_CMDLINE if in_bash else _RE_START
     if rs.search(probe) and not _RE_HIDDEN_START.search(probe) and _RE_PROG.search(probe):
         return True
@@ -296,12 +319,19 @@ def _posix_to_win(p: str) -> str:
     import subprocess  # L6 12-15: 드문 경로에서만 적재 (매 Bash 호출 import 비용 제거)
     try:
         r = subprocess.run(["cygpath", "-m", p], capture_output=True, timeout=5, creationflags=_child_creationflags())
-        return r.stdout.decode("utf-8", "replace").strip() if r.returncode == 0 else ""
+        out = r.stdout.decode("utf-8", "replace").strip() if r.returncode == 0 else ""
     except (OSError, subprocess.SubprocessError):
-        return ""
+        out = ""
+    # 81차 설계 검증 D6: cygpath 를 못 쓰면 "" → 스크립트 안 검사를 건너뛰었다(판정 불가 = 통과)
+    #   → Git Bash 의 /tmp 는 TEMP 폴더이므로 그 경우만 직접 푼다 (그 밖 POSIX 경로는 종전대로 "")
+    if not out and (p == "/tmp" or p.startswith("/tmp/")):
+        import tempfile
+        out = tempfile.gettempdir().replace("\\", "/") + p[4:]
+    return out
 
 
-_RE_BASH_N_ONLY = re.compile(r"bash(?:\.exe)?(?:\s+--no(?:rc|profile))*\s+-n(?:\s+--no(?:rc|profile))*\s+[A-Za-z0-9_./:\\-]+")
+# 47차 V1: \s 는 줄바꿈도 받아 «bash -n<줄바꿈>./x.bat» (두 번째 줄이 실행됨)이 통과했다 → 공백·탭만
+_RE_BASH_N_ONLY = re.compile(r"bash(?:\.exe)?(?:[ \t]+--no(?:rc|profile))*[ \t]+-n(?:[ \t]+--no(?:rc|profile))*[ \t]+[A-Za-z0-9_./:\\][A-Za-z0-9_./:\\-]*")   # 49차 C1: 파일 자리는 - 로 시작하지 않음
 
 
 def _bash_n_only(cmd: str) -> bool:

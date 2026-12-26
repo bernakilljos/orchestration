@@ -1,16 +1,21 @@
+---
+name: skill-02-implement
+description: "task-instruction.md 기준 구현 실행 · Claude 직접 처리와 Codex 위임 판단 (Codex 는 사용자가 명시할 때만 · R337)"
+---
+
 # SKILL-02 — Implement (Implementation Execution)
 
 ## Purpose
 Execute implementation based on task-instruction.md.
-Decide between Claude direct handling vs Codex delegation based on the 500-line threshold.
+Decide between Claude direct handling vs Codex delegation (R337: Codex only when the user names it · no line-count threshold).
 
 ## Decision Criteria
 
 ```
-Implementation < 500 lines   → Claude direct handling
-Implementation >= 500 lines  → Codex delegation
-Repetitive pattern generation → Codex delegation
-Bulk CRUD generation          → Codex delegation
+Default                       → Claude direct handling
+User explicitly names Codex   → Codex delegation
+Repetitive pattern generation → consider (5-axis judgment · not automatic)
+Bulk CRUD generation          → consider (5-axis judgment · not automatic)
 UI assets needed              → Run SKILL-08 first, then implement
 ```
 

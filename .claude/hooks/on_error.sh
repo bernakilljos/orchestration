@@ -49,6 +49,23 @@ except Exception: d={}
 d=d if isinstance(d, dict) else {}
 e=d.get('error')
 sys.stdout.buffer.write(str(e if e is not None else '').encode('utf-8', 'replace'))" 2>/dev/null)"
+  # 12-26 결함 점검 영역 2: diff·cmp·grep 은 «다름·없음» 을 종료 코드 1 로 알린다 (오류 아님) → `diff A B && echo SAME` 류가 오류 이력에 잡음으로 쌓였다
+  #   77차 R6-a·b: <( )·>( )·${ } 가 섞이면 다른 명령의 실패일 수 있어 기록한다
+  #   첫 명령이 그 셋이고 뒤는 «&& echo/printf» 뿐이며 오류가 정확히 «Exit code 1» 일 때만 기록하지 않는다 (종료 코드 2 = 진짜 오류는 그대로 기록)
+  if [ -n "$HOOK_TOOL" ] && printf '%s' "$HOOK_IN" | "$PY" -X utf8 -c "import json, re, sys
+try: d = json.load(sys.stdin)
+except Exception: sys.exit(1)
+d = d if isinstance(d, dict) else {}
+cmd = str((d.get('tool_input') or {}).get('command') or '') if isinstance(d.get('tool_input'), dict) else ''
+err = str(d.get('error') or '')
+if d.get('tool_name') != 'Bash' or not re.match(r'Exit code 1(?!\d)', err) or re.search(r'[;|\n\x60]|\\\$[({]|[<>]\(', cmd) \
+        or re.search(r'(?m)^[ \t]*(?:(?:[A-Za-z]:)?[^\n:<>|]*[/\\\\])?(?:bash|sh)(?:\.exe)?: ', err):
+    sys.exit(1)   # 79차 R1-a: 셸 자신의 오류 줄(리다이렉션 실패 «bash: x: No such file»)이 있으면 diff·grep 의 다름이 아니다
+parts = [p.strip() for p in cmd.split('&&')]
+ok = re.match(r'(?:diff|cmp|grep|egrep|fgrep)\s', parts[0] + ' ') and all(re.match(r'(?:echo|printf)(?:\s|$)', p) for p in parts[1:])
+sys.exit(0 if ok else 1)" 2>/dev/null; then
+    exit 0
+  fi
 fi
 # 12-26 설계 검증: 기록 전 비밀값 가림(trace.py 와 같은 redact.mask) → 그다음 글자 단위 자르기 · 줄바꿈 정리
 #   csv 는 쉼표·큰따옴표를 바꿔 한 행 3칸을 지킨다 (짝 없는 " 하나가 뒤의 모든 행을 한 칸으로 삼키던 것)

@@ -9,7 +9,7 @@ rem =====================================================
 rem codex-auto - Codex parallel/continuous worker
 rem
 rem Usage:
-rem   codex-auto                  Default: 10 parallel workers
+rem   codex-auto                  Default: workers.codex in orca-workers-config.json (RAM cap applied)
 rem   codex-auto 20               Spawn 20 parallel workers
 rem   codex-auto --parallel 30   Spawn 30 parallel workers
 rem   codex-auto 1                Single worker mode

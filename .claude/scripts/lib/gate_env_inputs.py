@@ -46,7 +46,9 @@ AFFECTING_IGNORED = ("ORCH_GATE_WORKTREE", "ORCH_GATE_HISTORY_DIR",
                      "ORCH_BATCH_OUTCOMES", "ORCH_BATCH_PLANNED", "ORCH_BATCH_STATUS", "ORCH_PSF",
                      "ORCH_GATE_TIMING_TESTS", "ORCH_TEST_MODE",
                      # 12-26 R375 9243a099: 실행 출처 ID — 실행마다 다른 값 · 바깥 시험 안에서 돈 게이트 지문이 흔들리지 않게
-                     "ORCH_RUN_ID", "ORCH_TEST_ID", "ORCH_WORKER_ID")
+                     "ORCH_RUN_ID", "ORCH_TEST_ID", "ORCH_WORKER_ID",
+                     # 12-27 설계 검증 91차 #1: 시험 시작 때 xdist 일꾼 이름 기록 (일꾼마다 값이 달라 지문이 흔들림)
+                     "ORCH_XDIST_SEEN")
 
 
 # R375 0489578f 잔여(12-21): 재사용 «스위치» 는 지문 입력이 아니라 판정 제어 — 일반 검증기(_env_fp_calc)는 NO_REUSE 를 빼고 스위치로

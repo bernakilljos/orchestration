@@ -1,11 +1,6 @@
 ---
 name: skill-claude-ask
 description: |
-  skill-claude-ask
----
---
-name: skill-claude-ask
-description: |
   사용자에게 자유텍스트 대신 구조화된 질문 폼(선택지·라벨·예시)으로 입력을 받는 패턴.
   사용자가 "물어봐줘", "선택지로", "구조화 질문", "AskUserQuestion", "폼으로", "옵션 줘" 같은 표현을 쓸 때 활성화.
   복잡한 결정이 여러 항목 동시에 필요할 때 자동 선택.

@@ -22,7 +22,7 @@ allowed-tools: Bash, Read, Write, Edit
    - 함수 시그니처
    - docstring/JSDoc
    - 기대 동작 (Claude 가 코드 보고 추론)
-3. Codex 큐에 push → 4개 워커 중 1개 픽업
+3. Codex 큐에 push → 떠 있는 워커(최대 2) 중 1개 픽업
 4. 결과 = `tests/test_<module>.py` 또는 `__tests__/<module>.test.ts`
 5. PASS → `sec_scan` 트리거 (체인)
 

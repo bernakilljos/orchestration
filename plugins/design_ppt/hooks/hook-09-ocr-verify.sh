@@ -17,6 +17,8 @@ set -e
 read -r -d '' INPUT || true
 
 # 1차 필터: bash 내장 글롭. 빌드·렌더 스크립트 호출이 아니면 즉시 종료.
+# 59차 D10: 앞 단계도 대소문자 무관 · 61차 O2: ${INPUT,,} 는 bash 4 전용(macOS 기본 3.2 = bad substitution) → nocasematch(bash 3.1+)
+shopt -s nocasematch
 case "$INPUT" in
   *build-*|*generate-*|*render-*) ;;
   *) exit 0 ;;
@@ -26,11 +28,17 @@ esac
 CMD="${INPUT#*\"command\":}"
 CMD="${CMD#\"}"
 CMD="${CMD# \"}"
+# 12-26 56차 D1: JSON 안 이스케이프 따옴표(\") 에서 값이 끊겨 python "…\\build-a-ppt.py"·& "…python.exe" 꼴(PowerShell 흔한 형태)이
+#   조용히 검증을 건너뛰던 것 → 값 끝(이스케이프 안 된 ") 전에 \" 를 공백으로 바꾼다 (파이썬 판정기 hook_09_ocr_verify 와 같은 결과)
+CMD="${CMD//'\"'/ }"
 CMD="${CMD%%\"*}"
 
 # 산출물 빌드 패턴 매칭 (확장: build-*-doc / build-*-diagrams / generate-*-ppt / render-* / pdf)
 # render-ssj.py 같은 직접 렌더 스크립트도 포함 · 정규식은 변수에 담아야 이스케이프가 산다
-BUILD_RE='(build|generate|render)-[a-z-]+-(ppt|pptx|doc|diagrams|pdf|html)\.py|build-[a-z-]+-doc\.py|render-[a-z-]+\.py'
+# 57차 결함 5: 판정기(hook_09_ocr_verify._base)는 소문자로 보는데 셸은 대소문자를 구분해 띄우고도 검증 0건 · 숫자 든 이름(build-q4-ppt.py)도 놓침
+#   → 비교만 대소문자 무관(nocasematch·grep -i) · 경로 값은 원래대로 · 이름 칸에 숫자 허용
+# (nocasematch 는 위에서 켬) 59차 D11: 명령 전체를 소문자로 바꾸면 경로까지 바뀌어 Linux 에서 폴더 판정이 틀림 → 비교만 대소문자 무관
+BUILD_RE='(build|generate|render)-[a-z0-9-]+-(ppt|pptx|doc|diagrams|pdf|html)\.py|build-[a-z0-9-]+-doc\.py|render-[a-z0-9-]+\.py'
 if [[ ! "$CMD" =~ $BUILD_RE ]]; then
   exit 0
 fi
@@ -62,7 +70,7 @@ VERIFY_PPT="$PROJECT_ROOT/.claude/scripts/verify-ppt-overflow.py"
 # 일반 이미지 fit 검증 (PNG 비율 vs 페이지 비율)
 VERIFY_FIT="$PROJECT_ROOT/.claude/scripts/verify-image-fit.py"
 
-if [ -f "$VERIFY_FIT" ] && echo "$CMD" | grep -qE '(build|generate|render)-[a-z-]+-(diagrams|doc|html)\.py'; then
+if [ -f "$VERIFY_FIT" ] && echo "$CMD" | grep -qiE '(build|generate|render)-[a-z0-9-]+-(diagrams|doc|html)\.py'; then
   _R="$(_run_check python "$VERIFY_FIT")"; FIT_RESULT="$(_check_out "$_R")"; _crash_msg fit "$_R" 'FAIL'
   if echo "$FIT_RESULT" | grep -q 'FAIL'; then
     cat <<EOF
@@ -73,9 +81,9 @@ fi
 
 # PNG 흰 여백 자동 검출 — build-*-diagrams 또는 build-*-doc 호출 시
 VERIFY_WS="$PROJECT_ROOT/.claude/scripts/verify-image-whitespace.py"
-if [ -f "$VERIFY_WS" ] && echo "$CMD" | grep -qE '(build|generate|render)-[a-z-]+-(diagrams|doc|html)\.py|render-[a-z-]+\.py'; then
+if [ -f "$VERIFY_WS" ] && echo "$CMD" | grep -qiE '(build|generate|render)-[a-z0-9-]+-(diagrams|doc|html)\.py|render-[a-z0-9-]+\.py'; then
   # render-*.py 는 출력 디렉토리 자동 감지 (스크립트와 같은 폴더의 *.jpg/*.png)
-  RENDER_DIR="$(echo "$CMD" | grep -oE '[^ ]*render-[a-z-]+\.py' | head -1 | xargs dirname 2>/dev/null || echo '')"
+  RENDER_DIR="$(echo "$CMD" | grep -oiE '[^ ]*render-[a-z0-9-]+\.py' | head -1 | xargs dirname 2>/dev/null || echo '')"
   [ -z "$RENDER_DIR" ] && RENDER_DIR="$PROJECT_ROOT/docs/screens/arch-kor"
   _R="$(_run_check python "$VERIFY_WS" "$RENDER_DIR")"; WS_RESULT="$(_check_out "$_R")"; _crash_msg whitespace "$_R" 'WARN|FAIL'
   if echo "$WS_RESULT" | grep -q 'WARN'; then
@@ -87,7 +95,7 @@ fi
 
 # docx 구조 검증 (paragraph 기반 — 빠른 1차) — build-*-doc.py 호출 시
 VERIFY_DOCX="$PROJECT_ROOT/.claude/scripts/verify-docx-structure.py"
-if [ -f "$VERIFY_DOCX" ] && echo "$CMD" | grep -qE 'build-[a-z-]+-doc\.py'; then
+if [ -f "$VERIFY_DOCX" ] && echo "$CMD" | grep -qiE 'build-[a-z0-9-]+-doc\.py'; then
   _R="$(_run_check python "$VERIFY_DOCX")"; DOCX_RESULT="$(_check_out "$_R")"; _crash_msg docx-structure "$_R" 'FAIL'
   if echo "$DOCX_RESULT" | grep -q 'FAIL'; then
     cat <<EOF
@@ -99,7 +107,7 @@ fi
 # docx 실제 페이지 검증 (Word COM — 진짜 빈 페이지-자투리 검출) — build-*-doc.py 호출 시
 VERIFY_DOCX_PAGES="$PROJECT_ROOT/.claude/scripts/verify-docx-pages.py"
 VERIFY_DOCX_VISUAL="$PROJECT_ROOT/.claude/scripts/verify-docx-visual.py"
-if echo "$CMD" | grep -qE 'build-[a-z-]+-doc\.py'; then
+if echo "$CMD" | grep -qiE 'build-[a-z0-9-]+-doc\.py'; then
   for docx in "$PROJECT_ROOT"/docs/*.docx "$PROJECT_ROOT"/docs/lecture/*.docx; do
     [ -f "$docx" ] || continue
     DOCX_BASE="$(basename "$docx")"
@@ -133,9 +141,9 @@ fi
 
 # render-*.py / build-*.py / generate-*.py 전수검사 의무 알림 + 자동 coverage 검출
 VERIFY_COVERAGE="$PROJECT_ROOT/.claude/scripts/verify-render-coverage.py"
-if echo "$CMD" | grep -qE '(render|build|generate)-[a-z-]+\.py'; then
+if echo "$CMD" | grep -qiE '(render|build|generate)-[a-z0-9-]+\.py'; then
   # 스크립트 경로 추출 (render/build/generate 어느 패턴이든)
-  SCRIPT_PATH="$(echo "$CMD" | grep -oE '[^ ]*(render|build|generate)-[a-z-]+\.py' | head -1)"
+  SCRIPT_PATH="$(echo "$CMD" | grep -oiE '[^ ]*(render|build|generate)-[a-z0-9-]+\.py' | head -1)"
   RENDER_SCRIPT_DIR="$(dirname "$SCRIPT_PATH" 2>/dev/null || echo '.')"
   # 절대 경로 변환
   if [ -d "$RENDER_SCRIPT_DIR" ]; then
@@ -165,7 +173,7 @@ fi
 
 # pptx visual 검증 — build-*-ppt.py / build-*-pptx.py
 VERIFY_PPT_VISUAL="$PROJECT_ROOT/.claude/scripts/verify-ppt-overflow.py"
-if echo "$CMD" | grep -qE 'build-[a-z-]+-(ppt|pptx)\.py|generate-[a-z-]+-ppt\.py'; then
+if echo "$CMD" | grep -qiE 'build-[a-z0-9-]+-(ppt|pptx)\.py|generate-[a-z0-9-]+-ppt\.py'; then
   cat <<EOF
 {"systemMessage": "[hook-09 pptx] pptx 빌드 감지. 산출물 실제 출력 확인 의무 — verify-ppt-overflow.py 결과 + 슬라이드 PNG export -> Read tool 로 시각 확인. PNG OCR ≠ pptx 안 실제 출력."}
 EOF
@@ -173,7 +181,7 @@ fi
 
 # Frontend 회귀 검증 — build-*-html / build-*-frontend / npm.*run.*(build|dev)
 VERIFY_FRONTEND="$PROJECT_ROOT/.claude/scripts/verify-frontend.py"
-if [ -f "$VERIFY_FRONTEND" ] && echo "$CMD" | grep -qE 'build-[a-z-]+-(html|frontend)\.py|npm[[:space:]]+run[[:space:]]+(build|dev)'; then
+if [ -f "$VERIFY_FRONTEND" ] && echo "$CMD" | grep -qiE 'build-[a-z0-9-]+-(html|frontend)\.py|npm[[:space:]]+run[[:space:]]+(build|dev)'; then
   cat <<EOF
 {"systemMessage": "[hook-09 frontend] frontend 빌드 감지. verify-frontend.py 로 console error / pageerror / 4xx-5xx 자동 검증 권장:\n  python .claude/scripts/verify-frontend.py --dir <html-root>\n  python .claude/scripts/verify-frontend.py http://localhost:3000"}
 EOF
@@ -198,7 +206,7 @@ EOF
 fi
 
 # ★1 RAG index 자동 재빌드 — feedback/rule/skill md 변경 시
-if echo "$CMD" | grep -qE '(Write|Edit).*(memory/feedback_|\.claude/rules/|plugins/.*/skills/|CLAUDE\.md)'; then
+if echo "$CMD" | grep -qiE '(Write|Edit).*(memory/feedback_|\.claude/rules/|plugins/.*/skills/|CLAUDE\.md)'; then
   RAG_SCRIPT="$PROJECT_ROOT/.claude/scripts/rag-recall.py"
   if [ -f "$RAG_SCRIPT" ]; then
     (PYTHONIOENCODING=utf-8 python "$RAG_SCRIPT" --build >/dev/null 2>&1) &

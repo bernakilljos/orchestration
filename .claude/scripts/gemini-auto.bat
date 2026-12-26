@@ -9,7 +9,7 @@ rem =====================================================
 rem gemini-auto - Gemini parallel/continuous verifier
 rem
 rem Usage:
-rem   gemini-auto                  Default: 10 parallel verifiers
+rem   gemini-auto                  기본: orca-workers-config 의 workers.gemini (설정 파일이 없을 때만 10)
 rem   gemini-auto 20               Spawn 20 parallel verifiers
 rem   gemini-auto --parallel 30   Spawn 30 parallel verifiers
 rem   gemini-auto 1                Single verifier mode

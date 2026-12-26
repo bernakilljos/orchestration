@@ -1332,25 +1332,37 @@ def _kill_on_close_job(pid: int):
                         ("JobMemoryLimit", ctypes.c_size_t), ("PeakProcessMemoryUsed", ctypes.c_size_t),
                         ("PeakJobMemoryUsed", ctypes.c_size_t)]
 
+        def _fail(stage, job=None):
+            # 영역3 #9: 실패를 조용히 삼키면 게이트를 멈췄을 때 자식이 남는 이유를 알 수 없다 → 단계·오류 코드를 로그에 남김
+            err = ctypes.get_last_error() or k32.GetLastError()
+            if job:
+                k32.CloseHandle(job)
+            _RUN_INFO["job_error"] = "%s:%s" % (stage, err)
+            print("[regression-gate] 자식 정리 작업 객체 실패 (%s · 오류 %s) — 게이트를 멈추면 시험 자식이 남을 수 있음" % (stage, err),
+                  file=sys.stderr, flush=True)
+            return None
+
         job = k32.CreateJobObjectW(None, None)
         if not job:
-            return None
+            return _fail("CreateJobObject")
         info = _Ext()
         info.BasicLimitInformation.LimitFlags = 0x2000          # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
         if not k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):   # 9 = ExtendedLimitInformation
-            k32.CloseHandle(job)
-            return None
+            return _fail("SetInformationJobObject", job)
         h = k32.OpenProcess(0x0001 | 0x0100, False, pid)          # PROCESS_TERMINATE | PROCESS_SET_QUOTA
         if not h:
-            k32.CloseHandle(job)
-            return None
+            return _fail("OpenProcess", job)
         ok = k32.AssignProcessToJobObject(job, h)
-        k32.CloseHandle(h)
         if not ok:
-            k32.CloseHandle(job)
-            return None
+            r = _fail("AssignProcessToJobObject", job)
+            k32.CloseHandle(h)
+            return r
+        k32.CloseHandle(h)
         return job          # 닫지 않는다 — 이 프로세스가 끝날 때 OS 가 닫으며 자식 트리 종료
-    except Exception:  # noqa: BLE001 — 실패 = 종전 동작
+    except Exception as e:  # noqa: BLE001 — 실패 = 종전 동작 (게이트는 계속) · 기록은 남김
+        _RUN_INFO["job_error"] = "exception:%s" % type(e).__name__
+        print("[regression-gate] 자식 정리 작업 객체 실패 (%s) — 게이트를 멈추면 시험 자식이 남을 수 있음" % type(e).__name__,
+              file=sys.stderr, flush=True)
         return None
 
 

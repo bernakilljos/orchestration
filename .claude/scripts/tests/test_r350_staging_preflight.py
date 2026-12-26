@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-HOOK = ROOT / ".claude" / "hooks" / "pre-commit-full-check.sh"
+HOOK = Path(os.environ.get("PCH_SRC") or ROOT / ".claude" / "hooks" / "pre-commit-full-check.sh")   # 역검증: PCH_SRC=옛 판 훅
 sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "lib"))
 import independent_verifier as iv  # noqa: E402
 from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
@@ -650,3 +650,85 @@ def test_similar_secret_names_still_blocked(tmp_path):
     _git(r, "add", "-A")
     got = " ".join(_missing(r))
     assert "my_secrets.py" in got and "pre_commit_secrets.py" in got, got
+
+
+def _hook_rc(r, cmd="git commit"):
+    p = subprocess.run([BASH, HOOK.as_posix()], input=json.dumps({"tool_input": {"command": cmd}, "cwd": r.as_posix()}),
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=str(r),
+                       env={**os.environ, "CLAUDE_PROJECT_DIR": str(r), "PRECOMMIT_PREFLIGHT": "1"}, timeout=60)
+    return p.returncode, p.stderr
+
+
+def _eol_repo(tmp_path, body):
+    r = _repo(tmp_path)
+    (r / ".gitattributes").write_bytes(b"*.md text eol=lf\n")
+    (r / "note.md").write_bytes(body)
+    (r / "guide.txt").write_text("guide\nfix\n", encoding="utf-8")
+    _git(r, "add", "-A")
+    return r
+
+
+def test_82_stray_cr_in_lf_rule_file_blocks_commit(tmp_path):
+    # 12-27 영역1 #1: \r\r\n 이 정규화 뒤에도 CR 1개를 인덱스에 남김 (i/mixed)
+    r = _eol_repo(tmp_path, b"a\r\nb\r\r\nc\r\n")
+    rc, err = _hook_rc(r)
+    assert rc == 2 and "note.md" in err and "줄 끝 섞임" in err
+
+
+def test_82_plain_crlf_and_lf_pass(tmp_path):
+    for i, body in enumerate((b"a\r\nb\r\n", b"a\nb\n")):
+        r = _eol_repo(tmp_path / str(i), body)
+        rc, err = _hook_rc(r)
+        assert "줄 끝 섞임" not in err, err
+
+
+def test_82_file_without_eol_rule_is_not_checked(tmp_path):
+    r = _repo(tmp_path)
+    (r / "raw.dat").write_bytes(b"a\r\nb\nc\r\r\n")
+    (r / "guide.txt").write_text("guide\nfix\n", encoding="utf-8")
+    _git(r, "add", "-A")
+    rc, err = _hook_rc(r)
+    assert "줄 끝 섞임" not in err, err
+
+
+def _eol_dirty_repo(tmp_path):
+    """깨끗한 note.md 를 커밋한 뒤 작업본만 \r\r\n 으로 바꿈 (스테이징 안 함)."""
+    r = _repo(tmp_path)
+    (r / ".gitattributes").write_bytes(b"*.md text eol=lf\n")
+    (r / "note.md").write_bytes(b"a\nb\n")
+    _git(r, "add", "-A")
+    _git(r, "commit", "-qm", "base")
+    (r / "note.md").write_bytes(b"a\r\nb\r\r\nc\r\n")
+    return r
+
+
+def test_83_commit_all_checks_working_tree_eol(tmp_path):
+    """83차 #1: «git commit -a»·«git add … && git commit» 은 훅 시점 인덱스에 없는 작업본이 커밋돼 10번 검사를 빠져나갔다."""
+    r = _eol_dirty_repo(tmp_path)
+    for cmd in ("git commit -a -m x", "git commit -am x", "git add note.md && git commit -m x"):
+        rc, err = _hook_rc(r, cmd)
+        assert rc == 2 and "note.md" in err and "줄 끝 섞임" in err, (cmd, err)
+
+
+def test_83_plain_commit_ignores_unstaged_working_tree(tmp_path):
+    """반례: 스테이징 안 한 작업본은 일반 «git commit» 에 들어가지 않으므로 줄 끝 검사 대상 아님."""
+    r = _eol_dirty_repo(tmp_path)
+    rc, err = _hook_rc(r, "git commit -m x")
+    assert "줄 끝 섞임" not in err, err
+
+
+def test_84_git_global_options_before_commit_all_checked(tmp_path):
+    """84차 D1: «git -C <경로> commit -a»·«git -c k=v commit -a» 는 전역 옵션 값 때문에 10-b 를 빠져나갔다."""
+    r = _eol_dirty_repo(tmp_path)
+    for cmd in ("git -C . commit -a -m x", "git -c core.autocrlf=false commit -a -m x"):
+        rc, err = _hook_rc(r, cmd)
+        assert rc == 2 and "note.md" in err and "줄 끝 섞임" in err, (cmd, err)
+
+
+def test_84_unrelated_add_and_message_flag_not_blocked(tmp_path):
+    """84차 D2: 무관한 파일 add · 메시지 속 « -a» 는 note.md 작업본 CR 로 막지 않는다 (과잉 차단)."""
+    r = _eol_dirty_repo(tmp_path)
+    (r / "other.md").write_bytes(b"ok\n")
+    for cmd in ("git add other.md && git commit -m x", 'git commit -m "fix sed -a flag"'):
+        rc, err = _hook_rc(r, cmd)
+        assert "줄 끝 섞임 (커밋될 작업본" not in err, (cmd, err)

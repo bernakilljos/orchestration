@@ -10,7 +10,7 @@ paths:
 # 파일 잠금 정책 (Writer = 1)
 
 > **근거**: CLAUDE.md § 7-3 (`같은 파일 동시 수정 금지 (Writer=1)`).
-> **이유**: 다중 워커 병렬 (codex ×4, haiku ×2) 환경에서 race condition 방지.
+> **이유**: 다중 워커 병렬 (codex ×2, haiku ×2) 환경에서 race condition 방지.
 
 ## 절대 룰
 

@@ -190,13 +190,36 @@ try:
         _mask = _rm.mask
     except Exception:
         _mask = None
+    # 12-26 결함 점검 영역3: 비밀값만 가리고 사용자 폴더 경로(C:/Users/<이름>·/c/Users/<이름>)는 추적 파일 failure-patterns.json 에 그대로 남았다
+    #   → ~ 로 바꾼다 (셸 큰따옴표 안이라 역슬래시·따옴표는 chr 로 조립)
+    _bs = chr(92)
+    # 61차 D7: 드라이브 없는 /users/ (URL) 과잉 가림 · /home/<이름> 누락 · 공백 든 이름 뒤쪽 남음 → 드라이브 필수 · /home 추가 ·
+    #   다음 구분자가 있으면 거기까지(공백 포함), 없으면 공백 전까지
+    _sep = '[/' + _bs * 2 + ']'
+    _nosep = '[^/' + _bs * 2 + chr(10) + chr(34) + chr(39) + ']'
+    _noword = '[^/' + _bs * 2 + ' ' + chr(9) + chr(10) + chr(34) + chr(39) + ']'
+    # 62차 D7: URL·경로의 한 글자 조각(…com/v/users/…·/srv/d/users)을 드라이브로 봐 과잉 가림 → 드라이브 앞이 낱말·. / : 이면 아님 ·
+    #   구분자 없이 끝나는 이름은 뒷낱말 하나까지 가림 ('Synth User42' 와 'bob failed' 는 구분 불가 → 가리는 쪽 · 낱말 하나 잃음)
+    # 65차 7b: file:///C:/Users·\\?\C:\Users 꼴은 드라이브 앞 / \ 제외 조건에 걸려 그대로 남았다 → 두 접두어만 따로 허용
+    # 67차 D3: «PATH=…:/c/Users/…»·«path:C:\\Users» 는 앞 «:» 제외 조건에, /mnt/c/Users·file://localhost/C: 는 접두어에 걸려 남음 → «:» 제외 삭제·두 접두어 추가
+    _home_rx = __import__('re').compile('(?i)(?:(?:file://[^/ ' + chr(9) + ']*/|' + _bs * 4 + '[?.]' + _bs * 2 + ')[a-z]:|/mnt/[a-z]|(?<![\\w./' + _bs * 2 + '])[a-z]:|(?<![\\w./' + _bs * 2 + '])/[a-z])' + _sep + '+users' + _sep + '+(?:' + _nosep + '+(?=' + _sep + ')|' + _noword + '+(?: ' + _noword + '+)?)|(?<![\\w.])/home/' + _noword + '+')
+    # 67차 D3b: 경로가 아닌 곳의 사용자 이름(ls -l 소유자 칸 등)은 그대로 추적 파일에 남았다 → 실행 계정 이름(3자 이상)을 낱말 경계로 가림
+    _me = (__import__('os').environ.get('USERNAME') or __import__('os').environ.get('USER') or '').strip()
+    # 70차 D1: 계정 이름이 흔한 낱말(auto 등)이면 claude-auto 의 auto 까지 가려 실패 패턴 서명이 망가짐(결정적 실패) →
+    #   경계에 - . / 역슬래시 포함(다른 이름의 일부는 안 가림) · kit 도구·역할 이름과 같은 계정 이름은 가리지 않음
+    _edge = '0-9A-Za-z_.' + chr(92) * 2 + '/' + chr(92) + '-'
+    # 71차 D6: 도구 이름(python·git·agent…) 계정은 «python: command not found» 서명을 깨뜨려 가리지 않음
+    _me_rx = (__import__('re').compile('(?i)(?<![' + _edge + '])' + __import__('re').escape(_me) + '(?![' + _edge.replace('.', '') + ']|[.][0-9A-Za-z_])')
+              if len(_me) >= 3 and _me.lower() not in ('auto', 'codex', 'claude', 'gemini', 'haiku', 'orca', 'dispatch', 'worker', 'user', 'admin', 'test', 'dev', 'root', 'run',
+                                                 'python', 'git', 'agent', 'node', 'bash', 'npm', 'pip', 'java', 'cmd', 'shell', 'pytest') else None)
     def _clean(v, n):
         v = v if isinstance(v, str) else ''
         if not v:
             return ''
         if _mask is None:
             return '[비밀값 가림 모듈 불러오기 실패 · 원문 생략]'
-        return _mask(v[:n + 3072])[:n]   # 12-26 설계 검증 4차 D6·5차 D7: 가림 정규식이 긴 본문에서 제곱으로 느려짐(64KB 15초) → 자를 n + 여유 3KB 까지만 가림 (경계 비밀값은 여유 안에서 가려짐)
+        s = _home_rx.sub('~', _mask(v[:n + 3072]))
+        return (_me_rx.sub('<사용자>', s) if _me_rx else s)[:n]   # 12-26 설계 검증 4차 D6·5차 D7: 가림 정규식이 긴 본문에서 제곱으로 느려짐(64KB 15초) → 자를 n + 여유 3KB 까지만 가림 (경계 비밀값은 여유 안에서 가려짐)
     cmd = _clean(data.get('tool_input', {}).get('command', ''), 500)
     resp = data.get('tool_response') if isinstance(data.get('tool_response'), dict) else {}
     err = data.get('error')

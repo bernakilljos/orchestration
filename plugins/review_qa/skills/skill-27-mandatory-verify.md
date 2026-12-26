@@ -1,12 +1,6 @@
 ---
 name: skill-27-mandatory-verify
-description: skill-27-mandatory-verify skill
----
-
----
-name: skill-27-mandatory-verify
-description: |
-  skill-27-mandatory-verify
+description: "모든 코드 변경 후 검증을 강제한다. 검증 없이 완료 처리하는 것을 원천 차단."
 ---
  Skill 27: Mandatory Verification (필수 검증)
 

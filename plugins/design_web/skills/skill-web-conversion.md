@@ -1,12 +1,6 @@
 ---
 name: skill-web-conversion
-description: skill-web-conversion skill
----
-
----
-name: skill-web-conversion
-description: |
-  skill-web-conversion
+description: "전환율 높이는 랜딩 패턴"
 ---
  skill-web-conversion
 

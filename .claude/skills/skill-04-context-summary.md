@@ -1,3 +1,8 @@
+---
+name: skill-04-context-summary
+description: "긴 파일을 요약해 토큰 낭비를 막는 문맥 압축"
+---
+
 # SKILL-04 — Context Summary (Context Compression)
 
 ## Purpose

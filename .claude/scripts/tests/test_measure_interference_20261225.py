@@ -23,7 +23,7 @@ PLAIN = "R375@bbbbbbbbbbbbbbbb"
 
 @pytest.fixture()
 def rl(tmp_path, monkeypatch):
-    spec = importlib.util.spec_from_file_location("rl_mi25", SCRIPT)
+    spec = importlib.util.spec_from_file_location("rl_mi25", os.environ.get("RL_SRC") or SCRIPT)   # RL_SRC = 옛 판 역검증
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
     (tmp_path / ".claude" / "config").mkdir(parents=True)
@@ -96,6 +96,14 @@ def test_pid_reuse_create_time_mismatch_reoffers(rl, heavy):
     assert MEAS not in rl.dispatch_recent_blocked()
 
 
+def test_v92_non_measure_candidate_warns_at_record(rl, heavy, capsys):
+    """92차 D2: 측정 간섭을 기록했는데 후보 본문이 측정 작업이 아니면 Stop 이 다시 안내함 → 기록 때 알린다 (조용한 실패 X)."""
+    _cancel(rl, PLAIN, _ev(heavy.pid))
+    assert "측정 작업으로 판정되지 않음" in capsys.readouterr().out
+    _cancel(rl, MEAS, _ev(heavy.pid))
+    assert "측정 작업으로 판정되지 않음" not in capsys.readouterr().out
+
+
 def test_non_measure_candidate_not_excluded(rl, heavy):
     _cancel(rl, PLAIN, _ev(heavy.pid))
     assert PLAIN not in rl.dispatch_recent_blocked()
@@ -158,6 +166,14 @@ def test_judge_result_waiting_is_judge_not_external(rl):
 def test_unmeasured_wording_is_not_measure_task(rl):
     """② «미측정» 문구 정리는 측정 작업이 아님."""
     assert rl._MEASURE_TASK_RX.search("상태줄 미측정 문구 수정") is None
+
+
+def test_v93_measure_regex_needs_measure_context(rl):
+    """93차 D1·D2: 측정 맥락 낱말이 있을 때만 측정 작업 · 이름표·경로·날짜·diff 의 슬래시 비교는 아님 (92차 넓힘 되돌림)."""
+    pos = ["검출력 및 실제 wall time 비교", "A/B 비교 측정 표", "복사 방식 속도 비교", "CPU/시간 실측"]
+    neg = ["A/B 결과 정리", "A/B/C 3개 verified 유지", "A/B/C 중 실행 가능", "kit/target 비교 표 문구 정리",
+           "plugins/exec_orch 비교", "12/27 비교 보고서 정리", "HEAD/작업본 비교로 누락 확인", "docs/guide.txt 문구 수정 · 12/27 보고"]
+    assert ([bool(rl._MEASURE_TASK_RX.search(x)) for x in pos], [bool(rl._MEASURE_TASK_RX.search(x)) for x in neg]) == ([True] * 4, [False] * 8)
 
 
 def test_hard_category_survives_interferer_exit(rl, heavy):

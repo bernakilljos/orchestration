@@ -70,7 +70,7 @@ bash plugins/exec_orch/hooks/post-codex-verify.sh post <slug>
 
 | 신호 | Codex 위임? |
 |---|---|
-| 코드 500줄+ |  ×4 병렬 |
+| 큰 구현 (사용자가 Codex 명시 · R337) |  최대 2 (orca-workers-config) |
 | 단순 구현 <200줄 |  Sonnet 4.6 직접 |
 | 설계·아키텍처·왜 |  Opus 4.7 Extended Thinking |
 | 검증·리뷰 |  Haiku 4.5 ×2 |

@@ -32,7 +32,9 @@ DOC_FILES=$(find "$STATE_DIR" -name 'doc-auto-*.md' -mtime -1 2>/dev/null)
     echo "---"
     echo ""
   done
-} > "$SUMMARY"
+} > "$SUMMARY.part.$$" && mv -f "$SUMMARY.part.$$" "$SUMMARY" || { rm -f "$SUMMARY.part.$$"; echo "[$(date +%F_%T)] summary 쓰기 실패 (버림)" >> "$LOG"; exit 0; }   # 64차 S-2: 강제 종료 때 반쪽 요약 방지 · 68차 D4: 프로세스 번호
+# 68차 D3: 날이 바뀌면 덮어쓰이지 않는 임시 파일 → 60분 지난 것만 정리
+find "$STATE_DIR" -maxdepth 1 -name 'session-summary-*.md.part*' -mmin +60 -exec rm -f {} + 2>/dev/null || true
 
 echo "[$(date +%F_%T)] summary: $SUMMARY" >> "$LOG"
 

@@ -337,10 +337,36 @@ def _intake(broker_root: Path, cfg: dict, gate, git: _Git, src: Path, log: list)
     _outbox(cfg, rid, {"task_id": tid, "state": "waiting"})
 
 
+def _lock_owner_alive(p: Path) -> bool:
+    """잠금 파일에 적힌 pid 가 살아 있나 · 못 읽으면 False (종전처럼 시간만으로 판정)."""
+    try:
+        pid = int(p.read_text(encoding="utf-8").strip() or 0)
+    except (OSError, ValueError):
+        return False
+    if pid <= 0:
+        return False
+    try:
+        import proc_lock
+        return proc_lock.pid_alive(pid, unknown=True)
+    except Exception:  # noqa: BLE001 — 판정 도구 없음 = 종전 동작
+        return False
+
+
+def _unlock(p: Path) -> None:
+    """12-26 결함 점검 영역3 #5: 주인 확인 없이 지워, 1시간 넘게 돈 실행의 finally 가 그 사이 다른 Broker 가 잡은 새 잠금을 지웠다
+    (Broker 2개 동시 실행) → 내 pid 가 적힌 잠금만 지운다."""
+    try:
+        if p.read_text(encoding="utf-8").strip() == str(os.getpid()):
+            p.unlink()
+    except OSError:
+        pass
+
+
 def _lock(broker_root: Path):
     p = broker_root / "process.lock"
     try:
-        if p.exists() and time.time() - p.stat().st_mtime > LOCK_STALE_SEC:
+        # 영역3 #5: 1시간 지났어도 주인이 살아 있으면(긴 실행) 뺏지 않는다
+        if p.exists() and time.time() - p.stat().st_mtime > LOCK_STALE_SEC and not _lock_owner_alive(p):
             p.unlink()
         fd = os.open(str(p), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         os.write(fd, str(os.getpid()).encode())
@@ -506,10 +532,7 @@ def process(broker_root) -> list:
             log.append({"result": "error", "reason": "gc:" + type(e).__name__})
         return log
     finally:
-        try:
-            lock.unlink()
-        except OSError:
-            pass
+        _unlock(lock)
 
 
 # ── 소비 직후 종료 복구 (원격 대조 · 모호하면 재실행 없음) ─────────────────────

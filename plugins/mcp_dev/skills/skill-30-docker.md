@@ -1,12 +1,6 @@
 ---
 name: skill-30-docker
-description: skill-30-docker skill
----
-
----
-name: skill-30-docker
-description: |
-  skill-30-docker
+description: "프로젝트에 맞는 Dockerfile + docker-compose.yml을 자동 생성한다. 개발/스테이징/프로덕션 환경 통일."
 ---
  Skill 30: Docker Compose
 

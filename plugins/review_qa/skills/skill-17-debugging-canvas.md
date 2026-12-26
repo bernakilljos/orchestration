@@ -1,12 +1,6 @@
 ---
 name: skill-17-debugging-canvas
-description: skill-17-debugging-canvas skill
----
-
----
-name: skill-17-debugging-canvas
-description: |
-  skill-17-debugging-canvas
+description: "버그를 시각적으로 분석·추적하는 디버깅 캔버스를 생성한다. 에러 흐름, 콜스택, 데이터 변환 과정을 다이어그램으로 시각화."
 ---
  Skill 17: Debugging Canvas
 

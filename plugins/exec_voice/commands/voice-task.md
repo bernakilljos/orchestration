@@ -57,5 +57,5 @@ print(command_text)
 
 ### Step 4 — 워커 시작 (확인 시)
 ```text
-start "Codex-Worker-1" /D "%CD%" cmd /d /c "call codex-auto 4"
+start "Codex-Worker-1" /D "%CD%" cmd /d /c "call codex-auto"
 ```

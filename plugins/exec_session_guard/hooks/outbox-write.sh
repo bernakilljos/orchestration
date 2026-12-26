@@ -41,9 +41,23 @@ if [ -d "$PROJECT/.claude/state/session-turns" ]; then
   SESSION_TURNS=$(ls "$PROJECT/.claude/state/session-turns" 2>/dev/null | wc -l | tr -d ' ')
 fi
 
+# 63차 B1·B3: 쓰기(cat) 결과를 보지 않고 이름을 바꿔 반쪽 파일이 처리 대상이 됐고, 이름 바꾸기 실패는 기록 없이 사라졌다 →
+#   쓰기 성공일 때만 이름을 바꾸고 · 쓰기 실패 = .part 를 지움 · 이름 바꾸기 실패 = .part 를 남기고 로그·오류 출력에 남김
+_commit_part() {  # $1 = 최종 경로 · $2 = 쓰기 종료 코드
+  if [ "$2" = "0" ] && mv -f "$1.part" "$1" 2>/dev/null; then return 0; fi
+  local why="이름 바꾸기 실패 (.part 남김)"
+  if [ "$2" != "0" ]; then rm -f "$1.part" 2>/dev/null; why="쓰기 실패 (rc=$2 · 버림)"; fi
+  mkdir -p "$PROJECT/.claude/logs" 2>/dev/null
+  echo "[$(date '+%Y-%m-%dT%H:%M:%S')] outbox-write $why: $1" >> "$PROJECT/.claude/logs/outbox-write.log" 2>/dev/null
+  echo "[outbox-write] $why: $1" >&2
+  return 1
+}
+
 # --- 2. Notion outbox (장기 기억) — 매 세션 무조건 기록 ---
 NOTION_FILE="$NOTION_DIR/$TS.md"
-cat > "$NOTION_FILE" <<EOF
+# 12-26 결함 점검 #5: 10초 한도에 강제 종료되면 바로 쓰던 파일이 반쯤 남아 다음 세션이 그대로 올렸다 →
+#   다른 이름(.part · 처리기가 찾는 *.md 아님)으로 다 쓴 뒤 이름을 바꾼다
+cat > "$NOTION_FILE.part" <<EOF
 # 세션 종료 요약 ($EVENT)
 
 - 시각: $NOW
@@ -61,6 +75,7 @@ $LAST_COMMITS
 이 파일은 SessionStart 시 process-outbox.sh 가 감지.
 Claude 가 자동으로 Notion MCP (notion-create-pages) 로 push 후 이 파일 삭제.
 EOF
+_commit_part "$NOTION_FILE" $?
 
 # --- 3. Slack outbox (크리티컬만) ---
 # 크리티컬 조건: 미커밋 파일 0 (clean stop) 이 아니거나 PostToolUseFailure
@@ -78,7 +93,7 @@ fi
 
 if [ "$SLACK_NEEDED" = "1" ]; then
   SLACK_FILE="$SLACK_DIR/$TS.json"
-  cat > "$SLACK_FILE" <<EOF
+  cat > "$SLACK_FILE.part" <<EOF
 {
   "ts": "$NOW",
   "level": "$SLACK_LEVEL",
@@ -87,6 +102,7 @@ if [ "$SLACK_NEEDED" = "1" ]; then
   "event": "$EVENT"
 }
 EOF
+  _commit_part "$SLACK_FILE" $?
 
   # webhook URL 있으면 즉시 발송 (curl), 없으면 큐로 남김
   if [ -n "${SLACK_WEBHOOK_URL:-}" ] && command -v curl >/dev/null 2>&1; then
@@ -108,6 +124,7 @@ if [ -z "$(find "$MARK" -maxdepth 0 -mmin -60 2>/dev/null)" ]; then
   for d in "$NOTION_DIR" "$SLACK_DIR"; do
     mkdir -p "$d/archive" 2>/dev/null
     find "$d" -maxdepth 1 -type f \( -name '*.md' -o -name '*.json' \) -mtime +3 -exec mv -n -t "$d/archive/" {} + 2>/dev/null
+    find "$d" -maxdepth 1 -type f -name '*.part' -mmin +60 -exec rm -f {} + 2>/dev/null  # 강제 종료로 남은 반쪽 파일
   done
 fi
 

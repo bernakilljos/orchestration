@@ -359,3 +359,6 @@ def test_case_g_frozen_english_reply_during_repeated_stop_blocked_once():
         assert run() == 2 and run() == 0
     finally:
         os.unlink(tp)
+        # 12-26 결함 점검 영역0: mkdtemp 폴더를 안 지워 %TEMP% 에 lang-check.json 폴더가 124개 쌓였다 (검사 기준 변경 없음)
+        import shutil
+        shutil.rmtree(state.parent, ignore_errors=True)

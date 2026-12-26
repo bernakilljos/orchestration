@@ -1,10 +1,5 @@
 ---
 name: haiku-validator
-description: |
-  haiku-validator
----
---
-name: haiku-validator
 description: Claude Haiku 4.5 격리 검증 워커. Gemini 대비 2x 빠름·11x 저렴, prompt caching 90% 절감. task-review-*.md 우선, 범용 task-*.md 가능.
 ---
 
@@ -152,9 +147,9 @@ Rate limit (429) 감지 시:
 ```json
 {
   "workers": {
-    "codex": 4,
-    "gemini": 2,
-    "haiku": 4,        // ← 증가하면 병렬도 증가 (quota 주의)
+    "codex": 2,
+    "gemini": 1,
+    "haiku": 2,        // ← 늘리면 병렬도 증가 (quota 주의)
     "claude": 2,
     "local_llm": 1
   }

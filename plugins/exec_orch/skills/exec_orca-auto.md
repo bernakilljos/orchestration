@@ -1,17 +1,11 @@
 ---
 name: exec_orca-auto
-description: exec_orca-auto skill
----
-
----
-name: exec_orca-auto
-description: |
-  exec_orca-auto
+description: codex·gemini 워커(로컬·전역 큐) 시작·중지·상태 관리 — 평소엔 꺼 두고 사용자에게 먼저 묻고 켠다
 ---
  exec_orca-auto — Orca Auto Worker 관리 (로컬 + 글로벌)
 
 > **분류:** `exec_` (실행 계열)
-> **레거시 커맨드:** `/orcauto-stop` (orcauto-start는 삭제됨 — 이 skill로 직접 실행)
+> **명령:** `/orcauto-start` (켜기) · `/orcauto-stop` (끄기) — 이 skill 은 두 명령의 절차 정본
 
 ## 목적
 codex / gemini 워커의 로컬 큐 + **전역 큐** 관리.

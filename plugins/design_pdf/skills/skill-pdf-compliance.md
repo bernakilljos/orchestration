@@ -1,12 +1,6 @@
 ---
 name: skill-pdf-compliance
-description: skill-pdf-compliance skill
----
-
----
-name: skill-pdf-compliance
-description: |
-  skill-pdf-compliance
+description: "전자서명 법적 요건 (전자서명법)"
 ---
  skill-pdf-compliance
 

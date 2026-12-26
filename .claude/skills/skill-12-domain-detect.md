@@ -1,3 +1,8 @@
+---
+name: skill-12-domain-detect
+description: "첫 실행 때 기술 스택·도메인을 감지해 도구·린트·시험·배포 설정을 맞춤"
+---
+
 # SKILL-12 — Domain Auto-Detection
 
 ## Purpose

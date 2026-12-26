@@ -161,3 +161,217 @@ def test_four_threads_never_overlap_and_none_lost(td):
     for t in ths:
         t.join()
     assert (peak[0], sorted(_tags(td))) == (1, ["T0", "T1", "T2", "T3"])
+
+
+# ── 47차 설계 검증(보고 S1·S2·S3·S6·R4·R5) ──────────────────────────────────────────
+
+def test_r47_s1_newer_same_session_input_written_before_lock_is_kept(td):
+    """S1: 잡기 직전 같은 세션이 더 새 입력을 남기면 그것이 실행된다 (종전: «내 것보다 오래됨» 으로 지워 최신 입력 유실)."""
+    real = td._stop_async_pending_path
+    fired = []
+
+    def pp(key):
+        if not fired:
+            fired.append(1)
+            time.sleep(0.02)
+            td._stop_async_put_pending(_in("S", "NEWER"))
+        return real(key)
+    td._stop_async_pending_path = pp
+    td._stop_async_single(_in("S", "OLDER"), td._log, 0.0)
+    assert (_tags(td), _pending(td)) == (["NEWER"], [])
+
+
+def test_r47_s2_cap_is_per_session_not_total(td):
+    """S2: 서로 다른 세션 입력 12개는 상한(세션마다 10) 때문에 남지 않는다."""
+    for i in range(12):
+        td._stop_async_put_pending(_in("S%02d" % i, "p%02d" % i))
+    td._stop_async_single(_in("Z", "own"), td._log, 0.0)
+    assert (len(td._runs), _pending(td)) == (13, [])
+
+
+def test_r47_s3_kill_during_pending_run_keeps_input(td):
+    """S3: 대기 입력 처리 중 강제 종료되면 그 입력은 .take 로 남아 다음 실행이 처리 (종전: 읽자마자 지워 유실)."""
+    td._stop_async_put_pending(_in("S1", "LAST"))
+
+    def boom(raw):
+        if b"LAST" in raw:
+            raise KeyboardInterrupt("simulated kill")
+    td._hook = boom
+    with pytest.raises(KeyboardInterrupt):
+        td._stop_async_single(None, td._log, 0.0)
+    td._hook = None
+    td._stop_async_single(None, td._log, 0.0)
+    assert (_tags(td), _pending(td)) == (["LAST", "LAST"], [])
+
+
+def test_r47_s6_put_failure_runs_directly(td, monkeypatch):
+    """S6: 대기 파일을 못 쓰면 입력을 버리지 않고 직접 실행 (종전: 실패해도 «대기 입력으로 남김» 기록 · 유실)."""
+    st, fd = proc_lock.lock_state(td.STOP_ASYNC_LOCK)
+    real = os.replace
+
+    def bad(a, b, *k, **kw):
+        if str(b).endswith(".in"):
+            raise PermissionError(13, "simulated sharing violation")
+        return real(a, b, *k, **kw)
+    monkeypatch.setattr(os, "replace", bad)
+    try:
+        td._stop_async_single(_in("S", "X"), td._log, 0.0)
+    finally:
+        monkeypatch.setattr(os, "replace", real)
+        proc_lock.release(fd)
+    assert (_tags(td), _pending(td)) == (["X"], [])
+
+
+def test_r47_r4_truncated_pending_not_passed_to_hooks(td):
+    """R4: 잘린 대기 파일(JSON 아님)은 훅에 넘기지 않고 지운다."""
+    Path(td._stop_async_pending_path("deadbeef0000")).write_bytes(b'{"session_id": "S9", "tr')
+    td._stop_async_single(None, td._log, 0.0)
+    assert (td._runs, _pending(td)) == ([], [])
+
+
+def test_r47_r5_old_tmp_swept_fresh_tmp_kept(td):
+    """R5: 쓰다 죽은 임시 파일은 1시간 지나면 정리 · 지금 쓰는 중인 것은 둠."""
+    old = Path(td.STOP_ASYNC_PENDING + ".aaa.1.tmp")
+    new = Path(td.STOP_ASYNC_PENDING + ".bbb.2.tmp")
+    for p in (old, new):
+        p.write_bytes(b"x")
+    t = time.time() - td.STOP_ASYNC_TMP_KEEP_SEC - 60
+    os.utime(old, (t, t))
+    td._stop_async_single(None, td._log, 0.0)
+    assert _pending(td) == [new.name]
+
+
+def test_r49_a2_pending_time_after_arrival_always_newer(td):
+    """49차 A2: 파일 시스템이 찍는 시각은 time.time() 보다 최대 12ms 이르게 나와 새 입력을 «오래됨» 으로 버렸다 →
+    쓰는 쪽이 time_ns 로 파일 시각을 직접 찍는다. 입력 시각 뒤에 쓴 대기 파일은 300번 모두 더 새것으로 보여야 한다."""
+    older = 0
+    for i in range(300):
+        t_in = time.time_ns()
+        assert td._stop_async_put_pending(_in("S", "N%d" % i)) is True
+        p = td._stop_async_pending_path(td._stop_async_key(_in("S", "")))
+        if os.stat(p).st_mtime_ns <= t_in:
+            older += 1
+    assert older == 0
+
+
+def test_r49_a3_unclaimable_pending_does_not_loop_forever(td, monkeypatch):
+    """49차 A3: 대기 파일 이름 바꾸기가 계속 실패하면 잡기·놓기를 끝없이 되풀이했다 → 이번 실행에서 제외하고 끝남 (파일은 남김)."""
+    td._stop_async_put_pending(_in("S2", "STUCK"))
+    real = os.replace
+    calls = []
+
+    def bad(a, b, *k, **kw):
+        if str(a).endswith(".in"):
+            calls.append(1)
+            if len(calls) > 200:
+                raise RuntimeError("끝없는 반복")
+            raise PermissionError(13, "simulated lock by antivirus")
+        return real(a, b, *k, **kw)
+    monkeypatch.setattr(os, "replace", bad)
+    td._stop_async_single(_in("S1", "MINE"), td._log, 0.0)
+    monkeypatch.setattr(os, "replace", real)
+    assert (_tags(td), len(_pending(td)), len(calls) <= 2) == (["MINE"], 1, True)
+
+
+def test_r49_a4_older_orphan_of_same_session_not_run_after_newer(td):
+    """49차 A4: 같은 세션의 더 오래된 고아 .take 가 새 입력 뒤에 실행돼 «최신 입력으로 1회» 와 어긋났다 → 버림."""
+    orphan = Path(td.STOP_ASYNC_PENDING + "." + td._stop_async_key(_in("S", "")) + ".99999.take")
+    orphan.write_bytes(_in("S", "OLD_ORPHAN"))
+    t = time.time() - 60
+    os.utime(orphan, (t, t))
+    td._stop_async_single(_in("S", "NEW"), td._log, 0.0)
+    assert (_tags(td), _pending(td)) == (["NEW"], [])
+
+
+def test_r51_8_newer_pending_in_same_100ns_slot_runs(td, monkeypatch):
+    """51차 #8: NTFS 가 시각을 100ns 로 잘라 t_in 뒤에 쓴 같은 세션 입력(…070 → …000)을 «오래됨» 으로 버렸다."""
+    p = td._stop_async_pending_path(td._stop_async_key(_in("S", "")))
+    Path(p).write_bytes(_in("S", "NEWER"))
+    os.utime(p, ns=(1_700_000_000_000_000_070,) * 2)
+    monkeypatch.setattr(td.time, "time_ns", lambda: 1_700_000_000_000_000_030)
+    td._stop_async_single(_in("S", "OLDER"), td._log, 0.0)
+    assert _tags(td) == ["NEWER"]
+
+
+def test_r51_9_processed_take_not_rerun_when_unlink_fails(td, monkeypatch):
+    """51차 #9: 처리 끝난 .take 를 못 지우면 다음 프로세스가 고아로 보고 같은 입력을 다시 실행했다."""
+    td._stop_async_put_pending(_in("S1", "DONE"))
+    real = td._stop_async_drop
+    monkeypatch.setattr(td, "_stop_async_drop", lambda fp: False if fp.endswith(".take") else real(fp))
+    td._stop_async_single(None, td._log, 0.0)
+    monkeypatch.setattr(td, "_stop_async_drop", real)
+    td._stop_async_single(_in("S2", "OTHER"), td._log, 0.0)
+    assert (_tags(td).count("DONE"), _pending(td)) == (1, [])
+
+
+def test_r51_10_kill_during_own_run_keeps_older_input(td):
+    """51차 #10: 같은 세션 옛 대기 입력을 먼저 지우고 자기 입력 실행 중 강제 종료되면 디스크에 입력이 0개였다."""
+    td._stop_async_put_pending(_in("S", "OLD"))
+
+    def boom(raw):
+        if b"NEW" in raw:
+            raise KeyboardInterrupt
+    td._hook = boom
+    with pytest.raises(KeyboardInterrupt):
+        td._stop_async_single(_in("S", "NEW"), td._log, 0.0)
+    assert len(_pending(td)) == 1
+
+
+def test_r52_7_stale_done_marker_does_not_delete_claimed_input(td):
+    """52차 #7: 예전 같은 pid 의 .take.done 표식이 남아 있으면 새로 가져온 .take 를 «처리 끝» 으로 보고 지웠다
+    → 가져오기마다 다른 이름이라 표식이 붙지 않음 · 강제 종료 뒤 다음 실행이 최신 입력을 처리."""
+    key = td._stop_async_key(_in("S", ""))
+    Path(f"{td.STOP_ASYNC_PENDING}.{key}.{os.getpid()}.take.done").write_bytes(b"")
+    td._stop_async_put_pending(_in("S", "OLD"))
+
+    def boom(raw):
+        if b"NEW" in raw:
+            raise KeyboardInterrupt
+    td._hook = boom
+    with pytest.raises(KeyboardInterrupt):
+        td._stop_async_single(_in("S", "NEW"), td._log, 0.0)
+    td._hook = None
+    td._runs.clear()
+    td._stop_async_single(None, td._log, 0.0)
+    assert _tags(td) == ["NEW"]
+
+
+def test_r52_8_kill_during_own_run_reruns_newest_not_older(td):
+    """52차 #8: 내 입력 실행 중 강제 종료되면 옛 입력만 남아 다음 실행이 NEW 뒤에 OLD 를 돌렸다 (순서 역전·최신 유실)."""
+    td._stop_async_put_pending(_in("S", "OLD"))
+
+    def boom(raw):
+        if b"NEW" in raw:
+            raise KeyboardInterrupt
+    td._hook = boom
+    with pytest.raises(KeyboardInterrupt):
+        td._stop_async_single(_in("S", "NEW"), td._log, 0.0)
+    td._hook = None
+    td._stop_async_single(None, td._log, 0.0)
+    assert _tags(td) == ["NEW", "NEW"]
+
+
+def test_r52_9_run_compare_uses_same_100ns_slot(td, monkeypatch):
+    """52차 #9: 실행 중 쓴 같은 100ns 칸 새 입력(…070 → 파일 시각 …000)이 t_in(…030)보다 «오래됨» 으로 버려졌다."""
+    clock = {"t": 1_700_000_000_000_000_030}
+    monkeypatch.setattr(td.time, "time_ns", lambda: clock["t"])
+
+    def hook(raw):
+        if b"MINE" in raw:
+            clock["t"] = 1_700_000_000_000_000_070
+            td._stop_async_put_pending(_in("S", "NEWER"))
+    td._hook = hook
+    td._stop_async_single(_in("S", "MINE"), td._log, 0.0)
+    assert _tags(td) == ["MINE", "NEWER"]
+
+
+def test_area0_5_legacy_pending_file_swept_after_keep(td):
+    """영역0 #5: 접미사 없는 옛 형식 stop-async.pending 은 지금 코드가 읽지 않아 영원히 남았다 → 보존 시간 지나면 정리 (새 것은 둠)."""
+    legacy = Path(td.STOP_ASYNC_PENDING)
+    legacy.write_bytes(_in("S", "LEGACY"))
+    td._stop_async_pending_files()
+    assert legacy.exists()
+    old = time.time() - td.STOP_ASYNC_TMP_KEEP_SEC - 10
+    os.utime(legacy, (old, old))
+    td._stop_async_pending_files()
+    assert not legacy.exists()

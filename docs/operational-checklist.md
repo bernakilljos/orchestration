@@ -56,7 +56,7 @@
 | 4.2 | quota 경고 | `sqlite3 .claude/state/orca.db "SELECT * FROM quota LIMIT 1"` | API provider 할당 모니터링 | 수동 |
 | 4.3 | OVERDUE 산출물 | `python .claude/scripts/artifact-freshness-report.py \| grep OVERDUE` | 매일 SessionStart 수신 | OK |
 | 4.4 | 작업 대기 | `ls .claude/tasks/pending/ \| wc -l` (0 = clean) | 미처리 task 0건 | 수동 |
-| 4.5 | approval-gate 대기 | `sqlite3 .claude/state/orca.db "SELECT COUNT(*) FROM approval_requests WHERE status='waiting'"` (0) | 보안 결재 대기 0건 | 수동 |
+| 4.5 | approval-gate 대기 | `sqlite3 .claude/state/orca.db "SELECT COUNT(*) FROM tasks WHERE task_file='<approval-gate>' AND approval_state='waiting'"` (0) | 보안 결재 대기 0건 | 수동 |
 
 **이상 시**: `.claude/hooks/check-alerts.sh` 수동 실행 · Slack 연동 설정 (예정).
 

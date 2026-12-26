@@ -1,12 +1,6 @@
 ---
 name: skill-pdf-form
-description: skill-pdf-form skill
----
-
----
-name: skill-pdf-form
-description: |
-  skill-pdf-form
+description: "PDF 양식 필드 매핑·검증"
 ---
  skill-pdf-form
 

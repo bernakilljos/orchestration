@@ -245,7 +245,7 @@ Once fixed and deployed:
 sqlite3 .claude/state/orca.db "SELECT ts, actor, action, path FROM file_audit ORDER BY ts DESC LIMIT 20"
 
 # Approval gate decisions
-sqlite3 .claude/state/orca.db "SELECT * FROM approval_requests WHERE status IN ('approved', 'rejected')"
+sqlite3 .claude/state/orca.db "SELECT task_id, approval_state, risk_category, approved_at FROM tasks WHERE task_file = '<approval-gate>' AND approval_state IN ('approved', 'consumed', 'executed', 'rejected')"
 
 # Worker heartbeats (health)
 tail -f .claude/logs/watchdog-heartbeat.log

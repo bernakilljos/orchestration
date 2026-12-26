@@ -1,12 +1,6 @@
 ---
 name: skill-music-production
-description: skill-music-production skill
----
-
----
-name: skill-music-production
-description: |
-  skill-music-production
+description: "작곡·편곡 원칙 (코드 진행·장르 컨벤션·arrangement 원칙)"
 ---
  skill-music-production
 

@@ -700,6 +700,17 @@ def _non_exec_operand(text: str, pos: int) -> bool:
         while len(rest) >= 2 and rest[0] in ("-C", "-c"):   # git -C <폴더> / -c k=v 다음이 하위 명령 (§78 오탐)
             rest = rest[2:]
         return bool(rest) and rest[0].lower() in _NON_EXEC_GIT
+    # 79차 결함 점검 영역2 ①: 미커밋 셸 파일을 «bash -n»(문법 검사)·«sed -n '줄,줄p'»(줄 출력)로 읽기만 해도 실행으로 보고
+    #   본문의 삭제 명령으로 승인 요청 18회 → 두 꼴만 정확히 읽기로 본다 (sed 의 e·w 명령·-i 는 실행·쓰기라 숫자 줄 범위 p 만)
+    opts = words[1:]
+    # 80차 회귀: «sed -n 1,9p --file=x.sh» 는 x.sh 를 sed 명령으로 실행 → 경로가 옵션 값(-로 시작하는 낱말에 붙음)이면 두 꼴 모두 제외
+    if text[pos:pos + 1] == "-" or (pos > 0 and text[pos - 1] == "="):
+        return first in _NON_EXEC_CMDS
+    if first in ("bash", "sh") and "-n" in opts and all(w in ("-n", "--norc", "--noprofile") for w in opts):
+        return True
+    if (first == "sed" and len(opts) == 2 and opts[0] == "-n"
+            and re.fullmatch(r"""(['"]?)\d+(?:,(?:\d+|\$))?p\1""", opts[1])):
+        return True
     return first in _NON_EXEC_CMDS
 
 
@@ -738,6 +749,15 @@ def _script_contents(raw_cmd: str, raw_cwd: str) -> tuple:
                 continue   # §77 삭제·조회 대상일 뿐 실행 아님
             raw = next(g for g in m.groups() if g).strip()
             raw = re.sub(r"^-{1,2}[A-Za-z][\w-]*=", "", raw)   # 12-25: --file=x.sh · --rcfile=x.sh 붙여 쓰기 (경로 전체가 없는 파일로 보여 검사 빠짐)
+            # 80차 R4-b: «sed -f경로» 짧은 옵션 붙여 쓰기도 같은 빈틈 (경로가 «-f…» 로 보여 없는 파일 → 검사 빠짐)
+            # 82차 D5: «sed -nf경로»·«-Ef경로» 처럼 인자 없는 옵션과 묶으면 한 글자만 벗겨 «f경로» 가 되어 검사 빠짐 →
+            #   sed 는 묶음 안 첫 f 뒤 전부가 스크립트 파일 (GNU sed 짧은 옵션 묶음 규칙) · 다른 명령은 종전대로 한 글자
+            # 83차 #3: 명령어 앞 경계를 경로(/usr/bin/sed · C:/…/sed.exe)·따옴표("sed")·gsed·변수($SED · 따라갈 수 없으니 sed 로 보고 검사 = 안전한 쪽)까지
+            # 83차 #4: 묶음에 -i 가 있으면 그 뒤는 백업 접미사(GNU sed -i[SUFFIX]) → 스크립트 파일 아님 (인자 없는 옵션 n·E·r·s·u·z 만 앞에 허용)
+            # 84차 D3: 대소문자(SED·sed.EXE 실행됨)·따옴표 변수("$SED")·${SED:-sed}·$(which sed)·백틱 = 따라갈 수 없으니 sed 로 보고 검사 (안전한 쪽)
+            _sedf = re.match(r"^-[nErsuz]*f(?=[^-=])", raw) if re.search(
+                r"(?:^|[\s;&|(])(?:[\"']?(?:[^\s;&|()\"']*[/\\])?g?sed(?:\.exe)?[\"']?|[\"']?\$(?:\{[^}\n]*\}|\w+)[\"']?|\$\([^)\n]*\)|`[^`\n]*`)\s[^;&|\n]*$", tn[:m.start()], re.I) else None
+            raw = raw[_sedf.end():] if _sedf else re.sub(r"^-[A-Za-z](?=[^-=])", "", raw)
             expanded = os.path.expandvars(os.path.expanduser(raw))
             if "$" in expanded or "%" in expanded:
                 continue   # 셸 변수로 조립한 경로 — 따라갈 수 없음 (한계)

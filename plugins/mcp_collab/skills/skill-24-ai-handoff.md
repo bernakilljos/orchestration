@@ -1,12 +1,6 @@
 ---
 name: skill-24-ai-handoff
-description: skill-24-ai-handoff skill
----
-
----
-name: skill-24-ai-handoff
-description: |
-  skill-24-ai-handoff
+description: "Claude ↔ Codex ↔ Gemini 간 작업 인수인계를 강제화한다. 각 AI가 독립적으로 일하지 않고, 반드시 결과를 다음 AI에게 전달하도록 보장."
 ---
  Skill 24: AI Handoff (멀티AI 강제 연동)
 

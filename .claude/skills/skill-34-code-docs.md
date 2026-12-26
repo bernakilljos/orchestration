@@ -1,12 +1,6 @@
 ---
 name: skill-34-code-docs
-description: skill-34-code-docs skill
----
-
----
-name: skill-34-code-docs
-description: |
-  skill-34-code-docs
+description: "코드에서 API 문서, 함수 문서를 자동 생성한다. JSDoc/Sphinx/Javadoc."
 ---
  Skill 34: Code Documentation
 

@@ -1,12 +1,6 @@
 ---
 name: post-codex-verify
-description: post-codex-verify skill
----
-
----
-name: post-codex-verify
-description: |
-  post-codex-verify
+description: "Codex 보고 후 사후 검증 룰"
 ---
  Codex 보고 후 사후 검증 룰
 

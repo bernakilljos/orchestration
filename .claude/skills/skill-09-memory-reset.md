@@ -1,12 +1,6 @@
 ---
 name: skill-09-memory-reset
-description: skill-09-memory-reset skill
----
-
----
-name: skill-09-memory-reset
-description: |
-  skill-09-memory-reset
+description: "When a session is interrupted or context exceeds 80%, save the current state to a file so the next session can resume exactly where it left "
 ---
  SKILL-09 - Memory Reset (Session Interruption/Recovery)
 

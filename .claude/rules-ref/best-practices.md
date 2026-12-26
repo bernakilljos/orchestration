@@ -125,7 +125,7 @@ Operating Principles § 6 '완료는 증명' · § 10 '종료 조건' 정합. �
 작업 시작 전 30+ rule (CLAUDE.md § 7 + .claude/rules/) 자동 체크.
 
 ### Claude → 외부 위임 기준
-- **위임**: 코드 500줄+ / 반복 패턴 / 자동화 스크립트
+- **위임**: 사용자가 Codex 를 명시할 때만 (R337) · 큰 구현·반복 패턴·자동화 스크립트는 고려 신호
 - **직접**: 시스템 매핑 / rule 설계 / 디자인 결정
 
 상세: `plugins/exec_orch/skills/auto-planner.md`
@@ -178,7 +178,7 @@ def _wait_unlock(path, max_sec=60, interval=2):
 | **간단 요약·분류** | 로컬 Ollama (Llama 3.3·Gemma·Mistral) via `/exec_offline-model` | Haiku 4.5 |
 | **RAG 검색** | ChromaDB 로컬 (`/exec_offline-vector`) | Pinecone / Vector API |
 | **subagent 격리 실행** | `Agent Explore` (내부 · 무료) | Managed Agents API |
-| **복잡 코드·리팩터 500줄+** | (로컬 한계) | Codex ×4 · Opus 4.8 |
+| **복잡 코드·리팩터 (사용자가 Codex 명시 · R337)** | (로컬 한계) | Codex (최대 2) · Opus 4.8 |
 | **설계·아키텍처 결정** | (로컬 한계) | Opus 5 (default) |
 | **초난도·다각 검증** | (로컬 한계) | Opus 5 + ultracode · Fable 5 |
 | **감사·비즈니스 판정** | (로컬 무의미) | claude.ai Web develop (사용자 브라우저 · 사용자 계정 · 비용은 사용자 구독) |

@@ -27,7 +27,7 @@ TABLE = [
     ("이미지.*생성|이미지.*복원|초해상도|얼굴.*복원|배경.*제거", False, "★ /image-generate (Pollinations 무료) - /image-restore\n"),
     ("MCP.*설치|Figma|Canva|Gamma|GitHub|Docker|AWS|MongoDB|PostgreSQL|Slack|Notion", False, "★ /mcp_dev - /mcp_data - /mcp_collab - /mcp_web - /mcp_docs - /mcp_media - /plug_all (전체)\n"),
     ("로컬.*LLM|오프라인|Ollama|Llama|Gemma|Mistral|ChromaDB", False, "★ /exec_offline-setup (Ollama + ChromaDB + Phoenix) - /exec_offline-model - /exec_offline-vector\n"),
-    ("500줄|1000줄|대량.*코드|긴.*코드|500 lines", False, "★ Codex ×4 병렬 (task-instruction.md -> codex-auto) — 대용량 코드 자동 위임\n"),
+    ("500줄|1000줄|대량.*코드|긴.*코드|500 lines", False, "★ 큰 구현 — 메인 직접 기본 · 5축 판단 (R337 · Codex 는 사용자가 명시할 때만 위임)\n"),
     ("멀티AI|여러.*AI|워커.*자동|orchestration|godmode", False, "★ /exec_orch - /godmode - /orcauto-start - /exec_status\n"),
 ]
 

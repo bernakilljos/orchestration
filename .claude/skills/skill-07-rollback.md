@@ -1,3 +1,8 @@
+---
+name: skill-07-rollback
+description: "배포 실패·헬스체크 실패 때 이전 판으로 자동 되돌리기"
+---
+
 # SKILL-07 — Rollback (Automatic Rollback)
 
 ## Purpose

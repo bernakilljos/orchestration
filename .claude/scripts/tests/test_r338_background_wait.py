@@ -372,3 +372,36 @@ def test_usage_stop_line_is_separate_from_offload_level(monkeypatch):
     finally:
         monkeypatch.delenv("USAGE_STOP_PCT")
         importlib.reload(uo)
+
+
+def test_81_edit_note_depends_on_gate_vs_own_background(tmp_path):
+    """81차 영역4 #3: 직접 띄운 백그라운드 pytest 는 작업 폴더를 그대로 읽는다 — 게이트일 때만 «작업 폴더를 고쳐도 됨»."""
+    a, b = tmp_path / "gate", tmp_path / "own"
+    for d in (a, b):
+        d.mkdir()
+        _prompt(d, "R9 로그인 버그 고쳐줘", SID)   # 비게이트 경로 = 이 세션 원장과 연결된 후보만
+        _state(d)
+    g = _stop(a, background_tasks=GATE_BG)
+    assert "[병렬 진행]" in g.stderr and "작업 폴더를 고쳐도 됨" in g.stderr
+    own = [{"id": "b1", "type": "shell", "status": "running", "command": "python -X utf8 -m pytest -q tests/test_x.py"}]
+    g = _stop(b, background_tasks=own)
+    assert "[병렬 진행]" in g.stderr and "작업 폴더를 고쳐도 됨" not in g.stderr and "끝난 뒤 고침" in g.stderr
+
+
+def test_82_gate_plus_own_background_mentions_both(tmp_path):
+    """82차 D9: 게이트와 직접 띄운 pytest 가 함께 돌면 «고쳐도 됨» 만 안내하지 않는다 (직접 시험 몫 함께)."""
+    _prompt(tmp_path, "R9 로그인 버그 고쳐줘", SID)
+    _state(tmp_path)
+    own = {"id": "b1", "type": "shell", "status": "running", "command": "python -X utf8 -m pytest -q tests/test_x.py"}
+    g = _stop(tmp_path, background_tasks=GATE_BG + [own])
+    assert "[병렬 진행]" in g.stderr and "고정된 복사본" in g.stderr and "끝난 뒤 고침" in g.stderr
+
+
+def test_83_gate_plus_subagent_is_not_called_own_test(tmp_path):
+    """83차 #13: 게이트와 하위 에이전트(코드 리뷰)가 함께 돌 때 하위 에이전트를 «직접 띄운 백그라운드 시험» 으로 안내했다."""
+    _prompt(tmp_path, "R9 로그인 버그 고쳐줘", SID)
+    _state(tmp_path)
+    sub = {"id": "a1", "type": "subagent", "status": "running", "description": "코드 리뷰"}
+    g = _stop(tmp_path, background_tasks=GATE_BG + [sub])
+    assert "[병렬 진행]" in g.stderr and "고정된 복사본" in g.stderr and "직접 띄운 백그라운드 시험" not in g.stderr
+

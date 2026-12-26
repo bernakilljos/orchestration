@@ -1,12 +1,6 @@
 ---
 name: skill-08-design
-description: skill-08-design skill
----
-
----
-name: skill-08-design
-description: |
-  skill-08-design
+description: "Reference design references before UI implementation and produce assets using Canva / DALL-E / video generation AI. Lock layouts to prevent "
 ---
  SKILL-08 — Design (Design Asset Generation)
 

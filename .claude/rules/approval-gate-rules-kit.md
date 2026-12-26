@@ -48,23 +48,22 @@ python .claude/scripts/approval-gate.py request \
 
 ## DB schema (v2)
 
-```sql
-CREATE TABLE approval_requests (
-  task_id TEXT PRIMARY KEY,
-  command TEXT NOT NULL,
-  category TEXT CHECK(category IN ('data_loss','security','cost','system','irreversible')),
-  severity TEXT CHECK(severity IN ('low','medium','high','critical')),
-  reason TEXT,
-  status TEXT CHECK(status IN ('waiting_approval','approved','rejected','executed','expired')),
-  requested_at TEXT NOT NULL,
-  approved_at TEXT,
-  executed_at TEXT,
-  expires_at TEXT,
-  user_decision TEXT
-);
-```
+승인 요청은 별도 표가 아니라 운영 상태 DB(`state_db.get_db_path()`) 의 `tasks` 표에 한 행으로 저장된다 (`task_file = '<approval-gate>'`).
+2026-12-27 정정: 이 절은 쓰이지 않는 `approval_requests` 표를 설명해, 이를 믿은 조회가 `no such table` 로 3회 실패했다 (결함 점검 영역2 2-5).
 
-마이그레이션: `python .claude/scripts/migrate-approval-gate.py`
+| 열 | 뜻 |
+|---|---|
+| `task_id` | 요청 번호 (`appr-…` · `/approve <id>` 에 쓰는 값) |
+| `task_file` | 항상 `<approval-gate>` (승인 요청 행 구분) |
+| `approval_state` | `waiting` → `approved` → `consumed`(1회 실행에 씀) → `executed`(실행 결과 기록) · 그 밖 `rejected`·`expired` |
+| `risk_category` | data_loss · security · cost · system · irreversible |
+| `risk_detail` | JSON — 명령·범위 지문·사유 등 |
+| `approved_at` · `approved_by` | 승인 시각·주체 |
+| `created_at` | 요청 시각 (대기 만료 판정 기준) |
+
+조회 예: `SELECT task_id, approval_state, risk_category FROM tasks WHERE task_file = '<approval-gate>' ORDER BY created_at DESC LIMIT 5`
+
+마이그레이션(`python .claude/scripts/migrate-approval-gate.py`)은 위 열을 `tasks` 표에 추가하고 schema_version 2 를 기록한다.
 
 ## 자동 매칭 패턴 (`approval-gate.py detect`)
 

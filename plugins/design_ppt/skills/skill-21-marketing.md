@@ -1,12 +1,6 @@
 ---
 name: skill-21-marketing
-description: skill-21-marketing skill
----
-
----
-name: skill-21-marketing
-description: |
-  skill-21-marketing
+description: "마케팅 콘텐츠(카피, SNS 포스트, 이메일, 랜딩페이지)를 자동 생성한다. 브랜드 가이드라인 기반으로 톤앤매너 일관성 유지."
 ---
  Skill 21: Marketing Skill
 

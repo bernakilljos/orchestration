@@ -1,3 +1,8 @@
+---
+name: skill-38-token-watchdog
+description: "codex/gemini 토큰 소진 시 대기하고 리셋되면 워커 재가동"
+---
+
 # Skill 38: Token Watchdog (토큰 감시 + 자동 재가동)
 
 ## 목적
@@ -47,7 +52,7 @@ gemini -p "test" 2>&1 | grep -i "rate\|limit\|quota\|429"
 
 ```
 [정상 상태]
-  codex-auto 10개 + gemini-auto 10개 실행 중
+  codex-auto 2개 + gemini-auto 1개 실행 중
 
 [codex 토큰 소진 감지]
   → codex 워커 전부 중단 (stop 파일 생성)

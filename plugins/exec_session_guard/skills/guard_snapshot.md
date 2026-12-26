@@ -1,12 +1,6 @@
 ---
 name: guard_snapshot
-description: guard_snapshot skill
----
-
----
-name: guard_snapshot
-description: |
-  guard_snapshot
+description: "토큰 부족·강제 종료에 대비해 Claude가 직접 풍부한 스냅샷을 기록한다. 쉘 훅(stop-snapshot.sh)은 메타만 남기므로, 작업 맥락은 이 skill이 담당."
 ---
  guard_snapshot — 세션 스냅샷 능동 저장
 

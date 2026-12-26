@@ -1455,6 +1455,11 @@ def _dispatch(event, payload):
     if _DISPATCH_STATE is None:
         import tempfile
         _DISPATCH_STATE = tempfile.mkdtemp(prefix="p20-dispatch-state-")
+        # 12-26 결함 점검 영역0: 지우는 곳이 없어 %TEMP% 에 205개(매일 23~49개) 쌓였다 → 시험 프로세스 끝날 때 정리
+        #   (강제 종료분은 retention 규칙 «p20-dispatch-state-* 3일» 이 정리)
+        import atexit
+        import shutil
+        atexit.register(shutil.rmtree, _DISPATCH_STATE, True)
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(ROOT), "PYTHONUTF8": "1", "ORCHESTRATION_ROOT": _DISPATCH_STATE}
     return subprocess.run([sys.executable, "-X", "utf8", str(ROOT / ".claude" / "hooks" / "tool-dispatch.py"), event],
                           input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8", env=env,
@@ -2692,3 +2697,47 @@ def test_regression_gate_staged_list_failure_is_blocked_not_skip(tmp_path, monke
                         lambda c, a, timeout=10: None if a[:2] == ["diff", "--cached"] else real(c, a, timeout))
     res = iv.regression_gate(r)
     assert res["status"] == "blocked" and "diff --cached" in res["reason"], res
+
+
+def test_ee9343bb_comparison_reruns_are_recorded_with_roles(tmp_path):
+    """12-27 R375 ee9343bb(a60ef0ea «중복 vs 정상 재시도»): 기준선·비교 재실행의 run_id·역할·nodeid 결과가 게이트 기록에 남아야 한다
+    (종전: 메모리에만 있고 저장된 run_events 는 primary 뿐 · 실측 비교 게이트 173건 중 기록 0건)."""
+    import independent_verifier as iv
+    res = iv.regression_gate(_preexisting_repo(tmp_path))
+    assert res["status"] == "preexisting", res
+    ev = res.get("comparison_run_events") or []
+    assert [e["attempt_role"] for e in ev] == ["baseline", "comparison_rerun"], ev
+    assert all(e["run_id"] for e in ev) and len({e["run_id"] for e in ev}) == 2, ev
+    assert all(e["outcomes"] for e in ev), ev
+
+def test_v88_comparison_run_events_packed_in_stamp():
+    """88차 #2·#3: 비교 재실행 기록(comparison_run_events)도 저장본에서 outcomes·selected 를 압축한다
+    (풀린 채 쓰면 12-17 처럼 상태 파일이 수 MB 로 커짐) · 메모리 값 res 는 그대로."""
+    import independent_verifier as iv
+    ids = ["t.py::test_%03d" % i for i in range(80)]
+    ev = {"run_id": "r1", "attempt_role": "comparison_rerun", "selected": list(ids),
+          "outcomes": {i: "passed" for i in ids}, "returncode": 0}
+    res = {"status": "pass", "comparison_run_events": [ev]}
+    out = iv._pack_evidence(res)
+    e = out["comparison_run_events"][0]
+    assert "outcomes" not in e and e["outcomes_packed"]["count"] == 80 and "z" in e["outcomes_packed"]
+    assert "selected" not in e and e["selected_packed"]["count"] == 80
+    assert e["run_id"] == "r1" and e["attempt_role"] == "comparison_rerun"
+    assert res["comparison_run_events"][0]["selected"] == ids
+
+def test_v88_comparison_rerun_crash_keeps_baseline_record(tmp_path, monkeypatch):
+    """88차 #1·#3: 기준선은 돌고 비교 재실행이 예외로 끝나도 그때까지의 시도 기록(baseline run_id·결과)이 게이트 기록에 남는다
+    (종전: 정상 끝날 때만 기록 → 정상 재시도 판정이 가장 필요한 실패 경로에서 기록이 비었다)."""
+    import independent_verifier as iv
+    real = iv._pytest_failures
+
+    def crash_on_rerun(*a, **k):
+        if iv._GATE_RUN_ROLE == "comparison_rerun":
+            raise RuntimeError("v88 rerun crash")
+        return real(*a, **k)
+    monkeypatch.setattr(iv, "_pytest_failures", crash_on_rerun)
+    res = iv.regression_gate(_preexisting_repo(tmp_path))
+    assert res["status"] == "blocked", res
+    ev = res.get("comparison_run_events") or []
+    assert [e["attempt_role"] for e in ev] == ["baseline"], ev
+    assert ev[0]["run_id"] and ev[0]["outcomes"], ev

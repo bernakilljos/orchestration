@@ -1,3 +1,8 @@
+---
+name: skill-01-research
+description: "구현 전 프로젝트 구조 파악과 위험 지점 조사 (탐색·분석)"
+---
+
 # SKILL-01 — Research (Exploration & Analysis)
 
 ## Purpose

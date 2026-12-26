@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from tests._gitkit import git_bash  # noqa: E402 — 12-27 R375#4: CI System32 WSL bash 껍데기 회피
 
 ROOT = Path(__file__).resolve().parents[3]
 _spec = importlib.util.spec_from_file_location("gi_p3", ROOT / ".claude" / "scripts" / "gate-isolated.py")
@@ -148,7 +149,7 @@ def _ff_merge_push(tmp_path, kit_markers: str):
     _g(r, "push", "-q", "origin", "main")
     env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", "ORCHESTRATION_ROOT")}
     env["CLAUDE_PROJECT_DIR"] = str(r)
-    subprocess.run(["bash", str(ROOT / ".claude" / "scripts" / "install-git-hooks.sh")], cwd=str(r), env=env, capture_output=True)
+    subprocess.run([git_bash(), str(ROOT / ".claude" / "scripts" / "install-git-hooks.sh")], cwd=str(r), env=env, capture_output=True)
     assert "push-check-kit" in (r / ".git" / "hooks" / "pre-push").read_text(encoding="utf-8")
     _g(r, "checkout", "-qb", "wip/2026-12-24")
     _commit(r, "a.py", "x = 9\n")

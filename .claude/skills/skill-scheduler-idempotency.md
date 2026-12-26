@@ -1,12 +1,6 @@
 ---
 name: skill-scheduler-idempotency
-description: skill-scheduler-idempotency skill
----
-
----
-name: skill-scheduler-idempotency
-description: |
-  skill-scheduler-idempotency
+description: "멱등성 보장 — 중복 실행 방지"
 ---
  skill-scheduler-idempotency
 

@@ -893,3 +893,28 @@ def test_r375_57_mcp_real_retry_path_persistent_failure_isolated(tmp_path):
     s2 = run()
     assert int(cnt.read_text().strip()) == 4 and s2["streaks"]["bad"]["fail_streak"] == 2
     assert s2["streaks"]["good"]["fail_streak"] == 0 and s2["servers"]["good"] == "connected"
+
+
+def _items_mod(name):
+    import os
+    return _load(name, Path(os.environ.get("RL_PATH") or KIT / ".claude/scripts/request-ledger.py"))
+
+
+def test_83_indented_continuation_joins_item():
+    """결함 점검 영역5 #5 (R1145): «4. …등록하고⏎   전파·점검·보고가…» 둘째 줄(더 들여 씀)이 빠져 항목이 반쪽으로 done 됐다."""
+    L = _items_mod("L_83a")
+    t = ("4. 시험: 가짜 솔루션 3개를 등록하고\n   전파·점검·보고가 모두 3개를 세는지. 4번째도 자동 포함되는지\n"
+         "5. 재발 방지: 검사 추가")
+    assert [x["text"] for x in L.extract_items(t)] == [
+        "시험: 가짜 솔루션 3개를 등록하고 전파·점검·보고가 모두 3개를 세는지. 4번째도 자동 포함되는지", "재발 방지: 검사 추가"]
+    long = "1. " + "가" * 140 + "\n   " + "나" * 40
+    assert len(L.extract_items(long)[0]["text"]) == 150
+
+
+def test_83_unindented_bullet_blank_and_fence_not_joined():
+    """반례: 들여 쓰지 않은 설명 줄·들여 쓴 글머리·빈 줄 뒤·코드 블록 뒤 들여 쓴 줄은 항목에 붙지 않는다 (R261 계약 유지)."""
+    L = _items_mod("L_83b")
+    assert [x["text"] for x in L.extract_items(SIX)] == ["임시 파일 정리", "승인 요청 취소", "오탐 재발 방지", "자동 실행", "검증", "보고"]
+    t = "1. 가\n   - 하위 글머리\n2. 나\n\n   빈 줄 뒤 들여 쓴 줄\n3. 다\n```\n   코드\n```\n   코드 뒤"
+    assert [x["text"] for x in L.extract_items(t)] == ["가", "나", "다"]
+

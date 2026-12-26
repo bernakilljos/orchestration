@@ -1,12 +1,6 @@
 ---
 name: skill-queue-patterns
-description: skill-queue-patterns skill
----
-
----
-name: skill-queue-patterns
-description: |
-  skill-queue-patterns
+description: "큐 패턴 (fan-out·pub-sub·work-queue·DLQ)"
 ---
  skill-queue-patterns
 

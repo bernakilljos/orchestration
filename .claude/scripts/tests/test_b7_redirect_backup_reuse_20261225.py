@@ -10,7 +10,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / ".claude" / "hooks" / "prompt"))
 sys.path.insert(0, str(ROOT / ".claude" / "hooks" / "tool"))
-_spec = importlib.util.spec_from_file_location("agd_b7_reuse", ROOT / ".claude" / "hooks" / "tool" / "approval_gate_detect.py")
+_spec = importlib.util.spec_from_file_location("agd_b7_reuse", __import__("os").environ.get("AGD_SRC") or   # 79차: 옛 판 역검증
+                                               ROOT / ".claude" / "hooks" / "tool" / "approval_gate_detect.py")
 agd = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(agd)
 
@@ -44,4 +45,17 @@ def test_backup_then_read_only_reuse_is_not_exec(tmp_path, tpl):
     "cat {f} > {o} && cp {o} {o}.keep",          # 복사는 읽기가 아님 (뒤에서 실행될 수 있음)
 ])
 def test_write_then_exec_is_scanned(tmp_path, tpl):
+    assert _scanned(tmp_path, tpl) is True
+
+
+# 79차 결함 점검 영역2 ①: 미커밋 셸 파일을 문법 검사·줄 출력으로 읽기만 해도 실행으로 보고 승인 요청 18회
+@pytest.mark.parametrize("tpl", ["bash -n {f}", "bash --norc -n {f}", "sh -n {f}", "sed -n '1,20p' {f}", "sed -n 5p {f}", "sed -n '3,$p' {f}"])
+def test_79_syntax_check_and_line_print_are_not_exec(tmp_path, tpl):
+    assert _scanned(tmp_path, tpl) is False
+
+
+@pytest.mark.parametrize("tpl", ["bash {f}", "bash -n -c x {f}", "sed -n '1e' {f}", "sed -i 's/a/b/' {f}", "sed -n '1,5p' {f} | bash",
+                                 "sed -n 1w {f}", "sed -n 1,5p {f} > {x}; bash {x}",
+                                 "sed -n 1,9p --file={f}", "bash -n --rcfile={f}"])   # 80차 회귀: 옵션 값 경로
+def test_79_sed_exec_write_and_real_run_still_scanned(tmp_path, tpl):
     assert _scanned(tmp_path, tpl) is True

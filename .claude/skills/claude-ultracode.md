@@ -1,11 +1,6 @@
 ---
 name: claude-ultracode
 description: |
-  claude-ultracode
----
---
-name: claude-ultracode
-description: |
   Claude Code Dynamic Workflows (ultracode) 자동 활용. 초난도 task — codebase-wide bug hunt, profiler-guided optimization, security audit, multi-angle verification — 감지 시 /effort ultracode 라우팅.
   사용자가 "전수조사", "다각 검증", "전체 코드베이스", "버그 헌트", "audit", "프로파일링", "보안 감사" 언급 시 활성화.
 ---
@@ -84,7 +79,7 @@ IF budget.tier > 80%:
 
 | 우리 시스템 | ultracode 와 관계 |
 |---|---|
-| codex-auto ×4 병렬 | 외부 worker. ultracode 는 Claude 내부 subagent. 둘 다 사용 가능 |
+| codex-auto (최대 2) | 외부 worker. ultracode 는 Claude 내부 subagent. 둘 다 사용 가능 |
 | haiku-auto ×2 검증 | ultracode 가 subagent 로 검증 포함 → haiku 보완 X |
 | approval-gate | ultracode 가 위험 명령 생성 시 gate 통과 의무 (정합) |
 | budget breaker | ultracode 활성 시 80% threshold 도달 빨라짐 → 모니터링 강화 |

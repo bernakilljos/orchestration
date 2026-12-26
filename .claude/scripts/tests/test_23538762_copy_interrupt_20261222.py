@@ -241,3 +241,43 @@ def test_git_symlink_blob_is_held_not_followed(m, tmp_path, monkeypatch):
     m.main()
     assert not os.path.lexists(tgt / ".claude" / "rules" / "l.md")
     assert (tgt / ".claude" / "rules" / "a.md").read_text(encoding="utf-8") == "kit 판\n"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="tasklist 경로는 Windows 전용")
+def test_pid_alive_dead_pid_under_utf8_mode():
+    """87차 #1: 한글 Windows 에서 -X utf8 로 돌면 tasklist 안내문(OEM 코드페이지) 디코딩 실패로
+    stdout 이 None 이 돼 _pid_alive 가 TypeError 를 냈다 (_retry_pending 등 호출부가 실패).
+    끝난 프로세스의 pid 는 예외 없이 False 여야 한다."""
+    dead = subprocess.Popen([sys.executable, "-c", "pass"])
+    dead.wait()
+    code = ("import importlib.util as u,sys;s=u.spec_from_file_location('m',sys.argv[1]);"
+            "m=u.module_from_spec(s);s.loader.exec_module(m);print(repr(m._pid_alive(int(sys.argv[2]))))")
+    r = subprocess.run([sys.executable, "-X", "utf8", "-c", code, str(_P), str(dead.pid)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    assert r.stdout.strip().splitlines()[-1:] == ["False"], r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("state,expect", [("unknown", True), ("alive", True), ("dead", False)])
+def test_pid_alive_uses_canonical_pid_state(m, monkeypatch, state, expect):
+    """88차 #6 · 89차 #1·#2: 정본 proc_lock.pid_state 를 쓰고, 확인 불가(UNKNOWN)는 죽음이 아니라 살아 있음(겹침 방지)."""
+    pl = m._proc_lock()
+    monkeypatch.setattr(pl, "pid_state", lambda pid: state)
+    assert m._pid_alive(424242) is expect
+
+
+def test_pid_alive_without_canonical_module_is_unknown(m, monkeypatch):
+    """정본을 못 불러오면 확인 불가 = True (죽음으로 보고 전파를 겹쳐 띄우지 않음)."""
+    monkeypatch.setattr(m, "_proc_lock", lambda: None)
+    assert m._pid_alive(424242) is True
+
+def test_retry_marker_pid_reuse_is_not_alive(m, tmp_path, monkeypatch):
+    """89차 #3: 재시도 실행 표식의 pid 를 다른 프로세스가 다시 쓰면(시작 시각 다름) 끝난 실행이다 — 살아 있다고 보면
+    재시도가 최대 4시간 막힌다. 시작 시각이 같으면 그대로 살아 있음."""
+    import json as _j, time as _t
+    mk = tmp_path / "running.json"
+    now = _t.time()
+    mk.write_text(_j.dumps({"pid": 4242, "at": now - 60, "pin": "x", "pstart": "OLD"}), encoding="utf-8")
+    monkeypatch.setattr(m, "_pid_start", lambda pid: "NEW")
+    assert m._retry_running_alive(mk, now, lambda pid: True) is False
+    mk.write_text(_j.dumps({"pid": 4242, "at": now - 60, "pin": "x", "pstart": "NEW"}), encoding="utf-8")
+    assert m._retry_running_alive(mk, now, lambda pid: True) is True

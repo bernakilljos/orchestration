@@ -18,8 +18,8 @@
     "standard": [
       "Hook      → 사전 확인 (파일 잠금·충돌·MCP 체크)",
       "Planner   → Claude 구조 설계 (task-instruction.md)",
-      "Executor  → Codex 구현 (codex-auto 4개)",
-      "Validator → Gemini 검증 (gemini-auto 2개)",
+      "Executor  → Codex 구현 (사용자 명시 때 · 워커 최대 2)",
+      "Validator → Gemini 검증 (워커 최대 1)",
       "State     → 스냅샷 저장 (.claude/context-cache/)",
       "Retry     → 실패 시 3회 재시도 후 Claude 에스컬레이션"
     ],

@@ -51,7 +51,7 @@ ALLOW = {
     # session_write_guard
     ("session_write_guard", "run_action", "not fp"): "Edit·Write 입력에 file_path 없음 = 보호할 파일 없음",
     ("session_write_guard", "run_action", "action == 'post' > not lk.held"): "post = 쓰기 뒤 기록 전용(차단 없음)",
-    ("session_write_guard", "run_action", "action == 'post' > cur.get('sid') not in (None, '', sid) and decide(d, key, fp, sid, now)"): "post = 기록 전용",
+    ("session_write_guard", "run_action", "action == 'post' > cur.get('sid') not in (None, '', sid) and decide(d, key, fp, sid, now, unknown_holds=False)"): "post = 기록 전용",
     ("session_write_guard", "run_action", "action == 'post'"): "post = 기록 전용",
     # block_tricks / block_korean_removal
     ("block_tricks", "run", "os.environ.get('ALLOW_TRICKS') == '1'"): "문서화된 사용자 우회 (훅 프로세스 환경 = Claude 가 도구로 못 바꿈)",

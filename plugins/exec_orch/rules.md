@@ -5,7 +5,7 @@
 | 작업 유형 | 담당 | 실행 방법 |
 |-----------|------|-----------|
 | 설계 / 판단 / 승인 | Claude | 직접 처리 |
-| 구현 (500줄 이상) | Codex | `codex-a --auto` |
+| 구현 (사용자가 Codex 명시 · R337) | Codex | `codex-a --auto` |
 | 구현 (500줄 미만) | Claude | 직접 처리 |
 | 검증 / 리뷰 | Gemini | `gemini-a --verify` |
 

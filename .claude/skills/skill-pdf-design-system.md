@@ -1,11 +1,6 @@
 ---
 name: skill-pdf-design-system
 description: |
-  skill-pdf-design-system
----
---
-name: pdf-design-system
-description: |
   PDF 생성 시 design_ppt 와 동일한 디자인 시스템 (gold/sage/plum/terra/deep-gold) 사용.
   HTML/CSS → Playwright → PDF 워크플로우. A4·Letter·1920×1080 디지털 PDF 모두 지원.
   사용자가 "PDF 만들어줘", "/pdf-generate", "보고서 PDF", "PDF 표지" 등을 언급할 때 자동 활성화.

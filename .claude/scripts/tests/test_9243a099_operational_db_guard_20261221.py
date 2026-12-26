@@ -258,3 +258,112 @@ def test_coverage_name_does_not_open_operational_by_literal():
     with pytest.raises(sqlite3.DatabaseError, match="not authorized"):
         _run_as_module("coverage.sqldata", src)
     assert _snap() == before
+
+
+def _conftest_mod():
+    import importlib.util as _iu
+    src = os.environ.get("CONFTEST_SRC") or str(Path(__file__).resolve().parent / "conftest.py")
+    sp = _iu.spec_from_file_location("conftest_9243_probe", src)
+    m = _iu.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m
+
+
+class _It:
+    nodeid = "tests/x.py::t"
+
+
+def test_c42018b0_serial_setup_drops_inherited_worker_id(monkeypatch):
+    """리뷰 c42018b0: 직렬·중첩 실행에서 물려받은 이전 ORCH_WORKER_ID 가 남으면 안 된다 (CONFTEST_SRC 로 옛 판 역검증)."""
+    m = _conftest_mod()
+    monkeypatch.delenv("PYTEST_XDIST_WORKER", raising=False)
+    monkeypatch.setenv("ORCH_WORKER_ID", "gw9")
+    m.pytest_runtest_setup(_It())
+    assert "ORCH_WORKER_ID" not in os.environ
+
+
+def test_c42018b0_test_id_restored_after_finish(monkeypatch):
+    """리뷰 c42018b0: 시험이 끝나면 ORCH_TEST_ID 가 세션 시작 값으로 돌아가야 한다 (teardown 이후 출처 수명)."""
+    monkeypatch.delenv("ORCH_TEST_ID", raising=False)
+    m = _conftest_mod()
+    m.pytest_runtest_setup(_It())
+    assert os.environ.get("ORCH_TEST_ID") == "tests/x.py::t"
+    m.pytest_runtest_logfinish("tests/x.py::t", None)
+    assert "ORCH_TEST_ID" not in os.environ
+
+
+
+def test_v87_nested_pytest_does_not_inherit_outer_xdist_worker(monkeypatch):
+    """설계 검증 87차 #7: xdist 일꾼 안에서 띄운 중첩 pytest 는 PYTEST_XDIST_WORKER 를 물려받는다 — 안쪽 시험 출처의 worker 가
+    바깥 일꾼(gw1)으로 찍히면 안 된다 (conftest 는 config.workerinput 으로만 일꾼 판정 · state_db 는 conftest 관리 중이면 되돌아가지 않음).
+    CONFTEST_SRC·옛 state_db 사본으로 역검증."""
+    import importlib.util as _iu
+    m = _conftest_mod()
+    monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw1")
+    monkeypatch.delenv("ORCH_WORKER_ID", raising=False)
+    m.pytest_runtest_setup(_It())               # _It 에는 config.workerinput 없음 = 일꾼 아닌 안쪽 pytest
+    assert "ORCH_WORKER_ID" not in os.environ
+    src = os.environ.get("STATE_DB_SRC") or str(Path(__file__).resolve().parents[1] / "lib" / "state_db.py")
+    sp = _iu.spec_from_file_location("state_db_v87_probe", src)
+    sd = _iu.module_from_spec(sp)
+    sp.loader.exec_module(sd)
+    assert "worker=- " in sd.write_provenance() + " ", sd.write_provenance()
+
+def _state_db_probe(name):
+    import importlib.util as _iu
+    src = os.environ.get("STATE_DB_SRC") or str(Path(__file__).resolve().parents[1] / "lib" / "state_db.py")
+    sp = _iu.spec_from_file_location(name, src)
+    sd = _iu.module_from_spec(sp)
+    sp.loader.exec_module(sd)
+    return sd
+
+
+def test_v88_real_xdist_worker_id_is_recorded(monkeypatch):
+    """88차 #4: 진짜 xdist 일꾼(config.workerinput)이면 ORCH_WORKER_ID 가 채워지고 출처에 그 이름이 찍힌다 (긍정 경로 · 판정 줄을 지우면 실패)."""
+    m = _conftest_mod()
+    monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw3")
+    monkeypatch.delenv("ORCH_WORKER_ID", raising=False)
+
+    class _Cfg:
+        workerinput = {"workerid": "gw3"}
+
+    class _ItW(_It):
+        config = _Cfg()
+    m.pytest_runtest_setup(_ItW())
+    assert os.environ.get("ORCH_WORKER_ID") == "gw3"
+    assert " worker=gw3 " in " " + _state_db_probe("state_db_v88a").write_provenance() + " "
+
+
+def test_v88_inner_xdist_without_conftest_keeps_real_worker(monkeypatch):
+    """88차 #5: conftest 를 싣지 않은 안쪽 xdist 일꾼(ORCH_TEST_ID 는 바깥에서 물려받음 · PYTEST_XDIST_WORKER 는 안쪽 진짜 gw0)의
+    일꾼 ID 가 지워지면 안 된다 · 바깥 값을 그대로 물려받은 경우(gw1 = 시작 때 값)는 계속 버린다."""
+    m = _conftest_mod()
+    monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw1")
+    monkeypatch.delenv("ORCH_WORKER_ID", raising=False)
+    m.pytest_runtest_setup(_It())                # 바깥: 일꾼 아님 표시 · 시작 때 PYTEST_XDIST_WORKER = gw1
+    sd = _state_db_probe("state_db_v88b")
+    assert "worker=- " in sd.write_provenance() + " "
+    monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw0")   # 안쪽 진짜 일꾼 (conftest 없음 → ORCH_* 는 바깥 값 그대로)
+    assert " worker=gw0 " in " " + sd.write_provenance() + " ", sd.write_provenance()
+
+
+def test_v91_inner_worker_under_outer_worker_uses_inner_id(monkeypatch):
+    """91차 #2: 바깥이 진짜 일꾼(ORCH_WORKER_ID=gw1 · 시작 때 값 gw1)이고 conftest 없는 안쪽 일꾼이 gw0 이면 안쪽 gw0 으로 찍힌다."""
+    sd = _state_db_probe("state_db_v91")
+    monkeypatch.setenv("ORCH_TEST_ID", "outer::t")
+    monkeypatch.setenv("ORCH_WORKER_ID", "gw1")
+    monkeypatch.setenv("ORCH_XDIST_SEEN", "gw1")
+    monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw0")
+    assert " worker=gw0 " in " " + sd.write_provenance() + " ", sd.write_provenance()
+    monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw1")   # 바깥 값 그대로 = 바깥 일꾼 이름 유지
+    assert " worker=gw1 " in " " + sd.write_provenance() + " ", sd.write_provenance()
+
+
+def test_v93_serial_outer_keeps_explicit_worker_id(monkeypatch):
+    """93차 D8: 바깥이 직렬(ORCH_XDIST_SEEN 빈 값)이면 명시한 ORCH_WORKER_ID(gw3)가 물려받은 PYTEST_XDIST_WORKER(gw7)보다 먼저."""
+    sd = _state_db_probe("state_db_v93")
+    monkeypatch.setenv("ORCH_TEST_ID", "outer::t")
+    monkeypatch.setenv("ORCH_XDIST_SEEN", "")
+    monkeypatch.setenv("ORCH_WORKER_ID", "gw3")
+    monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw7")
+    assert " worker=gw3 " in " " + sd.write_provenance() + " ", sd.write_provenance()

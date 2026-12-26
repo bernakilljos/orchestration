@@ -91,7 +91,7 @@ setup.bat C:\work\myproject
 | 06 | prereqs.bat | Node.js / Claude Code / Cloudflared |
 | 07 | github.bat | Git 초기화 + PAT 등록 (v1/team 자동 분기) |
 | 08 | plugins.bat | Claude 플러그인 (community + superpowers) |
-| 09 | finalize.bat | 마무리 — claude 자동 실행 default Y (5초 timeout, zero-touch) |
+| 09 | finalize.bat | 마무리 — claude 자동 실행 default Y (5초 timeout, zero-touch) · AI 명칭 안내의 워커 기본 수 = codex 2 · gemini 1 · claude 2 (`.claude/orca-workers-config.json` 과 같게 · 12-27 · 종전 안내 4·2·3 은 설정과 달랐음) |
 | 10 | video-restore.bat | 비디오 도구 복원 |
 | 11 | media-enhance.bat | 미디어 의존성 |
 | 12 | kit-sync.bat | sync-plugins.sh 실행 · 종료 코드 0 성공/1 실패/2 필수 누락(bash·sync 스크립트 없음) · 출력 파일이 안 생기면 실패 · 전역 큐·설정 만들지 않음 (경로 정본 `orch_names.global_queue_root`) (2026-12-18 R375 7fae0f83 A) |

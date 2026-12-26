@@ -1,3 +1,8 @@
+---
+name: skill-11-personas
+description: "파이프라인 단계마다 전문가 관점(페르소나)을 적용해 분석을 깊게 함"
+---
+
 # SKILL-11 — Expert Personas
 
 ## Purpose

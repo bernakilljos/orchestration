@@ -271,8 +271,8 @@ Section 2 § 10 카탈로그 참조.
 - feedback_* (40+): confirm_target_first · full_survey_read_all · no_duplicate_function · install_order · user_emotion_mapping · web_cli_dialogue · no_hardcoded_paths · template_kit_principle · verify_before_report 등
 - reference_* : opus_5_launch · fable_5_launch · sonnet_5_launch · claude_web_projects_setup · company_context (ISMS-P·RMS·ITCEN ESG)
 
-### State DB (`.claude/state/orca.db` · SQLite 8 테이블)
-workers · tasks · metrics · quota · budget · session · approval_requests · prompt_history
+### State DB (`.claude/state/orca.db` · SQLite · 주요 테이블)
+workers · tasks (승인 요청도 이 표 · `task_file='<approval-gate>'`) · metrics · quota · budget · session · conversations · session_summary
 
 ### References Toolkit (49개 · `plugins/exec_orch/references/`)
 RAG cite 형식 주입 도메인 지식.

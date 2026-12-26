@@ -1,12 +1,6 @@
 ---
 name: state_session
-description: state_session skill
----
-
----
-name: state_session
-description: |
-  state_session
+description: "세션 스냅샷 저장·복구 + 에이전트 상태 조회를 단일 skill로 처리한다. 컨텍스트가 80%를 넘거나 파이프라인 단계가 완료될 때 자동 트리거된다."
 ---
  state_session — 세션 상태 관리
 

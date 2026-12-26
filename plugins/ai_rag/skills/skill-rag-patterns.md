@@ -1,12 +1,6 @@
 ---
 name: skill-rag-patterns
-description: skill-rag-patterns skill
----
-
----
-name: skill-rag-patterns
-description: |
-  skill-rag-patterns
+description: "작업 입력 → 8 RAG 패턴 중 최적 선택."
 ---
  skill-rag-patterns
 

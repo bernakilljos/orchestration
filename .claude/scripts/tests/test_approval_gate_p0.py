@@ -1622,3 +1622,22 @@ def test_human_approval_seen_scans_bytes_not_text(tmp_path, monkeypatch):
     assert agd.human_approval_seen(pl, "appr-000000000001", st) is True
     assert agd.human_approval_seen(pl, "appr-000000000002", st) is False
     assert text_opens == []
+
+
+def test_list_read_only_does_not_expire_or_write(tmp_root):
+    """12-26 결함 점검 영역4: list 가 조회 때 만료 정리(UPDATE)를 해 쓰기 금지 점검이 쓸 수 없었다 → list --read-only."""
+    old = int(time.time()) - 3 * 86400
+    with sqlite3.connect(gate.get_db_path()) as c:
+        c.execute("INSERT INTO tasks (task_id, task_file, status, created_at, approval_state, risk_category, risk_detail) "
+                  "VALUES ('appr-old', 'x', 'pending', ?, 'waiting', 'data_loss', '{}')", (old,))
+    db = Path(gate.get_db_path())
+    before = db.stat().st_mtime_ns
+    ro = gate.list_waiting(expire=False)
+    with sqlite3.connect(gate.get_db_path()) as c:
+        state_after_ro = c.execute("SELECT approval_state FROM tasks WHERE task_id='appr-old'").fetchone()[0]
+    after_ro = db.stat().st_mtime_ns
+    gate.list_waiting()                       # 기본 = 종전대로 만료 정리
+    with sqlite3.connect(gate.get_db_path()) as c:
+        state_after_default = c.execute("SELECT approval_state FROM tasks WHERE task_id='appr-old'").fetchone()[0]
+    assert ([r["task_id"] for r in ro], state_after_ro, after_ro == before, state_after_default) == (["appr-old"], "waiting", True, "expired")
+

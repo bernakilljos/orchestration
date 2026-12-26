@@ -348,7 +348,8 @@ def test_r356_standing_gate_parallel_checks_and_shell_path_parse(tmp_path):
         "print(op+'-out')\nprint(op+'-err',file=sys.stderr)\n"
         "sys.exit(int(os.environ.get('RC_'+op.replace('-','_').upper(),'0')))\n", encoding="utf-8")
     (tmp_path / ".claude/scripts/quality-self-check.py").write_text(
-        f"import sys\nopen(r'{rec}','w',encoding='utf-8').write(sys.argv[2])\n", encoding="utf-8")
+        # b20 게이트: open('w') 가 빈 파일을 먼저 만들어 부하가 높을 때 아래 대기가 빈 내용('')을 읽었다 → 임시 파일에 다 쓴 뒤 이름 바꾸기
+        f"import sys,os\nt=r'{rec}'+'.tmp'\nopen(t,'w',encoding='utf-8').write(sys.argv[2])\nos.replace(t,r'{rec}')\n", encoding="utf-8")
     bash = shutil.which("bash") or "bash"
     path = r"C:\Users\u x\.claude\projects\p q\s.jsonl"
 

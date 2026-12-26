@@ -1,12 +1,6 @@
 ---
 name: skill-23-owasp-security
-description: 의존성 취약점
----
-
----
-name: skill-23-owasp-security
-description: |
-  skill-23-owasp-security
+description: "OWASP Top 10 기반으로 프로젝트의 보안 취약점을 체계적으로 감사한다. 코드 레벨 + 설정 레벨 + 인프라 레벨 전방위 보안 점검."
 ---
  Skill 23: OWASP Security Audit
 

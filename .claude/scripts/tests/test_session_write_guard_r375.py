@@ -10,7 +10,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
-HOOKS = Path(__file__).resolve().parents[2] / "hooks"
+# 81차 역검증: SWG_HOOKS = 옛·새 판 훅 폴더
+HOOKS = Path(os.environ.get("SWG_HOOKS") or Path(__file__).resolve().parents[2] / "hooks")
 
 
 def _git(r, *a):
@@ -289,3 +290,91 @@ def test_55_single_user_many_edits_never_held(tmp_path, monkeypatch):
         f.write_text("v=%d\n" % i, encoding="utf-8")
         m.run_action(_ctx("SESSION-ONLY", f), "post")
     assert held == 0
+
+
+def _git_timeout(monkeypatch, m):
+    """81차 영역3: git status 가 시간 초과(부하) — 미커밋 판정 불가."""
+    real = m.subprocess.run
+
+    def fake(args, *a, **k):
+        if list(args[:1]) == ["git"] and "status" in args:
+            raise m.subprocess.TimeoutExpired(args, 5)
+        return real(args, *a, **k)
+    monkeypatch.setattr(m.subprocess, "run", fake)
+
+
+def test_81_git_status_timeout_holds_when_other_owner_alive(tmp_path, monkeypatch):
+    m, r = _mod(tmp_path, monkeypatch)
+    f = r / "a.py"
+    f.write_text("x = 9  # 세션 A 미커밋\n", encoding="utf-8")
+    assert m.run_action(_ctx("SESSION-A", f), "post") is None
+    _git_timeout(monkeypatch, m)
+    res = m.run_action(_ctx("SESSION-B", f), "pre")
+    assert res is not None and res.rc == 2 and "판정" in res.err
+
+
+def test_81_git_status_timeout_passes_for_same_session_and_dead_owner(tmp_path, monkeypatch):
+    m, r = _mod(tmp_path, monkeypatch)
+    f = r / "a.py"
+    f.write_text("x = 10\n", encoding="utf-8")
+    assert m.run_action(_ctx("SESSION-A", f), "post") is None
+    _git_timeout(monkeypatch, m)
+    assert m.run_action(_ctx("SESSION-A", f), "pre") is None                    # 같은 세션
+    monkeypatch.setenv("SESSION_WRITE_GUARD_SEC", "0")
+    time.sleep(0.01)
+    assert m.run_action(_ctx("SESSION-B", f), "pre") is None                    # 소유 세션 끝남(창 밖)
+
+
+def test_81_post_records_own_write_even_if_git_status_times_out(tmp_path, monkeypatch):
+    """81차 설계 검증 D2: post 는 이미 일어난 쓰기 — 판정 불가여도 이 세션 기록으로 바꾼다 (보류 문구로 기록을 버리지 않음)."""
+    m, r = _mod(tmp_path, monkeypatch)
+    f = r / "a.py"
+    f.write_text("x = 11\n", encoding="utf-8")
+    assert m.run_action(_ctx("SESSION-A", f), "post") is None
+    _git_timeout(monkeypatch, m)
+    assert m.run_action(_ctx("SESSION-B", f), "post") is None
+    assert m._load()[m._key(str(f))]["sid"] == "SESSION-B"
+
+
+def test_81_unknown_status_is_not_retried(tmp_path, monkeypatch):
+    """81차 설계 검증 D1·D3: 재시도하면 5초×2 가 디스패치 상한(8초)·잠금 대기(2초)를 넘는다 — git 조회는 1회만."""
+    m, r = _mod(tmp_path, monkeypatch)
+    f = r / "a.py"
+    f.write_text("x = 12\n", encoding="utf-8")
+    m.run_action(_ctx("SESSION-A", f), "post")
+    calls = []
+    real = m.subprocess.run
+
+    def fake(args, *a, **k):
+        if list(args[:1]) == ["git"] and "status" in args:
+            calls.append(1)
+            raise m.subprocess.TimeoutExpired(args, 5)
+        return real(args, *a, **k)
+    monkeypatch.setattr(m.subprocess, "run", fake)
+    assert m.run_action(_ctx("SESSION-B", f), "pre") is not None
+    assert len(calls) == 1
+
+
+def test_81_svn_status_lookup_stays_within_hook_budget(tmp_path, monkeypatch):
+    """81차 설계 검증 D5: SVN 작업본은 vcs_capability 가 10초→30초로 재시도해 디스패치 상한(5+3초)을 넘겼다
+    (넘으면 결과 버림 = 판정 없이 통과) → 형상관리 조회 전체에 시간 예산 (SESSION_WRITE_VCS_SEC · 기본 4초)."""
+    m, r = _mod(tmp_path, monkeypatch)
+    w = tmp_path / "svnwc"
+    (w / ".svn").mkdir(parents=True)
+    monkeypatch.setattr(m, "_ROOT", w)
+    asked = []
+    real = m.subprocess.run
+    clock = [1000.0]
+    monkeypatch.setattr(m.time, "monotonic", lambda: clock[0])   # 기다린 시간만큼 가짜 시계가 간다
+
+    def fake(args, *a, **k):
+        if list(args[:1]) == ["git"]:
+            return m.subprocess.CompletedProcess(args, 128, "", "not a git repository")
+        if Path(str(args[0])).stem.lower() == "svn":   # detect 은 전체 경로로 부름
+            asked.append(float(k.get("timeout") or 0))
+            clock[0] += asked[-1]
+            raise m.subprocess.TimeoutExpired(args, k.get("timeout") or 0)
+        return real(args, *a, **k)
+    monkeypatch.setattr(m.subprocess, "run", fake)
+    assert m._dirty(str(w / "a.py")) is None
+    assert asked and sum(asked) <= 4.5

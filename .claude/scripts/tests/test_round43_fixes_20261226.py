@@ -97,7 +97,8 @@ def test_round43_reader_like_head(tmp_path, name):
 
 @pytest.mark.parametrize("cmd", ["bash -n w.bat; ./w.bat", "bash -n w.bat && ./w.bat", "BASH_ENV=x bash -n w.bat",
                                  "bash -n w.bat x.bat", "bash -n $(echo w.bat)", "bash -n 'w.bat'", "bash -c ./w.bat -n w.bat",
-                                 "bash -n w.bat\n./w.bat", "bash -n w.bat | ./w.bat"])
+                                 "bash -n w.bat\n./w.bat", "bash -n w.bat | ./w.bat",
+                                 "bash -n\n./w.bat", "bash\n-n w.bat", "bash -n\r\n./w.bat"])   # 47차 V1: 줄바꿈 = 명령 구분
 def test_round45_bash_n_exception_is_narrow(tmp_path, cmd):
     """bash -n 예외는 명령 전체가 그 하나일 때만 — 연결·대입·치환·따옴표·인자 추가는 HEAD 와 같이 막힘."""
     assert _rc(cmd, _mk(tmp_path, {})) == 2
@@ -185,3 +186,51 @@ def test_round45_keep_broken_never_overwrites(tmp_path, monkeypatch):
     assert m._write_removed(tmp_path, {"a"}) is True
     kept = sorted(x.read_text(encoding="utf-8") for x in st.iterdir() if ".broken" in x.name)
     assert kept == ["FIRST", "SECOND", "{not json"]
+
+
+def test_round47_removed_record_bom_list_kept(tmp_path):
+    """47차 M5: BOM 붙은 정상 목록(PowerShell 저장)을 깨진 것으로 보고 옛 항목을 잃었다."""
+    m = _load(MTT, "mtt_r47_bom")
+    rec = tmp_path / ".claude" / "state" / "kit-merge-removed.json"
+    rec.parent.mkdir(parents=True)
+    rec.write_bytes(b"\xef\xbb\xbf" + json.dumps(["keep.md"]).encode())
+    assert m._write_removed(tmp_path, {"e.md"}) is True
+    assert (json.loads(rec.read_text(encoding="utf-8")), sorted(x.name for x in rec.parent.iterdir())) == (
+        ["e.md", "keep.md"], ["kit-merge-removed.json"])
+
+
+def test_round47_removed_record_non_str_entries_preserved(tmp_path):
+    """47차 M1: 문자열 아닌 항목을 말없이 버렸다 → 원본을 .broken 으로 보존하고 문자열 항목만 이어 씀."""
+    m = _load(MTT, "mtt_r47_nonstr")
+    rec = tmp_path / ".claude" / "state" / "kit-merge-removed.json"
+    rec.parent.mkdir(parents=True)
+    raw = json.dumps(["a.md", 7, None])
+    rec.write_text(raw, encoding="utf-8")
+    assert m._write_removed(tmp_path, {"b.md"}) is True
+    assert (json.loads(rec.read_text(encoding="utf-8")), (rec.parent / "kit-merge-removed.json.broken").read_text(encoding="utf-8")) == (
+        ["a.md", "b.md"], raw)
+
+
+def test_round47_unlink_failure_rolls_back_record(tmp_path):
+    """47차 M4: 먼저 기록한 뒤 지우기에 실패하면 기록을 되돌린다 (남기면 DRIFT 가 남아 있는 파일을 «지움» 으로 봄)."""
+    m = _load(MTT, "mtt_r47_drop")
+    rec = tmp_path / ".claude" / "state" / "kit-merge-removed.json"
+    rec.parent.mkdir(parents=True)
+    rec.write_text(json.dumps(["old.md"]), encoding="utf-8")
+    assert m._write_removed(tmp_path, {"x.md"}) is True
+    assert m._write_removed(tmp_path, set(), drop={"x.md"}) is True
+    assert json.loads(rec.read_text(encoding="utf-8")) == ["old.md"]
+    src = MTT.read_text(encoding="utf-8")
+    assert src.count("_write_removed(target, set(), drop={rel})") == 2   # 삭제 호출부 2곳 모두 되돌림
+
+
+def test_round51_repeated_write_failure_keeps_one_broken_copy(tmp_path, monkeypatch):
+    """51차 #15: 쓰기 실패가 이어지면 전파마다 같은 내용의 .broken 사본이 하나씩 늘었다 → 같은 내용이면 1개만."""
+    m = _load(MTT, "mtt_r51_broken")
+    rec = tmp_path / ".claude" / "state" / "kit-merge-removed.json"
+    rec.parent.mkdir(parents=True)
+    rec.write_bytes(b"{broken")
+    monkeypatch.setattr(m.os, "replace", lambda a, b: (_ for _ in ()).throw(PermissionError(13, "locked")))
+    for _ in range(3):
+        m._write_removed(tmp_path, {"a"})
+    assert (len(list(rec.parent.glob("*.broken*"))), rec.read_bytes()) == (1, b"{broken")

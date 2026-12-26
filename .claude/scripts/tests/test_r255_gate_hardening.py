@@ -422,3 +422,26 @@ def test_perf_measure_head_with_deadline_no_nameerror(tmp_path, monkeypatch):
     assert ms == 12.5
     assert seen["body"] != "changed"                                   # HEAD 내용으로 잼
     assert (repo / "README.txt").read_text(encoding="utf-8") == "changed"   # 원래대로 복원
+
+
+def test_failed_nodeid_param_escape_kept_for_rerun():
+    """12-26 b19 게이트: FAILED 줄의 시험 이름 전체에서 역슬래시를 / 로 바꿔 매개변수 안 pytest 이스케이프(\\uacf5)가
+    /uacf5 로 망가짐 → 표적 재시험 «시험 0건»(rc 4) → 실패 분류 불가로 게이트가 막혔다. 파일 부분만 바꿔야 한다."""
+    out = "FAILED .claude\\scripts\\tests\\test_x.py::test_a[\\uacf5\\ubc31- ] - AssertionError\n"
+    got = {iv._nid_slash(m) for m in iv._RX_FAILED.findall(out)}
+    assert got == {".claude/scripts/tests/test_x.py::test_a[\\uacf5\\ubc31- ]"}
+
+
+
+def test_timing_learned_list_keeps_param_escape(tmp_path, monkeypatch):
+    """62차 D1: 시간 민감 시험 학습 목록(timing_sensitive_tests)이 시험 이름 전체를 / 로 바꿔 «[\\uacf5]» → «[/uacf5]» 로 학습 →
+    conftest 의 timing 표시가 한글 매개변수 시험에 영영 붙지 않음 (conftest 쪽 수정이 효과 없음)."""
+    import json, time
+    sd = tmp_path / "state"
+    sd.mkdir()
+    nid = ".claude/scripts/tests/test_x.py::test_a[\\uacf5]"
+    (sd / "regression-gate.t1.json").write_text(json.dumps({"tree": "t1", "at": time.time() - 10, "summary": "1 failed, 3 passed",
+                                                         "full_only_failures": [nid]}), encoding="utf-8")
+    monkeypatch.setenv("ORCH_GATE_HISTORY_DIR", str(sd))
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    assert iv.timing_sensitive_tests(tmp_path) == [nid]

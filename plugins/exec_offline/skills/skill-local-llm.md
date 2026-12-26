@@ -1,12 +1,6 @@
 ---
 name: skill-local-llm
-description: skill-local-llm skill
----
-
----
-name: skill-local-llm
-description: |
-  skill-local-llm
+description: "Ollama 모델 선택 가이드 (VRAM·품질 매트릭스)"
 ---
  skill-local-llm
 

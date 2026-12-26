@@ -273,7 +273,94 @@ def _proc_snapshot() -> tuple:
     import psutil
     nd = object()
     return (psutil.Process().username(),
-            list(psutil.process_iter(["pid", "name", "cmdline", "cwd", "username", "create_time"], ad_value=nd)), nd)
+            list(psutil.process_iter(["pid", "name", "cmdline", "cwd", "username", "create_time", "exe"], ad_value=nd)), nd)
+
+
+# 12-26 결함 점검 영역0: 작업 위치를 못 읽는 같은 사용자 프로세스(관리자 권한 Taskmgr·TabTip·ctfmon·taskhostw·Defender 도우미)가
+#   하나라도 폴더 뒤에 뜨면 전부 보존해 정리가 매번 0건 (17:39 보존 305 · r325-tpl- 실측 1,828개 누적).
+# 53차 설계 검증 D1~D4: «셸·도구 목록에 없는 이름이면 제외» 는 폴더 안 실행 파일·이름 위장·svn/robocopy 같은 세션 도구까지 빼 버림
+#   → 거꾸로 좁힘: 알려진 OS 구성 요소 이름 + 그 이름의 정해진 OS 폴더 + 대상 폴더 밖일 때만 제외 · 그 밖은 종전처럼 보존.
+# 54차 D1·D2: OS 폴더를 앞부분 일치로 보면 사용자가 쓸 수 있는 ProgramData\x·Windows\Temp 의 위장 exe 도 제외됨
+#   → 이름마다 실행 파일이 있어야 하는 정확한 상위 폴더(환경 변수 기준) · D3 실행 파일은 실제 경로로 푼 뒤 비교.
+# 설정 OWN_CLEANUP_OS_UI (쉼표 구분 · «이름» = System32 바로 아래 구성 요소 추가 · «-이름» = 기본에서 뺌 · .exe 는 떼고 봄)
+_OS_UI_DEFAULT = {
+    "taskmgr": (("SystemRoot", "System32"),),
+    "ctfmon": (("SystemRoot", "System32"),),
+    "taskhostw": (("SystemRoot", "System32"),),
+    "tabtip": (("CommonProgramFiles", "microsoft shared", "ink"), ("CommonProgramW6432", "microsoft shared", "ink")),
+    # Defender 플랫폼은 버전 폴더 아래 (…\Platform\4.18.x\) → 상위의 상위가 Platform
+    "defendersessionhelper": (("ProgramData", "Microsoft", "Windows Defender", "Platform", "*"),),
+}
+
+
+# 55차 #3: 설정으로 셸·해석기·세션 도구를 «OS 구성 요소» 로 넣으면 세션이 띄운 프로세스까지 제외된다 → 추가 금지
+_OS_UI_DENY = frozenset(("cmd", "powershell", "pwsh", "conhost", "openconsole", "bash", "sh", "wsl", "mintty", "python", "pythonw",
+                         "py", "pyw", "node", "git", "ssh", "svn", "robocopy", "xcopy", "msedge", "chrome", "explorer",
+                         "code", "claude", "java", "javaw", "dotnet", "msbuild", "rundll32", "wscript", "cscript", "mshta",
+                         # 56차 D3: System32 에 있는 셸·파일 도구 (작업 위치를 못 읽어도 폴더를 쓰는 중일 수 있음 · 설정으로 추가 금지)
+                         "tar", "curl", "certutil", "findstr", "find", "sort", "more", "where", "forfiles", "icacls", "attrib",
+                         "takeown", "fsutil", "expand", "extrac32", "makecab", "compact", "cipher", "bitsadmin", "msiexec",
+                         "reg", "regsvr32", "schtasks", "sc", "net", "netsh", "wmic", "wsl", "wslhost", "scp", "sftp",
+                         "ftp", "tftp", "replace", "comp", "fc", "diskpart", "mountvol", "subst", "timeout", "choice",
+                         "tasklist", "runas", "cmdkey", "pnputil", "dism", "sfc", "wevtutil", "hh", "mmc"))
+
+
+# 57차 결함 3: 거부 목록은 빠진 이름(esentutl 파일 복사·notepad 편집기·cacls·clip·certreq·print·label)이 생긴다
+#   → 설정으로 넣을 수 있는 이름은 폴더를 쓰지 않는 화면·세션 호스트 허용 목록 안에서만 (거부 목록은 이중 안전장치로 유지)
+_OS_UI_SYSTEMAPPS = frozenset(("lockapp", "searchhost", "shellexperiencehost", "startmenuexperiencehost", "textinputhost"))
+_OS_UI_ALLOW = frozenset(set(_OS_UI_DEFAULT) | {"sihost", "dwm", "runtimebroker", "searchhost", "startmenuexperiencehost",
+                                              "textinputhost", "shellexperiencehost", "applicationframehost",
+                                              "securityhealthsystray", "lockapp", "smartscreen", "widgets",
+                                              "phoneexperiencehost", "fontdrvhost"})
+
+
+def _os_ui_table() -> dict:
+    tab = dict(_OS_UI_DEFAULT)
+    for raw in os.environ.get("OWN_CLEANUP_OS_UI", "").split(","):
+        x = raw.strip().lower()
+        if x.endswith(".exe"):
+            x = x[:-4]
+        if x.startswith("-"):
+            tab.pop(x[1:].strip(), None)
+        elif x in _OS_UI_ALLOW and x not in _OS_UI_DENY:
+            # 60차 O1: lockapp·searchhost 등은 실제 exe 가 SystemApps\<패키지>\ 아래라 System32 만 인정하면 넣어도 효과 없음
+            tab.setdefault(x, (("SystemRoot", "SystemApps", "*"),) if x in _OS_UI_SYSTEMAPPS else (("SystemRoot", "System32"),))
+    return tab
+
+
+def _norm(path: str) -> str:
+    # 경로 비교 정본 = lib/paths.real (링크 풀기 + 대소문자 통일 · 직접 normcase·realpath 금지 래칫 test_paths_no_direct_handling)
+    import paths as _paths
+    return _paths.real(path)
+
+
+def _os_dir_ok(parent: str, spec: tuple) -> bool:
+    env = os.environ.get(spec[0]) or (os.environ.get("windir") if spec[0] == "SystemRoot" else None)
+    if not env or not os.path.isabs(env):
+        return False                                       # 기준 폴더를 모르거나 상대 경로(55차 #2)면 판정 안 함 (보존 쪽)
+    parts = list(spec[1:])
+    if parts and parts[-1] == "*":
+        parts, parent = parts[:-1], os.path.dirname(parent)
+    return parent == _norm(os.path.join(env, *parts))
+
+
+def _is_os_component(exe: str, key: str) -> bool:
+    """대상 폴더와 무관한 OS 구성 요소인가 — 셋 다 맞을 때만 True (하나라도 아니면·판정 못 하면 보존 쪽)."""
+    try:
+        e = _norm(exe)
+        k = _norm(key)
+    except Exception:  # noqa: BLE001
+        return False
+    if e == k or _inside(Path(e), Path(k)) or e == key or _inside(Path(e), Path(key)):
+        return False                                       # 폴더 안 실행 파일 = 가장 강한 사용 증거
+    specs = _os_ui_table().get(os.path.splitext(os.path.basename(e))[0])
+    if not specs:
+        return False                                       # 세션이 띄운 다른 도구는 종전처럼 보존
+    try:
+        parent = os.path.dirname(e)
+        return any(_os_dir_ok(parent, sp) for sp in specs)
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _still_running(pr) -> bool:
@@ -306,6 +393,9 @@ def _users_of(p: Path, sid: str) -> str | None:
         args = " ".join(cmd) if isinstance(cmd, list) else ""
         if args and (key in os.path.normcase(args).replace("/", os.sep) or (sid and sid in args)):
             return f"사용 중 프로세스 (인자 · pid {info.get('pid')} {info.get('name')})"
+        exe = info.get("exe")
+        if (cwd is nd or cmd is nd) and isinstance(exe, str) and exe and _is_os_component(exe, key):
+            continue                                       # 영역0: 실행 파일이 보이는 OS 구성 요소 = 그 폴더를 작업 위치로 쓸 일 없음
         if (cwd is nd or cmd is nd) and info.get("username") == me:   # 사용자를 못 읽는 것 = 다른 계정·시스템 (실측 · 우리 임시 폴더 밖)
             ct = info.get("create_time")
             if not isinstance(ct, (int, float)) or ct >= born:

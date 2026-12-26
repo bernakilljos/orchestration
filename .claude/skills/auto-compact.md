@@ -1,11 +1,6 @@
 ---
 name: auto-compact
 description: |
-  auto-compact
----
---
-name: auto-compact
-description: |
   세션 컨텍스트가 무거워지면 자동으로 /compact 를 권장.
   LV12 토큰 절약(이미지 #2 의 LEVEL 12) 자동화.
   Stop hook 마다 턴 카운트·guard.log 라인 수 체크해 임계치 초과 시 알림.

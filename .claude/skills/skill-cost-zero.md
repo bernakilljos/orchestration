@@ -1,12 +1,6 @@
 ---
 name: skill-cost-zero
-description: skill-cost-zero skill
----
-
----
-name: skill-cost-zero
-description: |
-  skill-cost-zero
+description: "완전 오프라인 파이프라인 설계 (no external API)"
 ---
  skill-cost-zero
 

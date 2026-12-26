@@ -1,11 +1,6 @@
 ---
 name: skill-social-platform
 description: |
-  skill-social-platform
----
---
-name: social-platform-integration
-description: |
   소셜 플랫폼 MCP 통합 스킬 — YouTube·Instagram·TikTok·X·Naver·Tistory 자동화.
   사용자가 "소셜 미디어", "유튜브 업로드", "인스타 게시", "틱톡", "블로그 포스팅" 등 소셜 플랫폼 관련 요청 시 활성화.
 ---

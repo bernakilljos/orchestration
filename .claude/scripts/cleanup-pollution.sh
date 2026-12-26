@@ -201,6 +201,11 @@ if [ -n "$PYR" ] && [ -f "$PROJECT_ROOT/.claude/config/retention.json" ] \
   mkdir -p "$PROJECT_ROOT/.claude/state"
   RES="$("$PYR" -X utf8 - "$PROJECT_ROOT" <<'PYEOF' 2>>"$LOG"
 import fnmatch, glob, json, os, re, shutil, subprocess, sys, tempfile, time
+def _gnorm(g):   # 76차 D6: 대소문자 거름이 «dir-*/»·«./x-*» 꼴 규칙을 비교 못 해 아무것도 안 지움 → 앞 ./ 와 끝 / 를 떼고 비교
+    g = g.replace("\\", "/")
+    while g.startswith("./"):
+        g = g[2:]
+    return g.rstrip("/")
 root = os.path.realpath(sys.argv[1])
 bases = {"PROJECT": root, "TEMP": os.path.realpath(tempfile.gettempdir())}
 rules, disc = [], {}
@@ -245,7 +250,9 @@ for r in rules:
             p = subprocess.run(r["cmd"], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
             out.append("%s: 실행 rc=%s" % (r.get("name"), p.returncode))
             continue
-        hits = [p for p in glob.glob(os.path.join(base, r["glob"])) if inside(p, base)]
+        # 75차 #8: Windows 의 glob 은 대소문자를 가리지 않아 [a-z0-9_] 규칙이 대문자 이름(agd-ABCDEFGH)까지 지웠다 → 규칙 글자 그대로(대소문자 구분) 한 번 더 거른다
+        hits = [p for p in glob.glob(os.path.join(base, r["glob"])) if inside(p, base)
+                and fnmatch.fnmatchcase(os.path.relpath(p, base).replace(os.sep, "/"), _gnorm(r["glob"]))]
         if r.get("type") == "keep_newest":
             hits.sort(key=os.path.getmtime, reverse=True)
             victims = hits[int(r.get("keep", 1)):]
@@ -278,7 +285,8 @@ if disc.get("name_regex"):
             dns[:] = []
         for x in list(dns):
             sub = (rel + "/" + x).lstrip("./") if rel != "." else x
-            if not rx.search(x) or any(fnmatch.fnmatch(sub, g) or fnmatch.fnmatch(sub + "/x", g) for g in covered):
+            # 76차 D6: 규칙 있는지 판정도 대소문자 구분(삭제 쪽과 같게)
+            if not rx.search(x) or any(fnmatch.fnmatchcase(sub, _gnorm(g)) or fnmatch.fnmatchcase(sub + "/x", _gnorm(g)) for g in covered):
                 continue
             size = 0
             for a, _, fs in os.walk(os.path.join(dp, x)):

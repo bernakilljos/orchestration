@@ -170,8 +170,8 @@ body{width:1300px;height:910px;padding:16px 22px;overflow:hidden;
         <div class='wk-icon'>[FAST]</div>
         <div class='wk-meta'><div class='wk-name'>Codex CLI</div><div class='wk-eng'>구현자 - Builder</div></div>
       </div>
-      <div class='wk-role'>코드 500줄+ 대용량 구현. ×4 병렬 워커 동시 실행 가능.</div>
-      <div class='wk-tags'><span class='wk-tag'>구현</span><span class='wk-tag'>×4 병렬</span><span class='wk-tag'>대용량</span></div>
+      <div class='wk-role'>사용자가 Codex 를 명시한 구현. 워커 최대 2개 (평소 꺼짐).</div>
+      <div class='wk-tags'><span class='wk-tag'>구현</span><span class='wk-tag'>명시 위임</span><span class='wk-tag'>최대 2</span></div>
     </div>
     <div class='wk'>
       <div class='wk-row'>

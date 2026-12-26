@@ -155,7 +155,7 @@ PAGES["01-gen-vs-agentic-vs-agent.png"] = page(
 <div class="banner" style="margin-top:14px;">
   <div class="banner-title" style="font-size:22px;"> 우리 orchestration_v1 = AI Agent + Multi-Agent System</div>
   <div class="banner-content" style="font-size:17px;">
-    여러 에이전트 협력 — <b>Claude(설계) -> Codex×4(구현) -> Gemini×2(검증) -> Haiku×2(판정)</b>
+    여러 에이전트 협력 — <b>Claude(설계) -> Codex(구현 · 명시 때) -> Gemini(검증) -> Haiku×2(판정)</b>
   </div>
 </div>
 """)

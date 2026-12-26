@@ -1,12 +1,6 @@
 ---
 name: skill-yt-algorithm
-description: skill-yt-algorithm skill
----
-
----
-name: skill-yt-algorithm
-description: |
-  skill-yt-algorithm
+description: "YouTube 알고리즘 (세션시간·외부트래픽·관련영상)"
 ---
  skill-yt-algorithm
 

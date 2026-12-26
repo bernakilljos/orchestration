@@ -6,8 +6,9 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
+from tests._gitkit import git_bash  # noqa: E402 — 12-27 R375#4: CI System32 WSL bash 껍데기 회피
 
-SRC = Path(__file__).resolve().parents[2] / "hooks" / "on_error.sh"
+SRC = Path(__import__("os").environ.get("ONERR_SRC") or Path(__file__).resolve().parents[2] / "hooks" / "on_error.sh")   # 79차: 옛 판 역검증
 REDACT = Path(__file__).resolve().parents[1] / "lib" / "redact.py"
 # 합성 비밀값 (실제 키 아님 · 가림 패턴 ghp_ + 20자 이상만 맞춤)
 FAKE_TOKEN = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2"
@@ -33,7 +34,7 @@ def _rows(tmp_path):
 
 def _run(tmp_path, stdin=None, args=(), with_redact=True, env=None):
     hooks = _setup(tmp_path, with_redact)
-    r = subprocess.run(["bash", str(hooks / "on_error.sh"), *args], input=stdin, capture_output=True,
+    r = subprocess.run([git_bash(), str(hooks / "on_error.sh"), *args], input=stdin, capture_output=True,
                        text=True, encoding="utf-8", errors="replace", timeout=60, env=env)
     assert r.returncode == 0, r.stderr
     hist = tmp_path / ".claude" / "logs" / "errors" / "error_history.csv"
@@ -171,7 +172,7 @@ def test_python_broken_but_python3_works_still_records(tmp_path):
         os.chmod(stub / name, 0o755)
     env = dict(os.environ, PATH=str(stub) + os.pathsep + os.environ.get("PATH", ""))
     hooks = _setup(tmp_path)
-    r = subprocess.run(["bash", str(hooks / "on_error.sh"), "인자 메시지", "src.py"],
+    r = subprocess.run([git_bash(), str(hooks / "on_error.sh"), "인자 메시지", "src.py"],
                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, env=env,
                        stdin=subprocess.DEVNULL)
     assert r.returncode == 0, r.stderr
@@ -270,3 +271,43 @@ def test_fake_python_printing_ok_is_not_chosen(tmp_path):
     proj.mkdir()
     line = _run(proj, stdin=json.dumps({"tool_name": "Bash", "error": "Exit code 1\nfakeprobe boom"}), env=env)
     assert "Bash" in line and "fakeprobe boom" in line, line
+
+
+def _bash_fail(cmd, err):
+    return json.dumps({"hook_event_name": "PostToolUseFailure", "tool_name": "Bash",
+                       "tool_input": {"command": cmd}, "error": err})
+
+
+import pytest  # noqa: E402
+
+
+@pytest.mark.parametrize("cmd", ["diff a.txt b.txt && echo SAME", "diff -q a b", "cmp a b", "grep -n x f.py",
+                                 "grep -c x f && echo 있음", "diff -r a b > out.txt"])
+def test_diff_grep_exit1_is_not_error(tmp_path, cmd):
+    """12-26 결함 점검 영역 2: diff·cmp·grep 의 «다름·없음» 종료 코드 1 이 오류 이력에 잡음으로 쌓였다 (ONERR_SRC 로 옛 판 역검증)."""
+    import os
+    hooks = _setup(tmp_path)
+    if os.environ.get("ONERR_SRC"):
+        shutil.copy(os.environ["ONERR_SRC"], hooks / "on_error.sh")
+    r = subprocess.run([git_bash(), str(hooks / "on_error.sh")], input=_bash_fail(cmd, "Exit code 1\n1c1"),
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert not (tmp_path / ".claude" / "logs" / "errors" / "error_history.csv").exists()
+
+
+@pytest.mark.parametrize("cmd,err", [("diff a b && echo SAME", "Exit code 2\ndiff: a: No such file"),
+                                     ("diff a b && python x.py", "Exit code 1"), ("grep x f | head", "Exit code 1"),
+                                     ("python x.py", "Exit code 1"), ("grep x $(ls)", "Exit code 1"),
+                                     ("diff a b && echo SAME", "Exit code 12"),
+                                     # 77차 R6-a·b: 프로세스 치환·변수 확장 = 다른 명령의 실패일 수 있음
+                                     ("diff <(sort a) <(sort b)", "Exit code 1"), ("grep x <(python gen.py)", "Exit code 1"),
+                                     ("diff a b && echo ${x:?unset}", "Exit code 1"),
+                                     # 79차 R1-a: 리다이렉션 실패도 bash 가 종료 1 · 셸 오류 줄이 있으면 diff·grep 의 다름이 아님
+                                     ("grep x f > /no/such/dir/out", "Exit code 1\nbash: /no/such/dir/out: No such file or directory"),
+                                     ("diff a b && echo SAME >> /no/dir/f", "Exit code 1\n/usr/bin/bash: line 1: /no/dir/f: No such file or directory"),
+                                     # 80차 R5-a·b: 앞 공백 · Windows 경로(공백·역슬래시) 꼴
+                                     ("grep x f > /no/out", "Exit code 1\n  bash: /no/out: No such file or directory"),
+                                     ("grep x f > /no/out", "Exit code 1\nC:\\Program Files\\Git\\usr\\bin\\bash.exe: /no/out: No such file or directory")])
+def test_real_errors_still_recorded(tmp_path, cmd, err):
+    last = _run(tmp_path, stdin=_bash_fail(cmd, err))
+    assert ",Bash," in last

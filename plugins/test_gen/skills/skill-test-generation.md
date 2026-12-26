@@ -1,11 +1,6 @@
 ---
 name: skill-test-generation
 description: |
-  skill-test-generation
----
---
-name: skill-test-generation
-description: |
   코드 변경 후 자동으로 pytest/jest 테스트 케이스 생성하는 패턴.
   사용자가 "테스트 생성", "테스트 자동화", "AI-Native 1단계" 같은 말을 할 때 활성.
   PostToolUse Edit/Write on .py/.js/.ts files 자동 트리거.

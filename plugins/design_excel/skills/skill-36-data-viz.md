@@ -1,12 +1,6 @@
 ---
 name: skill-36-data-viz
-description: skill-36-data-viz skill
----
-
----
-name: skill-36-data-viz
-description: |
-  skill-36-data-viz
+description: "데이터를 차트, 그래프, 대시보드로 자동 시각화한다."
 ---
  Skill 36: Data Visualization
 

@@ -50,7 +50,7 @@ python .claude/scripts/route.py --check claude-fable-5
 | Vision-heavy 산출물 검증 |  | SOTA vision |
 | 일반 설계 / 추론 |  | Opus 4.8 충분 |
 | 단순 구현 <200줄 |  | Sonnet 4.6 |
-| 코드 500줄+ 병렬 |  | Codex ×4 |
+| 큰 구현·독립 작업 여러 건 (사용자가 Codex 명시 · R337) |  | Codex (최대 2) |
 | 검증 / 리뷰 |  | Haiku 4.5 ×2 |
 | 보안 / 생물 / 화학 |  | 자동 Opus fallback |
 

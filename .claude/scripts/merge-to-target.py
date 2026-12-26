@@ -2197,8 +2197,10 @@ def _kit_paths(snap) -> set:
     """대상에 실제로 깔리는 키트 경로 — kit-merge-removed 에서 «다시 들어온 경로» 를 뺄 때 쓴다.
     38차 D9: 키트 스냅샷 전체를 쓰면 키트 전용 규칙(scope: kit)·키트 시험도 들어가 다음 전파에서 삭제 기록이 지워졌다 → 둘은 뺀다."""
     out = set()
-    try:
-        for tree in TREES:
+    for tree in TREES:
+        # 결함 점검 영역3 #8: 예외 하나를 통째로 삼켜 그 뒤 트리를 전부 빼고 말없이 돌려줬다 → 다시 들어온 경로가 삭제 기록에 남아
+        #   DRIFT 가 대상이 지운 키트 파일을 숨김 (35차 #8 회귀) · 트리마다 따로 잡고 경고 1줄 · 나머지 트리는 계속 모음
+        try:
             for rel in snap.paths(tree):
                 if _is_kit_test_rel(rel):
                     continue
@@ -2206,34 +2208,48 @@ def _kit_paths(snap) -> set:
                     try:
                         if _is_kit_scope(rel, snap.get(rel)):
                             continue
-                    except OSError:
-                        continue            # 읽지 못하면 «다시 들어옴» 으로 보지 않는다 (삭제 기록 유지 쪽)
+                    except Exception as e:  # noqa: BLE001 — 55차 #4: OSError 밖 예외가 트리 뒤 파일을 전부 빼던 것 → 이 파일만
+                        # 읽지 못하면 «다시 들어옴» 으로 보지 않는다 (삭제 기록 유지 쪽) · 56차 D2: 조용히 넘기지 않고 알림 (R4)
+                        print("  [경고] 키트 규칙(%s) 읽기 실패 — 다시 들어온 경로로 보지 않음(삭제 기록 유지): %s: %s"
+                              % (rel, type(e).__name__, e))
+                        continue
                 out.add(rel)
-    except Exception:  # noqa: BLE001
-        pass
+        except Exception as e:  # noqa: BLE001
+            print("  [경고] 키트 경로 목록(%s) 읽기 실패 — 이 트리에서 다시 들어온 경로는 삭제 기록에서 빼지 못함: %s: %s"
+                  % (tree, type(e).__name__, e))
     return out
 
 
-def _write_removed(target: Path, removed: set, present: set = frozenset()) -> bool:
+def _write_removed(target: Path, removed: set, present: set = frozenset(), drop: set = frozenset()) -> bool:
     """33차 #6: 전파가 지운 사본(키트 전용 규칙·키트 시험·키트에서 지운 규칙)을 대상 kit-merge-removed.json 에 누적 —
     대상 상태줄 DRIFT 가 이 삭제를 «승인된 변경» 으로 흡수한다 (종전: 전파 뒤 rule·core 삭제가 계속 경고).
-    임시 이름에 쓰고 교체 · 실패는 전파 결과를 바꾸지 않음 (경고 1줄)."""
+    임시 이름에 쓰고 교체 · 실패는 전파 결과를 바꾸지 않음 (경고 1줄).
+    drop = 기록에서 뺄 경로 (47차 M4: 먼저 기록한 뒤 지우기에 실패한 사본 — 남기면 DRIFT 가 남아 있는 파일을 «지움» 으로 봄)."""
     p = target / ".claude" / "state" / "kit-merge-removed.json"
-    if not removed and not p.exists():
+    if not removed and not drop and not p.exists():
         return True
     try:
         def _keep_broken(why):
             # 39차 #11 · 40차 #5: 깨진·목록 아닌 기록은 보존 뒤 새로 쓴다 · 이미 .broken 이 있으면 시각 붙인 새 이름 (이전 보존본 덮어쓰기 X)
             import time as _t
+            # 51차 #15: 쓰기 실패가 이어지면 전파마다 같은 내용의 사본이 하나씩 늘었다 → 같은 내용 사본이 이미 있으면 새로 만들지 않음 (지우지 않음)
+            try:
+                cur = p.read_bytes()
+                for old_copy in p.parent.glob(p.name + ".broken*"):
+                    if old_copy.is_file() and old_copy.stat().st_size == len(cur) and old_copy.read_bytes() == cur:
+                        print(f"  [경고] kit-merge-removed.json 이 {why} 같은 내용 보존본 {old_copy.name} 이 이미 있어 새로 씀")
+                        return
+            except OSError:
+                pass
             dst = p.with_name(p.name + ".broken")
             n = 0
             while dst.exists():   # 44차 #12: 시각·pid 이름도 이미 있으면 덮었다 → 빈 이름이 나올 때까지 번호를 붙인다
                 n += 1
                 dst = p.with_name(p.name + ".broken." + _t.strftime("%Y%m%d%H%M%S") + f".{os.getpid()}" + (f".{n}" if n > 1 else ""))
-            os.replace(p, dst)
+            shutil.copy2(p, dst)   # 49차 B1: 옮기면(replace) 새 기록 쓰기가 실패할 때 활성 기록이 사라져 옛 이력을 잃었다 → 복사 보존
             print(f"  [경고] kit-merge-removed.json 이 {why} {dst.name} 으로 보존하고 새로 씀")
         try:
-            old = json.loads(p.read_text(encoding="utf-8"))
+            old = json.loads(p.read_text(encoding="utf-8-sig"))   # 47차 M5: BOM 붙은 정상 목록(PowerShell 저장)을 깨진 것으로 보던 것
         except FileNotFoundError:
             old = []
         except OSError as e:
@@ -2246,8 +2262,11 @@ def _write_removed(target: Path, removed: set, present: set = frozenset()) -> bo
         if not isinstance(old, list):
             _keep_broken("목록이 아니라")
             old = []
+        elif any(not isinstance(x, str) for x in old):
+            # 47차 M1: 문자열 아닌 항목을 말없이 버렸다 → 원본을 보존하고 문자열 항목만 이어 씀
+            _keep_broken("문자열 아닌 항목이 있어")
         # 35차 #8: 키트에 다시 들어온(이번 스냅샷에 있는) 경로는 뺀다 — 남으면 대상이 직접 지운 키트 규칙을 DRIFT 가 숨김
-        cur = sorted((set(x for x in old if isinstance(x, str)) - set(present)) | set(removed))
+        cur = sorted(((set(x for x in old if isinstance(x, str)) - set(present)) | set(removed)) - set(drop))
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_name(p.name + ".tmp")
         tmp.write_text(json.dumps(cur, ensure_ascii=False, indent=0), encoding="utf-8")
@@ -2517,6 +2536,15 @@ def _write_json_atomic(p: Path, obj) -> None:
     os.replace(tmp, p)
 
 
+def _pid_start(pid: int) -> str:
+    """89차 #3: 프로세스 시작 시각 식별자 (정본 proc_lock.proc_start) · 못 읽으면 \"\" (대조 생략)."""
+    pl = _proc_lock()
+    try:
+        return (pl.proc_start(pid) or "") if pl is not None and pid > 0 else ""
+    except Exception:  # noqa: BLE001 — 못 읽음 = 대조 생략
+        return ""
+
+
 def _retry_running_alive(mk: Path, now: float, alive_fn) -> bool:
     """재시도 실행 표식 판정 + 끝난 표식 정리. 살아 있음(4시간 안 · pid 생존) = True.
     12-26 결함 점검 영역4: 지우는 곳이 없어 끝난 pid 표식이 영원히 남았다. 37차 D2: 읽은 뒤 다른 판정이 새 표식을 썼으면
@@ -2530,6 +2558,10 @@ def _retry_running_alive(mk: Path, now: float, alive_fn) -> bool:
         running = json.loads(raw.decode("utf-8"))
         if isinstance(running, dict):
             alive = (now - float(running.get("at") or 0) < _RETRY_RUNNING_MAX_S) and bool(alive_fn(int(running.get("pid") or 0)))
+            if alive and running.get("pstart"):   # 89차 #3: 같은 pid 를 다른 프로세스가 다시 씀 = 그 실행은 끝남 (최대 4시간 헛대기 방지)
+                _cur = _pid_start(int(running.get("pid") or 0))
+                if _cur and _cur != str(running.get("pstart")):
+                    alive = False
     except (TypeError, ValueError):
         alive = False
     if not alive:
@@ -2570,7 +2602,11 @@ def _retry_pending(root: Path, now: float, spawn, tip_fn, alive_fn, min_minutes:
     except OSError:
         return 0
     if pid:
-        _write_json_atomic(st_dir / _RETRY_RUNNING, {"pid": int(pid), "at": now, "pin": tip})
+        _mk = {"pid": int(pid), "at": now, "pin": tip}
+        _ps = _pid_start(int(pid))
+        if _ps:                                   # 89차 #3: 시작 시각을 읽었을 때만 (못 읽으면 종전 표식 그대로 · 기존 계약 유지)
+            _mk["pstart"] = _ps
+        _write_json_atomic(st_dir / _RETRY_RUNNING, _mk)
     return 1 if pid else 0
 
 
@@ -2584,20 +2620,18 @@ def _origin_main_tip() -> str:
 
 
 def _pid_alive(pid: int) -> bool:
+    """89차 #1·#2: 정본 lib/proc_lock.pid_state 로 위임 (F6 중복 구현 제거 · tasklist 디코딩·rc 판정 불필요).
+    확인 불가(UNKNOWN·정본 못 불러옴) = 살아 있다고 봄 → _retry_pending 이 전파를 겹쳐 띄우지 않음 (88차 #6 ·
+    POSIX EPERM 은 정본이 ALIVE · 그 밖 OSError 는 UNKNOWN)."""
     if pid <= 0:
         return False
-    if os.name == "nt":
-        try:
-            r = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/NH", "/FO", "CSV"], capture_output=True, text=True,
-                               timeout=10, **_NO_WINDOW)
-            return ('"%d"' % pid) in r.stdout
-        except (OSError, subprocess.SubprocessError):
-            return True                                   # 확인 불가 = 살아 있다고 봄 (겹침 방지 쪽)
-    try:
-        os.kill(pid, 0)
+    pl = _proc_lock()
+    if pl is None:
         return True
-    except OSError:
-        return False
+    try:
+        return pl.pid_state(pid) != pl.DEAD
+    except Exception:  # noqa: BLE001 — 판정 자체 실패 = 확인 불가
+        return True
 
 
 def _spawn_propagation(pin: str) -> int:
@@ -3150,7 +3184,11 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                                     raise _TargetChanged(str(dst), "삭제 직전 대상 파일이 바뀜 — 지우지 않음", "changed-held")
                                 if not _write_removed(target, {rel}):   # 40차 #4: 먼저 기록 · 44차 #11: 기록 실패면 지우지 않음
                                     raise _TargetChanged(str(dst), "삭제 기록을 쓰지 못함 — 지우지 않음", "changed-held")
-                                os.unlink(dst)
+                                try:
+                                    os.unlink(dst)
+                                except OSError:
+                                    _write_removed(target, set(), drop={rel})   # 47차 M4: 지우지 못했으면 먼저 쓴 기록을 되돌림
+                                    raise
                             except (_TargetChanged, _PinHeld) as e:
                                 stats[e.kind].append(rel)
                                 continue
@@ -3269,7 +3307,11 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                     raise _TargetChanged(str(dst), "삭제 직전 대상 파일이 바뀜 — 지우지 않음", "changed-held")
                 if not _write_removed(target, {rel}):   # 40차 #4: 먼저 기록 · 44차 #11: 기록 실패면 지우지 않음 (다음 전파가 다시)
                     raise _TargetChanged(str(dst), "삭제 기록을 쓰지 못함 — 지우지 않음", "changed-held")
-                os.unlink(dst)
+                try:
+                    os.unlink(dst)
+                except OSError:
+                    _write_removed(target, set(), drop={rel})   # 47차 M4: 지우지 못했으면 먼저 쓴 기록을 되돌림
+                    raise
             except (_TargetChanged, _PinHeld) as e:
                 stats[e.kind].append(rel)
                 continue

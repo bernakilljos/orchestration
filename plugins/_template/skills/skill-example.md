@@ -1,12 +1,6 @@
 ---
 name: skill-example
-description: skill-example skill
----
-
----
-name: skill-example
-description: |
-  skill-example
+description: "이 스킬이 무엇을 하는지 한 문단."
 ---
  SKILL-XX — Example Skill
 

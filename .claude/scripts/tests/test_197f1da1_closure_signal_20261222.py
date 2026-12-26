@@ -229,3 +229,13 @@ def test_4_repro_e_republish_does_not_rehide_changes_requested(rl, tmp_path):
     assert rl.record_closure_submitted("R1", rep.read_text(encoding="utf-8"), "report R1 blob 222222222222", [A1]) == []
     assert len(rl._dispatch_events()) == n0
     assert cid not in rl.dispatch_review_wait(rl._dispatch_events())
+
+
+def test_83_keyless_request_line_new_round_records_again(rl):
+    """83차 #8: 절 제목에 key · key 없는 상투 문구 «요청: 종결해 주세요» — 새 회차 절의 같은 문구가 지문이 같아 «이미 기록» 으로 건너뛰던 것."""
+    r1 = f"### 1차 {KA} 절\n요청: 종결해 주세요\n"
+    assert rl.record_closure_submitted("R1", r1, "ev1", KEYS) == [f"R1@{KA}"]
+    assert rl.record_closure_submitted("R1", r1, "ev1b", KEYS) == []                 # 같은 회차 재게시 = 멱등 그대로
+    r2 = r1 + f"### 2차 {KA} 보완\n요청: 종결해 주세요\n"
+    assert rl.record_closure_submitted("R1", r2, "ev2", KEYS) == [f"R1@{KA}"]        # 새 회차 = 새 기록
+

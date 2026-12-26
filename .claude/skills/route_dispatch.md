@@ -1,26 +1,16 @@
 ---
 name: route_dispatch
-description: |
-  route_dispatch
+description: AI 라우팅 판단 — 작업 특성·단가·quota 로 Claude 모델·Codex·Gemini 중 선택 (Codex 위임은 사용자 명시 때만 · R337)
 ---
 
 ---
 > **Codex Routing SoT (2026-10-16 외부 감사 결과)**: `.claude/rules/execution-contract.md § 4` 가 SoT. 이 파일은 **참조·세부 적용 지침** 만 담는다. 충돌 시 execution-contract 가 우선.
 >
-> **SoT 요약**: Codex 자동 dispatch 트리거 (OR):
-> 1. 사용자가 Codex 명시
-> 2. 3+ 파일 동시 수정
-> 3. 300줄+ 예상
-> 4. 반복 패턴 (×4+)
-> 5. 독립 코드 리뷰 필요
-> 6. 대량·마이그레이션·공통화·중복제거
+> **SoT 요약 (R337 2026-11-20)**: Codex 위임 = 사용자가 Codex 를 명시했을 때만 자동.
+> 그 밖의 신호(여러 파일 동시 수정 · 큰 구현 · 반복 패턴 · 독립 코드 리뷰 · 대량·마이그레이션)는 **고려 신호**일 뿐 자동 위임 아님 —
+> execution-contract § 7 의 5축(규모·의존성·쓰기 충돌·위험·비용)과 지시서 작성·대기·재검증 비용을 따져 메인 직접이 빠르면 직접 한다 (숫자만으로 위임 X).
 ---
 
---
-name: route_dispatch
-description: |
-  태스크를 Claude Opus 5 우선 (2026-07-24 신규 default) 으로 자동 라우팅. Opus 4.8 은 호환 fallback. SQLite 상태 기반 Codex/Gemini 대체 경로. 24/7 quota/budget 관리.
----
 
 # route_dispatch — AI 라우팅 · 판단 (v3 Opus 5 우선)
 
@@ -100,9 +90,9 @@ IF DESIGN OR DECISION:
 IF LARGE_SCOPE AND token_estimate < 800k:
   CLAUDE_OPUS_5 (1M context 활용, thinking 선택)
 
-IF token_estimate >= 800k (프로젝트 분할 필요):
-  IF quota.codex_ok:
-    task-instruction.md → codex-auto (병렬 4개)
+IF token_estimate >= 800k (프로젝트 분할 필요 · 1M 창 한도 — 위임 기준 아님):
+  IF USER_NAMED_CODEX AND quota.codex_ok:   # R337: Codex 는 사용자 명시 때만 · 아니면 Opus 로 나눠 처리
+    task-instruction.md → codex-auto (워커 최대 2 · orca-workers-config)
     THEN Opus 5 보완
     THEN Haiku 4.5 검증
   ELIF quota.gemini_ok:
@@ -228,7 +218,7 @@ budget.breaker_tripped = 1  → `.claude/state/budget.json`
 | 상황 | v1 (4.6 이전) | v2 (4.8+) |
 |------|-------------|----------|
 | SMALL | Claude (Sonnet) | Sonnet 또는 Haiku (Thinking 불필요) |
-| LARGE | Codex 4개 병렬 | Opus 1M context (Codex는 800k 초과 또는 Opus quota 소진 시만) |
+| LARGE | Codex (워커 최대 2) | Opus 1M context (800k 초과는 분할 · Codex 는 사용자 명시 때만 · R337) |
 | DESIGN | Claude (Opus) | **Opus + thinking (자동)** |
 | VERIFY | Gemini | **Haiku 기본 → 실패 시 Opus** |
 

@@ -79,16 +79,16 @@ Claude Code 실행 → 자동으로 환경 구성 완료
 | AI | 역할 | 명령어 |
 |----|------|--------|
 | Claude | 팀장: 설계·판단·승인·보완 | 대화에서 직접 |
-| Codex | 구현: 500줄+ 1차 구현 | `codex-a --auto` (단일) / `codex-auto 4` (병렬) |
+| Codex | 구현: 사용자가 Codex 를 명시한 구현 (R337) | `codex-a --auto` (단일) / `codex-auto` (병렬 · 설정 수만큼) |
 | Gemini | 검증: 리뷰·보안·문서화 | `gemini-a --verify` (단일) / `gemini-auto 2` (병렬) |
 
 ### 명칭 정리
 ```text
 codex-a     = 단일 태스크 실행
-codex-auto  = 병렬 구현 워커 (기본 4개)
+codex-auto  = 병렬 구현 워커 (기본 = orca-workers-config codex 2)
 gemini-a    = 단일 검증 실행
-gemini-auto = 병렬 검증 워커 (기본 2개)
-claude-auto = Claude 병렬 워커 (기본 3개)
+gemini-auto = 병렬 검증 워커 (기본 1개)
+claude-auto = Claude 병렬 워커 (기본 2개)
 ```
 
 ---

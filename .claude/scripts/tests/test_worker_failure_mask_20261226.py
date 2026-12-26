@@ -13,7 +13,8 @@ from pathlib import Path
 import pytest
 
 KIT = Path(__file__).resolve().parents[3]
-HOOK = KIT / "plugins" / "exec_learning" / "hooks" / "hook-worker-failure.sh"
+# 65차: HWF_SRC 로 옛 판을 지정해 역검증 (시험이 임시 구조로 복사해 쓰므로 실제 파일 교체 불필요)
+HOOK = Path(os.environ.get("HWF_SRC") or KIT / "plugins" / "exec_learning" / "hooks" / "hook-worker-failure.sh")
 FAKE = "ghp_" + "Z9y8X7w6V5u4T3s2R1q0P9o8"  # 합성 값 (실제 토큰 아님)
 
 
@@ -43,9 +44,14 @@ def _run(tmp_path, hook, command, error):
     env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path))
     data = {"tool_name": "Bash", "tool_input": {"command": command},
             "error": error, "session_id": "s1", "tool_use_id": "t1"}
-    r = subprocess.run([_bash(), str(hook)], input=json.dumps(data).encode("utf-8"),
-                       capture_output=True, env=env, timeout=60)
-    assert r.returncode == 0, r.stderr.decode("utf-8", "replace")
+    # 12-27 b22 게이트: 부하(동시 일꾼 7 · 2,181 시험) 아래서 훅이 시간 예산(6초)에 걸려 «시간 초과 · 기록 안 됨» 을 알리고
+    #   건너뛰면(설계된 동작) 기록 파일이 없어 FileNotFoundError → 그 알림일 때만 최대 3회 다시 돌린다 (가림 계약 단언은 그대로)
+    for _ in range(3):
+        r = subprocess.run([_bash(), str(hook)], input=json.dumps(data).encode("utf-8"),
+                           capture_output=True, env=env, timeout=60)
+        assert r.returncode == 0, r.stderr.decode("utf-8", "replace")
+        if "시간 초과" not in r.stdout.decode("utf-8", "replace"):
+            break
     p = tmp_path / ".claude" / "learning" / "failure-patterns.json"
     return p.read_bytes().decode("utf-8")
 
@@ -812,3 +818,76 @@ def test_round30_raw_control_byte_input_still_answers(tmp_path, copy):
     payload = b'{"note":"\x01' + b"x" * 300000 + b'","tool_name":"Bash","tool_input":{"command":"codex-auto run"},"error":"Exit code 1"}'
     r = subprocess.run([str(bash), str(hook)], input=payload, capture_output=True, env=env, timeout=60)
     assert r.returncode == 0 and r.stdout.strip(), (r.returncode, r.stdout, r.stderr[-300:])
+
+
+def test_user_home_path_not_left_in_tracked_record(tmp_path):
+    """12-26 결함 점검 영역3: 비밀값만 가리고 사용자 폴더 경로는 추적 파일 failure-patterns.json 에 남았다 (하드 경로 규칙)."""
+    hook = _setup(tmp_path)
+    name = "synthuser42"   # 합성 사용자 이름
+    text = _run(tmp_path, hook, f"codex-auto run C:/Users/{name}/AppData/x.py",
+                f"Exit code 1\nC:\\Users\\{name}\\work failed · /c/Users/{name}/tmp")
+    assert (name in text, "codex-auto" in text) == (False, True)
+
+
+def test_61_d7_home_paths_and_url_kept(tmp_path):
+    """61차 D7: /home/<이름> 누락 · 공백 든 이름 뒤쪽 남음 · URL /users/ 과잉 가림."""
+    hook = _setup(tmp_path)
+    text = _run(tmp_path, hook, "codex-auto run /home/synthuser42/proj/x.py",
+                "Exit code 1\nC:\\Users\\Synth User42\\x.py · https://api.example.com/v1/users/12345/profile")
+    assert ("synthuser42" in text, "User42" in text, "/v1/users/12345/profile" in text) == (False, False, True)
+
+
+
+@pytest.mark.parametrize("url", ["https://api.example.com/v/users/12345/profile", "/srv/d/users/data.csv"])
+def test_62_d7_single_letter_segment_not_drive(tmp_path, url):
+    """62차 D7: 한 글자 경로 조각(/v·/d) 을 드라이브로 봐 /users/ 뒤를 가렸다 (…com~/profile · /srv~)."""
+    hook = _setup(tmp_path)
+    text = _run(tmp_path, hook, "codex-auto run", "Exit code 1\nGET " + url)
+    assert url.replace("/", "\\/") in text or url in text
+
+
+@pytest.mark.parametrize("err", ["PermissionError: 'C:\\Users\\Synth User42'", "cwd=C:\\Users\\Synth User42 failed",
+                                 "at /c/Users/Synth User42"])
+def test_62_d7_space_name_without_trailing_sep_masked(tmp_path, err):
+    hook = _setup(tmp_path)
+    assert "User42" not in _run(tmp_path, hook, "codex-auto run", "Exit code 1\n" + err)
+
+
+@pytest.mark.parametrize("err", ["open file:///C:/Users/SynthBob42/x.txt failed", "path \\\\?\\C:\\Users\\SynthBob42\\x",
+                                 # 67차 D3: 앞 «:» · /mnt · file://호스트/
+                                 "PATH=/usr/bin:/c/Users/SynthBob42/bin", "path:C:\\Users\\SynthBob42\\x",
+                                 "cd /mnt/c/Users/SynthBob42/x", "file://localhost/C:/Users/SynthBob42/x"])
+def test_65_file_url_and_long_path_prefix_masked(tmp_path, err):
+    """65차 7b: 드라이브 앞 «/»·«\\» 제외 조건 때문에 file:/// · 긴 경로 접두어 꼴의 사용자 폴더가 그대로 남았다."""
+    hook = _setup(tmp_path)
+    assert "SynthBob42" not in _run(tmp_path, hook, "codex-auto run", "Exit code 1\n" + err)
+
+
+def test_67_account_name_outside_path_masked(tmp_path, monkeypatch):
+    """67차 D3b: ls -l 소유자 칸처럼 경로가 아닌 곳의 계정 이름이 추적 파일에 남았다. HWF_SRC 로 옛 판 역검증."""
+    monkeypatch.setenv("USERNAME", "SynthBob42")
+    monkeypatch.setenv("USER", "SynthBob42")
+    hook = _setup(tmp_path)
+    text = _run(tmp_path, hook, "codex-auto run", "Exit code 1\n-rw-r--r-- 1 SynthBob42 197609 12 Dec 26 x.txt")
+    assert "SynthBob42" not in text
+
+
+@pytest.mark.parametrize("acct", ["auto", "codex", "worker"])
+def test_70_common_word_account_does_not_break_tool_names(tmp_path, monkeypatch, acct):
+    """70차 D1: 계정 이름이 흔한 낱말이면 codex-auto 의 auto 까지 가려 실패 패턴 서명이 «worker» 로 떨어졌다 (결정적 실패)."""
+    monkeypatch.setenv("USERNAME", acct)
+    monkeypatch.setenv("USER", acct)
+    hook = _setup(tmp_path)
+    text = _run(tmp_path, hook, "codex-auto run", "Exit code 1\nworker crashed")
+    assert "codex-auto" in text and "<사용자>" not in text
+
+
+@pytest.mark.parametrize("acct", ["python", "git", "agent"])
+def test_71_d6_tool_name_account_keeps_error_signature(tmp_path, monkeypatch, acct):
+    """71차 D6: 계정 이름이 도구 이름(python·git·agent)이면 «python: command not found» 가 «<사용자>: command not found» 로 바뀌어 서명이 깨졌다.
+    HWF_SRC 로 옛 판 역검증."""
+    monkeypatch.setenv("USERNAME", acct)
+    monkeypatch.setenv("USER", acct)
+    hook = _setup(tmp_path)
+    text = _run(tmp_path, hook, "codex-auto run", "Exit code 127\n%s: command not found" % acct)
+    assert "%s: command not found" % acct in text and "<사용자>" not in text

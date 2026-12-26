@@ -1,11 +1,6 @@
 ---
 name: skill-claude-artifact
 description: |
-  skill-claude-artifact
----
---
-name: skill-claude-artifact
-description: |
   단일 HTML 파일로 인터랙티브 결과물(대시보드·계산기·차트·폼·게임)을 생성하는 패턴.
   사용자가 "인터랙티브", "대시보드", "HTML 결과물", "아티팩트", "한 파일로", "클릭 가능한" 같은 표현을 쓸 때 활성화.
   정적 PDF/PPT 가 부적합한 (사용자가 탐색·입력해야 하는) 결과물 요청 시 자동 선택.

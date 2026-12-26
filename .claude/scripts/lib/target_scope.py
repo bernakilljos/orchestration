@@ -588,12 +588,15 @@ def shell_write_targets(cmd: str) -> list:
 def shell_verdict(repo, cmd: str):
     """명령이 쓰기·삭제·이동하는 경로 중 막을 첫 경로 → ("deny", 사유, 경로) · 없으면 ("allow", "", "").
     33차 #2: 폴더 삭제·이동은 그 안에 키트 파일이 있으면 거부 · 폴더로 복사·이동은 실제로 생기는 경로로 판정
-    33차 #3: 셸로 설정 파일 쓰기는 거부 (결과 내용을 알 수 없어 키트 훅 등록 검사를 못 함 — Edit 도구로)."""
+    33차 #3: 셸로 설정 파일 쓰기는 거부 (결과 내용을 알 수 없어 키트 훅 등록 검사를 못 함 — Edit 도구로).
+    52차 #11·#12: 경로 판정 예외·전파 기록 깨짐(unknown)을 말없이 allow 로 돌려주던 것 → 막을 경로가 없을 때
+    ("error", 예외 이름, 경로) · ("unknown", 사유, 경로) 로 알린다 (막지는 않음 · 훅이 «확인 못 함» 알림)."""
     r = _root(repo)
     if not is_target(r):
         return "allow", "", ""
     man = _manifest(r) or {}
     keys = {_key(x) for x in man}
+    soft = None                                                   # 막지 않지만 알릴 것 (error 가 unknown 보다 먼저)
     for t, kind in shell_write_targets(cmd):
         try:
             rel = _rel(r, t)
@@ -606,11 +609,15 @@ def shell_verdict(repo, cmd: str):
                     and _key("/".join(INBOX_REL)) != k:
                 return "deny", "키트 파일이 든 폴더(%s) — 통째 삭제·이동·덮어쓰기 불가" % rel, t
             v, why = decide(r, t, "")
-        except Exception:  # noqa: BLE001 — 판정 실패 = 막지 않음
+        except Exception as e:  # noqa: BLE001 — 판정 실패 = 막지 않음 (알림은 남김)
+            if soft is None or soft[0] != "error":
+                soft = ("error", type(e).__name__, t)
             continue
         if v == "deny":
             return "deny", why, t
-    return "allow", "", ""
+        if v == "unknown" and soft is None:
+            soft = ("unknown", why, t)
+    return soft or ("allow", "", "")
 
 
 def is_kit_scope(rel: str, data) -> bool:
@@ -686,6 +693,29 @@ def _mark(data: bytes, n: int) -> str:
     return "%d:%s" % (n, hashlib.sha1(data[:n]).hexdigest()[:16])
 
 
+def _line_objects(ln: bytes) -> list:
+    """51차 #13: 쓰다 죽은 반쪽 줄 뒤에 다음 신고가 같은 줄로 덧붙으면(O_APPEND) 줄 전체가 깨진 조각 1건이 되어
+    정상 신고까지 잃었다 → 줄 안의 완전한 JSON 객체를 살린다 (앞 조각은 복구 불가 · 버림).
+    52차 #10: 꼬리 1건만 살려, 줄바꿈만 못 쓴 완전한 신고 뒤에 다음 신고가 붙으면 앞 신고를 잃었다
+    → 앞에서부터 객체를 차례로 꺼낸다 (깨진 조각은 다음 «{"» 까지 건너뜀)."""
+    try:
+        text = ln.decode("utf-8")
+    except UnicodeDecodeError:
+        text = ln.decode("utf-8", "replace")
+    dec = json.JSONDecoder()
+    out, i = [], text.find('{"')
+    while 0 <= i < len(text):
+        try:
+            x, end = dec.raw_decode(text, i)
+        except ValueError:
+            i = text.find('{"', i + 1)
+            continue
+        if isinstance(x, dict):
+            out.append(x)
+        i = text.find('{"', end)
+    return out
+
+
 def read_reports(root, start=0):
     """(새 신고 목록, 다음 위치 표지) — 완성된 줄(끝에 개행)만 · 깨진 줄은 원문 보존 표시 · 파일은 지우지 않는다.
     위치 표지 = «바이트:앞부분 해시» (31차 D4: 크기만 보면 비운 뒤 다시 쓴 파일의 앞부분을 건너뛰어 신고를 잃었다)
@@ -697,12 +727,16 @@ def read_reports(root, start=0):
         start = int(n or 0)
     except ValueError:
         start = 0
+    start = max(0, start)   # 51차 #14: 음수 표지(-3)면 앞 신고를 건너뛰고 표지가 파일 끝이 되던 것
     try:
         data = p.read_bytes()
     except OSError:
         return [], raw
     if start > len(data) or (h and _mark(data, start) != raw):   # 대상이 파일을 비웠거나 바꿨으면 처음부터
         start = 0
+    if start and data[start - 1:start] != b"\n":                 # 48차 C5: 줄 가운데 표지(옛 숫자 표지) = 그 줄 조각은 이미 읽음 → 다음 줄부터
+        nxt = data.find(b"\n", start)
+        start = nxt + 1 if nxt >= 0 else len(data)
     end = data.rfind(b"\n", start) + 1
     if end <= start:
         return [], _mark(data, start)
@@ -712,11 +746,12 @@ def read_reports(root, start=0):
             continue
         try:
             x = json.loads(ln.decode("utf-8"))
-            x = x if isinstance(x, dict) else {"raw": str(x)}
+            xs = [x if isinstance(x, dict) else {"raw": str(x)}]
         except (ValueError, UnicodeDecodeError):
-            x = {"raw": ln.decode("utf-8", "replace")}
+            xs = _line_objects(ln) or [{"raw": ln.decode("utf-8", "replace")}]
         # 검토 #16: 신고는 대상 세션이 쓴 자유 글 = 키트 세션에는 «데이터» · 제어 문자 제거·길이 상한 · 알려진 키만
-        out.append({k: _CTRL.sub(" ", str(x.get(k) or ""))[:500] for k in ("at", "symptom", "file", "raw") if x.get(k)})
+        for x in xs:
+            out.append({k: _CTRL.sub(" ", str(x.get(k) or ""))[:500] for k in ("at", "symptom", "file", "raw") if x.get(k)})
     return out, _mark(data, end)
 
 

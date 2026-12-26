@@ -1,3 +1,8 @@
+---
+name: skill-18-web-artifacts
+description: "HTML/CSS/JS 를 바로 실행되는 단일 웹 아티팩트로 생성"
+---
+
 # Skill 18: Web Artifacts
 
 ## 목적

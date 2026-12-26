@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-LEDGER_PY = ROOT / ".claude" / "scripts" / "request-ledger.py"
+LEDGER_PY = Path(os.environ.get("RL_PATH") or ROOT / ".claude" / "scripts" / "request-ledger.py")   # 역검증은 옛 판 사본(같은 폴더 구조 · lib 포함)을 RL_PATH 로 — 운영 파일을 바꿔 끼우지 않는다 (결함 점검 영역5 #2)
 RT = ROOT / ".claude" / "scripts" / "recurrence-tracker.py"
 HOOK = ROOT / ".claude" / "hooks" / "prompt" / "ledger_auto_register.py"
 NA = "이 변경과 무관한 경계라 해당 없음"

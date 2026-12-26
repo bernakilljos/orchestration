@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 
 KIT = Path(__file__).resolve().parents[3]
-SCRIPT = KIT / ".claude" / "scripts" / "web-control.py"
+import os as _os
+SCRIPT = Path(_os.environ.get("WC_SRC") or KIT / ".claude" / "scripts" / "web-control.py")
 
 
 @pytest.fixture
@@ -72,7 +73,7 @@ def test_server_gone_between_probe_and_open_restarts_before_opening(wc, monkeypa
     wc.SERVER_FILE.write_text(json.dumps({"pid": 1, "port": dead_port, "token": "old"}), encoding="utf-8")
     monkeypatch.setattr(wc, "_pid_alive", lambda pid: True)
     real_probe = wc._probe
-    monkeypatch.setattr(wc, "_probe", lambda info: {"ok": True, "tab_age": 1e9} if info.get("port") == dead_port else real_probe(info))
+    monkeypatch.setattr(wc, "_probe", lambda info: {"ok": True, "tab_age": 1e9, "ver": getattr(wc, "CODE_VER", "")} if info.get("port") == dead_port else real_probe(info))
     started = []
 
     def fake_spawn(rid):
@@ -83,42 +84,73 @@ def test_server_gone_between_probe_and_open_restarts_before_opening(wc, monkeypa
     assert r.get("ok") and opened and urllib.request.urlopen(opened[-1], timeout=2).status == 200, (r, opened)
 
 
-def test_open_touch_does_not_extend_activity(wc):
+def _record_shutdown(wc, monkeypatch, wait_for=None):
+    """서버 종료 요청 시각 기록 (57차 결함 1·2: False 가 «내려가는 중» 때문인지 고장인지 가르는 기준)."""
+    shut = []
+    real_sd = wc._Srv.shutdown
+
+    def sd(self):
+        if wait_for is not None:      # 59차 D9: 첫 확인이 끝나기 전에는 종료하지 않게 붙잡는다 (부하로 첫 확인이 늦어도 판별력 유지)
+            wait_for.wait(20)
+        shut.append(time.monotonic())
+        return real_sd(self)
+    monkeypatch.setattr(wc._Srv, "shutdown", sd)
+    return shut
+
+
+def test_open_touch_does_not_extend_activity(wc, monkeypatch):
     """12-26 설계 검증 8차 D9: 브라우저 열기 직전 확인(_touch)이 "/" 를 불러 last_hit 를 갱신 → 브라우저가 실패해도
-    지시마다 수명이 늘었다. 열기 직전 확인은 짧은 유예만 주고 활동 시각은 늘리지 않는다."""
+    지시마다 수명이 늘었다. 열기 직전 확인은 짧은 유예만 주고 활동 시각은 늘리지 않는다.
+    False(응답 없음) 는 서버 종료 요청 뒤에만 허용 (57차 결함 1: «False 면 5초 안 종료» 는 IDLE_S=1 이라 고장 판도 통과)."""
     wc.GRACE_S = 0.0
+    first = threading.Event()
+    shut = _record_shutdown(wc, monkeypatch, wait_for=first)
     t, info = _start(wc, 1)
-    deadline = time.time() + 8
+    deadline = time.time() + 10          # IDLE_S 1초 · 첫 확인 뒤 몇 초 안에 종료 요청이 와야 한다
+    early_false = 0
     while t.is_alive() and time.time() < deadline:
-        if wc._touch(info) is False:   # 13차: None = 응답했지만 유예 없이 내려가는 중 · False = 응답 없음
-            # 12-26 게이트 f1bb87e2: shutdown 뒤 serve 스레드 마무리(finally) 중에 확인이 오면 False 인데 스레드는 아직 살아 있음
-            #   (부하 때 실측 1회) → False 는 «내려가는 중» 일 때만 허용: 곧 스레드가 끝나야 한다
-            t.join(timeout=5)
-            assert not t.is_alive(), "확인이 응답 없음(False)인데 서버가 계속 살아 있음"
-            break
+        r = wc._touch(info)
+        if r is False:   # 13차: None = 응답했지만 유예 없이 내려가는 중 · False = 응답 없음
+            if shut:     # 60차 D7: 판정을 신호(first.set)보다 먼저
+                break
+            # 61차 D11: 종료 요청 전 False = 고장(항상 False) 또는 부하로 확인이 2초 제한을 넘김 → 연속 3번이면 고장
+            early_false += 1
+            assert early_false < 3, "종료 요청 전에 확인이 연속 응답 없음(False)"
+            continue
+        early_false = 0
+        first.set()
         time.sleep(0.3)
-    assert not t.is_alive(), "열기 직전 확인만 반복되는데 서버가 유휴 종료되지 않음"
+    # 61차 D10: 루프 뒤 join 동안 확인이 멈추면 «확인이 활동을 늘리는» 고장 판도 1초 뒤 꺼져 통과했다 → 기한 안 종료 요청을 직접 단언
+    assert shut, "열기 직전 확인만 반복되는데 기한 안에 유휴 종료 요청이 없음 (확인이 활동 시각을 늘림)"
+    first.set()
+    t.join(timeout=10)
+    assert not t.is_alive(), "유휴 종료 요청 뒤 서버가 끝나지 않음"
 
 
 def test_open_touch_during_shutdown_finally_is_not_failure(wc, monkeypatch):
-    """게이트 반례 재현: serve_forever 가 끝난 뒤 finally 가 느리면(부하) _touch 는 False 인데 스레드는 살아 있다 → 정상 종료 과정."""
+    """게이트 f1bb87e2 반례: serve_forever 가 끝난 뒤 finally 가 느리면 _touch 는 False 인데 스레드는 살아 있다 → 정상 종료 과정.
+    57차 결함 2: 지연 시간(2.5초)에 기대면 부하 때 흔들림 → finally 를 이벤트로 붙잡아 결정적으로 재현."""
     wc.GRACE_S = 0.0
+    shut = _record_shutdown(wc, monkeypatch)
+    release = threading.Event()
     real = wc._read_json
-    def slow(*a, **k):
-        time.sleep(2.5)
+
+    def held(*a, **k):
+        if shut:                       # 종료 요청 뒤(= serve 의 finally) 만 붙잡는다
+            release.wait(20)
         return real(*a, **k)
-    monkeypatch.setattr(wc, "_read_json", slow)
+    monkeypatch.setattr(wc, "_read_json", held)
     t, info = _start(wc, 1)
-    deadline = time.time() + 10
-    seen_false_alive = False
-    while t.is_alive() and time.time() < deadline:
-        r = wc._touch(info)
-        if r is False and t.is_alive():
-            seen_false_alive = True
-            t.join(timeout=5)
+    deadline = time.time() + 15
+    alive_when_false = None
+    while time.time() < deadline:
+        if shut and wc._touch(info) is False:
+            alive_when_false = t.is_alive()
             break
-        time.sleep(0.3)
-    assert (seen_false_alive, t.is_alive()) == (True, False)
+        time.sleep(0.2)
+    release.set()
+    t.join(timeout=10)
+    assert (alive_when_false, t.is_alive()) == (True, False)
 
 
 def test_open_touch_gives_short_grace(wc):
@@ -214,7 +246,7 @@ def test_tab_opened_while_waiting_for_grace_is_not_opened_again(wc, monkeypatch)
 
     def probe(info):
         calls["probe"] += 1
-        return {"ok": True, "tab_age": 1e9 if calls["probe"] == 1 else 0.1}
+        return {"ok": True, "tab_age": 1e9 if calls["probe"] == 1 else 0.1, "ver": getattr(wc, "CODE_VER", "")}   # 같은 판 서버 흉내 (12-26 영역4 지문)
 
     def touch(info, out=None):
         calls["touch"] += 1
@@ -425,3 +457,54 @@ def test_round30_wrong_shape_body_is_bad_response_with_previous_value(wc, tmp_pa
     assert o[1]["head"].endswith(" · 갱신 실패 (아래는 이전 값)") and "undefined" not in o[1]["head"], o
     first = _ticks(wc, tmp_path, [{"status": 200, "body": body}])
     assert first[0]["head"].endswith(" · 갱신 실패 (아직 값 없음)"), first
+
+
+def _fake_server(body: dict):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            data = json.dumps(body).encode()
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *a):
+            pass
+    s = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    return s
+
+
+@pytest.mark.parametrize("ver,spawn", [(None, 1), ("000000000000", 1), ("SAME", 0)])
+def test_old_version_server_is_not_reused(wc, monkeypatch, ver, spawn):
+    """12-26 결함 점검 23:41 영역4: 옛 판 서버(지문 없음·다름)를 계속 /health 로 불러 51시간 살려 둠 → 새로 띄워야 한다 (WC_SRC 로 옛 판 역검증)."""
+    import os
+    body = {"ok": True, "tab_age": 0.0}          # 탭이 살아 있다고 답함 → 같은 판이면 그 서버를 그대로 씀
+    if ver:
+        body["ver"] = wc.CODE_VER if ver == "SAME" else ver
+    s = _fake_server(body)
+    try:
+        wc.SERVER_FILE.write_text(json.dumps({"pid": os.getpid(), "port": s.server_address[1], "token": "x"}))
+        calls = []
+        monkeypatch.setattr(wc, "_spawn_server", lambda rid: calls.append(rid))
+        wc.open_control(browser=lambda url: True, wait_s=0.5)
+        assert len(calls) == spawn, calls
+    finally:
+        s.shutdown()
+
+
+def test_77_r5a_server_exits_when_code_on_disk_changes(wc):
+    """77차 R5-a: 옛 탭이 계속 조회해도 디스크 코드가 바뀐 옛 판 서버는 스스로 내려가야 한다 (WC_SRC 로 옛 판 역검증)."""
+    t, info = _start(wc, 2)
+    wc.CODE_VER = "000000000000"             # 실행 중 서버의 지문 ≠ 디스크 파일 = 코드가 바뀐 상황
+    deadline = time.time() + 10
+    while t.is_alive() and time.time() < deadline:
+        try:                                  # 옛 탭의 활동 (같은 판이면 서버를 살려 두는 경로)
+            urllib.request.urlopen(f"http://127.0.0.1:{info['port']}/?t={info['token']}", timeout=5).read()
+        except Exception:
+            pass
+        time.sleep(0.3)
+    alive = t.is_alive()
+    wc.IDLE_S = 0
+    assert not alive, "디스크 코드가 바뀌었는데 탭 활동으로 옛 서버가 계속 삶"

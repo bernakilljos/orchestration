@@ -28,7 +28,7 @@ def _rec(t: Path) -> Path:
 def test_round40_record_before_unlink():
     """#4: 사본 삭제(os.unlink) 바로 앞에서 그 경로를 기록한다 — 두 삭제 경로 모두."""
     src = MTT.read_text(encoding="utf-8")
-    hits = re.findall(r"_write_removed\(target, \{rel\}\)[^\n]*\n(?:\s*raise _TargetChanged[^\n]*\n)?\s*os\.unlink\(dst\)", src)   # 45차: 기록 실패면 중단 줄 허용
+    hits = re.findall(r"_write_removed\(target, \{rel\}\)[^\n]*\n(?:\s*raise _TargetChanged[^\n]*\n)?(?:\s*try:\n)?\s*os\.unlink\(dst\)", src)   # 45차: 기록 실패면 중단 줄 허용 · 47차 M4: 삭제 실패 때 기록 되돌림 try 허용
     assert len(hits) == 2
 
 

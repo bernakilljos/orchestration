@@ -1,12 +1,6 @@
 ---
 name: skill-25-media-enhance
-description: OpenCV가 한글 경로를 못 읽는 문제 해결
----
-
----
-name: skill-25-media-enhance
-description: |
-  skill-25-media-enhance
+description: "동영상, 오디오, 이미지, PDF, PPT 파일의 화질/음질을 AI로 개선한다. CLI + Streamlit GUI 이중 인터페이스 제공."
 ---
  Skill 25: Media Enhance (미디어 화질/품질 개선)
 

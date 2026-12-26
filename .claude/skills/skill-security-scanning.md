@@ -1,11 +1,6 @@
 ---
 name: skill-security-scanning
 description: |
-  skill-security-scanning
----
---
-name: skill-security-scanning
-description: |
   코드 보안 스캔 — semgrep (OWASP) + gitleaks (시크릿) + bandit (Python) 통합.
   사용자가 "보안 스캔", "시크릿 검출", "OWASP", "AI-Native 2단계" 같은 말을 할 때 활성.
   test_gen PASS 후 자동 또는 PreToolUse git commit 시 자동.

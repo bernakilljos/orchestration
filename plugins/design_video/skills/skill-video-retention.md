@@ -1,12 +1,6 @@
 ---
 name: skill-video-retention
-description: skill-video-retention skill
----
-
----
-name: skill-video-retention
-description: |
-  skill-video-retention
+description: "시청지속률 높이는 편집 패턴"
 ---
  skill-video-retention
 

@@ -671,6 +671,19 @@ def cmd_answer() -> int:
         return 0
     sections = _extract_sections(content)
     if sections is None:
+        # 12-26 결함 점검 영역5: 섹션 없는 답만 이어지면 옛 안내(«gate112 결과로 확인 → gate113»)가 하루 넘게 남아
+        #   재개 때 맨 위에 주입됐다 → 칸을 마지막으로 쓴 지 ORCH_ANSWER_STALE_H(기본 6시간)가 지났으면 자동 칸만 비운다 (수동 지시는 유지)
+        try:
+            meta = json.loads(_saved_meta_path().read_text(encoding="utf-8"))
+            last = float(meta.get("answer")) if isinstance(meta, dict) and meta.get("answer") is not None else None
+        except (OSError, ValueError, TypeError):
+            last = None
+        try:
+            limit = float(os.environ.get("ORCH_ANSWER_STALE_H") or 6) * 3600
+        except ValueError:
+            limit = 6 * 3600.0
+        if last is not None and time.time() - last > limit and "<!-- AUTO:answer BEGIN -->" in ((_read_bytes_retry(OUT, 3) or b"").decode("utf-8", "replace") if OUT.exists() else ""):
+            return 0 if set_block("answer", None) else 1
         return 0   # 섹션 없음 — 기존 유지
     body = sections.strip()
     if not body or (EMPTY_MARKERS.search(body) and len(body) < 60):
@@ -703,6 +716,38 @@ def cmd_goals(raw: str) -> int:
     return 0 if set_block("goals", "\n\n".join(parts)) else 1   # 실패 = 1 · 미저장 기록 (훅은 || true 로 세션을 막지 않음)
 
 
+# 90차 #1·#4: 목록 기호 «- » · 연도(YYYY-) · 한 자리 시 · 초 포함 · 줄 끝 시각
+_STAMP_RX = re.compile(r"^(?P<pre>-\s+)?(?:(?P<y>\d{4})-)?(?P<mo>\d{2})-(?P<d>\d{2}) (?P<h>\d{1,2}):(?P<mi>\d{2})(?::(?P<s>\d{2}))?(?=\s|$)")
+_FUTURE_WINDOW_S = 31 * 86400   # 90차 #2: 연도 없는 시각이 이보다 더 미래면 지난 날짜로 본다 (06-20 을 내년으로 오판 X)
+_MANUAL_PRE_WRITTEN = False      # 90차 #3: manual-add 가 의도 보류를 이미 썼으면 fatal 경로는 다시 쓰지 않는다
+
+
+def _fix_future_stamp(line: str, now: datetime | None = None) -> str:
+    """12-27 결함 점검 영역4 #3: 앞머리 «MM-DD HH:MM» 이 지금보다 2분 넘게 미래면 추측으로 적은 시각이다
+    (12-26·12-27 두 번 재발 · 04:00·04:25 등) → 실제 기록 시각으로 바꾸고 적힌 값은 뒤에 남긴다.
+    연도가 없으면 지금과 가장 가까운 해(연초의 전날 기록·연말의 다음 해 추측) · 그래도 31일 넘게 미래면 지난 날짜로 본다."""
+    m = _STAMP_RX.match(line)
+    if not m:
+        return line
+    now = now or datetime.now()
+    g = {k: int(v) for k, v in m.groupdict().items() if k != "pre" and v is not None}
+    years = [g["y"]] if "y" in g else [now.year - 1, now.year, now.year + 1]
+    cands = []
+    for y in years:
+        try:
+            cands.append(datetime(y, g["mo"], g["d"], g["h"], g["mi"], g.get("s", 0)))
+        except ValueError:
+            continue
+    if not cands:
+        return line
+    st = min(cands, key=lambda c: abs((c - now).total_seconds()))
+    ahead = (st - now).total_seconds()
+    if ahead <= 120 or ("y" not in g and ahead > _FUTURE_WINDOW_S):
+        return line
+    written = m.group(0)[len(m.group("pre") or ""):]
+    return f"{m.group('pre') or ''}{now:%m-%d %H:%M}{line[m.end():]} (적힌 시각 {written} 은 미래라 실제 기록 시각으로 바꿈)"
+
+
 def main(argv) -> int:
     cmd = argv[1] if len(argv) > 1 else "answer"
     if cmd == "answer":
@@ -712,14 +757,17 @@ def main(argv) -> int:
     if cmd == "collab":   # R354: ai-collab-report.py queue 가 stdin 으로 본문 전달 (빈 본문 = 블록 제거)
         return 0 if set_block("collab", sys.stdin.buffer.read().decode("utf-8", "replace")) else 1
     if cmd == "manual-add":
-        line = _INTENT_MARK.sub("", " ".join(argv[2:])).strip()   # 6468f2a4: 사용자가 표식 모양을 넣어도 적용 기록으로 오인 X
+        line = " ".join(_INTENT_MARK.sub("", " ".join(argv[2:])).split())   # 91차 #5: 표식 자리 공백 정리 (fatal 경로와 같게) · 6468f2a4: 사용자가 표식 모양을 넣어도 적용 기록으로 오인 X
         if not line:
             return 2
+        line = _fix_future_stamp(line)
         # 8fedc1cd 보류(c0ad0d2d) 실제 강제 종료 시험: 종전엔 의도를 «실패를 알아챈 경우» 에만 보존 → 정본 교체 직전 프로세스가 죽으면
         #   지시가 사라졌다 → 교체 전에 의도를 보류 파일로 먼저 기록(fsync · WAL)하고 줄에 그 ID 표식을 붙임 · 성공하면 보류 삭제 ·
         #   교체 직전 종료 = 다음 갱신이 보류를 반영 · 교체 직후 종료 = 표식으로 이미 반영 확인(재생 중복 0)
+        global _MANUAL_PRE_WRITTEN
         pre = _write_intent({"manual_add": line}, "manual")
         m_id = re.search(r"\.([0-9a-f]{12})$", pre)
+        _MANUAL_PRE_WRITTEN = bool(m_id)
         if not m_id:                                   # 선기록 실패 = 종전 경로 (실패 시 의도 보존 시도)
             return 0 if update(lambda m, b: (_on_top(m, line), b), "manual", intent={"manual_add": line}) else 1
         eid = m_id.group(1)
@@ -750,6 +798,14 @@ if __name__ == "__main__":
         #   collab·manual-* 는 호출자가 실패를 알아야 하므로 1 (종전: 전부 0 → 재개 큐 기록 실패가 성공처럼 보임)
         _cmd = sys.argv[1] if len(sys.argv) > 1 else "answer"
         if _cmd == "manual-add" and " ".join(sys.argv[2:]).strip():   # 00470769 후속: 예기치 못한 예외에도 지시는 의도 보류로 보존
-            _unsaved(f"예외 {type(e).__name__} · 의도 보존: {_write_intent({'manual_add': ' '.join(sys.argv[2:]).strip()}, 'manual')}",
-                     "manual")
+            _ln = " ".join(sys.argv[2:]).strip()
+            try:                                         # 89차 #6: 예외 경로도 표식 제거·미래 시각 교정 (교정 자체 실패 = 원문 보존)
+                _ln = _fix_future_stamp(" ".join(_INTENT_MARK.sub("", _ln).split())) or _ln   # 90차 #6: 표식 자리 공백 정리
+            except Exception:  # noqa: BLE001
+                pass
+            if _MANUAL_PRE_WRITTEN:                      # 90차 #3: 선기록 보류가 이미 있음 → 다시 쓰면 재생 때 같은 지시가 2줄
+                _unsaved(f"예외 {type(e).__name__} · 의도는 선기록 보류로 보존됨 (다음 갱신이 반영)", "manual")
+            else:
+                _unsaved(f"예외 {type(e).__name__} · 의도 보존: {_write_intent({'manual_add': _ln}, 'manual')}",
+                         "manual")
         sys.exit(0 if _cmd in ("answer", "goals") else 1)

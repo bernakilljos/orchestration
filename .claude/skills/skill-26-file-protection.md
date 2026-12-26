@@ -1,3 +1,8 @@
+---
+name: skill-26-file-protection
+description: "자동 워커가 핵심 설정 파일을 고치거나 지우지 못하게 보호"
+---
+
 # Skill 26: File Protection (핵심 파일 보호)
 
 ## 목적

@@ -1893,6 +1893,15 @@ def _pack_evidence(res: Dict[str, Any]) -> Dict[str, Any]:
         item = out.get(key)
         if isinstance(item, dict) and isinstance(item.get("phase_evidence"), dict):
             out[key] = {**item, "phase_evidence": slim(item["phase_evidence"])}
+    if isinstance(out.get("comparison_run_events"), list):   # 88차 #2: 비교 재실행 기록도 outcomes·selected 압축 (12-17 12.1MB 회귀 방지)
+        def _slim_cmp(r: Dict[str, Any]) -> Dict[str, Any]:
+            o = slim(r, run=True)
+            sel = o.get("selected")
+            if isinstance(sel, list) and len(sel) > _PACK_MIN:
+                o.pop("selected")
+                o["selected_packed"] = packed(sel, True)
+            return o
+        out["comparison_run_events"] = [_slim_cmp(r) if isinstance(r, dict) else r for r in out["comparison_run_events"]]
     if isinstance(out.get("stages"), list):
         out["stages"] = [{k: slim(v, stage=True) if k in ("execution", "stage_event") and isinstance(v, dict) else v
                           for k, v in st.items()} if isinstance(st, dict) else st for st in out["stages"]]
@@ -2478,7 +2487,7 @@ def _pytest_batch(cwd: Path, args: List[str], timeout: float):
             th.join(timeout=2)
             _drop_argfile(argf)
         out = _RX_ANSI.sub("", raw.decode("utf-8", "replace"))
-        fails = {m.replace("\\", "/") for m in _RX_FAILED.findall(out)}
+        fails = {_nid_slash(m) for m in _RX_FAILED.findall(out)}
         summary = (out.strip().splitlines() or [""])[-1][:200]
         rows = None
         if outp.exists():
@@ -3473,6 +3482,13 @@ def syntax_gate(cwd: Path) -> Dict[str, Any]:
 #   실패 0건으로 집계 → rc=1 '실행 오류' blocked 로 오분류되고 기준선 비교(신규 회귀 판정)를 못 했다
 # 12-24: 수집 오류 «ERROR <파일>.py - AttributeError…» 는 nodeid(::) 가 없어 못 잡았다 → rc=1 인데 실패 0 = «실행 오류» 로
 #   기준선 비교 없이 막혔다(HEAD 에도 있는 기존 수집 오류여도 모든 게이트 blocked) · 파일 단위 항목으로 넣어 기준선에서 그 파일을 다시 돈다
+def _nid_slash(nodeid: str) -> str:
+    """시험 이름의 파일 경로 부분(:: 앞)만 / 로 — 12-26 b19 게이트: 이름 전체를 바꾸면 매개변수 안 pytest 이스케이프
+    (\\uacf5 = «공») 까지 /uacf5 로 바뀌어 표적 재시험이 «시험 0건»(rc 4) → 실패 분류 불가로 게이트가 막혔다."""
+    f, sep, rest = nodeid.partition("::")
+    return f.replace("\\", "/") + sep + rest
+
+
 _RX_FAILED = re.compile(r"^(?:FAILED|ERROR) (.+?\.py(?:::.+?)?)(?: - .*)?$", re.M)
 _RX_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")   # 대상 pytest.ini 의 --color=yes 가 'FAILED' 앞에 색 코드를 붙였다(11-13: 60 failed 인데 failures [])
 
@@ -4814,9 +4830,9 @@ def timing_sensitive_tests(cwd: Path) -> List[str]:
             continue                      # 한 회차에 대량 = 환경 붕괴(12-11 1회 170건·12파일) · 시간 민감 아님 → 학습 X
         for t in fo:
             if isinstance(t, str) and "::" in t:
-                t = t.replace("\\", "/")
+                t = _nid_slash(t)                 # 62차 D1: 매개변수 \uXXXX 를 깨지 않게 파일 부분만
                 last_at[t] = max(at, last_at.get(t, 0.0))
-    old_only = {t.replace("\\", "/") for _a, fo in expired if len(fo) <= cap for t in fo
+    old_only = {_nid_slash(t) for _a, fo in expired if len(fo) <= cap for t in fo
                 if isinstance(t, str) and "::" in t} - set(last_at)
     out, changed = [], []
     commits: Dict[str, Any] = {}                    # 8c1425cd: 파일별 git log 1회 · 옛 판 본문은 cat-file --batch 1회로 모음
@@ -5589,7 +5605,7 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
         # 시험 안에서 돈 작은 pytest 는 운영 이력이 아님 (gate19 실측: 시험이 일꾼 3·52MB 행을 운영 이력에 남김)
         _gate_worker_peak_record(workers, _LAST_GATE_WORKERS["peak_mb"])   # 4de34d67-4: 실측 이력 기록 (읽기만 있고 쓰기 0이던 것)
     out = _RX_ANSI.sub("", r.stdout + r.stderr)
-    fails = {m.replace("\\", "/") for m in _RX_FAILED.findall(out)}
+    fails = {_nid_slash(m) for m in _RX_FAILED.findall(out)}
     # R375 회귀 성능 P0 계측: 느린 시험 상위 (pytest --durations · 1초 이상만) — 원인 분석·분산 근거
     _LAST_GATE_WORKERS["slowest"] = [{"sec": float(m.group(1)), "phase": m.group(2), "test": m.group(3).replace("\\", "/")}
                                      for m in re.finditer(r"^(\d+\.\d+)s (setup|call|teardown)\s+(\S+)$", out, re.M)][:15]
@@ -6344,7 +6360,7 @@ def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
                 outcomes.update({n: o for n, o in (event.get("outcomes") or {}).items() if n in eids})
         failed_ids = sorted(n for n, o in outcomes.items() if o in ("failed", "error", "xpassed"))
         missing_ids = sorted(planned_ids - executed_ids)
-        baseline_ids = {str(x).replace("\\", "/") for x in res.get("baseline_failures") or []}
+        baseline_ids = {_nid_slash(str(x)) for x in res.get("baseline_failures") or []}
         if stage_key:
             baseline_ids = {n for n in baseline_ids if classify_nodeid(n) == stage_key}
         elif scope is not None:
@@ -6647,6 +6663,14 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
     gate_started = _t.monotonic()
     gate_started_at = datetime.now(timezone.utc).isoformat()
     gate_run_event_start = len(_GATE_RUN_EVENTS)
+
+    def _comparison_run_events() -> list:
+        """ee9343bb: 기준선·비교 재실행의 실행 기록 (88차 #1: 재실행이 예외로 끝나도 그때까지의 기록을 남기려고 함수로)."""
+        return [{k: e.get(k) for k in ("run_id", "attempt_role", "started_at", "finished_at", "duration_sec",
+                                      "returncode", "selected", "outcomes")}
+                for e in _GATE_RUN_EVENTS[gate_run_event_start:]
+                if e.get("attempt_role") in ("baseline", "comparison_rerun")]
+
     if timeout is None:
         timeout = _gate_timeout()
     gate_deadline = gate_started + max(0.0, float(timeout))
@@ -6932,6 +6956,10 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
                         "comparison_sec": round(max(0.0, _t.monotonic() - comparison_started - baseline_elapsed - rerun_elapsed), 6),
                         "total_sec": round(_t.monotonic() - comparison_started, 6),
                     }
+                    # 12-27 R375 ee9343bb(a60ef0ea «중복 vs 정상 재시도»): 기준선·비교 재실행의 실행 기록(run_id·역할·결과)이 메모리에만
+                    #   있고 게이트 기록에는 primary 만 남았다 (12-27 실측: 비교가 돈 게이트 173건 · 저장된 baseline/comparison_rerun 0건)
+                    #   → 시도별 run_id·nodeid 결과를 같이 남겨 «같은 nodeid 두 번 = 정상 재시도» 를 기록으로 가릴 수 있게 한다
+                    res["comparison_run_events"] = _comparison_run_events()
                     res["baseline_summary"] = bsummary
                     res["rerun_summary"] = csummary
                     res["baseline_failures"] = sorted(bfails)
@@ -6976,6 +7004,7 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
                 except Exception as e:  # noqa: BLE001 — 기준선 못 돌리면 신규 여부를 모른다 → 차단
                     res["status"] = "blocked"
                     res["reason"] = "기준선(HEAD) 시험 실행 불가: %s" % e
+                    res.setdefault("comparison_run_events", _comparison_run_events())   # 88차 #1: 예외 경로도 그때까지의 시도 기록
                 finally:
                     left = gate_deadline - _t.monotonic()
                     _run_git_in(cwd, ["worktree", "remove", "--force", str(wt)], timeout=min(600, max(1, int(left))))

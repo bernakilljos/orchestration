@@ -1,11 +1,6 @@
 ---
 name: skill-media-restore
 description: |
-  skill-media-restore
----
---
-name: media-restore
-description: |
   이미지·영상·오디오 복원 작업 시 자동 활성화.
   "복원", "고화질", "업스케일", "노이즈 제거", "저화질" 등 키워드에 트리거.
 ---

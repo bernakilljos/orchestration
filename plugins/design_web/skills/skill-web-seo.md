@@ -1,12 +1,6 @@
 ---
 name: skill-web-seo
-description: skill-web-seo skill
----
-
----
-name: skill-web-seo
-description: |
-  skill-web-seo
+description: "웹 SEO 최적화 (메타·구조화 데이터·Core Web Vitals)"
 ---
  skill-web-seo
 

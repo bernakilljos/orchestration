@@ -2318,15 +2318,27 @@ def _impact_dependents(cwd: str, files) -> str:
     try:
         if os.path.exists(lk) and _t.time() - os.path.getmtime(lk) < 120:
             return "[36m⏳[0m"   # 계산 중 = 미측정
-        with open(lk, "w", encoding="utf-8") as fh:
-            fh.write(str(os.getpid()))
+        # 결함 점검 12-26 22:16 영역3: 있는지 본 뒤 open("w") 라 동시 렌더 둘이 계산을 둘 띄우고, 120초 넘긴 앞 작업이 끝나며
+        #   뒤 작업의 잠금까지 지웠다 → 120초 지난 잠금만 치운 뒤 O_EXCL 로 잡고 고유 표식을 워커에 넘김 (워커는 자기 표식일 때만 지움)
+        try:
+            if _t.time() - os.path.getmtime(lk) >= 120:
+                os.remove(lk)
+        except OSError:
+            pass
+        tok = f"{os.getpid()}-{_t.time_ns()}"
+        try:
+            fd = os.open(lk, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            return "\x1b[36m⏳\x1b[0m"
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(tok)
         import subprocess as _sp
         kw = {"stdin": _sp.DEVNULL, "stdout": _sp.DEVNULL, "stderr": _sp.DEVNULL, "close_fds": True, "cwd": cwd}
         if os.name == "nt":
             kw["creationflags"] = 0x08000000 | 0x00000200   # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
         else:
             kw["start_new_session"] = True
-        _sp.Popen([sys.executable, "-X", "utf8", os.path.abspath(__file__), "--impact-worker", cwd], **kw)
+        _sp.Popen([sys.executable, "-X", "utf8", os.path.abspath(__file__), "--impact-worker", cwd, tok], **kw)
     except OSError:
         pass
     return "[36m⏳[0m"
@@ -2374,7 +2386,7 @@ def _impact_compute(cwd: str, code, limit_s: float = 60.0):
     return len(deps)
 
 
-def _impact_worker(cwd: str) -> int:
+def _impact_worker(cwd: str, tok: str = None) -> int:
     """백그라운드 계산 — 렌더와 같은 git 결과로 바뀐 코드 파일을 다시 얻어 _impact_compute (상한 60초) · 끝나면 잠금 해제."""
     lk = os.path.join(cwd, ".claude", "state", "impact-deps-running")
     try:
@@ -2385,7 +2397,13 @@ def _impact_worker(cwd: str) -> int:
         return 0 if _impact_compute(cwd, code) is not None else 1
     finally:
         try:
-            os.remove(lk)
+            if tok is None:   # 표식 없이 불린 옛 호출 = 종전대로
+                os.remove(lk)
+            else:
+                with open(lk, encoding="utf-8") as fh:
+                    mine = fh.read().strip() == tok
+                if mine:
+                    os.remove(lk)
         except OSError:
             pass
 
@@ -3869,7 +3887,7 @@ def _cli() -> None:
             sys.exit(1)
     if len(sys.argv) >= 3 and sys.argv[1] == "--impact-worker":
         try:
-            sys.exit(_impact_worker(sys.argv[2]))
+            sys.exit(_impact_worker(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None))
         except Exception:
             sys.exit(1)
     # R357: 같은 입력·상태의 연속 렌더는 직전 출력 재사용 (본체 ≈270ms 생략)

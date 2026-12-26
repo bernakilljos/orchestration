@@ -118,7 +118,7 @@ fi
 
 # 19. Codex-Gemini 대용량 위임
 if _m '500줄|1000줄|대량.*코드|긴.*코드|500 lines'; then
-  suggestions="${suggestions}★ Codex ×4 병렬 (task-instruction.md -> codex-auto) — 대용량 코드 자동 위임\\n"
+  suggestions="${suggestions}★ 큰 구현 — 메인 직접 기본 · 5축 판단 (R337 · Codex 는 사용자가 명시할 때만 위임)\\n"
 fi
 
 # 20. 오케스트레이션-워커

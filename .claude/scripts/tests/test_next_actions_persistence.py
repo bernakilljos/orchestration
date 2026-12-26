@@ -864,3 +864,93 @@ def test_02e1_undecodable_manual_line_bytes_preserved(tmp_path):
     assert bad in after                                                   # 원 바이트 보존
     assert "�".encode("utf-8") not in after                          # 치환 문자로 바꿔 쓰지 않음
     assert "- 정상 지시".encode("utf-8") in after and "- 옛 cp949 지시".encode("utf-8") in after and "새 지시 B".encode("utf-8") in after
+
+
+@pytest.mark.parametrize("age_h,cleared", [(7, True), (1, False)])
+def test_stale_auto_answer_cleared_when_no_sections(tmp_path, monkeypatch, age_h, cleared):
+    """12-26 결함 점검 영역5: 섹션 없는 답만 이어지면 «gate112 결과로 확인 → gate113» 옛 안내가 하루 넘게 남았다
+    → 마지막으로 쓴 지 6시간 지난 자동 칸은 비운다 · 수동 지시는 그대로 (ASNA_SRC 로 옛 판 역검증)."""
+    if os.environ.get("ASNA_SRC"):
+        monkeypatch.setattr(sys.modules[__name__], "SCRIPT", Path(os.environ["ASNA_SRC"]))
+    m = _load(tmp_path)
+    m.set_block("answer", "### 다음 작업\n- 옛 안내")
+    assert m.main(["x", "manual-add", "수동 지시 유지"]) == 0
+    meta = m._saved_meta_path()
+    d = json.loads(meta.read_text(encoding="utf-8"))
+    d["answer"] = time.time() - age_h * 3600
+    meta.write_text(json.dumps(d), encoding="utf-8")
+    monkeypatch.setattr(m, "_latest_assistant_content", lambda: "섹션 머리 없는 짧은 답입니다.")
+    assert m.cmd_answer() == 0
+    text = _utf8(m.OUT)
+    assert ("옛 안내" not in text) is cleared
+    assert "수동 지시 유지" in text
+
+
+def test_a4_manual_add_future_stamp_replaced_with_real_time(tmp_path):
+    """12-27 결함 점검 영역4 #3: manual-add 앞머리 시각이 미래(추측)면 실제 시각으로 바뀐다 · 과거·현재 시각은 그대로."""
+    from datetime import datetime
+    m = _load(tmp_path)
+    now = datetime(2026, 12, 27, 3, 43, 6)
+    out = m._fix_future_stamp("12-27 04:25 ee9343bb 고침", now)
+    assert out == "12-27 03:43 ee9343bb 고침 (적힌 시각 12-27 04:25 은 미래라 실제 기록 시각으로 바꿈)"
+    assert m._fix_future_stamp("12-27 03:44 정정", now) == "12-27 03:44 정정"
+    assert m._fix_future_stamp("12-27 03:20 옛 기록", now) == "12-27 03:20 옛 기록"
+    assert m._fix_future_stamp("시각 없는 줄", now) == "시각 없는 줄"
+
+def test_v89_future_stamp_year_boundary_and_formats(tmp_path):
+    """89차 #4·#5: 연초에 적은 전날(12-31) 기록은 과거라 그대로 · 연말에 적은 다음 해(01-01) 추측은 미래라 교정 ·
+    초 포함·줄 끝 시각도 교정."""
+    from datetime import datetime
+    m = _load(tmp_path)
+    assert m._fix_future_stamp("12-31 23:58 어제 기록", datetime(2027, 1, 1, 0, 1)) == "12-31 23:58 어제 기록"
+    assert m._fix_future_stamp("01-01 00:30 추측", datetime(2026, 12, 31, 23, 50)).startswith("12-31 23:50 추측")
+    assert m._fix_future_stamp("12-27 09:00:00 추측", datetime(2026, 12, 27, 4, 0)).startswith("12-27 04:00 추측")
+    assert m._fix_future_stamp("12-27 09:00", datetime(2026, 12, 27, 4, 0)).startswith("12-27 04:00 (적힌 시각")
+
+def test_v90_future_stamp_formats_and_past_window(tmp_path):
+    """90차 #1·#2·#4: 연도 포함·목록 기호·한 자리 시 꼴도 교정 · 6개월 전 날짜(연도 없음)는 지난 기록이라 그대로."""
+    from datetime import datetime
+    m = _load(tmp_path)
+    now = datetime(2026, 12, 27, 4, 0)
+    assert m._fix_future_stamp("2026-12-27 09:00 추측", now).startswith("12-27 04:00 추측 (적힌 시각 2026-12-27 09:00")
+    assert m._fix_future_stamp("- 12-27 09:00 추측", now).startswith("- 12-27 04:00 추측 (적힌 시각 12-27 09:00 ")
+    assert m._fix_future_stamp("12-27 9:00 추측", now).startswith("12-27 04:00 추측")
+    assert m._fix_future_stamp("06-20 09:00 지난 결정", now) == "06-20 09:00 지난 결정"
+    assert m._fix_future_stamp("2026-06-20 09:00 지난 결정", now) == "2026-06-20 09:00 지난 결정"
+
+
+def test_v90_fatal_after_pre_intent_does_not_duplicate(tmp_path):
+    """90차 #3: manual-add 가 의도 보류를 먼저 쓴 뒤 예외로 끝나면 fatal 경로가 보류를 한 번 더 써서
+    다음 갱신 때 같은 지시가 2줄 붙었다 → 보류는 1개 · 재생 뒤 1줄."""
+    import subprocess as _sp
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True)
+    (st / "next-actions.md").write_text("시작\n", encoding="utf-8")
+    src = SCRIPT.read_text(encoding="utf-8")
+    lib = str(SCRIPT.parent / "lib")
+    src = src.replace('os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib")', repr(lib), 1)
+    src = src.replace('if __name__ == "__main__":', 'def update(*a, **k):\n    raise RuntimeError("주입")\n\n\nif __name__ == "__main__":', 1)
+    cp = tmp_path / "asna_fatal.py"
+    cp.write_text(src, encoding="utf-8")
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), PYTHONIOENCODING="utf-8")
+    r = _sp.run([sys.executable, "-X", "utf8", str(cp), "manual-add", "한 번만 남길 지시"], env=env, capture_output=True, timeout=120)
+    assert r.returncode == 1
+    pend = [p for p in st.glob("next-actions.md.pending.*") if not p.name.endswith(".w")]
+    assert len(pend) == 1, [p.name for p in pend]
+    m = _load(tmp_path)
+    assert m.main(["x", "manual-add", "다음"]) == 0
+    assert m.OUT.read_text(encoding="utf-8").count("한 번만 남길 지시") == 1
+
+
+def test_v91_manual_add_marker_removed_without_double_space(tmp_path, monkeypatch):
+    """91차 #5: 정상 manual-add 경로에서 사용자가 넣은 표식 모양을 지운 자리에 공백 두 칸('앞  뒤')이 남았다
+    (fatal 경로만 정리됨) → 한 칸 (ASNA_SRC 로 옛 판 역검증)."""
+    if os.environ.get("ASNA_SRC"):
+        monkeypatch.setattr(sys.modules[__name__], "SCRIPT", Path(os.environ["ASNA_SRC"]))
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True)
+    (st / "next-actions.md").write_text("시작\n", encoding="utf-8")
+    m = _load(tmp_path)
+    assert m.main(["x", "manual-add", "앞 <!--i:0123456789ab--> 뒤"]) == 0
+    body = m.OUT.read_text(encoding="utf-8")
+    assert ("앞 뒤" in body, "앞  뒤" in body) == (True, False), body

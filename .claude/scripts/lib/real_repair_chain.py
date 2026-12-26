@@ -828,18 +828,105 @@ def _estimate_on_failure(t: str) -> bool:
 
 
 _UNP_NEG_RERUN_RX = re.compile(
-    r"(재실행|재현|단독 실행|반복 실행)\s*(은|을|이|는|도)?\s*(하지\s*(않|못)|안\s*했|못\s*했|못했|필요|없이|없음|예정|권장)|다시 돌리지|"
+    # 65차 4b: 긴 대시 «—»·«✕» 꼴 누락 → 추가
+    # 62차 D4: 표 칸(«| 재실행 | 안 함 |»)·«재실행 여부: 안 함»·«재실행 - 안 함»·«재실행 X» 꼴을 흔적으로 셌다 → 구분 기호·«여부»·X/✗
+    # 67차 D5: 구분 기호·부정 꼴을 하나씩 더하는 방식이 62·65차에 이어 재발(«❌»·«(안 함)»·«불가»·«0회»·«안 됨»·«미수행»·«: 해당 없음»·«→ 안 함»)
+    #   → 구분 기호 묶음(공백·:|-–—→()[]*)·조사·«여부» 를 건너뛴 뒤 부정 형태소 · «불가·0회·안 됨» 은 재실행 쪽만(«재현 불가/안 됨» 은 다시 돌려 본 결과)
+    # 69차 R6: «불필요·미실행·미시행·안 돌림·못 돌림·아니오·N/A·no·횟수: 0·| - |» 누락 → 부정 형태소 추가 · «횟수» 도 건너뜀 · 칸이 «-» 만이면 안 함
+    r"(재실행|재현|단독 실행|반복 실행)[\s:|\-–—→()\[\]*]*(?:은|을|이|는|도)?[\s:|\-–—→()\[\]*]*(?:여부[\s:|\-–—→()\[\]*]*)?"
+    r"(하지\s*(않|못)|안\s*(했|함|해|돌)|못\s*(했|돌)|못했|못\s*함|미(?:실시|수행|실행|시행|진행|착수|완료)|불필요|필요|없이|없음|해당\s*없음|예정|권장|생략|아니[오요]|"
+    r"N/?A(?![\w])|no(?![\w-])|none(?![\w])|X(?![\w])|✗|✕|❌)|"
+    r"(재실행|단독 실행|반복 실행)[\s:|\-–—→()\[\]*]*(?:은|을|이|는|도)?[\s:|\-–—→()\[\]*]*(?:횟수[\s:|\-–—→()\[\]*]*)?(불가|0(?![\d.])(?!\s*회?\s*아님)(?:\s*회)?|안\s*됨)|"
+    r"\|\s*(재실행|단독 실행|반복 실행)\s*\|\s*[-–—]\s*\||다시 돌리지|다시 돌려\s*보지\s*않|"
     r"(did not|didn't|not|without|no|needs?( a)?) (rerun|re-run|re-ran|retry|reproduc\w+)", re.I)
+# 71차 D5: 부정 꼴을 하나씩 더하는 방식이 5번째 재발(«재실행: 아니요·none·-»·«재실행 여부: N»·«미진행»)
+# 73차 D3·D4: 값에 «근거 낱말» 이 있어야 흔적으로 세자 DETERMINISTIC·rc=1·재현함·세 번 돌림까지 지워 훅 안내 형식대로 써도 다시 막혔고
+#   «1회 예정»·«안 됨» 은 근거로 셌다 → 반대로: 칸 꼴(«재실행(여부·횟수·결과): 값»·«| 재실행 | 값 |»)은 값이 비었거나(-·N·none·아니요·0회·미○○)
+#   부정·예정 표지(예정·필요·권장·안 함·못·모름·않·할 것·듯·추정·아직)가 있을 때만 흔적에서 뺀다 · 값은 문장 끝(«. »)까지
+#   «재현» 칸은 빼둔다 («재현 불가» 는 다시 돌려 본 결과 · 67차 D5)
+_UNP_RERUN_FIELD_RX = re.compile(
+    r"(재실행|단독 실행|반복 실행)(?:[ \t]*(?:여부|횟수|결과))?[ \t]*(?:[:：]|\|)[ \t]*((?:[^|\n.。]|\.(?=\S))*)")
+_UNP_RERUN_FIELD_EMPTY_RX = re.compile(
+    r"^\s*(?:[-–—]+|n|no|none|null|x|✗|✕|❌|n/?a|아니[오요]?|없음|해당\s*없음|0\s*회?|미[가-힣]{2})?\s*$", re.I)
+_UNP_RERUN_FIELD_NEG_RX = re.compile(r"예정|필요|권장|안\s*[해했함돌]|(?<!재현 )(?<!재현)(?<!재현은 )(?<!재현이 )안\s*됨|못|모름|모르|않|[할볼릴]\s*것|듯|추정|아직|"
+                                     r"미정|보류|추후|나중에|"
+                                     r"(?<=도)\s*없(?:음|었|다)|될\s*(?:것|듯|지|거|걸|수\s*도|수\s*있)|[것거]\s*같|가능성|지도\s*모")   # 82차 D1·D2: «안 됐» 과거형 결과 · «될 거 같음·될 수도·될걸» 추측 · 75차 #5 예정류 · 80차 R1-c «1회도 없음» · 77차 R1-b «재현 안 될 것 같음»(추측)
+# 75차 #4: 부정·예정 표지를 값 전체에서 찾아 «3회 모두 실패 (원인 추정)»·«2회 완료(1회 더 예정)» 처럼 실제로 돌린 횟수가 있는 칸까지 지움(회귀)
+#   → 값에 1회 이상 돌린 횟수(뒤에 예정·필요·권장·할 이 바로 붙지 않음)가 있으면 흔적으로 둔다
+_UNP_RERUN_FIELD_DONE_RX = re.compile(r"(?<![\d.])[1-9]\d*\s*(?:회|번)(?!\s*(?:더\s*)?(?:예정|필요|권장|할|하(?:기로|겠|려|자)|도))|(?:한|두|세|네|다섯)\s*번\s*(?:돌|실행|재실행|시도)")
+
+
+_UNP_RERUN_RESULT_RX = re.compile(r"재현\s*(?:[은이도가])?\s*(?:되지\s*않\S*|안\s*(?:됨|됐\S*|되\S*|돼\S*)|못\s*(?:함|했\S*)|불가\S*)")   # «재현 안 해 봄»(안 돌림)은 그대로 부정
+
+
+# 83차 #9·#10: «재현 안 됐을지도 모름»·«재현 안 되는 거 같음» 은 결과 표지(됐·되)가 있어도 추측 — 같은 칸에 추측 꼬리가 있으면 결과로 보지 않음
+_UNP_RERUN_SPEC_RX = re.compile(r"[것거]\s*같|듯|지\s*(?:도\s*)?모|가능성|수\s*(?:도|있)|[될할을]\s*걸|나\s*(?:봐|봄|보다)|는지\s*모르|을\s*것|확률")
+# 84차 D4: 추측 꼬리는 재현 결과 구절 안(다음 구분 기호 전)에서만 본다 — «재현 안 됐음 — 원인은 타이밍일 가능성» 은 결과(흔적) · 원인 추정은 별개
+#   «됐을지 모름·됐을걸·됐나 봄·됐는지 모르겠음·됐을 것·확률» 도 추측 · 결과 구절이 추측이면 그 칸은 흔적 아님
+_UNP_RERUN_CLAUSE_END_RX = re.compile(r"[—–,;·(（]|\s-\s|원인|이유|때문")
+
+
+def _rerun_result_kind(val: str) -> str:
+    """재현 결과 표지 → "" (없음) · "result" (돌려 본 결과) · "spec" (결과 구절이 추측)."""
+    kind = ""
+    for m in _UNP_RERUN_RESULT_RX.finditer(val):
+        tail = _UNP_RERUN_CLAUSE_END_RX.split(val[m.start():], maxsplit=1)[0]
+        if _UNP_RERUN_SPEC_RX.search(tail):
+            kind = kind or "spec"
+        else:
+            return "result"
+    return kind
+
+
+def _rerun_done(val: str) -> bool:
+    """76차 D4: «2회 돌릴 예정»·«3번째 시도 예정» 을 돌린 횟수로 셌다 → 횟수 뒤 같은 구절(쉼표·괄호 앞)에 예정·필요·권장·«~ㄹ 것» 이 있으면 아직 안 돌린 것."""
+    for m in _UNP_RERUN_FIELD_DONE_RX.finditer(val):
+        if val[m.end():m.end() + 1] == "째":
+            continue
+        # 78차 D-R1: «2회 했고 1회 더 필요» 는 뒤 구절의 필요까지 봐 지웠다 → 이음말(고·며·지만·는데)·다음 숫자에서 끊는다
+        rest = re.split(r"[,，(（·;]|\d|(?:고|며|지만|는데)(?=\s)", val[m.end():], maxsplit=1)[0]
+        if re.search(r"예정|필요|권장|[할릴볼]\s*것|[할릴볼]\s*$", rest):
+            continue
+        return True
+    return False
+
+
+def _neutralize_rerun_fields(t: str) -> str:
+    def _sub(m):
+        val = m.group(2)
+        kind = _rerun_result_kind(val)
+        chk = _UNP_RERUN_RESULT_RX.sub(" ", val)   # 76차 D3: «재현되지 않음·재현 못 함·재현도 안 됨» 은 돌려 본 결과 — 부정 표지로 세지 않음
+        if (_UNP_RERUN_FIELD_EMPTY_RX.match(val)
+                # 80차 R1-a: «재현 안 돼서 원인 추정» = 돌려 본 결과 뒤 원인 진술 → 재현 결과가 있으면 흔적
+                or (kind == "spec" and not _rerun_done(val))
+                or (_UNP_RERUN_FIELD_NEG_RX.search(chk) and not _rerun_done(val) and kind != "result")
+                or _UNP_NEG_RERUN_RX.match(m.group(1) + " " + val)):
+            return " "
+        return m.group(0)
+    return _UNP_RERUN_FIELD_RX.sub(_sub, t)
+
+
 _UNP_RERUN_RX = re.compile(
     r"재실행|다시 돌|단독(으로)? ?(재현|실행|다시)|반복 실행|[0-9]+ ?회 ?(다시|반복|재|실행|모두|중)|\brerun\b|\bre-?ran\b|\bre-run\b|"
     r"재현(했|됨|함|해|되)|reproduced|\b(DETERMINISTIC|TRANSIENT|ENVIRONMENT|HELD_(RUNNING|REPEAT|RESOURCE))\b", re.I)
 
 
-def unproven_failure(text: str) -> Dict[str, Any]:
+# 59차 D1·D2: «실행 안 함»·«실행하지 않았» 까지 보면 «재실행하지 않았습니다» 줄이 통째로 빠지고 아무나 한 마디로 차단을 피함
+#   → 훅이 안내한 정확한 표기만 · 그리고 지시서가 실행을 금지한 점검(static_ok)일 때만 뺀다 (메인 Stop 원장은 빼지 않음)
+_UNP_STATIC_TAG_RX = re.compile(r"코드 ?읽기 ?판단\s*\(\s*실행 ?안 ?함")
+
+
+def unproven_failure(text: str, static_ok: bool = False) -> Dict[str, Any]:
     """보고 글이 «실패 + 원인 미확인·추정 + 다시 돌린 흔적 없음» 인가 (SubagentStop 훅·Stop 원장 검사 공용 정본 · 순수 함수).
     인용(따옴표·코드 블록) 안 문구는 보고자의 주장이 아니므로 뺀다 · «재실행은 하지 않았습니다»·«재현 필요» 는 흔적이 아니다."""
-    t = re.sub(r"```.*?```", " ", str(text or ""), flags=re.S)
+    t = str(text or "")
+    if static_ok:   # 60차 D2: 따옴표 제거보다 먼저 — 안내대로 «코드 읽기 판단(…)» 을 «» 째 적으면 표기가 먼저 지워져 막혔다
+        t = "\n".join(ln for ln in t.splitlines() if not _UNP_STATIC_TAG_RX.search(ln))
+    t = _neutralize_rerun_fields(t)   # 71차 D5: 따옴표 제거 전 (값의 `명령` 을 근거로 본다)
+    t = re.sub(r"```.*?```", " ", t, flags=re.S)
     t = re.sub(r"[\"“”‘’«»`][^\"“”‘’«»`\n]{0,200}[\"“”‘’«»`]", " ", t)
+    # 58차 결함 1: «코드 읽기 판단(실행 안 함)» 으로 표기한 줄은 실행한 실패가 아니라 코드 경로 서술이다 → 판정에서 뺀다
+    #   (쓰기·실행 금지 점검이 훅 안내대로 나눠 적어도 다시 막히던 것)
     fail = _has_fail(t)
     cause = bool(_UNP_CAUSE_RX.search(t)) or _estimate_on_failure(t)
     rerun = bool(_UNP_RERUN_RX.search(_UNP_NEG_RERUN_RX.sub(" ", t)))
@@ -1004,7 +1091,7 @@ def _cli_main(argv):
             text = sys.stdin.buffer.read().decode("utf-8", "replace")
         except Exception:  # noqa: BLE001
             text = ""
-        print(json.dumps(unproven_failure(text), ensure_ascii=False))
+        print(json.dumps(unproven_failure(text, static_ok="--static-ok" in argv[2:]), ensure_ascii=False))
         return 0
     if cmd == "prepare":
         if len(argv) < 3:

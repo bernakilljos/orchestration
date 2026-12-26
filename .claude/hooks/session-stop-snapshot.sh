@@ -65,9 +65,12 @@ SELECT status, COUNT(*) FROM tasks GROUP BY status;
 EOF
     fi
 
-  } > "$SNAPSHOT_FILE"
-
-  echo "[$(date -Iseconds)] Snapshot saved: $SNAPSHOT_FILE"
+  # 64차 S-2: 강제 종료 때 반쪽 파일 방지 · 68차 D4·D5: 임시 이름에 프로세스 번호(동시 실행 공유 방지) · 실패면 «saved» 기록 안 함
+  } > "$SNAPSHOT_FILE.part.$$" && mv -f "$SNAPSHOT_FILE.part.$$" "$SNAPSHOT_FILE" \
+    && echo "[$(date -Iseconds)] Snapshot saved: $SNAPSHOT_FILE" \
+    || { rm -f "$SNAPSHOT_FILE.part.$$"; echo "[$(date -Iseconds)] 스냅샷 쓰기 실패 (버림)"; }
+  # 68차 D3: 강제 종료로 남은 임시 파일은 시각 이름이라 덮어쓰이지 않고 회전 대상도 아님 → 60분 지난 것만 정리
+  find "${STATE_DIR}" -maxdepth 1 -name 'session-snapshot-*.md.part*' -mmin +60 -exec rm -f {} + 2>/dev/null
   # 2026-11-18 (R288): Stop 마다 새 파일이 쌓여 761개(0.77MB)가 됐다 — 읽는 쪽이 없는 자기 산출물이라 최신 20개만 남긴다
   ls -1t "${STATE_DIR}"/session-snapshot-????????-??????.md 2>/dev/null | tail -n +21 | while IFS= read -r _old; do rm -f -- "$_old"; done
 

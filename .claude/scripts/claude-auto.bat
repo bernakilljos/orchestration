@@ -8,7 +8,7 @@ rem =====================================================
 rem claude-auto - Claude parallel subagent dispatcher
 rem
 rem Usage:
-rem   claude-auto                  Default: agent+skill count (18 workers)
+rem   claude-auto                  기본: orca-workers-config 의 workers.claude (설정 파일이 없을 때만 18)
 rem   claude-auto 20               20 workers
 rem   claude-auto --parallel 30    30 workers
 rem   claude-auto 1                Single worker (sequential)

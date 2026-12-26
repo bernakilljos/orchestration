@@ -6,6 +6,7 @@
   (승인·거부는 명령줄 X — 사용자가 프롬프트에 '/approve <id>' · '/reject <id> [사유]' 입력)
   python approval-gate.py withdraw <task_id> <사유>  # 자기 대기 요청 취소 (대기 → 만료 · 승인 아님)
   python approval-gate.py list                   # waiting 만
+  python approval-gate.py list --read-only       # 만료 정리(UPDATE) 없이 읽기 전용 조회 (쓰기 금지 점검용)
   python approval-gate.py status <task_id>
 """
 import json
@@ -735,13 +736,17 @@ def withdraw(task_id: str, reason: str, by: str = "requester") -> dict:
         conn.close()
 
 
-def list_waiting() -> list:
-    try:
-        expire_stale()
-    except sqlite3.Error:
-        pass   # 만료 정리 실패가 목록 조회를 막지 않는다
+def list_waiting(expire: bool = True) -> list:
+    """대기 승인 목록. expire=False(CLI `list --read-only`) = 만료 정리(UPDATE) 없이 읽기 전용 연결로만 조회
+    (12-26 결함 점검 영역4: 쓰기 금지 점검이 list 를 못 써 sqlite 를 직접 열었다 · 기본 동작은 그대로)."""
+    if expire:
+        try:
+            expire_stale()
+        except sqlite3.Error:
+            pass   # 만료 정리 실패가 목록 조회를 막지 않는다
     db_path = get_db_path()
-    conn = sqlite3.connect(str(db_path))
+    conn = (sqlite3.connect(str(db_path)) if expire
+            else sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True))
     try:
         cur = conn.execute(
             "SELECT task_id, risk_category, risk_detail, created_at FROM tasks "
@@ -826,7 +831,7 @@ def main():
         print(json.dumps(res, ensure_ascii=False, indent=2))
         sys.exit(1 if "error" in res else 0)
     elif cmd == "list":
-        print(json.dumps(list_waiting(), ensure_ascii=False, indent=2))
+        print(json.dumps(list_waiting(expire="--read-only" not in sys.argv[2:]), ensure_ascii=False, indent=2))
     elif cmd == "status" and len(sys.argv) >= 3:
         print(json.dumps(status(sys.argv[2]), ensure_ascii=False, indent=2))
     else:

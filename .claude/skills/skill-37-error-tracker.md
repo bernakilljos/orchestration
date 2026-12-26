@@ -1,12 +1,6 @@
 ---
 name: skill-37-error-tracker
-description: skill-37-error-tracker skill
----
-
----
-name: skill-37-error-tracker
-description: |
-  skill-37-error-tracker
+description: "프로젝트의 에러를 수집, 분류, 분석한다. Sentry/Bugsnag 대체. 반복 에러 패턴을 감지하고 자동 수정 제안."
 ---
  Skill 37: Error Tracker
 

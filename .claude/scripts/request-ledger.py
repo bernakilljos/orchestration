@@ -78,7 +78,13 @@ def _one_line(desc) -> str:
     import re as _re
     # 43차 #9: 0·False 를 빈칸으로 보이던 것 → None 만 빈 값 · 붙여넣기 표지는 대소문자 무관
     t = _re.sub(r"</?pasted_content[^>]*>", " ", "" if desc is None else str(desc), flags=_re.I)
-    return " ".join(t.split()) or "(설명 없음)"   # 44차 #13: 붙여넣기 표지·공백뿐인 설명이 빈 제목으로 보이던 것
+    t = _re.sub("[\u200b\u200c\u200d\u2060\ufeff]", "", t)   # 48차 C8: 폭 0 문자만 있는 설명이 빈 제목으로 보이던 것
+    t = " ".join(t.split())
+    # 52차 #16: 한글 채움 문자(U+3164·115F·1160·FFA0)·점자 빈칸(U+2800)·서식 문자(Cf: U+00AD·180E 등)만 있으면 보이는 글자 0개
+    import unicodedata as _ud
+    if not any(ch not in "\u3164\u115f\u1160\uffa0\u2800 " and _ud.category(ch) != "Cf" for ch in t):
+        return "(설명 없음)"
+    return t                                      # 44차 #13: 붙여넣기 표지·공백뿐인 설명이 빈 제목으로 보이던 것
 
 def _sp(cur: Path, default: Path) -> Path:
     """6874944c P0: 상태 파일 경로가 import 때 LEDGER 기준으로 고정돼, LEDGER 만 임시 폴더로 바꾼 시험이 운영 dispatch-log·
@@ -919,16 +925,25 @@ ITEM_STATES = ("open", "done", "partial", "na")
 
 
 def extract_items(text: str, limit: int = 60) -> list:
-    out, fence = [], False
+    out, fence, ind = [], False, 10 ** 6
     for ln in (text or "").splitlines():
         if ln.strip().startswith("```"):
             fence = not fence
+            ind = 10 ** 6
             continue
         m = None if fence else _ITEM_RE.match(ln)
         if m:
-            out.append({"i": len(out) + 1, "n": int(m.group(1)), "text": m.group(2).strip()[:150], "state": "open"})
             if len(out) >= limit:
                 break
+            out.append({"i": len(out) + 1, "n": int(m.group(1)), "text": m.group(2).strip()[:150], "state": "open"})
+            ind = len(ln) - len(ln.lstrip())
+            continue
+        # 결함 점검 영역5 #5 (R1145): 항목 바로 다음의 더 들여 쓴 줄 = 그 항목의 이어지는 글 («…등록하고⏎   전파·점검·보고가…» 둘째 줄이 빠져
+        #   근거 1개로 done 처리됐다) · 들여쓰지 않은 설명 줄·글머리(-·*·•)·빈 줄은 종전대로 항목 밖 (R261 계약)
+        if out and not fence and ln.strip() and (len(ln) - len(ln.lstrip())) > ind and not re.match(r"\s*[-*•]", ln):
+            out[-1]["text"] = (out[-1]["text"] + " " + ln.strip())[:150]
+            continue
+        ind = 10 ** 6        # 다른 줄을 만나면 이어 붙이기 끝
     return out
 
 
@@ -1634,7 +1649,7 @@ def _gate_loop_exceeded(blocking: list) -> bool:
             _guard_operational(loop_file)   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
             loop_file.write_text(json.dumps({"key": key, "session_id": sid, "count": st["count"], "released": True},
                                                  ensure_ascii=False), encoding="utf-8")
-        except Exception:
+        except OSError:   # 12-27 결함 점검 영역3 #7: Exception 은 보호 장치 LedgerError 까지 삼켜 시험의 운영 쓰기가 통과했다 (다른 호출부와 같게)
             pass
         line = (f"[{datetime.now().isoformat(timespec='seconds')}] stop-gate loop 해제 · session={sid} · "
                 f"같은 미완료 {key} 로 {GATE_LOOP_MAX}회 연속 차단 후 진전 없음 → 이번 Stop 통과 (항목은 미완료 유지)\n")
@@ -1650,7 +1665,7 @@ def _gate_loop_exceeded(blocking: list) -> bool:
     try:
         _guard_operational(loop_file)   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
         loop_file.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
-    except Exception:
+    except OSError:   # 영역3 #7 (위와 같음)
         pass
     return False
 
@@ -1980,7 +1995,11 @@ def _auto_write(sid: str, data: dict) -> None:
             except (TypeError, ValueError):
                 hc[k] = v
         out = {**data, "held": held, **({"hold_count": hc} if hc else {})}
-        _auto_file(sid).write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+        # 85차 #12: 바로 덮어쓰면 정전·강제 종료 때 반쪽 JSON → _auto_read {} → 보류·횟수 리셋(상한 우회) → 임시 파일 뒤 교체
+        _af = _auto_file(sid)
+        _tmp = _af.with_name(_af.name + f".{os.getpid()}.tmp")
+        _tmp.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+        os.replace(_tmp, _af)
 
 
 HOLD_FACTS_TTL_SEC = 60   # 보류 재검증 측정 캐시 수명 (Stop 평가마다 CPU 를 다시 재지 않게 · 세션 상태 파일에 함께 저장)
@@ -2277,21 +2296,73 @@ def _read_report(rid: str) -> str:
 
 # 12-23: «(부분) 인정해 주세요»·«인정 요청» 도 명시 판정 요청 — R375 9~11차 보고 문구가 빠져 판정 대기 key(8f39808f·37432fa8)가
 #   실행 후보로 다시 배정되던 것 (중복 개발 · Stop 안내 실측)
-_CLOSE_REQ_RX = re.compile(r"종결\s*(?:해\s*주세요|승인\s*요청|요청)|인정\s*(?:해\s*주세요|요청)")
+# 84차: 8유형 판정 요청(«외부 차단 판정해 주세요» 등)도 명시 판정 요청 — 종결·인정만 보아 fc9d6559 등이 실행 후보로 재배정되던 것
+_CLOSE_REQ_RX = re.compile(r"종결\s*(?:해\s*주세요|승인\s*요청|요청)|인정\s*(?:해\s*주세요|요청)|판정\s*해\s*주세요(?!\s*\d)")   # 86차 #4: «판정해 주세요 0건» 집계 제외
 # «진행 중이던/이었던 …» = 지난 상태를 꾸미는 말(197f1da1② #6: «어제 진행 중이던 시험 끝남 — 종결해 주세요» 가 부정으로 빠지던 것) → 상태 부정 아님
 _CLOSE_REQ_NOT_RX = re.compile(r"(?:종결|인정)\s*요청\s*(?:아님|X|안\s*함|없음)|(?:종결|인정)\s*(?:요청\s*)?(?:하지\s*않|보류)|미착수|진행\s*중(?!\s*이(?:던|었))")
 
+# 86차 #1·#2: 부정식에 «판정» 을 넣었더니 «종결해 주세요 (외부 판정 요청 없음)» 의 긍정이 뒤집힘(회귀) → 부정은 종결·인정만
+_CLOSE_SCOPE_ONLY_RX = re.compile(r"전체\s*(?:종결|인정)\s*(?:요청\s*)?(?:은\s*)?아님")
+_CLOSE_ASK_RX = re.compile(r"(?:종결|인정|판정)\s*해\s*주세요(?!\s*\d)|(?:종결|인정|판정)\s*(?:승인\s*)?요청(?=\s*(?:$|[.。!(（|]))")   # 85차 #5: key 없는 «요청: 부분 인정 요청» (회귀) · 서술어로 끝날 때만 (83차 #6 «요청 0 ·»·«요청이며» 집계·설명 제외)
+_MD_HEAD_RX = re.compile(r" {0,3}#{1,6}(?:\s|$)")        # 85차 #14: 마크다운 제목만 (앞 공백 3칸까지 · # 뒤 공백) — «#5 결과»·들여쓴 코드 « # 주석» 은 제목 아님
+_FENCE_RX = re.compile(r" {0,3}(```|~~~)")
+
+
+def _fenced_lines(lines: list) -> set:
+    """코드 블록 안 줄 번호(0부터 · 울타리 줄 포함) — 85차 #6·#7: ```·~~~ 둘 다 · 닫히지 않은 마지막 울타리는 블록으로 보지 않음(뒤 절 전부가 사라지던 회귀)."""
+    out, open_i, mark = set(), None, ""
+    for i, line in enumerate(lines):
+        m = _FENCE_RX.match(line)
+        if not m:
+            continue
+        if open_i is None:
+            open_i, mark = i, m.group(1)
+        elif m.group(1) == mark:
+            out.update(range(open_i, i + 1))
+            open_i = None
+    return out
+_CLOSE_ASK_NOT_RX = re.compile(r"(?:종결|인정)\s*요청\s*(?:아님|X|안\s*함|없음)|(?:종결|인정)\s*(?:요청\s*)?(?:하지\s*않|보류)")
 
 def _closure_state_lines(rep_lines: list) -> dict:
     """보고 줄마다 상태 표현(종결 요청 + · 부정·미착수·진행 중 −) → {key8: (줄 번호, 종결 요청 여부)} — 그 key 의 마지막 상태 표현만.
     review_wait_keys(소비자)·record_closure_submitted(생산자 구조화 신호)가 같은 판정을 쓴다 (12-22 197f1da1②)."""
+    # 12-27 결함 점검 영역2 2-1: 보고 형식은 key 를 절 제목(###)에, «요청: … 해 주세요» 를 key 없는 다른 줄에 둔다 → 같은 줄만 보면
+    #   판정 대기 key 가 «요청 없음» 으로 남아 Stop 선택기가 계속 실행 후보로 안내(12-26~27 차단 124회 · 보류 상한 초과).
+    #   key 없는 상태 줄은 그 줄이 속한 절 제목의 key 에 묶는다 · «부분 인정해 주세요 · 전체 종결 요청 아님» 은 부분 요청(긍정)
+    #   — «전체 … 요청 아님» 은 범위 한정이지 요청 철회가 아님 (같은 줄에 다른 긍정 요청이 있을 때만 · 단독이면 종전대로 부정)
     out: dict = {}
+    key_rx = r"(?<![0-9a-f])([0-9a-f]{8})(?:[0-9a-f]{8})?(?![0-9a-f])"
+    head_keys: set = set()
+    head_level = 99
+    fenced = _fenced_lines(rep_lines)      # 83차 #7·85차 #6·#7: 코드 블록 안 «# 주석» 을 제목으로 봐 묶음이 비던 것
     for i, line in enumerate(rep_lines, 1):
-        neg = bool(_CLOSE_REQ_NOT_RX.search(line))
-        pos = bool(_CLOSE_REQ_RX.search(line)) and not neg
+        if i - 1 in fenced or line.lstrip().startswith(">"):
+            continue                       # 86차 #5: «> …» 인용(리뷰 옮겨 적기)은 이 보고의 상태 표현 아님
+        st = line.lstrip()
+        is_head = bool(_MD_HEAD_RX.match(line))
+        if is_head:
+            lv = len(st) - len(st.lstrip("#"))
+            hk = set(re.findall(key_rx, line))
+            if hk or lv <= head_level:     # 83차 #7: key 없는 더 깊은 하위 제목(#### 근거)은 절을 끊지 않음
+                head_keys, head_level = hk, lv
+        if not (_CLOSE_REQ_RX.search(line) or _CLOSE_REQ_NOT_RX.search(line)):
+            continue                       # 상태 표현 없는 줄 = key 를 뽑지 않음 (9천 줄 보고에서 Stop 마다 findall 3만 회 · 82차 측정)
+        line_keys = set(re.findall(key_rx, line))
+        keys = head_keys if is_head else line_keys
+        if not is_head and not line_keys:
+            # 83차 #5·#6: key 없는 줄은 실제 요청(«…해 주세요»·«종결 승인 요청»)이나 그 요청의 명시 부정만 제목 key 에 묶는다
+            #   — 같은 절 본문 표의 «진행 중»·«미착수»(다른 항목 상태)·«이번 종결 요청 0»(집계) 이 요청을 덮거나 만들던 것
+            if not (_CLOSE_ASK_RX.search(line) or _CLOSE_ASK_NOT_RX.search(line)):
+                continue
+        scoped = _CLOSE_SCOPE_ONLY_RX.sub("", line)
+        if _CLOSE_REQ_RX.search(scoped) and not _CLOSE_REQ_NOT_RX.search(scoped):
+            neg, pos = False, True
+        else:
+            neg = bool(_CLOSE_REQ_NOT_RX.search(line))
+            pos = bool(_CLOSE_REQ_RX.search(line)) and not neg
         if not (pos or neg):
             continue
-        for k8 in set(re.findall(r"(?<![0-9a-f])([0-9a-f]{8})(?:[0-9a-f]{8})?(?![0-9a-f])", line)):
+        for k8 in (keys or head_keys):
             out[k8] = (i, pos)
     return out
 
@@ -2360,6 +2431,26 @@ def hold_kind(reason: str) -> str:
     if _JUDGE_ONLY_RX.search(r):
         return "판정대기"
     return "기타"
+
+
+_ITEM_ASK_RX = re.compile(r"판정해\s*주|인정해\s*주|종결해\s*주|판정\s*요청")
+# 85차 #1·#15: «판정 요청 철회·아님·없음»·«판정해 주실 필요 없음»·«위 요청 철회» = 요청 아님
+_ITEM_ASK_NOT_RX = re.compile(r"(?:판정|인정|종결)\s*요청\s*(?:철회|아님|없음|X|안\s*함)|필요\s*없|요청\s*철회|철회")
+
+
+def _item_judge_requested(rid: str, cid: str) -> bool:
+    """요청서 항목 ID(R375#5)를 보고서에서 마지막으로 언급한 줄이 판정·인정·종결 요청이면 True (답변 뒤 판정 대기 · 못 읽음 = False)."""
+    rx = re.compile(re.escape(cid) + r"(?!\d)")
+    lines = _read_report(rid).splitlines()
+    fenced = _fenced_lines(lines)          # 85차 #2: 코드 블록 예시 줄은 언급 아님
+    last = None
+    for i, ln in enumerate(lines):
+        if i in fenced or not rx.search(ln):
+            continue
+        # 85차 #3: 다른 key 줄의 교차 언급·상태 없는 언급은 건너뛰고 «요청/철회 상태가 있는» 마지막 줄을 본다
+        if _ITEM_ASK_RX.search(ln) or _ITEM_ASK_NOT_RX.search(ln):
+            last = ln
+    return bool(last and _ITEM_ASK_RX.search(last) and not _ITEM_ASK_NOT_RX.search(last))
 
 
 def _review_fp(cid: str):
@@ -2975,6 +3066,9 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
         # 12-22 R999: 리뷰에 이 key 의 잔여 문장이 아예 없음(owner None) = Claude 에게 요구된 것 없음(검토자 대조 몫) → 같은 예외
         #   (실측: ca24e814 «기타 미판정 key = 검토자 대조 몫 유지» 뒤 문장 없는 key 70여 건이 18회 상한으로 보류 거부 → Stop 이 매번 다시 배정)
         _answered = (dev_residual(_r).get(_k) or {}).get("owner") in ("answered", "reviewer", None) and bool(_review_fp(cid))
+    elif _judge_only and "#" in cid:
+        # 12-27: 요청서 항목(R375#5)은 key 가 없어 위 예외가 빠져, 보고에 판정 요청을 낸 뒤에도 보류 상한(40회)에 걸려 Stop 이 계속 재배정
+        _answered = _item_judge_requested(cid.partition("#")[0], cid) and bool(_review_fp(cid))
     # 12-22 (T9 · 같은 후보 최대 58회 재차단 실측): --blocked 도 상한 — 보류+차단 합계가 starvation_hold_max × 2 를 넘으면
     #   실제 배정(dispatch-start) 또는 승인(유료·권한)·외부/사용자 결정·실측으로 받쳐진 자원 제약이 있는 사유만 허용
     _hard = _HARD_HOLD_CATS & set(audit["valid"])
@@ -3281,7 +3375,9 @@ _HARD_HOLD_CATS = frozenset({"승인", "외부/사용자 결정", "자원(토큰
 #   interferer 칸에 남기고(사유 글의 값 X), Stop 때 후보가 측정 작업이고 같은 pid 가 같은 시작 시각으로 살아 있을 때만 제외.
 _INTERFERE_RX = re.compile(r"측정\s*간섭\s*:\s*pid\s*(\d+)")
 _INTERFERE_CMD_RX = re.compile(r"pytest|gate-isolated|regression-gate", re.I)       # 실제 무거운 시험만 (셸·편집기 등 오래 사는 pid X)
-_MEASURE_TASK_RX = re.compile(r"(?<!미)실측|계측|벤치|bench|p95|ABBA|부하\s*비교|(?<!미)측정(?!\s*간섭)|WPR", re.I)   # 12-25 ②: «미측정» 문구 X
+_MEASURE_TASK_RX = re.compile(r"(?<!미)실측|계측|벤치|bench|p95|ABBA|부하\s*비교|(?<!미)측정(?!\s*간섭)|WPR|wall\s*time|A/B\s*(?:비교|시험|측정)|(?:속도|성능|소요\s*시간|지연|처리량)\s*비교", re.I)   # 12-25 ②: «미측정» 문구 X
+#   12-27 93차 D1: 92차에 넣은 «A/B»·«X/Y 비교» 는 이름표(A/B/C)·경로·날짜·diff 까지 측정으로 오판(실제 후보 e45ffb71·0a40dc55) → 되돌림 ·
+#   측정 맥락이 낱말로 드러난 꼴(wall time · A/B 비교·시험·측정 · 속도·성능·시간 비교)만 · 글로 측정이 안 드러나는 후보(23538762)는 기록 때 경고(D2)로 알림
 
 
 def _blocked_ttl_sec() -> float:
@@ -3473,7 +3569,16 @@ def record_closure_submitted(rid: str, report_text: str, evidence: str, keys: li
                 t_line = lt("report", ln)
                 if t_line is not None and rv >= t_line:
                     continue
-            fp = hashlib.sha1(rep_lines[ln - 1].strip().encode("utf-8")).hexdigest()[:12]
+            src = rep_lines[ln - 1].strip()
+            if k8 not in src:
+                # 83차 #8: key 없는 상투 문구(«요청: 종결해 주세요»)는 회차가 바뀌어도 줄이 같아 지문이 같았다 → 새 회차 요청이 «이미 기록» 으로 건너뜀
+                #   → 그 줄이 묶인 절 제목(회차·날짜가 든 가장 가까운 앞 제목)을 지문에 함께 넣는다
+                #   85차 #8: 제목은 그 key 를 담은 앞 제목(묶은 절) · 코드 블록 밖 · 없으면 줄 번호 (key 없는 하위 제목·주석이 지문이 되어 같아지던 것)
+                _fz = _fenced_lines(rep_lines)
+                _h = next((h.strip() for j, h in reversed(list(enumerate(rep_lines[:ln - 1])))
+                           if j not in _fz and _MD_HEAD_RX.match(h) and k8 in h), "")
+                src = (_h or f"L{ln}") + "\n" + src
+            fp = hashlib.sha1(src.encode("utf-8")).hexdigest()[:12]
             cand.append((f"{rid}@{full[0]}", fp))
     finally:
         _REVIEW_TS_MEMO = old_memo
@@ -3590,6 +3695,11 @@ def _cmd_dispatch_locked(op: str, cid: str, agent: str, lane: str, result: str, 
         inf = _interferer_probe(evidence, datetime.now(timezone.utc).timestamp())
         if inf:
             base["interferer"] = inf
+            try:                                       # 92차 D2: 후보가 측정 작업으로 판정되지 않으면 제외되지 않음 → 기록 때 알림 (조용한 실패 X)
+                if not _MEASURE_TASK_RX.search(_candidate_text(cid)):
+                    print(f"[ledger] {cid} 본문이 측정 작업으로 판정되지 않음 — 측정 간섭 기록이 있어도 Stop 이 다시 안내함 (다른 사유로 보류하려면 hold-next)")
+            except Exception:  # noqa: BLE001
+                pass
         elif _INTERFERE_RX.search(evidence or ""):
             print(f"[ledger] 측정 간섭 pid 미기록 — 살아 있는 무거운 시험(pytest·게이트) pid 가 아님 (자기·조상·{int(_blocked_ttl_sec() // 60)}분보다 오래됨·조회 실패 포함) · 후보는 제외되지 않음")
     ok = _dispatch_append({"event": "beat", **base} if op == "beat" else
@@ -4168,7 +4278,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     _tail = mine[:-1] if (_real_bg or _other_busy) else mine
     if not run and _tail:
         run = [{"id": str(r.get("id")),
-                "text": f"{r.get('id')} (이 세션의 열린 사용자 요청: {str(r.get('desc') or '')[:60]}) — 안내만 하고 멈추지 말고 지금 착수 · "
+                "text": f"{r.get('id')} (이 세션의 열린 사용자 요청: {_one_line(r.get('desc'))[:60]}) — 안내만 하고 멈추지 말고 지금 착수 · "
                         f"끝났으면 `request-ledger.py complete {r.get('id')} --verification PASS --evidence <근거>` · "
                         f"지금 못 하면 BLOCKED + 구체 근거(파일 충돌·의존성·자원·승인·실측 조건)"}
                for r in _tail if r.get("status") in ("pending", "implemented") and str(r.get("id")) not in held
@@ -4233,8 +4343,16 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     if "unknown" in (mem, use):    # 4de34d67-2·3: 미측정 = 여유 아님 → 고비용 신규 실행 금지 안내
         why += f" · 자원 미측정(메모리 {mem}·사용량 {use}) — 고비용 신규 실행·서브에이전트 추가 금지 · 재측정·읽기·표적 작업만"
     more = " · 그다음: " + ", ".join(str(c["id"]) for c in run[1:4]) if len(run) > 1 else ""
+    # 81차 영역4 #3: 세션이 직접 띄운 백그라운드 pytest 는 작업 폴더를 그대로 읽는다 — 조건 없이 «고쳐도 됨» 이라 안내해 시험 중 수정을 불렀다
+    # 82차 D9: 게이트와 직접 띄운 시험이 함께 돌면 gate_bg 만 보고 «고쳐도 됨» 이라 안내했다 → 게이트가 아닌 셸 작업도 돌면 그 시험 몫을 함께 안내
+    own_bg = any(isinstance(x, dict) and str(x.get("status", "running")).lower() in ("running", "pending")
+                 and str(x.get("type") or "shell").lower() in ("shell", "bash", "local_bash") and not _GATE_CMD_RX.search(str(x.get("command") or ""))   # 83차 #13: 하위 에이전트·워크플로는 «직접 띄운 시험» 아님
+                 for x in (tasks if isinstance(tasks, list) else []))
+    _own_note = "직접 띄운 백그라운드 시험은 작업 폴더를 그대로 읽으니 그 시험이 읽는 파일은 끝난 뒤 고침"
+    edit_note = (("회귀 게이트는 고정된 복사본에서 돌아 작업 폴더를 고쳐도 됨" + (" · 단 " + _own_note if own_bg else "")) if gate_bg
+                 else _own_note)
     return (gate_note + "\n" if gate_note else "") + (f"[병렬 진행] {why} 독립 작업은 계속할 수 있음 → 다음 작업 {run[0]['text'] if run[0].get('text') else run[0]['id']}{more}\n"
-            "→ 기다리지 말고 지금 시작 (회귀 시험은 고정된 복사본에서 돌아 작업 폴더를 고쳐도 됨 · 시험이 끝날 때까지 git add·커밋·병합만 보류 · 무거운 시험 묶음은 함께 돌리지 말고 표적 시험만) · "
+            f"→ 기다리지 말고 지금 시작 ({edit_note} · 시험이 끝날 때까지 git add·커밋·병합만 보류 · 무거운 시험 묶음은 함께 돌리지 말고 표적 시험만) · "
             "같은 파일·앞 작업 결과·자원 때문에 지금만 못 하면 `request-ledger.py hold-next <ID> --reason <사유>` 뒤 그다음 후보로 · "
             "승인·보안·회귀 기준은 그대로")
 

@@ -1,11 +1,6 @@
 ---
 name: prompt-techniques
 description: |
-  prompt-techniques
----
---
-name: prompt-techniques
-description: |
   Codex·Gemini·Haiku 워커 호출 시 12 프롬프팅 기법 자동 적용으로 결과 품질 개선.
   사용자가 "프롬프트 강화", "엉망", "결과 품질", "role prompting", "CoT", "few-shot", "ReAct", "RAG", "self-consistency", "ToT" 등 키워드 언급 시 활성.
   task-instruction.md 생성 시 이 skill 의 template 자동 통합.
@@ -39,7 +34,7 @@ description: |
 |---|---|---|
 | **Claude Opus 4.8** | 1·3·5·9 (Role + Context + CoT + ToT) | 설계·복잡 추론. Extended Thinking 1M context + `/effort xhigh` + ultracode (Dynamic Workflows). |
 | **Claude Sonnet 4.6** | 1·3·11 (Role + Context + Zero-shot CoT) | <200줄 단순 구현. 비용 효율. |
-| **Codex (×4 병렬)** | 1·2·3·4·10 (Role + Negative + Context + Few-shot + ReAct) | 500줄+ 코드. task-instruction.md 의무. |
+| **Codex (최대 2)** | 1·2·3·4·10 (Role + Negative + Context + Few-shot + ReAct) | 사용자가 Codex 를 명시한 구현 (R337 · 줄 수만으로 위임 X). task-instruction.md 의무. |
 | **Haiku 4.5 (×2 검증)** | 1·3·4·11 (Role + Context + Few-shot + Zero-shot CoT) | 검증·점수화. Prompt caching 90% 절감. |
 | **Gemini Flash** | 1·3·12 (Role + Context + RAG) | 초장문 (>500k 토큰) · 멀티모달. |
 

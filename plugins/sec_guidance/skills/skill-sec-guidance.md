@@ -1,11 +1,6 @@
 ---
 name: skill-sec-guidance
 description: |
-  skill-sec-guidance
----
---
-name: sec-guidance-integration
-description: |
   Anthropic 공식 security-guidance plugin 자동 활용. Write/Edit/MultiEdit 시 25 위험 패턴 검출 → 경고 시 사용자 결정.
   사용자가 "보안", "취약점", "vulnerability", "command injection", "XSS", "pickle", "eval" 언급 시 활성화.
 ---

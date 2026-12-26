@@ -1,12 +1,6 @@
 ---
 name: skill-10-quality-verify
-description: Vue/Nuxt/React — analyze build output size
----
-
----
-name: skill-10-quality-verify
-description: |
-  skill-10-quality-verify
+description: "Comprehensive quality and performance verification across all layers. Runs after implementation, before review (between SKILL-02 and SKILL-0"
 ---
  SKILL-10 — Quality & Performance Verification
 

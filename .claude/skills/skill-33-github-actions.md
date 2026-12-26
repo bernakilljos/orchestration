@@ -1,12 +1,6 @@
 ---
 name: skill-33-github-actions
-description: .github/workflows/ci.yml
----
-
----
-name: skill-33-github-actions
-description: |
-  skill-33-github-actions
+description: "GitHub Actions 워크플로우를 자동 생성한다. push → 빌드 → 테스트 → 배포 파이프라인."
 ---
  Skill 33: GitHub Actions (CI/CD)
 

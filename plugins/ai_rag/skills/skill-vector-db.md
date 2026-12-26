@@ -1,12 +1,6 @@
 ---
 name: skill-vector-db
-description: skill-vector-db skill
----
-
----
-name: skill-vector-db
-description: |
-  skill-vector-db
+description: "ChromaDB · Qdrant · Pinecone 운영 가이드."
 ---
  skill-vector-db
 

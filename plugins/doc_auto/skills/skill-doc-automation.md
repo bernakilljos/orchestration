@@ -1,11 +1,6 @@
 ---
 name: skill-doc-automation
 description: |
-  skill-doc-automation
----
---
-name: skill-doc-automation
-description: |
   코드 변경 → README/CHANGELOG/API doc 자동 갱신 패턴.
   사용자가 "문서 갱신", "CHANGELOG 추가", "API doc", "AI-Native 3단계" 같은 말을 할 때 활성.
   sec_scan PASS 후 자동 또는 Stop hook 세션 종료 시.

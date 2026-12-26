@@ -1,12 +1,6 @@
 ---
 name: skill-22-remotion
-description: 미리보기
----
-
----
-name: skill-22-remotion
-description: |
-  skill-22-remotion
+description: "React 코드로 동영상을 프로그래밍 방식으로 생성한다. 데이터 기반 동영상, 자동 자막, 인포그래픽 애니메이션 등."
 ---
  Skill 22: Remotion (프로그래매틱 동영상 생성)
 

@@ -79,7 +79,7 @@
 | # | 기술 | 상태 | 자산 |
 |---|---|---|---|
 | 13 | Text-to-Video |  | `design_video` plugin 있음 (template/shorts/subtitle). Sora API 미통합 |
-| 14 | Code Agents |  | Codex (×4 병렬), Cursor·Devin 직접 사용 안 함. 본인 (Claude Code) 자체가 코드 에이전트 |
+| 14 | Code Agents |  | Codex (최대 2), Cursor·Devin 직접 사용 안 함. 본인 (Claude Code) 자체가 코드 에이전트 |
 | 15 | Multimodal Native |  | Claude Opus 4.8 (text·image·PDF) · Gemini 2.5 (멀티모달) 활용 |
 
 ## E. 피지컬 AI (4)

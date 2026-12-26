@@ -10,7 +10,7 @@ pre : 잠금 안에서 판정 + 통과하면 이 세션 «예약» 기록 (두 �
         (살아 있음 = 그 세션 대화 기록 파일이 SESSION_ALIVE_SEC(기본 7200초) 안에 갱신 · 기록 경로를 모르면 SESSION_WRITE_GUARD_SEC(기본 1800초) 기준)
       - 커밋돼 깨끗해지면 통과 · 명시적 인계 = `python session_write_guard.py release <경로>` (기록 삭제)
 post: 잠금 안에서 «쓰기» 기록 (24시간 지난 기록은 버림)
-한계(정직): Bash·PowerShell·외부 편집기 쓰기는 이 Hook 이 보지 못함 · git 판정 불가 = 통과(조용히 막지 않음) ·
+한계(정직): Bash·PowerShell·외부 편집기 쓰기는 이 Hook 이 보지 못함 · git 판정 불가 = 소유 세션이 살아 있으면 pre 보류(81차 · 끝난 세션·post 는 통과·기록) ·
       잠금을 2초 안에 못 잡으면 판정만 하고 예약 없이 진행(최선 노력 · 기록) · 손상된 ts 는 0 으로 보아 만료 처리.
 """
 from __future__ import annotations
@@ -170,6 +170,15 @@ def _dirty_other(fp: str):
         spec = ilu.spec_from_file_location("_swg_vcs", str(Path(__file__).resolve().parents[2] / "scripts" / "lib" / "vcs_capability.py"))
         vc = ilu.module_from_spec(spec)
         spec.loader.exec_module(vc)
+        # 81차 설계 검증 D5: svn 은 10초→30초 재시도라 디스패치 상한(5+3초)을 넘겨 결과가 버려졌다(판정 없이 통과)
+        #   → 이 훅 안에서만 형상관리 조회 전체에 시간 예산 (모듈은 호출마다 새로 적재되므로 다른 사용처에 영향 없음)
+        end = time.monotonic() + float(os.environ.get("SESSION_WRITE_VCS_SEC") or 4)
+        orig = vc._run
+
+        def _bounded(args, cwd, timeout=None, meta=None):
+            left = end - time.monotonic()
+            return orig(args, cwd, timeout=left / 4, meta=meta) if left > 0.2 else None   # _run 은 t + 3t 까지 기다림
+        vc._run = _bounded
         if vc.detect(_ROOT)["kind"] == "none":
             return True
         r = vc.changes(_ROOT, files=[fp])
@@ -216,8 +225,9 @@ _HOLD_MSG = ("[세션 쓰기 보호] {fp} — 다른 세션이 동시에 작업 
              "(잠시 뒤 같은 작업을 다시 시도하세요 · 진단: logs/session-write-guard.jsonl).")
 
 
-def decide(store: dict, key: str, fp: str, sid: str, now: float):
-    """판정만 (부작용 없음) → None(통과) 또는 보류 메시지."""
+def decide(store: dict, key: str, fp: str, sid: str, now: float, unknown_holds: bool = True):
+    """판정만 (부작용 없음) → None(통과) 또는 보류 메시지.
+    unknown_holds: 미커밋 판정 불가일 때 보류할지 (pre = True · post = False — 이미 일어난 쓰기는 기록한다)."""
     rec = store.get(key)
     if not isinstance(rec, dict) or rec.get("sid") in ("", sid):
         return None
@@ -227,10 +237,16 @@ def decide(store: dict, key: str, fp: str, sid: str, now: float):
             return (f"[세션 쓰기 보호] {fp} — 다른 세션({str(rec.get('sid'))[:8]})이 {int(age)}초 전에 쓰기를 예약했습니다 (Writer=1). "
                     "그 쓰기가 끝난 뒤 다시 시도하세요.")
         return None                                    # 예약 만료 = 쓰기 실패·중단 회수
-    if _dirty(fp) is not True:
+    # 81차 영역3: 부하로 git 조회가 실패·시간 초과 = 종전엔 판정 불가로 통과해 보호가 꺼졌다 (실패 시 열림)
+    #   재시도는 하지 않는다 — 81차 설계 검증 D1·D3: 5초×2 가 디스패치 상한(5+3초)과 잠금 대기(2초)를 넘김
+    dirty = _dirty(fp)
+    if dirty is False or (dirty is None and not unknown_holds):
         return None
     if not _owner_alive(rec, age):
         return None
+    if dirty is None:
+        return (f"[세션 쓰기 보호] {fp} — 다른 세션({str(rec.get('sid'))[:8]})이 {int(age // 60)}분 전에 고친 파일인데 "
+                "미커밋 여부를 판정하지 못했습니다 (git 조회 실패·시간 초과). 충돌을 막기 위해 이번 쓰기를 보류합니다 — 잠시 뒤 다시 시도하세요.")
     return (f"[세션 쓰기 보호] {fp} — 다른 세션({str(rec.get('sid'))[:8]})이 {int(age // 60)}분 전에 고친 미커밋 파일입니다 (Writer=1). "
             "그 세션이 커밋하거나 인계(session_write_guard.py release <경로>)한 뒤 수정하세요.")
 
@@ -273,7 +289,7 @@ def run_action(ctx, action):
                 return None
             cur = d.get(key) if isinstance(d.get(key), dict) else {}
             # 55차: 예약 만료 뒤 늦게 온 post 가 다른 세션의 살아 있는 기록을 덮지 않음 → 충돌 진단 기록 (쓰기 자체는 이미 일어남)
-            if cur.get("sid") not in (None, "", sid) and decide(d, key, fp, sid, now):
+            if cur.get("sid") not in (None, "", sid) and decide(d, key, fp, sid, now, unknown_holds=False):
                 _diag("late-post-conflict", key=key, sid=sid[:8], owner=str(cur.get("sid"))[:8], owner_kind=cur.get("kind"))
                 return None
             d[key] = {"sid": sid, "ts": now, "kind": "write", "transcript": transcript}

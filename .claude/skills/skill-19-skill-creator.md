@@ -1,3 +1,8 @@
+---
+name: skill-19-skill-creator
+description: "설명을 받아 .claude 구조에 맞는 스킬·에이전트·훅 파일을 만드는 메타 스킬"
+---
+
 # Skill 19: Skill Creator (메타 스킬)
 
 ## 목적

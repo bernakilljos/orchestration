@@ -143,7 +143,16 @@ def write_provenance() -> str:
   run = 게이트가 자식 pytest 에 넘긴 ORCH_RUN_ID (직접 pytest 는 conftest 가 채움) · worker = xdist 일꾼 · test = 실행 중 시험 nodeid."""
   # 12-26 설계 검증 7차 B2: 자식이 PYTEST_* 를 지워도 남도록 conftest 가 시험마다 ORCH_TEST_ID·ORCH_WORKER_ID 로 넘긴다 (먼저 봄)
   test = os.environ.get("ORCH_TEST_ID") or os.environ.get("PYTEST_CURRENT_TEST", "").rsplit(" (", 1)[0]
-  worker = os.environ.get("ORCH_WORKER_ID") or os.environ.get("PYTEST_XDIST_WORKER")
+  # 12-27 설계 검증 87차 #7: conftest 가 출처를 관리하면(ORCH_TEST_ID 있음) ORCH_WORKER_ID 없음 = 일꾼 아님 · 물려받은 PYTEST_XDIST_WORKER 로 되돌아가지 않음
+  # 88차 #5: 단 conftest 없는 안쪽 xdist 일꾼은 PYTEST_XDIST_WORKER 가 바깥 시험 시작 때 값(ORCH_XDIST_SEEN)과 다름 = 진짜 안쪽 일꾼
+  _xw = os.environ.get("PYTEST_XDIST_WORKER")
+  _inherited = bool(os.environ.get("ORCH_TEST_ID")) and (_xw or "") == os.environ.get("ORCH_XDIST_SEEN", _xw or "")
+  # 91차 #2: 바깥 일꾼(ORCH_WORKER_ID=gw1) 아래의 conftest 없는 안쪽 일꾼(gw0)은 바깥 기록값과 달라 안쪽 값이 맞다 → 먼저 봄
+  _seen = os.environ.get("ORCH_XDIST_SEEN")
+  if _xw and _seen and _xw != _seen:   # 93차 D8: 바깥이 직렬(빈 값)이면 명시한 ORCH_WORKER_ID 가 먼저 (writer_capability 계약)
+    worker = _xw
+  else:
+    worker = os.environ.get("ORCH_WORKER_ID") or (None if _inherited else _xw)
   return "run=%s worker=%s test=%s" % (os.environ.get("ORCH_RUN_ID") or "-", worker or "-", test or "-")
 
 

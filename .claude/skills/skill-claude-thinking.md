@@ -1,11 +1,6 @@
 ---
 name: skill-claude-thinking
 description: |
-  skill-claude-thinking
----
---
-name: skill-claude-thinking
-description: |
   복잡한 추론·설계·트레이드오프 문제에서 Claude 의 Extended Thinking 패턴을 적용해 단계적으로 답변하는 메소드론.
   사용자가 "깊게 생각해", "단계적 추론", "트레이드오프 분석", "어려운 문제", "extended thinking", "신중하게" 같은 표현을 쓸 때 활성화.
   알고리즘·아키텍처·디버깅 근본원인·수학 증명 등에 자동 선택.

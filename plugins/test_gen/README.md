@@ -25,7 +25,7 @@
 ## 의존성
 
 - `exec_orch` — task-instruction 큐 + Codex 라우팅
-- Codex worker (×4 병렬)
+- Codex worker (최대 2)
 
 ## 정책
 

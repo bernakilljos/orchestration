@@ -1,12 +1,6 @@
 ---
 name: skill-music-mixing
-description: skill-music-mixing skill
----
-
----
-name: skill-music-mixing
-description: |
-  skill-music-mixing
+description: "믹싱·마스터링 가이드 (EQ·컴프·리버브·스트리밍 LUFS)"
 ---
  skill-music-mixing
 

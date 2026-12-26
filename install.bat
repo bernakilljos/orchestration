@@ -453,17 +453,17 @@ rem Install global commands — AFTER encoding fix
 rem
 rem  명칭 정리:
 rem    codex-a     = 단일 태스크 실행 (태스크 파일 한 개 처리)
-rem    codex-auto  = 병렬 워커 (N개 동시 실행, 기본 4개)
+rem    codex-auto  = 병렬 워커 (N개 동시 실행, 기본 = orca-workers-config codex 2)
 rem    gemini-a    = 단일 검증 실행
-rem    gemini-auto = 병렬 검증 워커 (기본 2개)
-rem    claude-auto = Claude 병렬 워커 (기본 3개)
+rem    gemini-auto = 병렬 검증 워커 (기본 1개)
+rem    claude-auto = Claude 병렬 워커 (기본 2개)
 rem -----------------------------------------
 echo [+] Installing global commands...
 echo       codex-a     : 단일 태스크 실행
-echo       codex-auto  : 병렬 구현 워커 (기본 4개)
+echo       codex-auto  : 병렬 구현 워커 (기본 2개 · 설정 파일)
 echo       gemini-a    : 단일 검증 실행
-echo       gemini-auto : 병렬 검증 워커 (기본 2개)
-echo       claude-auto : Claude 병렬 워커 (기본 3개)
+echo       gemini-auto : 병렬 검증 워커 (기본 1개)
+echo       claude-auto : Claude 병렬 워커 (기본 2개)
 if not exist "%APPDATA%\npm" mkdir "%APPDATA%\npm" >nul 2>&1
 for %%F in (codex-a codex-auto gemini-a gemini-auto claude-auto) do (
   if exist "%TARGET%\.claude\scripts\%%F.bat" (

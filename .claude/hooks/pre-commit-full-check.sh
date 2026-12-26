@@ -233,6 +233,82 @@ print(' · '.join(out[:5]))" 2>/dev/null)
   [ -n "$REVERTS" ] && MISSING="$MISSING\n  - 최근 커밋 변경을 되돌리는 스테이징: $REVERTS — 별도 게시 뒤 기본 인덱스가 옛 판 · git reset -q HEAD -- <경로> 로 맞춘 뒤 커밋 (의도한 되돌림은 git revert)"
 fi
 
+# 10. 줄 끝 섞임 (12-27 결함 점검 영역1 #1) — text·eol 규칙이 붙은 파일인데 커밋될 내용(인덱스)에 CR 이 남음(i/mixed)
+#     실측: 패치 도구가 줄 끝을 두 번 바꿔 \r\r\n 이 생겼고, git 정규화 뒤에도 CR 1개가 인덱스에 남아 조용히 커밋될 뻔했다.
+#     속성 없는 파일·바이너리(-text)는 원래 섞일 수 있어 보지 않음 · 고치기: 작업본 줄 끝을 고친 뒤 다시 git add
+if [ -n "$STAGED" ]; then
+  EOLMIX=$(echo "$STAGED" | tr '\n' '\0' | xargs -0 git -c core.quotepath=off ls-files --eol -- 2>/dev/null \
+    | awk -F'\t' '$1 ~ /^i\/mixed/ && $1 ~ /attr\/(text|[^ ]*eol=)/ {print $2}' | head -5 | tr '\n' ' ' | sed 's/ $//')
+  [ -n "$EOLMIX" ] && MISSING="$MISSING\n  - 줄 끝 섞임 (인덱스에 CR 남음 · LF/CRLF 규칙 파일): $EOLMIX — 작업본 줄 끝을 고친 뒤 다시 git add"
+fi
+# 10-b. 83차 #1: «git commit -a»·«git add … && git commit» 은 훅이 도는 시점의 인덱스에 아직 없는 작업본이 커밋된다
+#       → 그 꼴일 때는 수정된 추적 파일의 작업본 줄 끝(w/mixed)도 본다 (새 파일·경로 지정 커밋은 한계 · 기록)
+# 84차 D1·D2: 명령 해석을 python(shlex)으로 — git 전역 옵션 값(-C 경로·-c k=v) 건너뜀 · 따옴표 안 메시지의 « -a» 는 옵션 아님 ·
+#   add 는 지정 경로만(«.»·-A·--all·-u 면 수정된 추적 파일 전체) · commit -a/--all/-am 은 수정된 추적 파일 전체
+EOLW=$(CMD_10B="$CMD" python -X utf8 -c "import os,re,shlex,subprocess,sys
+def run(*a):
+    try:
+        return subprocess.run(['git','-c','core.quotepath=off',*a],cwd=CWD[0],capture_output=True,text=True,encoding='utf-8',errors='replace').stdout
+    except OSError:
+        return ''
+try:
+    toks=shlex.split(os.environ.get('CMD_10B',''),posix=True)
+except ValueError:
+    toks=os.environ.get('CMD_10B','').split()
+segs,cur=[],[]
+for t in toks:
+    if t in (';','&&','||','|','&'):
+        segs.append(cur); cur=[]
+    else:
+        cur.append(t)
+segs.append(cur)
+want_all,paths=False,[]
+CWD=[None]
+for sg in segs:
+    if not sg or os.path.basename(sg[0]).lower() not in ('git','git.exe'):
+        continue
+    i=1
+    while i<len(sg) and sg[i].startswith('-'):
+        if sg[i]=='-C' and i+1<len(sg): CWD[0]=sg[i+1]
+        i+=2 if sg[i] in ('-C','-c','--git-dir','--work-tree','--namespace') else 1
+    if i>=len(sg):
+        continue
+    sub,rest=sg[i],sg[i+1:]
+    if sub=='commit':
+        j=0
+        while j<len(rest):
+            t=rest[j]
+            if t in ('-m','--message','-F','--file','-C','-c','--author','--date','-t','--template'):
+                j+=2; continue
+            if t in ('-a','--all') or re.match(r'^-[A-Za-z]*a[A-Za-z]*$',t) and not t.startswith('--'):
+                want_all=True
+            j+=1
+    elif sub=='add':
+        ps=[t for t in rest if not t.startswith('-')]
+        if any(t in ('-A','--all','-u','--update') for t in rest) or any(x in ('.','*',':/') for x in ps):
+            want_all=True
+        paths+=ps
+if want_all:
+    files=[f for f in run('diff','--name-only','-z').split(chr(0)) if f]
+else:
+    files=[f for f in paths if os.path.isfile(os.path.join(CWD[0] or '.',f))]
+if not files:
+    sys.exit(0)
+eol=run('ls-files','--eol','--',*files)
+out=[]
+for ln in eol.splitlines():
+    meta,_,f=ln.partition(chr(9))
+    if not re.search(r'attr/(text|[^ ]*eol=)',meta):
+        continue
+    try:
+        if re.search(rb'\\r(?!\\n)',open(os.path.join(CWD[0] or '.',f),'rb').read()): out.append(f)
+    except OSError:
+        pass
+print(' '.join(out[:5]))" 2>/dev/null)
+if true; then
+  [ -n "$EOLW" ] && MISSING="$MISSING\n  - 줄 끝 섞임 (커밋될 작업본에 CR 섞임 · LF/CRLF 규칙 파일): $EOLW — 작업본 줄 끝을 고친 뒤 커밋"
+fi
+
 if [ -n "$MISSING" ]; then
   # 사유는 stderr 로 — exit 2 일 때 Claude 에게 돌아가는 것은 stderr 뿐 (2026-10-16, stdout 이라 사유가 사라졌다)
   cat >&2 <<MSG

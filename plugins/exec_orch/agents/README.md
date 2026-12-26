@@ -13,7 +13,7 @@
 | # | 파일 | 이름 | 모델 | 역할 | 트리거 |
 |---|---|---|---|---|---|
 | 01 | `agent-01-team-lead.md` | **Team Lead** | Claude Opus 4.8 | 설계·승인·gate 통과 결정. 코드 직접 작성 X | 모든 파이프라인 시작 |
-| 02 | `agent-02-implementer.md` | **Implementer** | Codex (×4) | task-instruction 범위 내 구현만 (Writer=1) | 500줄+ 구현 위임 |
+| 02 | `agent-02-implementer.md` | **Implementer** | Codex (최대 2) | task-instruction 범위 내 구현만 (Writer=1) | 사용자가 Codex 명시한 구현 (R337) |
 | 03 | `agent-03-reviewer.md` | **Reviewer** | Gemini Flash | 보안·품질·최신패턴 비교. 코드 수정 X (의견만) | post-impl 검증 |
 | 04 | `agent-04-architect.md` | **Architect** | Claude Opus 4.8 | 복잡 설계 — 대안 비교·구조 결정·DB 스키마 | 신규 기능·3+ 파일 영향·인증 관련 |
 | 05 | `agent-05-monitor.md` | **Monitor** | Bash 스크립트 | PM2·Nginx·포트·디스크·메모리 헬스체크 | 배포 직후·이상 감지 시 rollback 트리거 |

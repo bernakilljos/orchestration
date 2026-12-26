@@ -81,3 +81,32 @@ def init_repo(dst: Path | str, *, bare: bool = False, branch: str | None = None,
     dst.mkdir(parents=True, exist_ok=True)
     shutil.copytree(tpl, dst, dirs_exist_ok=True)
     return dst
+
+
+def git_bash() -> str:
+    """시험에서 부를 Git bash 절대 경로 (12-27 R375#4 CI 실측).
+
+    왜: `subprocess.run(["bash", …])` 는 Windows CreateProcess 가 PATH 보다 System32 를 먼저 찾아,
+    CI 러너의 WSL 안내용 `System32\\bash.exe` 껍데기를 실행했을 것으로 추정 [추정 · CI 원문 로그 미열람 · 회복은 push 뒤 확인]
+    → 이 PC 는 통과·CI 만 실패 (12-25~26 Test Matrix 10회 [확인]).
+    규칙은 `run-official-features-check.bat` 의 bash 판정과 같다: Windows 폴더·WindowsApps 의 bash.exe 는 제외.
+    못 찾으면 «bash» 그대로 (POSIX 는 PATH 의 bash 가 정상)."""
+    import os
+    import sys
+    if sys.platform != "win32":
+        return shutil.which("bash") or "bash"
+    root = os.path.normcase(os.environ.get("SystemRoot", r"C:\Windows"))
+    apps = os.path.normcase(os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "WindowsApps"))
+    for d in os.environ.get("PATH", "").split(os.pathsep):
+        nd = os.path.normcase(os.path.normpath(d.strip('"'))) if d else ""
+        if not nd or nd.startswith(root) or (apps and nd.startswith(apps)):
+            continue
+        cand = os.path.join(d.strip('"'), "bash.exe")
+        if os.path.isfile(cand):
+            return cand
+    for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)"),
+                 os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs")):
+        cand = os.path.join(base or "", "Git", "bin", "bash.exe")
+        if base and os.path.isfile(cand):
+            return cand
+    return "bash"

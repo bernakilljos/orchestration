@@ -1,11 +1,6 @@
 ---
 name: skill-image-gen
 description: |
-  skill-image-gen
----
---
-name: image-gen
-description: |
   Pollinations.ai 무료 이미지 생성 자동 호출. 빌더 (build-*-html-diagrams.py / design_word / design_ppt)
   가 한글 keyword 로 일러스트 필요한데 docs/screens/illustration/ 에 매치 없으면 자동으로
   Pollinations.ai (flux 모델) 호출하여 1024×1024 jpg 생성. 무료·인증X·캐시 자동.

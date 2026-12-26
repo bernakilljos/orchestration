@@ -1,12 +1,6 @@
 ---
 name: skill-29-api-tester
-description: skill-29-api-tester skill
----
-
----
-name: skill-29-api-tester
-description: |
-  skill-29-api-tester
+description: "API 엔드포인트를 자동으로 테스트한다. Postman/Insomnia 대체. gemini 검증 시 실제 API를 호출해서 동작 확인."
 ---
  Skill 29: API Tester
 

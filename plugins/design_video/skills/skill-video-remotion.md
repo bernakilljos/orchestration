@@ -1,12 +1,6 @@
 ---
 name: skill-video-remotion
-description: skill-video-remotion skill
----
-
----
-name: skill-video-remotion
-description: |
-  skill-video-remotion
+description: "Remotion 프로그래매틱 영상 (design_ppt 에서 이관)"
 ---
  skill-video-remotion
 

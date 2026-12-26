@@ -20,7 +20,7 @@ def _load(name, path):
     return m
 
 
-SL = _load("sl_r275", KIT / ".claude/scripts/statusline_context.py")
+SL = _load("sl_r275", Path(os.environ.get("SL_SRC") or KIT / ".claude/scripts/statusline_context.py"))   # SL_SRC = 옛 판 역검증
 
 
 def test_r274_do_first_messages_register_as_execute():
@@ -453,3 +453,26 @@ def test_0a5c_width_is_same_with_older_unicode_table(monkeypatch):
     for c in "\u2630\u2637\u268a\u268f":
         assert m._fast_wcswidth(c) == 2 and m._fallback_wcswidth(c) == 2 and m._fast_wcswidth(c + "\ufe0f") == 2, hex(ord(c))
     assert m._fast_wcswidth("\u2638") == 1
+
+
+def test_impact_lock_exclusive_token_and_worker_keeps_others_lock(tmp_path, monkeypatch):
+    """결함 점검 12-26 22:16: 잠금을 있는지 본 뒤 open("w") 로 잡아 배타적이지 않았고, 워커가 주인 확인 없이 지워
+    120초 넘긴 앞 작업이 뒤 작업의 잠금을 없앴다 → O_EXCL + 표식 · 워커는 자기 표식일 때만 지움."""
+    s = tmp_path / ".claude" / "scripts"
+    s.mkdir(parents=True)
+    (s / "core_mod.py").write_text("X = 1\n", encoding="utf-8")
+    st = tmp_path / ".claude" / "state"
+    st.mkdir()
+    calls = []
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: calls.append(a))
+    SL._impact_dependents(str(tmp_path), [".claude/scripts/core_mod.py"])
+    lk = st / "impact-deps-running"
+    tok = lk.read_text(encoding="utf-8").strip()
+    assert len(calls) == 1 and calls[0][0][-1] == tok        # 표식을 워커에 넘김
+    lk.write_text("다른-작업-표식", encoding="utf-8")          # 뒤 작업이 잠금을 다시 잡은 상황
+    monkeypatch.setattr(SL, "_git_changes", lambda cwd: [])
+    SL._impact_worker(str(tmp_path), tok)
+    assert lk.exists()                                         # 남의 잠금은 그대로
+    lk.write_text(tok, encoding="utf-8")
+    SL._impact_worker(str(tmp_path), tok)
+    assert not lk.exists()                                     # 자기 잠금은 지움

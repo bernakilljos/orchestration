@@ -29,6 +29,10 @@ try:
 except: print('unknown')
 " 2>/dev/null || echo "unknown")
 
+# 66차: 강제 종료로 남은 .part 를 지우는 곳이 없었다 (cleanup 은 tasks 폴더 제외) → 60분 지난 것만 정리
+# 67차 L3: gemini 없음·quota 조기 종료보다 뒤에 있어 그 경우엔 영영 남았다 → 맨 앞에서 정리
+find "$REPO_ROOT/.claude/tasks" -maxdepth 1 -name 'recap-*.md.part' -mmin +60 -exec rm -f {} + 2>/dev/null
+
 # Gemini 가용성 체크
 if ! command -v gemini-a >/dev/null 2>&1 && ! command -v gemini-auto >/dev/null 2>&1; then
   # Gemini 없음 -> skip (Claude 대행 금지)
@@ -44,10 +48,12 @@ fi
 
 # 비동기 요약 태스크 생성
 ts=$(date -u +%Y%m%d-%H%M%S)
-TASK_FILE="$REPO_ROOT/.claude/tasks/recap-$ts.md"
+# 66차: 같은 초에 두 세션이 끝나면 같은 이름을 써 한쪽이 말없이 빠졌다 → 이름에 프로세스 번호
+TASK_FILE="$REPO_ROOT/.claude/tasks/recap-$ts-$$.md"
 mkdir -p "$(dirname "$TASK_FILE")"
 
-cat > "$TASK_FILE" <<EOF
+# 64차 S-1: SessionEnd 10초 한도에 끊기면 반쪽 작업 지시서가 워커가 집는 이름으로 남았다 → .part 로 다 쓴 뒤 이름 바꿈
+cat > "$TASK_FILE.part" <<EOF
 ---
 role: gemini
 type: recap
@@ -74,6 +80,11 @@ created: $(date -u +%Y-%m-%dT%H:%M:%SZ)
 
 Claude 대행 금지. Gemini 가 직접 작성.
 EOF
+if [ $? -ne 0 ] || ! mv -f "$TASK_FILE.part" "$TASK_FILE" 2>/dev/null; then
+  rm -f "$TASK_FILE.part" 2>/dev/null
+  echo '{"continue": true}'
+  exit 0
+fi
 
 # 비동기 실행 (hook timeout 이슈 회피)
 if command -v orca-dispatch >/dev/null 2>&1; then

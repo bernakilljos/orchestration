@@ -60,7 +60,7 @@
       orca-dispatch .claude/tasks/task-instruction.md codex
       codex-auto-global                    ← 전역 상한까지 spawn
   ▸ 로컬 (단일 프로젝트만 작업할 때):
-      codex-auto 4                          ← 4개 병렬 워커
+      codex-auto                            ← 설정 수(codex 2)만큼 병렬 워커
 
 완료:
   ▸ 글로벌: ~/.claude/orca/done/ 로 이동
@@ -152,7 +152,7 @@
   - 에스컬레이션 내용 failure-patterns.json 저장
 
 재시도 방법:
-  codex-auto 4   ← 동일 태스크 재실행
+  codex-auto     ← 동일 태스크 재실행
 ```
 
 ---
@@ -163,7 +163,7 @@
 |------|------|------|
 | Hook | 자동 | `hooks/hook-01-pre-task.md` |
 | Planner | Claude | `skills/route_dispatch.md` |
-| Executor | Codex | `codex-auto.bat` (4개) |
+| Executor | Codex | `codex-auto.bat` (최대 2) |
 | Validator | Gemini | `commands/gemini-verify.md` |
 | State | 자동 | `skills/state_session.md` |
 | Retry | 자동→Claude | `.claude/state/retry-count.json` |

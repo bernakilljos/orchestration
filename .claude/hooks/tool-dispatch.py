@@ -86,7 +86,8 @@ POST = [
     ("check-html-balance", "check_html_balance", "Edit|Write", 5, None),
     ("enforce-file-naming", "enforce_file_naming", "Edit|Write", 60, None),
     ("session-write-guard", "session_write_guard", "Edit|Write", 5, "post"),  # R375 개선 8: 세션별 쓴 파일 기록
-    ("hook-09-ocr-verify", "hook_09_ocr_verify", "Bash", 60, None),
+    # 12-26 51차 후속: PowerShell 도구로 돌린 빌드(python build-*-ppt.py)는 검증이 안 돌았다 · 판정·검증 스크립트는 tool_input.command 만 읽음
+    ("hook-09-ocr-verify", "hook_09_ocr_verify", "Bash|PowerShell", 60, None),
     # 2026-11-09: 소비된 승인의 실행 결과 기록 (승인 소비 ≠ 실행 성공) · 실패·중단은 PostToolUse 가 안 와 consumed/running = 결과 미확인
     ("approval-gate-result", "approval_gate_detect", "Bash|PowerShell", 5, "post"),
     ("orca-heartbeat", "heartbeat", ".*", 60, None),
@@ -935,8 +936,10 @@ def _no_dev_turn_block(payload: dict, root: str = ROOT, ledger=None) -> str:
 #   돌던 쪽이 끝난 뒤 그 입력으로 한 번 더 돈다 (중간 응답은 건너뜀 = 최신 상태로 1회). 잠금 판정 불가 = 종전처럼 그냥 실행.
 STOP_ASYNC_LOCK = os.path.join(ROOT, ".claude", "state", "stop-async.lock")
 STOP_ASYNC_PENDING = os.path.join(ROOT, ".claude", "state", "stop-async.pending")
-# 45차 D3: 상한 3 이면 남은 마지막 입력을 처리할 주체가 없었다 → 넉넉히 · 남은 입력은 버리지 않으므로 다음 실행이 이어 처리
+# 45차 D3·47차 S2: 상한은 세션(대기 파일 key)마다 — 서로 다른 세션 입력은 상한 때문에 남기지 않는다
 STOP_ASYNC_RERUN_MAX = 10
+STOP_ASYNC_TMP_KEEP_SEC = 3600
+STOP_ASYNC_LOOP_MAX = 50            # 49차 A3: 잡기·놓기 반복 전체 상한 (꺼낼 수 없는 대기 파일이 남아도 끝나게)
 
 
 def _stop_async_once(raw_bytes: bytes, log: str, t_start: float, note: str = "") -> None:
@@ -963,33 +966,63 @@ def _stop_async_pending_path(key: str) -> str:
     return f"{STOP_ASYNC_PENDING}.{key}.in"
 
 
-def _stop_async_put_pending(raw_bytes: bytes) -> None:
-    """그 세션의 최신 입력을 대기 파일로 (임시 이름에 다 쓴 뒤 이름 바꾸기 = 반쯤 쓴 파일을 읽지 않음 · 같은 세션 앞 입력만 덮음)."""
+def _stop_async_put_pending(raw_bytes: bytes) -> bool:
+    """그 세션의 최신 입력을 대기 파일로 (임시 이름에 다 쓴 뒤 이름 바꾸기 = 반쯤 쓴 파일을 읽지 않음 · 같은 세션 앞 입력만 덮음).
+    49차 A2: 파일 시각을 이 시점의 time_ns 로 직접 찍는다 (파일 시스템이 찍는 시각은 time.time() 보다 최대 12ms 이르게 나와
+    새 입력을 «오래됨» 으로 버렸다 · 이름 바꾸기는 시각을 보존) · 내용은 입력 원문 그대로 · 47차 S6: 성공 여부를 돌려준다."""
+    t_ns = time.time_ns()
     key = _stop_async_key(raw_bytes)
     tmp = f"{STOP_ASYNC_PENDING}.{key}.{os.getpid()}.tmp"
     try:
         os.makedirs(os.path.dirname(STOP_ASYNC_PENDING), exist_ok=True)
         with open(tmp, "wb") as fh:
             fh.write(raw_bytes)
+        os.utime(tmp, ns=(t_ns, t_ns))
         os.replace(tmp, _stop_async_pending_path(key))
+        return True
     except OSError:
         try:
             os.unlink(tmp)
         except OSError:
             pass
+        return False
 
 
-def _stop_async_pending_files() -> list:
-    """대기 입력(.in)과 주인이 죽어 남은 가져오기 파일(.take) — 가져오기는 잠금 주인만 하므로 잠금을 쥔 동안 보이는 .take 는 고아 (45차 D4)."""
+def _stop_async_pending_files(bad=()) -> list:
+    """대기 입력(.in)과 주인이 죽어 남은 가져오기 파일(.take) — 가져오기는 잠금 주인만 하므로 잠금을 쥔 동안 보이는 .take 는 고아 (45차 D4).
+    bad = 이번 실행에서 꺼내지 못한 파일 (49차 A3: 계속 남은 입력으로 보고 끝없이 다시 잡던 것)."""
     d, base = os.path.split(STOP_ASYNC_PENDING)
     try:
         names = os.listdir(d)
     except OSError:
         return []
     out = []
+    now = time.time()
     for n in names:
+        if n == base:     # 영역0 #5: 접미사 없는 옛 형식 대기 파일 — 지금 코드는 읽지 않아 영원히 남았다 → 1시간 지나면 정리
+            try:
+                if now - os.path.getmtime(os.path.join(d, n)) > STOP_ASYNC_TMP_KEEP_SEC:
+                    os.unlink(os.path.join(d, n))
+            except OSError:
+                pass
+            continue
+        if n.startswith(base + ".") and n.endswith(".tmp"):     # 47차 R5: 쓰다 죽은 임시 파일 — 1시간 지나면 정리 (쓰는 중인 것은 건드리지 않음)
+            fp = os.path.join(d, n)
+            try:
+                if now - os.path.getmtime(fp) > STOP_ASYNC_TMP_KEEP_SEC:
+                    os.unlink(fp)
+            except OSError:
+                pass
+            continue
+        if n.startswith(base + ".") and n.endswith(".take.done"):   # 51차 #9: 처리 끝났지만 못 지운 .take 의 표식
+            fp = os.path.join(d, n)
+            if not os.path.exists(fp[:-5]) or _stop_async_drop(fp[:-5]):
+                _stop_async_drop(fp)
+            continue
         if n.startswith(base + ".") and (n.endswith(".in") or n.endswith(".take")):
             fp = os.path.join(d, n)
+            if fp in bad or (n.endswith(".take") and os.path.exists(fp + ".done")):
+                continue
             try:
                 out.append((os.path.getmtime(fp), fp))
             except OSError:
@@ -997,28 +1030,90 @@ def _stop_async_pending_files() -> list:
     return [fp for _t, fp in sorted(out)]
 
 
-def _stop_async_take_pending():
-    """가장 오래된 대기 입력 하나를 가져오고 지운다 (.in 은 이름을 먼저 바꿔 겹쳐 읽지 않음 · 고아 .take 는 그대로 읽음) · 없으면 None."""
-    for fp in _stop_async_pending_files():
-        if fp.endswith(".in"):
-            mine = fp[:-3] + f".{os.getpid()}.take"
-            try:
-                os.replace(fp, mine)
-            except OSError:
-                continue
-        else:
-            mine = fp
+def _stop_async_file_key(fp: str) -> str:
+    """대기 파일 이름의 세션 key (stop-async.pending.<key>.in / .<key>.<pid>.take)."""
+    rest = os.path.basename(fp)[len(os.path.basename(STOP_ASYNC_PENDING)) + 1:]
+    return rest.split(".", 1)[0]
+
+
+def _stop_async_claim(fp: str, bad: set):
+    """대기 파일 하나를 내 것으로 (.in 은 .<pid>.take 로 이름 바꾸기 · 고아 .take 는 그대로) → (시각, 입력, 내 파일) · 못 하면 None.
+    47차 R4: JSON 이 아닌 내용(잘린 파일)은 훅에 넘기지 않고 지운다 (49차 A6: 판정만 replace 디코드 — 바로 실행 경로와 같게).
+    꺼내지 못한 파일은 bad 에 넣어 이번 실행에서 다시 보지 않는다 (49차 A3)."""
+    if fp.endswith(".in"):
+        # 52차 #7: 이름이 pid 뿐이면 pid 가 재사용될 때 남은 «.take.done» 표식이 새로 가져온 입력을 «처리 끝» 으로 보고 지웠다
+        #   → 가져올 때마다 다른 이름 (pid-시각) · 표식은 그 한 번의 가져오기에만 붙는다
+        mine = fp[:-3] + f".{os.getpid()}-{time.time_ns()}.take"
         try:
-            with open(mine, "rb") as fh:
-                return fh.read()
+            os.replace(fp, mine)
         except OSError:
+            bad.add(fp)
+            return None
+    else:
+        mine = fp
+    try:
+        t_ns = os.stat(mine).st_mtime_ns                  # 쓴 쪽이 찍은 입력 시각 (49차 A2)
+        with open(mine, "rb") as fh:
+            body = fh.read()
+    except OSError:
+        bad.add(mine)
+        return None
+    try:
+        json.loads(body.decode("utf-8", "replace"))
+    except ValueError:
+        if not _stop_async_drop(mine):
+            bad.add(mine)
+        return None
+    return t_ns, body, mine
+
+
+def _stop_async_take_pending(skip=(), bad=None):
+    """가장 오래된 대기 입력 하나 = (시각, 입력, 가져온 파일) · 없으면 None · skip = 상한에 닿은 세션 key.
+    47차 S3: 지우는 것은 처리가 끝난 뒤(호출부) — 처리 중 강제 종료되면 .take 가 남아 다음 실행이 고아로 읽음."""
+    bad = bad if bad is not None else set()
+    for fp in _stop_async_pending_files(bad):
+        if _stop_async_file_key(fp) in skip:
             continue
-        finally:
-            try:
-                os.unlink(mine)
-            except OSError:
-                pass
+        got = _stop_async_claim(fp, bad)
+        if got is not None:
+            return got
     return None
+
+
+def _stop_async_overwrite(fp: str, body: bytes, t_ns: int) -> bool:
+    """가져온 파일 내용을 body 로 바꾸고 시각을 t_ns 로 (임시 파일 → 이름 바꾸기) · 실패하면 False (종전 동작: 옛 입력이 남음)."""
+    tmp = f"{fp}.{os.getpid()}.tmp"
+    try:
+        with open(tmp, "wb") as fh:
+            fh.write(body)
+        os.utime(tmp, ns=(t_ns, t_ns))
+        os.replace(tmp, fp)
+        return True
+    except OSError:
+        _stop_async_drop(tmp)
+        return False
+
+
+def _stop_async_finish(fp: str) -> None:
+    """처리가 끝난 가져오기 파일 정리 — 51차 #9: 지우지 못하면(백신·색인 잠금) 다음 프로세스가 고아로 보고 같은 입력을 다시 실행했다
+    → «<파일>.done» 표식을 남겨 목록에서 빼고, 다음 실행이 둘 다 지운다 (표식도 못 쓰면 종전처럼 이번 실행만 제외)."""
+    if _stop_async_drop(fp):
+        return
+    try:
+        with open(fp + ".done", "wb"):
+            pass
+    except OSError:
+        pass
+
+
+def _stop_async_drop(fp: str) -> bool:
+    try:
+        os.unlink(fp)
+        return True
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
 
 
 def _stop_async_single(raw_bytes, log: str, t_start: float) -> int:
@@ -1032,12 +1127,31 @@ def _stop_async_single(raw_bytes, log: str, t_start: float) -> int:
         if raw_bytes is not None:
             _stop_async_once(raw_bytes, log, t_start, "(잠금 없음)")
         return 0
-    data, runs, queued = raw_bytes, 0, False
-    while True:
+    data, queued = raw_bytes, False
+    t_in = time.time_ns()     # 이 입력이 들어온 시각 — 같은 세션 대기 입력의 머리 시각과 비교 (같은 시계 · 파일 시각 X · 49차 A2)
+    per_key: dict = {}        # 세션 key → 실행 횟수 (47차 S2 상한)
+    last_t: dict = {}         # 세션 key → 마지막으로 실행한 입력 시각 (49차 A4: 더 오래된 고아 입력은 실행하지 않음)
+    bad: set = set()          # 이번 실행에서 꺼내지 못한 파일 (49차 A3)
+
+    def _run(t_ns, body, note=""):
+        k = _stop_async_key(body)
+        # 52차 #9: 파일 시각은 100ns 단위로 잘리므로 비교 기준도 같은 칸으로 내린다 (실행 중 쓴 같은 칸 새 입력을 버리던 것)
+        if k in last_t and (t_ns or 0) < last_t[k] - last_t[k] % 100:   # 이미 실행한 같은 세션 입력보다 오래됨
+            return False                                     # 이미 더 새 입력을 실행함 = 오래된 것은 버림
+        _stop_async_once(body, log, t_start if not note else time.perf_counter(), note)
+        per_key[k] = per_key.get(k, 0) + 1
+        last_t[k] = max(last_t.get(k, 0), t_ns or 0)
+        return True
+
+    for _ in range(STOP_ASYNC_LOOP_MAX):
         st, fd = _pl.lock_state(STOP_ASYNC_LOCK)
         if st == _pl.BUSY:
             if data is not None and not queued:
-                _stop_async_put_pending(data)
+                if _stop_async_put_pending(data) is False:   # None(옛 호출 계약) = 성공으로 봄
+                    # 47차 S6: 대기 파일을 못 쓰면 입력을 버리지 않고 직접 실행 (겹침 < 유실)
+                    write_dispatch_log(log, [f"[{ts_iso_tz()}] stop-async 대기 입력 쓰기 실패 — 잠금 없이 직접 실행"])
+                    _stop_async_once(data, log, t_start, "(대기 쓰기 실패)")
+                    return 0
                 write_dispatch_log(log, [f"[{ts_iso_tz()}] stop-async coalesced: 앞 실행이 도는 중 — 대기 입력으로 남김"])
                 data, queued = None, True
                 continue          # 45차 D2: 쓴 뒤 한 번 더 잡아 본다 (그 사이 주인이 놓고 대기 파일 확인을 지나쳤으면 내가 처리)
@@ -1048,24 +1162,57 @@ def _stop_async_single(raw_bytes, log: str, t_start: float) -> int:
             return 0
         try:
             if data is not None:
-                try:                                  # 같은 세션의 남은 대기 입력 = 내 입력보다 오래된 것 → 버림 (다른 세션 것은 둠)
-                    os.unlink(_stop_async_pending_path(_stop_async_key(data)))
-                except OSError:
-                    pass
-                _stop_async_once(data, log, t_start)
-                runs += 1
-            while runs < STOP_ASYNC_RERUN_MAX:
-                nxt = _stop_async_take_pending()
+                # 49차 A1: 같은 세션 대기 입력을 먼저 내 것으로 가져온 뒤(이름 바꾸기) 앞뒤를 판정 — 확인과 지우기 사이 틈 없음
+                k = _stop_async_key(data)
+                own = _stop_async_pending_path(k)
+                got = _stop_async_claim(own, bad) if os.path.exists(own) else None
+                # 51차 #8: NTFS 파일 시각은 100ns 단위로 잘려 t_in 뒤에 쓴 같은 세션 입력이 «오래됨» 이 되었다 → 같은 100ns 칸이면 대기 입력을 더 새것으로
+                if got is not None and got[0] >= t_in - t_in % 100:
+                    write_dispatch_log(log, [f"[{ts_iso_tz()}] stop-async 같은 세션 더 새 대기 입력 있음 — 내 입력 대신 그것을 실행"])
+                    try:
+                        _run(got[0], got[1], "(대기 입력)")
+                    except Exception:
+                        _stop_async_drop(got[2])
+                        raise
+                    _stop_async_finish(got[2])
+                else:
+                    # 51차 #10: 옛 대기 입력을 먼저 지우고 내 입력 실행 중 강제 종료되면 디스크에 입력이 0개였다 → 실행 뒤에 지움
+                    #   (강제 종료면 옛 .take 가 고아로 남아 다음 실행이 처리 · 훅 예외면 되풀이하지 않게 지움)
+                    # 52차 #8: 내 입력 실행 중 강제 종료되면 최신 입력은 디스크에 없고 옛 입력만 남아 다음 실행이 NEW 뒤에 OLD 를 돌렸다
+                    #   → 옛 대기 입력 자리에 내 입력을 덮어 둔다 (강제 종료면 다음 실행이 최신 입력을 한 번 더 · 순서 역전·유실 없음)
+                    if got is not None:
+                        _stop_async_overwrite(got[2], data, t_in)
+                    try:
+                        _run(t_in, data)
+                    except Exception:
+                        if got is not None:
+                            _stop_async_drop(got[2])
+                        raise
+                    if got is not None:
+                        _stop_async_finish(got[2])              # 내 입력보다 오래된 같은 세션 대기 입력 → 버림 (다른 세션 것은 둠)
+            while True:
+                full = {k for k, n in per_key.items() if n >= STOP_ASYNC_RERUN_MAX}
+                nxt = _stop_async_take_pending(full, bad)
                 if nxt is None:
                     break
-                _stop_async_once(nxt, log, time.perf_counter(), "(대기 입력)")
-                runs += 1
+                t_ns, body, fp = nxt
+                try:
+                    _run(t_ns, body, "(대기 입력)")
+                except Exception:
+                    _stop_async_drop(fp)                     # 훅 실행 예외 = 같은 입력을 되풀이하지 않음 (강제 종료면 .take 가 남아 다음 실행이 처리)
+                    raise
+                _stop_async_finish(fp)
+                if os.path.exists(fp):
+                    bad.add(fp)
         finally:
             _pl.release(fd)
         data = None
-        # 놓는 사이 들어온 대기 입력 = 다시 잡아 처리 (못 잡으면 지금 주인이 이어서 · 상한이면 다음 실행이 — 버리지 않음)
-        if runs >= STOP_ASYNC_RERUN_MAX or not _stop_async_pending_files():
+        # 놓는 사이 들어온 대기 입력 = 다시 잡아 처리 (못 잡으면 지금 주인이 이어서 · 상한에 닿은 세션 것·꺼내지 못한 것만 다음 실행이)
+        full = {k for k, n in per_key.items() if n >= STOP_ASYNC_RERUN_MAX}
+        if not any(_stop_async_file_key(f) not in full for f in _stop_async_pending_files(bad)):
             return 0
+    write_dispatch_log(log, [f"[{ts_iso_tz()}] stop-async 반복 상한({STOP_ASYNC_LOOP_MAX}) — 남은 대기 입력은 다음 실행이"])
+    return 0
 
 
 def _stop_main(event: str) -> int:
@@ -1302,6 +1449,31 @@ def _observe_main() -> int:
     return 0
 
 
+def _why_label(why: str) -> str:
+    """차단 안내의 사람이 읽을 첫 줄 (12-26 영역2: 여러 줄 JSON 안내면 첫 줄 '{' 만 남아 20건이 사유 불명)."""
+    why = (why or "").strip()
+    if not why:
+        return ""
+    try:
+        obj = json.loads(why)
+    except (ValueError, RecursionError):   # 57차 결함 6: 깊게 중첩된 JSON = RecursionError → 바깥 except 가 기록 전체를 버리던 것
+        obj = None
+    if isinstance(obj, dict):
+        # 안쪽 사전까지 «…reason» 키 값 먼저 · 없으면 systemMessage (판정 키를 읽기만 · 출력하지 않음)
+        flat = [(k, v) for k, v in obj.items() if not isinstance(v, dict)]
+        flat = [(k, v) for d in obj.values() if isinstance(d, dict) for k, v in d.items()] + flat
+        for want in (lambda k: k.lower().endswith("reason"), lambda k: k == "systemMessage"):
+            hit = next((v.strip() for k, v in flat if want(str(k)) and isinstance(v, str) and v.strip()), "")
+            if hit:
+                why = hit
+                break
+    for line in why.splitlines():
+        line = line.strip()
+        if line.strip("{}[](),:\"' "):
+            return line[:120]
+    return why[:120]
+
+
 def _observe_self_block(raw: str, tname: str, names: list, why: str = "") -> None:
     """자체 PreToolUse 훅 차단(rc 2)을 같은 기록에 계층 self_hook 으로 남김 (provider 거부와 구분 · 표시는 하지 않음 — 차단 사유가 이미 전달됨)."""
     try:
@@ -1315,7 +1487,7 @@ def _observe_self_block(raw: str, tname: str, names: list, why: str = "") -> Non
         fc = _observe_lib("failure_circuit")
         tr = _observe_lib("trace")
         cls = {"event": "PreToolUse", "layer": fc.LAYER_SELF_HOOK, "status": fc.BLOCKED_HOOK,
-               "reason_category": "+".join(names)[:40] or "unknown", "reason_label": why.splitlines()[0][:120] if why else ""}
+               "reason_category": "+".join(names)[:40] or "unknown", "reason_label": _why_label(why)}
         tr.record_permission_event(tr.permission_record(payload, cls), _observe_root(), mark=False)
     except Exception:  # noqa: BLE001
         pass

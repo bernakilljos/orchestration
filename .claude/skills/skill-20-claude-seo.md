@@ -1,3 +1,8 @@
+---
+name: skill-20-claude-seo
+description: "웹 페이지 SEO 점검·최적화 (메타 태그·구조화 데이터·성능·접근성)"
+---
+
 # Skill 20: Claude SEO
 
 ## 목적

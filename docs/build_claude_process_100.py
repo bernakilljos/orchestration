@@ -85,7 +85,7 @@ STAGES = [
             ("25. Mermaid", "install-mcp · plug_design · mermaid 네이티브"),
             ("26-28. HTML/React/SVG", "plugins/design_web/ (landing·portfolio·blog) + /claude-artifact"),
             ("29. Dashboard", "plugins/exec_claude/commands/claude-artifact.md"),
-            ("22. 코드", "plugins/exec_orch/codex/ (×4 병렬 · task-instruction)"),
+            ("22. 코드", "plugins/exec_orch/codex/ (최대 2 · task-instruction)"),
         ],
         "strength": "결과물 즉시 실행 가능 · PDF/Word/HTML 교차 호환.",
         "weakness": "복잡 레이아웃은 렌더링 사후 검증 필수 (verify-image-fit).",

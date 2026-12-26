@@ -1,3 +1,8 @@
+---
+name: skill-05-deploy
+description: "구현·검증 완료 뒤 배포 자동화 (배포는 승인 대상)"
+---
+
 # SKILL-05 — Deploy (Deployment Automation)
 
 ## Purpose

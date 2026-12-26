@@ -86,6 +86,9 @@ def backup_one(src: Path, stamp: str) -> bool:
     limit = (datetime.now() - timedelta(days=BACKUP_DAYS)).strftime("%Y%m%d")
     for p in src.parent.glob(f"{src.name}.bak.*"):
         day = p.name[len(src.name) + 5:]
+        # 12-26 결함 점검 #14: 백업 검사로 생긴 짝 파일(<날짜>-shm·-wal)은 8자리가 아니라 본 백업이 지워진 뒤에도 영구히 남았다 → 같이
+        if day[8:] in ("", "-shm", "-wal"):
+            day = day[:8]
         if len(day) == 8 and day.isdigit() and day < limit:
             p.unlink()
             log(f"오래된 백업 정리: {p.name}")
