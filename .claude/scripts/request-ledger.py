@@ -2902,6 +2902,14 @@ def _hold_reject_text(audit: dict) -> str:
     return " / ".join(f"{i['cat']} «{i['seg']}» = {i['why']}" for i in audit.get("invalid") or [])
 
 
+def _log_hold_reject(cid: str, reason: str, blocked: bool, kind: str) -> None:
+    """12-26 결함 점검 N4: 사유 대조 외 거부 분기(검증 대기·게이트 파일 충돌·제약 없음)도 dispatch-log 에 남긴다 (stderr 만이라 사후 추적 0건)."""
+    try:
+        _dispatch_append({"event": "hold_rejected", "cid": cid, "reason": (reason or "").strip()[:300], "blocked": bool(blocked), "kind": kind})
+    except Exception:  # noqa: BLE001 — 거부 기록 실패가 거부 자체를 바꾸지 않는다
+        pass
+
+
 def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
     """hold-next <후보 ID> --reason <8자 이상> — 실제 제약이 있는 작업만 잠시 건너뛰고 그다음 후보로 (완료·차단 처리 아님).
     a79db046 기아 방지: 같은 후보를 이 세션에서 starvation_hold_max 번 넘게 보류하면 거부 (rc 3) — 실제 배정(dispatch-start)하거나
@@ -2917,15 +2925,18 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
         print(f"[ledger] {cid} 보류 거부 — 시험·실측 대기는 검증 단계 사유 · 개발 단계는 지금 진행 가능 "
               "(측정 코드·호출부 분석·fixture·병목 설계). 개발 단계를 끝냈거나 못 하는 이유를 사유에 함께: «개발 단계 완료: …» / «개발 단계 불가: …»",
               file=sys.stderr)
+        _log_hold_reject(cid, reason, blocked, "verify_wait")
         return 4
     if _gate_file_conflict_only(reason):
         print(f"[ledger] {cid} 보류 거부 — 회귀 게이트는 고정 사본에서 돌아 작업 폴더 수정은 파일 충돌이 아님 "
               "(게이트 중 보류 = git add·커밋·병합·무거운 시험 묶음뿐). 작업 폴더에서 지금 개발하고 커밋만 게이트 뒤로 · "
               "실제 다른 제약(자원 부하 실측·승인·외부/사용자 결정)이 있으면 그 범주를 사유에 적으세요", file=sys.stderr)
+        _log_hold_reject(cid, reason, blocked, "gate_file_conflict")
         return 4
     if not _HOLD_CONSTRAINT_RX.search(reason):
         print(f"[ledger] {cid} 보류 거부 — 실제 제약 근거가 없음. 사유에 파일 충돌·선행 의존(R·커밋)·자원(메모리·CPU)·승인·실측 조건·"
               "외부/사용자 결정 중 무엇인지 적으세요 (자의적 일괄 보류 금지)", file=sys.stderr)
+        _log_hold_reject(cid, reason, blocked, "no_constraint")
         return 4
     # 12-22 R375: 범주별 실측 대조 — 무효 범주(실측과 다른 자원 주장·게이트 근거 파일 충돌/선행 의존)를 뺀 뒤 유효 범주가 없으면 거부
     audit = _hold_reason_audit(reason, blocked)

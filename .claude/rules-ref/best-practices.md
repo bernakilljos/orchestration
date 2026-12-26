@@ -82,10 +82,10 @@ orchestration_v1 은 **여러 머신·여러 사용자에서 동작**해야 함.
 
 | 금지 | 대체 |
 |---|---|
-| `C:\Users\ja205\AppData\...` | `os.environ['TEMP']` 또는 `tempfile.gettempdir()` |
-| `/home/ja205/...` | `Path.home()` 또는 `$HOME` |
+| `C:\Users\<username>\AppData\...` | `os.environ['TEMP']` 또는 `tempfile.gettempdir()` |
+| `/home/<username>/...` | `Path.home()` 또는 `$HOME` |
 | `C:\...\Python314\python.exe` | `shutil.which('python')` / `where python` 동적 검색 |
-| `DESKTOP-AR8DB38` | `socket.gethostname()` / `%COMPUTERNAME%` |
+| `DESKTOP-<hostname>` | `socket.gethostname()` / `%COMPUTERNAME%` |
 
 ### Task Scheduler / cron 패턴
 스케줄러는 사용자 PATH 못 받으므로 절대 경로 필요 → **wrapper .bat / .sh 도입**.

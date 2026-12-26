@@ -82,8 +82,16 @@ if echo "$STAGED" | grep -qE '^\.ai-collab/(reports/[^/]+\.md|state\.json)$' && 
   fi
 fi
 
+# 12-26 R1149: 1·3·4번(guide.txt·settings.json·BUILD.md 동반)은 키트 배포 문서 규칙 — 전파 대상의 제품 커밋에는 적용하지 않는다
+#   (대상이 자기 setup/·scripts 폴더를 가져도 키트 문서를 요구하던 것) · 판정 정본 lib/paths.py is-kit (종료 코드 0 = 키트)
+#   판정 못 하면(파이썬·모듈 없음) 종전처럼 키트로 보고 적용
+IS_KIT=1
+if [ -f .claude/scripts/lib/paths.py ] && PYK=$(command -v python || command -v python3); then
+  "$PYK" -X utf8 .claude/scripts/lib/paths.py is-kit . >/dev/null 2>&1; [ $? -eq 1 ] && IS_KIT=0
+fi
+
 # 1. plugins/hooks/scripts 변경 -> guide.txt 필수
-if echo "$STAGED" | grep -qE '^(plugins/|\.claude/hooks/|\.claude/scripts/|setup/)'; then
+if [ "$IS_KIT" = 1 ] && echo "$STAGED" | grep -qE '^(plugins/|\.claude/hooks/|\.claude/scripts/|setup/)'; then
   echo "$STAGED" | grep -q "^guide.txt" || MISSING="$MISSING\n  - guide.txt (§6-§12-§17)"
   # 2026-10-09: 통계가 이미 최신이면 CLAUDE.md 는 바뀔 게 없어 stage 할 수 없는데도 늘 요구해, 같은 날 두 번째
   #   스크립트 수정 커밋이 매번 막혔다. 통계를 다시 계산해 CLAUDE.md 가 실제로 바뀔 때(또는 바뀐 채 stage 안 됐을 때)만 요구한다.
@@ -121,12 +129,12 @@ fi
 
 # 3. 새 hook (Added only — Modified bug-fixes 는 settings.json 등록 불필요) -> settings.json
 NEW_HOOK=$(git -c core.quotePath=false diff --cached --diff-filter=A --name-only 2>/dev/null | grep -E '^(plugins|\.claude)/.*hooks/.*\.sh$' | head -1)
-if [ -n "$NEW_HOOK" ]; then
+if [ "$IS_KIT" = 1 ] && [ -n "$NEW_HOOK" ]; then
   echo "$STAGED" | grep -q "settings.json" || MISSING="$MISSING\n  - .claude/settings.json (hook 등록)"
 fi
 
 # 4. setup 모듈 변경 -> BUILD.md
-if echo "$STAGED" | grep -qE '^setup/modules/'; then
+if [ "$IS_KIT" = 1 ] && echo "$STAGED" | grep -qE '^setup/modules/'; then
   echo "$STAGED" | grep -q "BUILD.md" || MISSING="$MISSING\n  - setup/BUILD.md (모듈 설명)"
 fi
 
@@ -152,18 +160,27 @@ if [ "${PRECOMMIT_PREFLIGHT:-0}" != 1 ] && { echo "$STAGED" | grep -v '^\.ai-col
     GATE=$("$PYBIN" -X utf8 -c "import json,sys,subprocess,hashlib
 try: d=json.load(open('.claude/state/regression-gate.json',encoding='utf-8'))
 except Exception: print('none'); sys.exit()
-if d.get('tree')==sys.argv[1]: print(d.get('status')); sys.exit()
+st=d.get('status')
+st='no_tests' if st=='blocked' and str(d.get('reason') or '').startswith('시험 없음') else st
+if d.get('tree')==sys.argv[1]: print(st); sys.exit()
 ext=('.py','.sh','.ps1','.psm1','.bat','.cmd','.js','.ts','.tsx','.vue','.jsx','.mjs','.cjs','.json','.java','.xml','.yml','.yaml','.go','.vbs')
 out=subprocess.run(['git','-c','core.quotepath=off','ls-files','-s'],capture_output=True,text=True,encoding='utf-8',errors='replace').stdout
 import re
 pol=re.compile(sys.argv[2],re.I)
 rows=[l for l in out.splitlines() if (l.split('\t')[-1].lower().endswith(ext) or pol.search(l.split('\t')[-1])) and not l.split('\t')[-1].startswith('.ai-collab/')]
 fp=hashlib.sha1('\n'.join(rows).encode('utf-8')).hexdigest() if rows else ''
-print(d.get('status') if fp and d.get('code_tree')==fp else 'stale')" "$TREE" "$POLICY_RX" 2>/dev/null || echo "none")
+print(st if fp and d.get('code_tree')==fp else 'stale')" "$TREE" "$POLICY_RX" 2>/dev/null || echo "none")
     case "$GATE" in
       pass|preexisting|skip) ;;
+      no_tests)
+        # 12-26 R1149 31차 D1: 전파 대상에 이 게이트가 돌릴 시험(pytest)이 없음(Java·웹 등) — 대상은 «확인 못 함» 표시 후 커밋 계속 · 키트는 종전대로 차단
+        if [ "$IS_KIT" = 0 ]; then echo "[확인 못 함] 회귀 게이트가 돌릴 시험이 없음 (.claude/state/regression-gate.json reason) — 이 프로젝트 시험 방법으로 직접 확인 · 커밋은 계속" >&2
+        else MISSING="$MISSING\n  - 회귀 방지 게이트 (blocked · 시험 없음): .claude/state/regression-gate.json 의 reason 확인"; fi ;;
       syntax_error) MISSING="$MISSING\n  - 변경 소스 문법 오류: .claude/state/regression-gate.json 의 syntax_errors 파일을 고친 뒤 regression-gate 다시 실행" ;;
-      unverified) MISSING="$MISSING\n  - 문법 검사기가 없어 확인 못 한 변경 파일 (.claude/state/regression-gate.json 의 syntax_unchecked) — 검증 완료로 보지 않아 자동 커밋하지 않음 · 사용자가 직접 확인 후 커밋" ;;
+      unverified)
+        # 12-26 R1149: 전파 대상은 제품 개발만 — 검사기 없는 파일(.jsx 등)은 멈추지 말고 «확인 못 함» 표시 후 계속 (키트는 종전대로 차단)
+        if [ "$IS_KIT" = 0 ]; then echo "[확인 못 함] 문법 검사기가 없는 변경 파일 — .claude/state/regression-gate.json 의 syntax_unchecked · 커밋은 계속" >&2
+        else MISSING="$MISSING\n  - 문법 검사기가 없어 확인 못 한 변경 파일 (.claude/state/regression-gate.json 의 syntax_unchecked) — 검증 완료로 보지 않아 자동 커밋하지 않음 · 사용자가 직접 확인 후 커밋"; fi ;;
       regression) MISSING="$MISSING\n  - 회귀 발견: 수정 전 통과하던 시험이 실패 — .claude/state/regression-gate.json 의 new_failures 원인 수정 후 다시 실행" ;;
       perf_regression|perf_unmeasured) MISSING="$MISSING\n  - 속도 검사 실패 ($GATE): .claude/state/regression-gate.json 의 perf.items 에서 느려진 항목(기준선·상한) 확인 → 원인 고친 뒤 regression-gate 다시 실행" ;;
       *) MISSING="$MISSING\n  - 회귀 방지 게이트 ($GATE): python -X utf8 .claude/scripts/lib/independent_verifier.py regression-gate 실행 후 커밋 (스테이징을 바꾸면 다시)" ;;
@@ -225,8 +242,7 @@ if [ -n "$MISSING" ]; then
   다음 파일을 같이 stage 하세요:
 $(echo -e "$MISSING")
 
-  배포용 솔루션 규칙: 기능 변경과 관련 문서는 같은 커밋에.
-  bugfix 라도 guide.txt 해당 절에 한 줄(무엇이 왜 바뀌었나) 을 적고 같이 stage 한다 — --no-verify 금지.
+$( [ "$IS_KIT" = 1 ] && printf '%s\n%s' "  배포용 솔루션 규칙: 기능 변경과 관련 문서는 같은 커밋에." "  bugfix 라도 guide.txt 해당 절에 한 줄(무엇이 왜 바뀌었나) 을 적고 같이 stage 한다 — --no-verify 금지." || echo "  --no-verify 금지.")
 
 MSG
   exit 2

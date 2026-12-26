@@ -15,6 +15,18 @@ mkdir -p "$PROJECT/docs/adr" \
          "$PROJECT/.claude/tasks" \
          "$PROJECT/.claude/learning"
 
+# 12-26 R1149: 전파 대상(키트 저장소가 아닌 곳)이면 «이 프로젝트의 제품 개발만» 규칙을 맨 앞에 (판정 정본 lib/target_scope · 키트에선 출력 없음)
+_h00_py=$(command -v python 2>/dev/null || command -v python3 2>/dev/null || true)
+if [ -n "$_h00_py" ] && [ -f "$PROJECT/.claude/scripts/lib/target_scope.py" ]; then
+  if _h00_rules=$("$_h00_py" -X utf8 "$PROJECT/.claude/scripts/lib/target_scope.py" session-rules "$PROJECT" 2>/dev/null); then
+    if [ -n "$_h00_rules" ]; then printf '%s\n' "$_h00_rules"; fi
+  else
+    echo "[전파 대상 규칙] 확인 못 함 (판정 모듈 실행 실패) — 이 프로젝트의 제품 개발만 하고 키트 파일은 고치지 않는다"
+  fi
+elif [ -f "$PROJECT/.claude/state/kit-merge-manifest.json" ]; then
+  echo "[전파 대상 규칙] 확인 못 함 (python 없음) — 이 프로젝트의 제품 개발만 하고 키트 파일은 고치지 않는다"
+fi
+
 # 2026-12-03 R594: SessionStart 에서 10.7초로 3회 버려짐 — init.bat 은 cmd.exe + where.exe 6번(빈 기계 0.5초)이라
 #   훅 28개가 함께 뜨면 프로세스 생성이 밀렸다. 같은 일(폴더·deploy-config·CLI 확인)을 bash 내장으로 같은 출력으로 한다 (0.02초).
 #   where 처럼 PATHEXT(.exe·.cmd·.bat) 도 찾는다 (codex-a·gemini-a 는 .bat 만 있다). 예전 방식: HOOK00_USE_INIT_BAT=1

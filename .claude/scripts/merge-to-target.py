@@ -2145,6 +2145,57 @@ def _read_targets_lines(reg: Path) -> list:
     return reg.read_text(encoding="utf-8-sig").splitlines() if reg.exists() else []
 
 
+def _write_retired(target: Path, manifest: dict, snap) -> None:
+    """12-26 R1149 검토 #8: 키트가 지운 파일도 전파 기록에 남아 대상 훅이 «키트에서 고치세요» 로 계속 막았다(키트엔 그 파일이 없음)
+    → 이번 키트 스냅샷에 없는 기록 경로를 kit-merge-retired.json 에 적는다 (전파 기록은 그대로 · 대상 훅이 프로젝트 소유로 봄).
+    임시 이름에 쓰고 교체 · 실패는 전파 결과를 바꾸지 않음 (훅은 목록이 없으면 종전처럼 판정)."""
+    try:
+        kit_rels = set()
+        for tree in TREES:
+            kit_rels.update(snap.paths(tree))
+        if not kit_rels:
+            return
+        retired = sorted(k for k in manifest if k not in kit_rels)
+        p = target / ".claude" / "state" / "kit-merge-retired.json"
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text(json.dumps(retired, ensure_ascii=False, indent=0), encoding="utf-8")
+        os.replace(tmp, p)
+    except Exception as e:  # noqa: BLE001
+        print("  [경고] 키트에서 지운 파일 목록(kit-merge-retired.json) 기록 실패: %s" % e)
+
+
+def _collect_inbox(target: Path, kit: Path = None) -> str:
+    """12-26 R1149: 대상 신고함(.claude/state/kit-inbox.jsonl)의 새 줄을 키트 쪽에 모은다 — 대상 파일은 지우지 않고 읽은 위치만 키트에 기록.
+    완성된 줄만 읽는다(반쯤 쓴 끝줄은 다음 전파에) · 키트 기록 = <kit>/.claude/state/target-inbox/<이름>-<경로해시>.jsonl."""
+    import hashlib
+    kit = Path(kit) if kit else KIT
+    _lib = str(kit / ".claude" / "scripts" / "lib")
+    if _lib not in sys.path:
+        sys.path.insert(0, _lib)
+    try:
+        import target_scope
+        key = "%s-%s" % (Path(target).name, hashlib.sha1(str(Path(target).resolve()).lower().encode("utf-8")).hexdigest()[:8])
+        d = kit / ".claude" / "state" / "target-inbox"
+        off_p = d / (key + ".offset")
+        try:
+            start = off_p.read_text(encoding="utf-8").strip() or "0"   # «바이트:앞부분 해시» (31차 D4)
+        except OSError:
+            start = "0"
+        items, end = target_scope.read_reports(target, start)
+        if not items:
+            return "신고함: 새 신고 없음"
+        d.mkdir(parents=True, exist_ok=True)
+        with open(d / (key + ".jsonl"), "a", encoding="utf-8", newline="\n") as f:
+            for x in items:
+                f.write(json.dumps(dict(x, target=str(target)), ensure_ascii=False) + "\n")
+        tmp = off_p.with_name(off_p.name + ".tmp")
+        tmp.write_text(str(end), encoding="utf-8")
+        os.replace(tmp, off_p)
+        return "신고함: 새 %d건 → %s" % (len(items), d / (key + ".jsonl"))
+    except Exception as e:  # noqa: BLE001 — 신고 수집 실패는 전파 결과를 바꾸지 않음 (확인 못 함 표시)
+        return "신고함: 확인 못 함 (%s: %s)" % (type(e).__name__, e)
+
+
 def _all_summary(registered: list, results: dict) -> str:
     """«등록 N개 중 성공 n · 건너뜀 n · 실패 n» + 대상마다 이름과 이유 (12-25 사용자 · 일부 이름만 적지 않기 · 성공 = status ok)."""
     rows, cnt = [], {"ok": 0, "skipped": 0, "failed": 0}
@@ -3152,6 +3203,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
         man_p.parent.mkdir(parents=True, exist_ok=True)
         _txn_note(man_p)
         man_p.write_text(json.dumps(manifest, ensure_ascii=False, indent=0), encoding="utf-8")
+        _write_retired(target, manifest, snap)
     # 병합한 대상은 이 PC 의 목록에 자동 등록 → git pull (post-merge) 때 자동 재병합
     #   목록은 .claude/state/ (gitignore · PC 별) — 경로를 git 에 박지 않는다
     if apply and not _is_temp_target(target):      # R375: 시험용 임시 폴더가 운영 자동 전파 목록에 남았다 (폴더가 지워져도 줄이 쌓임)
@@ -3198,6 +3250,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
         _sm = _target_smoke(target, apply)
         print(f"  전파 스모크 {'OK' if _sm['ok'] else '⚠ 실패'} ({_sm['sec']}초) · " + " · ".join(
             f"{k}={'ok' if v['ok'] else 'FAIL'}({v['detail']})" for k, v in _sm["checks"].items()))
+        print("  " + _collect_inbox(target))
     for rel in stats["pin-error"]:
         print(f"    보류(고정 목록 읽기 실패·전파 중 고정 목록 변경 — 성공 아님 · 다시 전파 필요) {rel}")
     for rel in stats["special-held"]:

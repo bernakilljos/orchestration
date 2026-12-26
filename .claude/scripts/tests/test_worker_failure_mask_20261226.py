@@ -538,3 +538,277 @@ def test_round21_slow_python_calls_after_probe_stay_in_hook_budget(tmp_path, cop
                          capture_output=True, env=env, timeout=60).stdout.decode("utf-8", "replace")
     assert time.monotonic() - t0 < 9.7, out
     assert "기록됨" not in out, out
+
+
+def _stage_py_dir(tmp_path, mode):
+    """탐침은 통과하고 지정한 단계에서만 멈추는 python (23차 반례 CE1·CE2·CE3)."""
+    d = tmp_path / ("stage_" + mode)
+    d.mkdir()
+    real = sys.executable.replace("\\", "/")
+    if mode == "judge":
+        body = 'case "$*" in *"print(cmd)"*) sleep 20;; esac\nexec "%s" "$@"\n' % real
+    elif mode == "extract":
+        body = 'case "$*" in *datetime*) sleep 20;; esac\nexec "%s" "$@"\n' % real
+    else:   # after_record: 기록 python 은 끝까지 돌고 나서 멈춤 (교체 직후 시간 제한에 잘린 것과 같음)
+        body = 'if [ "$3" = "-I" ] && [ "$4" = "-" ]; then "%s" "$@"; sleep 20; exit 0; fi\nexec "%s" "$@"\n' % (real, real)
+    (d / "python3").write_text("#!/bin/sh\n" + body, encoding="utf-8")
+    os.chmod(d / "python3", 0o755)
+    return str(d)
+
+
+def _run_with_path(tmp_path, copy, dirs):
+    bash, tools = _tools_dir()
+    hook = _hook_copy(tmp_path, copy)
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), PATH=os.pathsep.join(dirs + [str(tools)]))
+    return subprocess.run([str(bash), str(hook)], input=b'{"tool_name":"Bash","tool_input":{"command":"codex-auto run"},"error":"Exit code 1\\nboom","tool_use_id":"t23"}',
+                          capture_output=True, env=env, timeout=60).stdout.decode("utf-8", "replace")
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+@pytest.mark.parametrize("mode,word", [("judge", "명령 판정"), ("extract", "실패 정보 추출")])
+def test_round23_judge_or_extract_timeout_is_reported(tmp_path, copy, mode, word):
+    """23차 #1·#2: 판정·추출 python 이 남은 시간에 잘리면 워커 실패를 알림 없이 버렸다({"continue": true} 만)."""
+    out = _run_with_path(tmp_path, copy, [_stage_py_dir(tmp_path, mode)])
+    assert f"python {word} 시간 초과" in out, out
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round23_killed_after_replace_reports_recorded(tmp_path, copy):
+    """23차 #3: 기록이 끝난(교체된) 뒤 시간 제한에 잘리면 실제로 기록됐는데 «기록 안 됨» 이라 알렸다."""
+    out = _run_with_path(tmp_path, copy, [_stage_py_dir(tmp_path, "after_record")])
+    data = json.loads((tmp_path / ".claude" / "learning" / "failure-patterns.json").read_text(encoding="utf-8"))
+    assert [f.get("tool_use_id") for f in data["failures"]] == ["t23"]
+    assert "기록됨" in out and "기록 안 됨" not in out, out
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round23_expired_lock_from_killed_writer_is_reclaimed(tmp_path, copy):
+    """23차 #3: 잘린 기록 프로세스가 남긴 잠금(보유 기한 지남)을 30초 동안 기다려 다음 기록을 잃었다."""
+    import time
+    lk = tmp_path / ".claude" / "learning"
+    lk.mkdir(parents=True, exist_ok=True)
+    (lk / "failure-patterns.json.lock").write_text(str(time.time() - 1), encoding="utf-8")
+    out = _run_with_path(tmp_path, copy, [os.path.dirname(sys.executable)])
+    assert "기록됨" in out and "기록 안 됨" not in out, out
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round23_stale_temp_file_from_killed_writer_is_removed(tmp_path, copy):
+    """23차 #4: 교체 전에 잘린 프로세스의 failure-patterns.json.tmp.<pid> 가 영구히 남았다 (정리 경로 없음)."""
+    import time
+    lk = tmp_path / ".claude" / "learning"
+    lk.mkdir(parents=True, exist_ok=True)
+    old = lk / "failure-patterns.json.tmp.99999"
+    old.write_text("{", encoding="utf-8")
+    t = time.time() - 120
+    os.utime(old, (t, t))
+    fresh = lk / "failure-patterns.json.tmp.88888"
+    fresh.write_text("{", encoding="utf-8")
+    out = _run_with_path(tmp_path, copy, [os.path.dirname(sys.executable)])
+    assert "기록됨" in out, out
+    assert not old.exists()
+    assert fresh.exists()     # 다른 기록 중일 수 있는 최근 임시 파일은 건드리지 않음
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round25_judge_timeout_silent_for_non_worker_command(tmp_path, copy):
+    """25차 #1: 판정 python 시간 초과 알림이 워커 아닌 명령(ls 실패)에도 떴다 (python 없음 경로는 워커일 때만 알림)."""
+    bash, tools = _tools_dir()
+    hook = _hook_copy(tmp_path, copy)
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), PATH=os.pathsep.join([_stage_py_dir(tmp_path, "judge"), str(tools)]))
+    out = subprocess.run([str(bash), str(hook)], input=b'{"tool_name":"Bash","tool_input":{"command":"ls /nope"},"error":"Exit code 2"}',
+                         capture_output=True, env=env, timeout=60).stdout.decode("utf-8", "replace")
+    assert "systemMessage" not in out, out
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round25_extract_timeout_message_does_not_say_unknown_worker(tmp_path, copy):
+    """25차 #4: 추출 단계는 이미 워커로 판정된 뒤인데 «워커 실패인지 확인 못 함» 이라 알렸다."""
+    out = _run_with_path(tmp_path, copy, [_stage_py_dir(tmp_path, "extract")])
+    assert "워커 실패 기록 안 됨" in out and "확인 못 함" not in out, out
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round25_lock_far_in_future_after_clock_jump_is_reclaimed(tmp_path, copy):
+    """25차 #3: 시계가 뒤로 가 기한·수정 시각이 모두 1시간 미래인 죽은 잠금을 회수하지 못해 기록이 계속 막혔다."""
+    import time
+    lk = tmp_path / ".claude" / "learning"
+    lk.mkdir(parents=True, exist_ok=True)
+    lock = lk / "failure-patterns.json.lock"
+    fut = time.time() + 3600
+    lock.write_text(str(fut), encoding="utf-8")
+    os.utime(lock, (fut, fut))
+    out = _run_with_path(tmp_path, copy, [os.path.dirname(sys.executable)])
+    assert "기록됨" in out and "기록 안 됨" not in out, out
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round26_judge_timeout_silent_when_worker_name_only_in_error(tmp_path, copy):
+    """26차 #1: 판정 시간 초과 경로가 입력 전체를 grep 해 워커 아닌 명령도 오류 본문에 워커 이름이 있으면 알렸다."""
+    bash, tools = _tools_dir()
+    hook = _hook_copy(tmp_path, copy)
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), PATH=os.pathsep.join([_stage_py_dir(tmp_path, "judge"), str(tools)]))
+    out = subprocess.run([str(bash), str(hook)], input=b'{"tool_name":"Bash","tool_input":{"command":"ls /nope"},"error":"codex-auto: not found"}',
+                         capture_output=True, env=env, timeout=60).stdout.decode("utf-8", "replace")
+    assert "systemMessage" not in out, out
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round26_judge_timeout_still_reports_worker_command(tmp_path, copy):
+    """26차 #1 반대쪽: 명령이 워커면 판정 시간 초과를 계속 알린다."""
+    bash, tools = _tools_dir()
+    hook = _hook_copy(tmp_path, copy)
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), PATH=os.pathsep.join([_stage_py_dir(tmp_path, "judge"), str(tools)]))
+    out = subprocess.run([str(bash), str(hook)], input=b'{"tool_name":"Bash","tool_input":{"command":"codex-auto run"},"error":"Exit code 1"}',
+                         capture_output=True, env=env, timeout=60).stdout.decode("utf-8", "replace")
+    assert "명령 판정 시간 초과" in out, out
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round26_dead_lock_with_deadline_45s_ahead_is_reclaimed(tmp_path, copy):
+    """26차 #2: 살아 있는 잠금의 기한은 최대 지금+30초인데 60초 넘게 미래일 때만 회수해, 기한 45초 미래의 죽은 잠금이 기록을 막았다."""
+    import time
+    lk = tmp_path / ".claude" / "learning"
+    lk.mkdir(parents=True, exist_ok=True)
+    lock = lk / "failure-patterns.json.lock"
+    lock.write_text(str(time.time() + 45), encoding="utf-8")
+    out = _run_with_path(tmp_path, copy, [os.path.dirname(sys.executable)])
+    assert "기록됨" in out and "기록 안 됨" not in out, out
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round27_duplicate_call_killed_after_replace_still_reports_recorded(tmp_path, copy):
+    """27차 W3: 같은 tool_use_id 가 이미 있으면 이번 표지가 안 남아, 교체 직후 잘리면 잘리지 않은 경우(기록됨)와 달리 «저장 실패» 였다."""
+    lk = tmp_path / ".claude" / "learning"
+    lk.mkdir(parents=True, exist_ok=True)
+    (lk / "failure-patterns.json").write_text(json.dumps({"failures": [{"tool_use_id": "t23", "command": "codex-auto run"}], "patterns": []}), encoding="utf-8")
+    out = _run_with_path(tmp_path, copy, [_stage_py_dir(tmp_path, "after_record")])
+    data = json.loads((lk / "failure-patterns.json").read_text(encoding="utf-8"))
+    assert [f.get("tool_use_id") for f in data["failures"]] == ["t23"]
+    assert "기록됨" in out and "기록 안 됨" not in out, out
+
+
+_RACE_WRITER = r'''
+import json, os, sys, time
+hook, path, tid, mode = sys.argv[1:5]
+src = open(hook, encoding="utf-8").read().replace("\r\n", "\n")
+body = src.split("<<'PYEOF'\n", 1)[1].split("\nPYEOF\n", 1)[0]
+if mode == "slowcheck":          # 잠금 내용을 읽은 뒤 수정 시각을 보기까지 1초 늦춤
+    real_gm = os.path.getmtime
+    def gm(p):
+        if p.endswith(".lock"):
+            time.sleep(1.0)
+        return real_gm(p)
+    os.path.getmtime = gm
+else:                            # 잠금을 쥔 뒤 쓰기까지 1.5초 (정상 보유 중)
+    real_dump = json.dump
+    def dump(*a, **k):
+        time.sleep(1.5)
+        return real_dump(*a, **k)
+    json.dump = dump
+entry = {"ts": "2026-12-26T00:00:00Z", "command": "codex-auto run", "exit_code": 1, "stderr_snippet": "boom",
+         "session": "s", "tool_use_id": tid, "is_interrupt": False}
+os.environ["HWF_LOCK_SEC"] = "5"
+os.environ["HWF_HOLD_SEC"] = "7"
+sys.argv = ["-", path, json.dumps(entry)]
+try:
+    exec(compile(body, "hwf-record", "exec"), {"__name__": "__main__"})
+    print("exit 0")
+except SystemExit as e:
+    print("exit", e.code)
+'''
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round27_two_waiters_reclaiming_same_dead_lock_keep_both_records(tmp_path, copy):
+    """27차 W1: A 가 죽은 잠금 내용을 읽은 사이 B 가 회수하고 새 잠금을 쥐면, A 가 B 의 새 잠금을 지워 둘이 동시에 써 A 기록이 사라졌다(둘 다 exit 0)."""
+    import time
+    hook = KIT / (".claude/hooks" if copy == "claude" else "plugins/exec_learning/hooks") / HOOK.name
+    lk = tmp_path / "learning"
+    lk.mkdir()
+    pf = lk / "failure-patterns.json"
+    pf.write_text(json.dumps({"failures": [], "patterns": []}), encoding="utf-8")
+    lock = lk / "failure-patterns.json.lock"
+    lock.write_text(str(time.time() - 1), encoding="utf-8")          # 죽은 기록자가 남긴 잠금 (기한 지남)
+    old = time.time() - 40
+    os.utime(lock, (old, old))
+    w = tmp_path / "race_writer.py"
+    w.write_text(_RACE_WRITER, encoding="utf-8")
+    a = subprocess.Popen([sys.executable, str(w), str(hook), str(pf), "A", "slowcheck"], stdout=subprocess.PIPE)
+    time.sleep(0.5)
+    b = subprocess.Popen([sys.executable, str(w), str(hook), str(pf), "B", "slowwork"], stdout=subprocess.PIPE)
+    oa, ob = a.communicate(timeout=30)[0].decode(), b.communicate(timeout=30)[0].decode()
+    ids = [f["tool_use_id"] for f in json.loads(pf.read_text(encoding="utf-8"))["failures"]]
+    assert sorted(ids) == ["A", "B"], (oa, ob, ids)
+    assert not list(lk.glob("*.stale.*")), list(lk.iterdir())
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round30_live_os_lock_is_not_stolen_and_reports_save_failure(tmp_path, copy):
+    """28·30차: 살아 있는 잠금을 회수 판정으로 빼앗을 수 있었다 → 커널 잠금은 주인이 쥐고 있는 동안 아무도 못 잡는다 (기록 안 됨으로 정직하게 알림)."""
+    lk = tmp_path / ".claude" / "learning"
+    lk.mkdir(parents=True, exist_ok=True)
+    lock = lk / "failure-patterns.json.lock"
+    holder = subprocess.Popen([sys.executable, "-c", (
+        "import os,sys,time\nf=open(sys.argv[1],'a+b')\n"
+        "if os.name=='nt':\n import msvcrt;f.seek(0);msvcrt.locking(f.fileno(),msvcrt.LK_NBLCK,1)\n"
+        "else:\n import fcntl;fcntl.flock(f.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)\n"
+        "print('held',flush=True);time.sleep(30)"), str(lock)], stdout=subprocess.PIPE)
+    try:
+        assert holder.stdout.readline().strip() == b"held"
+        out = _run_with_path(tmp_path, copy, [os.path.dirname(sys.executable)])
+        assert "저장 실패" in out and "기록됨" not in out, out
+    finally:
+        holder.kill()
+        holder.wait()
+    bash, tools = _tools_dir()
+    hook = tmp_path / ".claude" / "hooks" / HOOK.name if copy == "claude" else tmp_path / "plugins" / "exec_learning" / "hooks" / HOOK.name
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), PATH=os.pathsep.join([os.path.dirname(sys.executable), str(tools)]))
+    out2 = subprocess.run([str(bash), str(hook)], input=b'{"tool_name":"Bash","tool_input":{"command":"codex-auto run"},"error":"Exit code 1\\nboom","tool_use_id":"t24"}',
+                          capture_output=True, env=env, timeout=60).stdout.decode("utf-8", "replace")   # 주인이 죽으면 OS 가 풀어 줌
+    assert "기록됨" in out2, out2
+    assert not (os.name == "nt" and lock.exists())                             # 기존 계약(test_168e836f): 아무도 안 쓰면 잠금 파일 정리
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round30_three_concurrent_writers_keep_all_records(tmp_path, copy):
+    """30차 CE1: 대기자 3명이면 회수 경쟁으로 한 기록이 사라지고 그쪽도 «기록됨» 이었다."""
+    hook = KIT / (".claude/hooks" if copy == "claude" else "plugins/exec_learning/hooks") / HOOK.name
+    lk = tmp_path / "learning"
+    lk.mkdir()
+    pf = lk / "failure-patterns.json"
+    pf.write_text(json.dumps({"failures": [], "patterns": []}), encoding="utf-8")
+    (lk / "failure-patterns.json.lock").write_text("123", encoding="utf-8")   # 옛 판이 남긴 잠금 파일
+    w = tmp_path / "race_writer.py"
+    w.write_text(_RACE_WRITER, encoding="utf-8")
+    ps = [subprocess.Popen([sys.executable, str(w), str(hook), str(pf), t, "slowwork"], stdout=subprocess.PIPE) for t in ("A", "B", "C")]
+    outs = [p.communicate(timeout=60)[0].decode().strip() for p in ps]
+    ids = sorted(f["tool_use_id"] for f in json.loads(pf.read_text(encoding="utf-8"))["failures"])
+    assert outs == ["exit 0"] * 3 and ids == ["A", "B", "C"], (outs, ids)
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round30_judge_timeout_with_large_escaped_command_stays_in_budget(tmp_path, copy):
+    """28차 D1: 판정 시간 초과 뒤 역슬래시가 많은 큰 명령(256KB)이면 bash 치환이 제곱 시간이라 훅이 10초를 넘었다."""
+    import time
+    bash, tools = _tools_dir()
+    hook = _hook_copy(tmp_path, copy)
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), PATH=os.pathsep.join([_stage_py_dir(tmp_path, "judge"), str(tools)]))
+    cmd = "codex-auto run " + ('echo \\"a\\\\b\\" \\n' * 20000)
+    payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}, "error": "Exit code 1"}).encode()
+    assert len(payload) > 250000
+    t0 = time.monotonic()
+    out = subprocess.run([str(bash), str(hook)], input=payload, capture_output=True, env=env, timeout=60).stdout.decode("utf-8", "replace")
+    assert time.monotonic() - t0 < 10.0, out
+    assert "명령 판정 시간 초과" in out, out
+
+
+@pytest.mark.parametrize("copy", ["plugins", "claude"])
+def test_round30_raw_control_byte_input_still_answers(tmp_path, copy):
+    """28차 D3: 입력에 원시 \\x01 이 있으면 awk 가 먼저 끝나 printf 가 SIGPIPE(141) → pipefail·set -e 로 훅이 출력 없이 끝났다."""
+    bash, tools = _tools_dir()
+    hook = _hook_copy(tmp_path, copy)
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), PATH=os.pathsep.join([_stage_py_dir(tmp_path, "judge"), str(tools)]))
+    payload = b'{"note":"\x01' + b"x" * 300000 + b'","tool_name":"Bash","tool_input":{"command":"codex-auto run"},"error":"Exit code 1"}'
+    r = subprocess.run([str(bash), str(hook)], input=payload, capture_output=True, env=env, timeout=60)
+    assert r.returncode == 0 and r.stdout.strip(), (r.returncode, r.stdout, r.stderr[-300:])

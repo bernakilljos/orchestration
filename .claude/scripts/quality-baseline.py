@@ -126,6 +126,19 @@ def _is_junction(path: Path) -> bool:
         return True                                    # 판정 불가 = 거부 쪽
 
 
+def _read_bytes_retry(path: Path) -> bytes:
+    """B17: 다른 실행이 같은 최신판을 os.replace 하는 순간 Windows 읽기가 공유 위반(PermissionError)으로 실패했다
+    (부하 중 동시 6개 저장 300회 중 21~27회 재현 · 게이트 B16 차단) → 교체 쪽과 같은 짧은 재시도 (상한 약 2초)."""
+    for i in range(40):
+        try:
+            return path.read_bytes()
+        except PermissionError:
+            if i == 39 or path.is_dir():
+                raise
+            time.sleep(0.05)
+    raise PermissionError(str(path))
+
+
 def _exclusive_write(path: Path, data: bytes) -> bool:
     """이미 있으면 쓰지 않음(False) — 실행 사본은 덮어쓰지 않는다.
     64차 P0: 종전 O_EXCL 로 대상에 바로 쓰면 write·fsync 실패 시 부분 파일이 대상 이름으로 남았다 → 같은 폴더 임시 파일에
@@ -177,7 +190,7 @@ def _save(mid: str, payload: dict) -> Path:
         raise EvidenceError("증거 폴더 경로 이탈: %s" % runs)
     # 동시 실행 순서 계약: 실행 사본(runs/)은 모두 보존 · 최신판(<요청>-<M>.json)은 마지막으로 교체한 실행이 남음(last-writer-wins)
     if p.is_file():
-        raw = p.read_bytes()                               # 64차 P0: 원본 바이트 그대로 (줄바꿈 변환 X · 해시도 원본 기준)
+        raw = _read_bytes_retry(p)                         # 64차 P0: 원본 바이트 그대로 (줄바꿈 변환 X · 해시도 원본 기준)
         try:
             old = json.loads(raw.decode("utf-8"))
             tag = re.sub(r"[^0-9A-Za-z-]", "", str(old.get("run_id") or old.get("measured_at") or ""))[:32] or "unknown"
@@ -186,7 +199,7 @@ def _save(mid: str, payload: dict) -> Path:
         import hashlib
         digest = hashlib.sha256(raw).hexdigest()[:12]
         keep = runs / f"{tag}-{mid}-prev-{digest}.json"
-        same = [q for q in runs.glob(f"*-{mid}*.json") if q.is_file() and q.read_bytes() == raw]
+        same = [q for q in runs.glob(f"*-{mid}*.json") if q.is_file() and _read_bytes_retry(q) == raw]
         if not same:
             try:
                 if not _exclusive_write(keep, raw) and keep.read_bytes() != raw:

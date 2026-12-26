@@ -20,8 +20,12 @@ mkdir -p "$LEARNING_DIR"
 HWF_PY=""
 HWF_CUT=""
 HWF_TO=""; command -v timeout >/dev/null 2>&1 && HWF_TO="timeout"
-# 21차 #1: 탐침 뒤 python 호출(판정·추출·기록)도 훅 제한 10초 안 — 훅 시작부터 7초까지 남은 시간(최소 1초 · SECONDS 는 정수라 최대 1초 늦게 보이고 bash·시간 제한 여유 1초 → 끝 9초 안)
-_hwf_rem() { local r=$((7 - SECONDS)); [ "$r" -lt 1 ] && r=1; echo "$r"; }
+# 21차 #1: 탐침 뒤 python 호출(판정·추출·기록)도 훅 제한 10초 안 — 훅 시작부터 6초까지 남은 시간(최소 1초)
+#   23차 #5: 7초 기준은 호출마다 최소 1초 보장이 겹쳐 실측 9.72초(«9초 안» 주석과 다름) → 6초 · SECONDS 는 정수라 최대 1초 늦게 보임
+_hwf_rem() { local r=$((6 - SECONDS)); [ "$r" -lt 1 ] && r=1; echo "$r"; }
+# 23차 #1·#2: 판정·추출 python 이 남은 시간에 잘리면 워커 실패를 알림 없이 버렸다 → 시간 초과라고 알린다
+#   25차 #4: 추출 단계는 이미 워커로 판정된 뒤라 «확인 못 함» 은 사실과 다름 → 뒷말을 단계별로
+_hwf_timeout_msg() { echo "{\"continue\": true, \"systemMessage\": \"[learning] python $1 시간 초과 — $2\"}"; }
 # 18차 C4: 후보마다 3초여도 멈추는 후보가 3개면 훅 제한(10초)을 넘겼다 → 탐침 전체 5초 예산 · 남은 예산이 후보 제한
 _hwf_t0=$SECONDS
 while IFS= read -r _p; do
@@ -43,10 +47,8 @@ $(type -aP python python3 py 2>/dev/null)
 EOF_PY
 # 입력 파싱
 INPUT=$(cat)
-if [ -z "$HWF_PY" ]; then
-  # 10차 결함 3: 워커 명령일 때만 «기록 안 됨» 을 알린다 (워커 아닌 실패에 거짓 알림 X)
-  # 11차 결함 1: 입력 전체가 아니라 "command" 값만 본다 — 오류 본문에 워커 이름이 있어도 명령이 워커가 아니면 조용히 (python 경로 판정과 같게)
-  # 12차 F10: 입력 전체의 첫 "command" 가 아니라 tool_input 안의 command 만 (tool_response.command 오인 X)
+# 26차 #1: tool_input 의 command 만 뽑는 awk 판정 (python 없음·판정 시간 초과 두 경로 공용)
+_hwf_awk_cmd() {
   HWF_CMD=""
   # 13차 결함 4: tool_input 안 1단계 "command" 값만 (중괄호·중첩 객체가 있어도)
   # 14차 결함 3: bash 글자 단위 훑기(${s:i:1})는 입력 길이의 제곱 시간(40KB 14초 > 훅 10초) → grep 으로 문자열·구조 기호 토큰만 한 번에 뽑는다(선형)
@@ -88,10 +90,13 @@ if [ -z "$HWF_PY" ]; then
         if (c == ",") { col = 0; continue }
       }
       if (have) printf "%s", cmd
-    }' 2>/dev/null)
+    }' 2>/dev/null) || true   # 28차 D3: 원시 \x01 에서 awk 가 먼저 끝나면 printf 가 SIGPIPE(141) → 훅이 출력 없이 끝났다
   # 14차 결함 9: JSON 이스케이프 \u00XX(인쇄 가능 ASCII)·\/ 를 풀어 python 경로와 같은 판정 (\u0063odex-auto = codex-auto)
   # 15차 결함 1: 한 번에 하나씩 풀어 이스케이프 수의 제곱(×20000 41초) → 같은 이스케이프를 한꺼번에 바꿔 반복은 종류 수(최대 96)만
   # 15차 결함 3: \\(역슬래시 자체)를 먼저 따로 두어 \\u0063 이 두 번 풀리지 않게 (python 경로와 같은 판정)
+  # 28차 D1: 역슬래시가 많은 큰 명령(200KB↑)에서 아래 bash 치환이 제곱 시간이라 판정 시간 초과 뒤 훅이 10초를 넘었다
+  #   → 64KB 넘는 명령은 이스케이프를 풀지 않고 원문 그대로 판정 (\u0063odex-auto 같은 꼴은 놓칠 수 있음 · 시간 예산 우선)
+  [ "${#HWF_CMD}" -gt 65536 ] && return 0
   HWF_CMD="${HWF_CMD//\\\\/$'\001'}"
   while [[ "$HWF_CMD" =~ \\u00([2-7][0-9a-fA-F]) ]]; do
     printf -v _ch "\\x${BASH_REMATCH[1]}"
@@ -101,6 +106,12 @@ if [ -z "$HWF_PY" ]; then
   done
   HWF_CMD="${HWF_CMD//\\\//\/}"
   HWF_CMD="${HWF_CMD//$'\001'/\\}"
+}
+if [ -z "$HWF_PY" ]; then
+  # 10차 결함 3: 워커 명령일 때만 «기록 안 됨» 을 알린다 (워커 아닌 실패에 거짓 알림 X)
+  # 11차 결함 1: 입력 전체가 아니라 "command" 값만 본다 — 오류 본문에 워커 이름이 있어도 명령이 워커가 아니면 조용히 (python 경로 판정과 같게)
+  # 12차 F10: 입력 전체의 첫 "command" 가 아니라 tool_input 안의 command 만 (tool_response.command 오인 X)
+  _hwf_awk_cmd
   case "$HWF_CMD" in
     *codex-auto*|*gemini-auto*|*claude-auto*|*orca-dispatch*)
       if [ -n "$HWF_CUT" ]; then echo '{"continue": true, "systemMessage": "[learning] python 확인 시간 초과(멈춘 후보) — 워커 실패 기록 안 됨"}'
@@ -119,7 +130,16 @@ try:
     print(cmd)
 except Exception:
     pass
-" 2>/dev/null || true)
+" 2>/dev/null) && _rc=0 || _rc=$?
+if [ "$_rc" = 124 ]; then
+  # 25차 #1: 워커가 아닌 명령에도 알림이 떴다 → 워커 명령일 때만 알림
+  # 26차 #1: 입력 전체를 grep 하면 오류 본문의 워커 이름에도 알림 → python 없음 경로와 같은 awk 판정(tool_input.command 만)
+  _hwf_awk_cmd
+  case "$HWF_CMD" in
+    *codex-auto*|*gemini-auto*|*claude-auto*|*orca-dispatch*) _hwf_timeout_msg "명령 판정" "워커 실패로 보이나 확인 못 함 · 기록 안 됨"; exit 0 ;;
+  esac
+  echo '{"continue": true}'; exit 0
+fi
 
 is_worker=false
 for keyword in "codex-auto" "gemini-auto" "claude-auto" "orca-dispatch"; do
@@ -199,7 +219,8 @@ try:
     print(json.dumps(entry, ensure_ascii=False))
 except Exception as e:
     pass
-" 2>/dev/null || echo "")
+" 2>/dev/null) && _rc=0 || { _rc=$?; [ "$_rc" = 124 ] || fail_data=""; }
+if [ "$_rc" = 124 ]; then _hwf_timeout_msg "실패 정보 추출" "워커 실패 기록 안 됨"; exit 0; fi
 
 if [ -z "$fail_data" ]; then
   echo '{"continue": true}'
@@ -216,10 +237,17 @@ saved=0
   # 20차 #3: 탐침(최대 5초)과 잠금 대기(6초)를 따로 세어 훅 제한 10초를 넘겼다 → 잠금 대기 = 훅 시작부터 8초까지 남은 시간 (최소 1초)
   #   21차 #1: 기록 python 도 남은 시간으로 제한 (잠금 대기는 그보다 1초 짧게 · 잘리면 저장 실패로 알림 · 결과 파일은 임시 이름→교체라 반쯤 쓴 파일 없음)
   _hwf_lk=$(_hwf_rem); _hwf_wt=$_hwf_lk; _hwf_lk=$((_hwf_lk - 1)); [ "$_hwf_lk" -lt 1 ] && _hwf_lk=1
+  # 23차 #3: 교체 직후 시간 제한에 잘리면 실제 기록됐는데 «기록 안 됨» 이라 알렸다 → 이번 기록 표지(HWF_MARK)로 파일에서 확인
+  #   잠금에는 보유 기한(시간 제한 끝 + 1초)을 적어, 잘린 프로세스가 남긴 잠금을 다음 실행이 30초 기다리지 않고 회수
+  #   25차 #5: $RANDOM 두 개를 구분자 없이 붙여 다른 조합이 같은 값이 됐다 → 구분자 + 시각(초)
+  #   25차 #6: timeout 명령이 없으면 쓰는 쪽이 잘리지 않으니 보유 기한은 30초(옛 기준)
+  HWF_MARK="hwf-$$-$RANDOM-$RANDOM-$(date +%s 2>/dev/null)"; export HWF_MARK
   HWF_LOCK_SEC="$_hwf_lk" ${HWF_TO:+$HWF_TO $_hwf_wt} "$HWF_PY" -X utf8 -I - "$PATTERNS_FILE" "$fail_data" <<'PYEOF'
 import hashlib, json, os, re, sys, time
 path = sys.argv[1]
 entry = json.loads(sys.argv[2])
+if os.environ.get("HWF_MARK"):
+    entry["hook_mark"] = os.environ["HWF_MARK"]   # 23차 #3: 잘린 뒤 bash 가 기록 여부를 확인하는 표지
 WORKERS = ("codex-auto", "gemini-auto", "claude-auto", "orca-dispatch")
 
 # 12-23 R375 168e836f «오류 학습 소비자»: 기록(failures[])이 /recall·/learn·/summarize 가 읽는 patterns[] 로 이어지지 않던 것.
@@ -257,22 +285,39 @@ def upsert(patterns, e):
 # 동시 기록: 읽고-고치고-쓰기를 잠금 파일로 직렬화 (잠금 없이 둘이 겹치면 한쪽 기록이 사라짐) · 훅 제한 10초 안에서만 기다림
 lock = path + ".lock"
 deadline = time.monotonic() + min(6.0, max(1.0, float(os.environ.get("HWF_LOCK_SEC") or 6)))
-fd = None
-while fd is None:
+# 28·30차: 파일 존재 잠금의 «죽은 잠금 회수» 는 읽기·옮기기·지우기가 원자적이지 않아 대기자 3명이면 살아 있는 잠금을 빼앗고
+#   두 기록이 겹쳐 한쪽이 사라졌다(사라진 쪽도 «기록됨») → 커널 잠금(정본 lib/proc_lock.os_lock 과 같은 방식 · 훅은 -I 로 돌아 직접 구현)
+#   주인이 죽으면 OS 가 풀어 주므로 회수·기한·주인 확인이 필요 없고 잠금 파일은 지우지 않는다 (옛 판이 남긴 잠금 파일도 그대로 잡힘)
+try:
+    lf = open(lock, "a+b")
+except OSError:
+    sys.exit(3)                                         # 잠금 파일을 못 염 = 저장 실패
+def _os_lock():
     try:
-        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        if os.name == "nt":
+            import msvcrt
+            lf.seek(0)
+            msvcrt.locking(lf.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lf.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
     except OSError:
+        return False
+while not _os_lock():
+    if time.monotonic() > deadline:
+        lf.close()
+        sys.exit(3)                                     # 잠금 못 얻음 = 저장 실패 (기록됨으로 알리지 않음)
+    time.sleep(0.05)
+try:
+    # 23차 #4: 시간 제한에 잘린 프로세스의 임시 파일(.tmp.<pid>)이 영구히 남았다 → 잠금을 쥔 뒤 60초 넘은 것만 정리
+    import glob
+    for old in glob.glob(glob.escape(path) + ".tmp.*"):
         try:
-            if time.time() - os.path.getmtime(lock) > 30:   # 죽은 프로세스가 남긴 잠금
-                os.remove(lock)
-                continue
+            if time.time() - os.path.getmtime(old) > 60:
+                os.remove(old)
         except OSError:
             pass
-        if time.monotonic() > deadline:
-            sys.exit(3)                                     # 잠금 못 얻음 = 저장 실패 (기록됨으로 알리지 않음)
-        time.sleep(0.05)
-try:
-    os.close(fd)
     with open(path, "r", encoding="utf-8") as f:
         raw = f.read()
     # 읽기·해석 실패는 그대로 실패 (종전: 빈 구조로 덮어써 기존 patterns 를 지울 수 있었음)
@@ -289,6 +334,10 @@ try:
     dup = bool(tid) and any(isinstance(x, dict) and x.get("tool_use_id") == tid for x in data["failures"])
     if not dup:                                             # 같은 도구 호출이 두 번 전달돼도 한 번만
         data["failures"].append(entry)
+    elif entry.get("hook_mark"):                            # 27차 W3: 중복이면 표지가 안 남아 교체 직후 잘리면 «저장 실패» → 기존 항목에 이번 표지
+        for x in data["failures"]:
+            if isinstance(x, dict) and x.get("tool_use_id") == tid:
+                x["hook_mark"] = entry["hook_mark"]
     data["failures"] = data["failures"][-100:]              # 최근 100개만 유지
     for x in data["failures"]:                              # 후보로 아직 안 올린 기록(이전 판이 쓴 것 포함)만 정규화
         if isinstance(x, dict) and not x.get("pattern_id") and not x.get("is_interrupt"):
@@ -309,12 +358,19 @@ try:
         if os.path.exists(tmp):
             os.remove(tmp)
 finally:
-    try:
-        os.remove(lock)
-    except OSError:
-        pass
+    lf.close()                                          # 닫으면 커널 잠금이 풀린다
+    # 기존 계약(test_168e836f: 끝나면 *.lock 없음) 유지 — Windows 는 다른 프로세스가 열고 있으면 지우기가 실패하므로
+    #   아무도 기다리지 않을 때만 지워진다 (기다리는 쪽이 있으면 그대로 두어 상호 배제 유지) · POSIX 는 열린 파일도 지워져
+    #   두 잠금이 생길 수 있어 지우지 않는다
+    if os.name == "nt":
+        try:
+            os.remove(lock)
+        except OSError:
+            pass
 PYEOF
 } 2>/dev/null && saved=1 || true
+# 23차 #3: 잘렸어도 이번 표지가 파일에 있으면 기록된 것
+if [ "$saved" != "1" ] && [ -n "${HWF_MARK:-}" ] && grep -qF "\"$HWF_MARK\"" "$PATTERNS_FILE" 2>/dev/null; then saved=1; fi
 
 # 12-22: 저장 실패를 «기록됨» 으로 알리지 않음 (R375 FAILURE-LEARNING «저장 실패는 기록 성공 주장 금지»)
 if [ "$saved" = "1" ]; then

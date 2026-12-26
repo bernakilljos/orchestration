@@ -92,8 +92,11 @@ def _spawn_rag(root, prompt: str) -> None:
 
     try:
         lock.parent.mkdir(parents=True, exist_ok=True)
-        lock.touch()
-        env = dict(os.environ, AP_PROMPT=prompt, PYTHONIOENCODING="utf-8")
+        # 12-26 결함 점검 D4: 600초 넘게 걸린 옛 워커가 끝나며 새 워커의 잠금까지 지워 워커가 겹쳤다
+        #   → 잠금에 이번 워커 표식을 적고, 워커는 표식이 같을 때만 지운다
+        token = f"{os.getpid()}-{time.time_ns()}"
+        lock.write_text(token, encoding="utf-8")
+        env = dict(os.environ, AP_PROMPT=prompt, AP_LOCK_TOKEN=token, PYTHONIOENCODING="utf-8")
         kw = {}
         if os.name == "nt":
             # R376: DETACHED_PROCESS 와 함께 쓰면 CREATE_NO_WINDOW 는 무시된다 (MS 문서) → 자식(git·bash)이 콘솔을 새로 만들어
@@ -123,7 +126,8 @@ def rag_worker() -> None:
     from _common import ROOT
 
     state = ROOT / ".claude" / "state"
-    cache, tmp, lock = state / "rag-last.json", state / "rag-last.json.tmp", state / "rag-running"
+    cache, lock = state / "rag-last.json", state / "rag-running"
+    tmp = state / f"rag-last.json.tmp.{os.getpid()}"  # 워커가 겹쳐도 서로의 임시 파일을 덮지 않게
     try:
         prompt = os.environ.get("AP_PROMPT", "").strip()
         mod = load_script("rag-recall")
@@ -132,12 +136,22 @@ def rag_worker() -> None:
             f.write((json.dumps(results, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
         os.replace(tmp, cache)
     except Exception:
-        pass  # noqa: BLE001
-    finally:
         try:
-            lock.unlink()
+            tmp.unlink()
         except OSError:
             pass  # noqa: BLE001
+    finally:
+        _release_rag_lock(lock, os.environ.get("AP_LOCK_TOKEN", ""))
+
+
+def _release_rag_lock(lock, token: str) -> None:
+    """잠금 표식이 이 워커 것일 때만 지운다 (표식 없는 옛 호출은 예전처럼 지움)."""
+    try:
+        if token and lock.read_text(encoding="utf-8").strip() != token:
+            return  # 그사이 새 워커가 잠금을 쥠 — 남의 잠금은 두기
+        lock.unlink()
+    except OSError:
+        pass  # noqa: BLE001
 
 
 def _lines(rx: str, text: str, label: str, limit: int) -> list[str]:

@@ -445,3 +445,16 @@ def test_05d5_subagent_identity_recorded_main_thread_none(proj):
     assert sub.get("permission_mode") == "bypassPermissions"
     main = rows.get("toolu_MAIN") or {}
     assert main and main.get("agent_id") is None and main.get("agent_type") is None
+
+
+def test_self_hook_block_keeps_reason_label_and_fp_without_secret(td, tr, proj, monkeypatch):
+    """12-26 결함 점검 N1: 자체 훅 차단 기록 60/60 이 reason_label·reason_fp 빈칸 → 막은 훅 안내 첫 줄(가림)·지문을 남긴다."""
+    monkeypatch.setattr(td, "_observe_notify", lambda root, line: "queued")
+    raw = json.dumps({"session_id": "sess-N1", "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_use_id": "toolu_N1",
+                      "tool_input": {"command": "rm -rf build"}})
+    why = f"[승인 필요] data_loss: rm -rf build --token={SECRET}\n두 번째 줄"
+    td._observe_self_block(raw, "Bash", ["approval-gate-detect"], why)
+    row = _rows(proj)[0]
+    assert row["reason_label"].startswith("[승인 필요] data_loss") and "두 번째 줄" not in row["reason_label"]
+    assert row["reason_fp"] and len(row["reason_fp"]) == 16
+    assert SECRET not in _all_text(proj)

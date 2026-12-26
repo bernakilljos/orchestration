@@ -972,10 +972,15 @@ function twin(t){twLast=t;if(!t||!t.nodes.length){$('twin').innerHTML='<div clas
    +'<text x="'+p[0]+'" y="'+(p[1]-4)+'" text-anchor="middle">'+esc(n.label)+'</text><text class="s" x="'+p[0]+'" y="'+(p[1]+16)+'" text-anchor="middle">'+esc(String(ko(n.state)).slice(0,22))+'</text></g>'});
  $('twin').innerHTML=o+'</svg>';
  $('twin').querySelectorAll('.tw-n').forEach(g=>{const f=()=>{twSel=g.getAttribute('data-id');twin(twLast)};g.onclick=f;g.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' ')f()}});twDetail()}
-let busy=false;
-async function tick(){if(document.hidden||busy)return;busy=true;
- try{const r=await fetch('/api/state?t='+T,{cache:'no-store'});const s=await r.json();
- $('head').textContent='kit '+s.kit_head+' · '+tm(s.at)+' 갱신';
+let busy=false,shown=0;   // 27차 W6: 한 번도 값을 못 받았으면 «이전 값» 이 없다
+function failHead(){const h=$('head');if(!/갱신 실패/.test(h.textContent))h.textContent+=shown?' · 갱신 실패 (아래는 이전 값)':' · 갱신 실패 (아직 값 없음)'}
+async function tick(){if(document.hidden||busy)return;busy=true;let got=0;const ac=new AbortController(),tmo=setTimeout(()=>ac.abort(),10000);   // 30차 D5: 응답이 멈추면 10초 뒤 끊고 «응답 없음» · 25차 #2: 200 응답 뒤 화면 그리기 오류를 «응답 없음» 으로 오판 · 27차 W4: got 0 응답 전 · 1 응답 받음 · 2 본문 해석 끝
+ try{const r=await fetch('/api/state?t='+T,{cache:'no-store',signal:ac.signal});got=1;
+ if(!r.ok){let m='';try{m=(await r.json()).error||''}catch(_){}
+  failHead();
+  $('req').textContent=r.status===503?((m||'상태 계산 실패')+' — 서버는 살아 있음 · 작업은 계속됨'):('관제 서버 응답 이상 (HTTP '+r.status+') — 화면 다시 열기 필요 · 작업은 계속됨');return;}
+ const s=await r.json();if(!s||typeof s!=='object'||Array.isArray(s)||!('kit_head' in s))throw new Error('상태 응답 모양 이상');got=2;   // 30차 D6
+ $('head').textContent='kit '+s.kit_head+' · '+tm(s.at)+' 갱신';shown=1;
  const q=s.request;$('req').textContent=q?(q.id+'  '+q.desc+(q.stale?' (오래 갱신 없음)':'')):(s.note||'');
  $('flow').innerHTML=s.stages.length?s.stages.map(x=>{const c=cls(ko(x.state));const k=c==='진행'?'cur':c==='실패'?'fail':'';
   const d=x.name==='요청'?iso(x.detail):ko(x.detail);
@@ -1005,10 +1010,15 @@ async function tick(){if(document.hidden||busy)return;busy=true;
  $('evl').innerHTML=s.events.length?s.events.map(e=>'<li class="ev"><time>'+tm(e.t)+'</time><em>'+esc(e.src)+'</em><span>'+esc(e.text.replace(/^(\S+) ([a-z_]+)(?= ·|$)/,(m,i,x)=>i+' '+ko(x)))+'</span></li>').join(''):'<li class="sub">기록 없음</li>';
  if(!$('nxt').querySelector('details[open]'))$('nxt').innerHTML=s.next.runnable.length?s.next.runnable.map((n,i)=>{const m=n.text.split(' ');return '<li><details><summary>'+(i+1)+'. '+esc(m.slice(0,9).join(' '))+(m.length>9?' …':'')+'</summary><div class="sub">'+esc(n.text)+'<br><code>'+esc(n.id)+'</code></div></details></li>'}).join(''):'<li class="sub">실행 가능 후보 없음</li>';
  $('close').disabled=!s.close_allowed;$('cnote').textContent=s.close_allowed?'전부 완료 — 닫아도 작업·원장은 그대로':'닫기는 전부 완료됐을 때만 — 화면만 닫고 작업·원장은 그대로';
- }catch(e){$('req').textContent='관제 서버 응답 없음 — 작업은 계속됨';}finally{busy=false;}}
+ }catch(e){const h=$('head');if(got===2){if(!/갱신 실패|표시 오류/.test(h.textContent))h.textContent+=' · 일부 표시 오류'}else failHead();   // 26차 #3: 표시 오류 뒤 응답 없음도 «이전 값» 표시
+  $('req').textContent=got===2?('화면 표시 오류 — '+String(e&&e.message||e).slice(0,120)+' · 서버는 응답함 · 작업은 계속됨'):got===1?'관제 서버 응답 이상 (본문 해석 실패) — 화면 다시 열기 필요 · 작업은 계속됨':'관제 서버 응답 없음 — 작업은 계속됨';}finally{clearTimeout(tmo);busy=false;}}
 $('close').onclick=()=>{window.close();document.body.innerHTML='<p style="padding:24px">관제 화면만 닫았습니다. 작업·원장은 그대로입니다.</p>'};
 document.addEventListener('visibilitychange',tick);tick();setInterval(tick,3000);
 </script></body></html>"""
+
+
+class StateRetryWait(RuntimeError):
+    """직전 상태 계산 실패의 재시도 대기 (24차 D1: 메시지에 원래 원인 포함 · 응답에서 접두어 중복 X)."""
 
 
 class _Srv(ThreadingHTTPServer):
@@ -1023,16 +1033,29 @@ class _Srv(ThreadingHTTPServer):
     STATE_REUSE_SEC = 1.0   # 12-22: 동시에 온 상태 요청은 계산 1개로 합침 (부하 중 snapshot 3~14초가 겹쳐 쌓여 첫 화면 30초+ 미표시 재현)
     STATE_COST_FACTOR = 4.0  # 12-26 영역4: 계산 1회 ~0.9초 CPU × 탭 3초 주기 = 한 코어 31% 상주 → 재사용 = 계산 시간의 4배 (계산 ≤ 20%)
     _state_lock = threading.Lock()
-    _state_cache = (0.0, b"", 0.0)
+    _state_cache = (float("-inf"), b"", 0.0)   # 22차 D: 0.0 이면 부팅 1초 안 첫 요청을 «실패 기록» 으로 읽었다
+    _state_err = ""   # 24차 D1: 실패 창 동안 받는 요청에도 원래 원인을 함께 준다
 
     def state_body(self) -> bytes:
-        """snapshot 계산은 한 번에 1개 · 재사용 창 = max(1초, 직전 계산 시간 × 4) 안이면 방금 결과를 그대로 받는다."""
+        """snapshot 계산은 한 번에 1개 · 재사용 창 = max(1초, 직전 계산 시간 × 4) 안이면 방금 결과를 그대로 받는다.
+        실패도 같은 창 동안 다시 계산하지 않고 RuntimeError (직전 성공분을 대신 내주지 않음).
+        상한은 두지 않는다 (22차: 15초 상한은 계산 3.75초↑에서 «계산 ≤ 20%» 를 깨뜨림 · 값 나이는 화면 머리글 «HH:MM 갱신» 으로 드러남)."""
         with self._state_lock:
             at, body, cost = self._state_cache
-            if body and time.monotonic() - at < max(self.STATE_REUSE_SEC, cost * self.STATE_COST_FACTOR):
-                return body
+            win = max(self.STATE_REUSE_SEC, cost * self.STATE_COST_FACTOR)
+            if time.monotonic() - at < win:
+                if body:
+                    return body
+                raise StateRetryWait(f"상태 계산 실패 (재시도 대기 중 · 직전 원인 {self._state_err or '모름'})")
             t0 = time.monotonic()
-            body = json.dumps(snapshot(self.rid), ensure_ascii=False).encode("utf-8")
+            try:
+                body = json.dumps(snapshot(self.rid), ensure_ascii=False).encode("utf-8")
+            except Exception as e:
+                # 21차: 실패도 시각·비용을 남겨 재사용 창 동안은 다시 계산하지 않고 바로 실패 (직전 성공분을 대신 내주지 않음 · 조용한 대체 X)
+                t1 = time.monotonic()
+                self._state_err = f"{type(e).__name__}: {e}"[:200]
+                self._state_cache = (t1, b"", t1 - t0)
+                raise
             t1 = time.monotonic()
             self._state_cache = (t1, body, t1 - t0)
             return body
@@ -1047,6 +1070,15 @@ class _H(BaseHTTPRequestHandler):
     def _deny(self, code=403):
         self.send_response(code)
         self.end_headers()
+
+    def _json_error(self, code, msg):
+        b = json.dumps({"error": msg[:300]}, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
 
     def _host_ok(self) -> bool:
         port = self.server.server_address[1]
@@ -1113,7 +1145,10 @@ class _H(BaseHTTPRequestHandler):
             ctype = "application/json; charset=utf-8"
         elif u.path == "/api/state":
             self.server.last_hit = self.server.last_tab = time.time()
-            body = self.server.state_body()
+            try:
+                body = self.server.state_body()
+            except Exception as e:   # 22차 B: 예외가 do_GET 밖으로 나가 연결만 끊김 → 화면이 «서버 응답 없음» 으로 오판
+                return self._json_error(503, str(e) if isinstance(e, StateRetryWait) else f"상태 계산 실패: {type(e).__name__}: {e}")
             ctype = "application/json; charset=utf-8"
         else:
             return self._deny(404)

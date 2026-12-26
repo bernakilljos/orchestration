@@ -5,6 +5,7 @@ import importlib.util
 import json
 import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -232,3 +233,169 @@ def test_area4_state_reuse_scales_with_compute_cost(wc, monkeypatch):
     second = srv.state_body()
     assert len(calls) == 1
     assert second == first
+
+
+def test_round21_failed_state_compute_not_repeated_within_window(wc, monkeypatch):
+    """21차: 상태 계산이 예외로 끝나면 결과를 저장하지 않아 요청마다 다시 계산(3초 주기 30%) → 실패도 재사용 창 동안 재계산 X (대신 내주지 않고 실패)."""
+    calls = []
+
+    def boom(rid):
+        calls.append(1)
+        time.sleep(0.5)
+        raise ValueError("x")
+
+    monkeypatch.setattr(wc, "snapshot", boom)
+    srv = wc._Srv.__new__(wc._Srv)
+    srv.rid = None
+    with pytest.raises(ValueError):
+        srv.state_body()
+    time.sleep(1.2)
+    with pytest.raises(RuntimeError, match="재시도 대기"):   # 2회차 = 재계산 없이 대기 실패 (W1: 넓은 Exception 단언 분리)
+        srv.state_body()
+    assert len(calls) == 1
+
+
+def test_round22_no_reuse_cap_keeps_compute_share(wc, monkeypatch):
+    """22차 C: 15초 상한은 계산 3.75초↑에서 «계산 ≤ 20%» 를 깨뜨렸다(10초 계산 → 39.6%) → 상한 없이 창 = 계산 × 4 (값 시각은 화면 머리글에 표시)."""
+    calls = []
+    monkeypatch.setattr(wc, "snapshot", lambda rid: calls.append(1) or {"n": len(calls)})
+    srv = wc._Srv.__new__(wc._Srv)
+    srv.rid = None
+    srv._state_cache = (time.monotonic() - 16.0, b"old", 10.0)   # 10초 계산 · 16초 전 → 창 40초 안
+    assert srv.state_body() == b"old"
+    assert calls == []
+
+
+def test_round22_first_request_right_after_boot_computes(wc, monkeypatch):
+    """22차 D: 초기값 시각 0.0 이면 monotonic 이 1초 미만인 부팅 직후 첫 요청을 «실패 기록» 으로 읽어 계산 없이 실패했다."""
+    monkeypatch.setattr(wc, "snapshot", lambda rid: {"ok": 1})
+    monkeypatch.setattr(wc.time, "monotonic", lambda: 0.5)
+    srv = wc._Srv.__new__(wc._Srv)
+    srv.rid = None
+    assert json.loads(srv.state_body()) == {"ok": 1}
+
+
+def test_round22_state_failure_is_http_503_with_reason(wc, monkeypatch):
+    """22차 B: 상태 계산 예외가 do_GET 밖으로 나가 연결만 끊겨(RemoteDisconnected) 화면이 «서버 응답 없음» 으로 오판 → 503 + 사유 JSON."""
+    def boom(rid):
+        raise ValueError("계산 깨짐")
+    monkeypatch.setattr(wc, "snapshot", boom)
+    srv = wc._Srv(("127.0.0.1", 0), wc._H)
+    srv.token = "tok"
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        with pytest.raises(urllib.error.HTTPError) as ei:
+            urllib.request.urlopen(f"http://127.0.0.1:{srv.server_address[1]}/api/state?t=tok", timeout=10)
+        assert ei.value.code == 503
+        assert "ValueError: 계산 깨짐" in json.loads(ei.value.read())["error"]
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_round24_retry_wait_keeps_original_cause(wc, monkeypatch):
+    """24차 D1: 실패 창 안의 다음 요청·동시 대기 요청은 «재시도 대기 중» 만 받아 원래 원인(ValueError …)이 화면에서 사라졌다."""
+    def boom(rid):
+        raise ValueError("계산 깨짐")
+    monkeypatch.setattr(wc, "snapshot", boom)
+    srv = wc._Srv.__new__(wc._Srv)
+    srv.rid = None
+    with pytest.raises(ValueError):
+        srv.state_body()
+    with pytest.raises(RuntimeError) as ei:
+        srv.state_body()
+    assert "재시도 대기 중" in str(ei.value) and "ValueError: 계산 깨짐" in str(ei.value)
+
+
+def test_round24_page_distinguishes_compute_failure_from_other_http_errors(wc):
+    """24차 D2·D3: 403·404 도 «상태 계산 실패» 로 보였고, 실패 중 머리글이 이전 값임을 알리지 않았다."""
+    page = wc.PAGE
+    assert "r.status===503" in page
+    assert "관제 서버 응답 이상 (HTTP " in page
+    assert "갱신 실패 (아래는 이전 값)" in page
+
+
+_TICK_HARNESS = r"""
+const els={};
+function el(id){if(!els[id])els[id]={textContent:'',innerHTML:'',disabled:false,querySelector:()=>null,querySelectorAll:()=>[]};return els[id]}
+const document={hidden:false,getElementById:el,addEventListener(){}};const window={};
+let script=[];let abortT=null;globalThis.setTimeout=(f,ms)=>{abortT=f;return 1};globalThis.clearTimeout=()=>{abortT=null};
+globalThis.fetch=async(u,o)=>{const s=script.shift();if(s.kind==='neterr')throw new TypeError('Failed to fetch');
+ if(s.kind==='hang')return new Promise((res,rej)=>{o.signal.addEventListener('abort',()=>rej(new Error('aborted')));queueMicrotask(()=>abortT&&abortT())});
+ return {ok:s.status>=200&&s.status<300,status:s.status,json:async()=>{if(s.body===undefined)throw new SyntaxError('Unexpected end of JSON input');return JSON.parse(s.body)}}};
+TICK
+(async()=>{const steps=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));const out=[];
+ for(const s of steps){script.push(s);await tick();out.push({head:$('head').textContent,req:$('req').textContent})}
+ console.log(JSON.stringify(out))})();
+"""
+
+
+def _ticks(wc, tmp_path, steps):
+    """화면 스크립트의 tick() 을 node 로 실제 실행 (문자열 존재 확인이 아니라 순서별 머리글·안내 문구)."""
+    import shutil, subprocess
+    node = shutil.which("node")
+    assert node, "node 없음 — 화면 스크립트 실행 시험 불가"
+    page = wc.PAGE
+    src = page[page.index("<script>") + len("<script>"):page.index("$('close').onclick")]
+    good = json.loads(json.dumps(wc.snapshot(None), default=str))
+    js = tmp_path / "tick.js"
+    js.write_text(_TICK_HARNESS.replace("TICK", src), encoding="utf-8")
+    real = []
+    for x in steps:
+        if x == "ok":
+            x = {"status": 200, "body": json.dumps(good)}
+        elif x == "render":
+            b = dict(good); b.pop("stages", None); x = {"status": 200, "body": json.dumps(b)}
+        real.append(x)
+    sf = tmp_path / "steps.json"
+    sf.write_text(json.dumps(real), encoding="utf-8")
+    r = subprocess.run([node, str(js), str(sf)], capture_output=True, timeout=60)
+    assert r.returncode == 0, r.stderr.decode("utf-8", "replace")
+    return json.loads(r.stdout.decode("utf-8"))
+
+
+def test_round25_render_error_after_ok_response_not_reported_as_no_response(wc, tmp_path):
+    """25차 #2: 200 응답 뒤 화면 그리기 오류가 «관제 서버 응답 없음» 으로 보였다."""
+    o = _ticks(wc, tmp_path, ["ok", "render"])
+    assert o[1]["req"].startswith("화면 표시 오류 — ") and o[1]["head"].endswith(" · 일부 표시 오류"), o
+
+
+def test_round26_network_error_after_render_error_marks_previous_value(wc, tmp_path):
+    """26차 #3: 화면 표시 오류 뒤 네트워크 오류가 나면 머리글에 «갱신 실패 (아래는 이전 값)» 이 붙지 않았다."""
+    o = _ticks(wc, tmp_path, ["ok", "render", {"kind": "neterr"}])
+    assert o[2]["head"].endswith(" · 일부 표시 오류 · 갱신 실패 (아래는 이전 값)"), o
+    assert o[2]["req"] == "관제 서버 응답 없음 — 작업은 계속됨", o
+
+
+def test_round27_ok_status_with_broken_body_is_bad_response_not_no_response(wc, tmp_path):
+    """27차 W4: 200 인데 본문이 JSON 이 아니면(프록시 오류·잘림) 서버는 응답했는데 «관제 서버 응답 없음» 으로 보였다."""
+    o = _ticks(wc, tmp_path, ["ok", {"status": 200, "body": "<html>proxy error"}])
+    assert o[1]["req"] == "관제 서버 응답 이상 (본문 해석 실패) — 화면 다시 열기 필요 · 작업은 계속됨", o
+    assert o[1]["head"].endswith(" · 갱신 실패 (아래는 이전 값)"), o
+
+
+def test_round27_first_tick_failure_does_not_claim_previous_values(wc, tmp_path):
+    """27차 W6: 한 번도 값을 받지 못했는데 머리글이 «아래는 이전 값» 이라고 했다."""
+    o = _ticks(wc, tmp_path, [{"kind": "neterr"}, "ok", {"kind": "neterr"}])
+    assert o[0]["head"].endswith(" · 갱신 실패 (아직 값 없음)"), o
+    assert "갱신 실패" not in o[1]["head"], o
+    assert o[2]["head"].endswith(" · 갱신 실패 (아래는 이전 값)"), o
+
+
+def test_round30_hung_request_is_aborted_and_reported_as_no_response(wc, tmp_path):
+    """30차 D5: fetch 에 시간 제한이 없어 서버가 응답 없이 멈추면 busy 가 영원히 true · «응답 없음» 이 끝까지 안 나왔다."""
+    o = _ticks(wc, tmp_path, ["ok", {"kind": "hang"}, "ok"])
+    assert o[1]["req"] == "관제 서버 응답 없음 — 작업은 계속됨" and o[1]["head"].endswith(" · 갱신 실패 (아래는 이전 값)"), o
+    assert "갱신 실패" not in o[2]["head"], o
+    assert "signal:ac.signal" in wc.PAGE and "ac.abort()" in wc.PAGE
+
+
+@pytest.mark.parametrize("body", ["null", "{}", "[]"])
+def test_round30_wrong_shape_body_is_bad_response_with_previous_value(wc, tmp_path, body):
+    """30차 D6: 본문이 null·{} 이면 «화면 표시 오류» 로 분류되고 머리글을 못 바꿨는데 이전 값 표시가 없었다 ({} 는 kit undefined 가 새 값처럼 보임)."""
+    o = _ticks(wc, tmp_path, ["ok", {"status": 200, "body": body}])
+    assert o[1]["req"] == "관제 서버 응답 이상 (본문 해석 실패) — 화면 다시 열기 필요 · 작업은 계속됨", o
+    assert o[1]["head"].endswith(" · 갱신 실패 (아래는 이전 값)") and "undefined" not in o[1]["head"], o
+    first = _ticks(wc, tmp_path, [{"status": 200, "body": body}])
+    assert first[0]["head"].endswith(" · 갱신 실패 (아직 값 없음)"), first

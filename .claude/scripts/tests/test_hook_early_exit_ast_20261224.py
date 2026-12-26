@@ -79,6 +79,8 @@ ALLOW = {
     ("protect_critical_files", "run", "not f"): "파일 경로 없음",
     ("protect_critical_files", "run", "norm.endswith('/.claude/settings.json') or norm.endswith('/.claude/settings.local.json') or norm in ('.claude/settings.json', '.claude/settings.local.json')"):
         "설계상 예외 — settings.json 은 Claude 가 관리",
+    ("protect_critical_files", "run", "base in ('config.py', 'main.py', 'settings.json') and (not _in_kit_repo())"):
+        "설계상 예외 — 12-26 R1149 전파 대상에선 이 이름들이 제품 파일 (키트 파일은 block_kit_file_edit 가 막음 · .env·DB·원장 보호 유지)",
     # scope_lock
     ("scope_lock", "run", "not fp"): "파일 경로 없음",
     ("scope_lock", "run", "not state_file.exists()"): "설계상 opt-in (/scope 를 켰을 때만)",

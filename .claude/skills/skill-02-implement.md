@@ -110,7 +110,7 @@ All code must work universally without modification.
 ```
 STRICTLY PROHIBITED:
   - Absolute paths          (C:\work\myapp, /home/user/app)
-  - Hardcoded usernames     (ja205, ec2-user — use %REMOTE_USER%)
+  - Hardcoded usernames     (<username>, ec2-user — use %REMOTE_USER%)
   - Hardcoded IPs/hostnames (use %REMOTE_HOST% or config)
   - Hardcoded API keys      (use process.env or %ENV_VAR%)
   - Hardcoded port numbers  (use %SERVICE_PORT% or config)

@@ -104,9 +104,9 @@ mypy --strict .claude/scripts/lib/
 
 | Pattern | Example | Solution |
 |---------|---------|----------|
-| User paths | `C:\Users\ja205\...` | `Path.home()` · `%USERPROFILE%` |
+| User paths | `C:\Users\<username>\...` | `Path.home()` · `%USERPROFILE%` |
 | Python version | `C:\...\Python314\python.exe` | `shutil.which('python')` |
-| Hostname | `DESKTOP-AR8DB38` | `socket.gethostname()` |
+| Hostname | `DESKTOP-<hostname>` | `socket.gethostname()` |
 | API keys | `export OPENAI_API_KEY=sk-...` | `.env.vault` · SecretVault · keyring |
 | Database URLs | `postgres://user:pass@localhost:5432/db` | SecretVault · env var |
 
@@ -298,7 +298,7 @@ mypy --strict .claude/scripts/lib/
 3. **Never hardcode paths**
    ```python
    # WRONG
-   db_path = "C:/Users/ja205/data/app.db"
+   db_path = "C:/Users/<username>/data/app.db"
    
    # RIGHT
    db_path = Path.home() / "data" / "app.db"

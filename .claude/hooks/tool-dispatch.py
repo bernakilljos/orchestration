@@ -45,6 +45,7 @@ sys.path.insert(0, os.path.join(HOOKS_DIR, "prompt"))
 PRE = [
     ("detect-asset-creation", "detect_asset_creation", "Edit|Write", 3, None),
     ("protect-critical-files", "protect_critical_files", "Edit|Write", 60, None),
+    ("block-kit-file-edit", "block_kit_file_edit", "Edit|MultiEdit|Write|NotebookEdit", 3, None),   # 12-26 R1149: 전파 대상에서 키트가 넣은 파일 수정 차단 (키트 저장소에선 통과)
     ("block-version-suffix", "block_version_suffix", "Edit|Write", 3, None),
     ("check-mojibake", "check_mojibake", "Edit|Write", 3, None),
     ("block-tricks", "block_tricks", "Edit|Write", 3, None),
@@ -1170,16 +1171,20 @@ def _observe_main() -> int:
     return 0
 
 
-def _observe_self_block(raw: str, tname: str, names: list) -> None:
+def _observe_self_block(raw: str, tname: str, names: list, why: str = "") -> None:
     """자체 PreToolUse 훅 차단(rc 2)을 같은 기록에 계층 self_hook 으로 남김 (provider 거부와 구분 · 표시는 하지 않음 — 차단 사유가 이미 전달됨)."""
     try:
         payload = json.loads(raw or "{}")
         payload = payload if isinstance(payload, dict) else {}
         payload.setdefault("tool_name", tname)
+        # 12-26 결함 점검 N1: 사유 이름·지문이 60/60 비어 무엇이 막았는지 기록으로 알 수 없었다 → 막은 훅의 안내 첫 줄·지문
+        why = (why or "").strip()
+        if why and not payload.get("reason"):
+            payload["reason"] = why[:2000]
         fc = _observe_lib("failure_circuit")
         tr = _observe_lib("trace")
         cls = {"event": "PreToolUse", "layer": fc.LAYER_SELF_HOOK, "status": fc.BLOCKED_HOOK,
-               "reason_category": "+".join(names)[:40] or "unknown", "reason_label": ""}
+               "reason_category": "+".join(names)[:40] or "unknown", "reason_label": why.splitlines()[0][:120] if why else ""}
         tr.record_permission_event(tr.permission_record(payload, cls), _observe_root(), mark=False)
     except Exception:  # noqa: BLE001
         pass
@@ -1310,7 +1315,8 @@ def main(argv) -> int:
         except Exception:  # noqa: BLE001
             pass
     if event == "pre" and (rc == 2 or _denied) and not debug:
-        _observe_self_block(raw, tname, [n for n, r in results if r is not None and r.rc == 2] + _denied)
+        _observe_self_block(raw, tname, [n for n, r in results if r is not None and r.rc == 2] + _denied,
+                            next((str(r.err or "") for n, r in results if r is not None and r.rc == 2 and r.err), ""))
 
     if any(t.is_alive() for t in threading.enumerate() if t is not threading.current_thread()):
         sys.stdout.flush()
