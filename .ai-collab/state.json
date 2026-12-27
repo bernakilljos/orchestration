@@ -1816,6 +1816,16 @@
       "rid": "R375",
       "at": "2026-12-23T01:15:04+00:00",
       "evidence": "구조화 승인 신호 · evidence_sha a6593ddf4cb2bd305a719ba51145148aa58f6e83"
+    },
+    "52603ca445b6b8d1": {
+      "rid": "R375",
+      "evidence": "ChatGPT 독립 종결 승인 리뷰 10c68eb2 (구현·반례시험·독립검토 verified) · 자동 적용은 evidence_sha c72bf921 ≠ reviewed_commit a6593ddf 로 거부 → 사용자 12-27 지시로 반영",
+      "at": "2026-12-27T02:28:55+00:00"
+    },
+    "4f65157a51d625f3": {
+      "rid": "R375",
+      "evidence": "사용자 종결 결정 12-27 (임시 검토자 Claude 검증 · 기준 de123eb2): 비용 표본 재계산 일치(새로 만듦 8건 중앙 17.9초 · 재사용 66건 0.83초 · 증거 fddc09ef) · 시험 4건 + test_gate_isolated 29건 통과 · owner 소멸 320회 중 0건 = 미관측으로 닫음(실제로 생기면 review-item-reopen)",
+      "at": "2026-12-27T02:30:04+00:00"
     }
   },
   "review_items_seen": {
@@ -4314,14 +4324,13 @@
     "R375@d65df684fc4ad2fd": "2026-12-13T08:40:17+00:00",
     "R375@5b3bc151e503fb60": "2026-12-17T07:17:34+00:00",
     "R375@a3137f0ebcce1c25": "2026-12-13T08:40:18+00:00",
-    "R375@52603ca445b6b8d1": "2026-12-13T11:53:02+00:00",
     "R375@8f39808fe09f628e": "2026-12-13T14:31:10+00:00",
     "R375@a56dc4a293979aff": "2026-12-18T14:58:41+00:00",
     "R375@0c626a65ae75b2e9": "2026-12-17T09:27:29+00:00",
     "R375@996f622c7f9e0b93": "2026-12-13T14:40:17+00:00",
     "R375@fc9d6559024bb150": "2026-12-14T15:19:19+00:00",
     "R375@80c952b24a080a72": "2026-12-15T07:05:47+00:00",
-    "R375@1521b7a741c51805": "2026-12-17T07:26:16+00:00",
+    "R375@1521b7a741c51805": "2026-12-27T02:30:12+00:00",
     "R375@a60ef0ea20090044": "2026-12-18T14:58:41+00:00",
     "R375@1068c8bedb2c1393": "2026-12-22T05:50:30+00:00",
     "R375@9243a099682ab1c7": "2026-12-27T01:46:50+00:00",
@@ -5966,9 +5975,9 @@
         "at": "2026-12-13T11:53:02+00:00"
       },
       "독립검토": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-13T11:53:02+00:00"
+        "state": "verified",
+        "evidence": "리뷰 10c68eb2 ai-collab-approval verified 원문: 최신 소스·호출부·정상/거부 시험 원문 및 Git 공식 계약 대조 (evidence_sha c72bf921) · 사용자 12-27 반영 지시",
+        "at": "2026-12-27T02:28:54+00:00"
       }
     },
     "b21c61629f46b70b": {
@@ -6403,6 +6412,26 @@
         "state": "verified",
         "evidence": "원격 판정 3c4eade2 FAST6: 격리 시험 인정 26866612·01050f5e·971bbe8f (aed6fa94 · 게이트 79f214c86cfe)",
         "at": "2026-12-17T07:17:33+00:00"
+      },
+      "기준7개_인정": {
+        "state": "verified",
+        "evidence": "사용자 부분 종결 결정 12-27 (임시 검토자 Claude 검증 · 기준 de123eb2): 시험 10건 통과 · 기준 7개 인정",
+        "at": "2026-12-27T02:30:12+00:00"
+      },
+      "실화면흐름_상태줄대조": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-27T02:30:13+00:00"
+      },
+      "시간CPU_RAM토큰전후실측": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-27T02:30:14+00:00"
+      },
+      "설치버전별검증": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-27T02:30:14+00:00"
       }
     },
     "a60ef0ea20090044": {
@@ -8483,6 +8512,17 @@
       "gen": 1,
       "criteria_before": null,
       "at": "2026-12-22T02:31:55+00:00"
+    },
+    {
+      "key": "52603ca445b6b8d1",
+      "rid": "R375",
+      "criterion": "독립검토",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-13T11:53:02+00:00"
+      },
+      "at": "2026-12-27T02:28:54+00:00"
     }
   ],
   "review_items_groups": {
@@ -9175,8 +9215,8 @@
       "text": "R375@0c626a65ae75b2e9 (검토 N1) 기존 설치/launcher/VS Code 프로필/kit 전파/설정 manifest 및 실제 소비 경로 분석. 모든 등록 PC 기본 AUTO_DEV: VS Code 경량 프로필(불필요한 확장 기본 OFF, 실제 필수 "
     },
     {
-      "id": "R375@52603ca445b6b8d1",
-      "text": "R375@52603ca445b6b8d1 (검토 P0) 7f99667b: ai-collab-report.py _user_decision_commit은 임의 리뷰 diff에 USER-DECISION 문자열이 포함된 추가 줄만 확인하며 요청/key/criterion/결정 범"
+      "id": "R375@0489578f018ecb3e",
+      "text": "R375@0489578f018ecb3e (검토 N2) P0 환경 지문: gate-isolated.env_key, _env_fp_calc, gate_env_inputs의 ORCA_/ORCH_/PYTEST_* 및 정책·패키지·플러그인·기준선 의미별 분류. force_ful"
     },
     {
       "id": "R375@fc9d6559024bb150",
@@ -9189,10 +9229,6 @@
     {
       "id": "R375@963c66a1ca9cd4cd",
       "text": "R375@963c66a1ca9cd4cd (검토 N1) P0 운영 오염 격리 우선. 7계층별 nodeid·실행 횟수·setup/call/teardown·fixture·subprocess·CPU/RAM/I/O·검증 계약 매핑. AST clone/semantic simila"
-    },
-    {
-      "id": "R375@0489578f018ecb3e",
-      "text": "R375@0489578f018ecb3e (검토 N2) P0 환경 지문: gate-isolated.env_key, _env_fp_calc, gate_env_inputs의 ORCA_/ORCH_/PYTEST_* 및 정책·패키지·플러그인·기준선 의미별 분류. force_ful"
     },
     {
       "id": "R375@ae809da97d237c7b",
@@ -9309,10 +9345,6 @@
     {
       "id": "R375@c5b529f1de05c125",
       "text": "R375@c5b529f1de05c125 (검토 N13) P1 동적 admission: CPU/물리·commit RAM/디스크/잠금/자식 프로세스 실제 임계경로 기반 기존 제어 검증. 16GB 환경 과잉·과소 예약, 직렬 경로, 예약 원자성 및 진동 반례."
-    },
-    {
-      "id": "R375@4f65157a51d625f3",
-      "text": "R375@4f65157a51d625f3 (검토 N14) P1 캐시·잠금·격리: 패키지 목록 캐시 수명, 동일 트리 공유/owner 종료 복구, normal/isolated 잠금 범위, worktree 생성·정리·임시 파일 I/O 및 결과 혼용 검증."
     },
     {
       "id": "R375@f482275da916c505",
@@ -9437,10 +9469,6 @@
     {
       "id": "R375@873b4541b98c1a23",
       "text": "R375@873b4541b98c1a23 (검토 N3) 의존성 DAG 및 자원 read/write 충돌 기반 ready/blocked/running/review-pending 상태 분리. 독립 캡처/문서/개발/검토는 기존 자원 admission 범위에서 즉시 진행. 충돌"
-    },
-    {
-      "id": "R375@9243a099682ab1c7",
-      "text": "R375@9243a099682ab1c7 (검토 N3) 기존 공통 경로 resolver/fixture 재사용해 명시적 실행 컨텍스트(운영/시험/게이트 제어), run_id/worker_id/test_id, test root 및 writer capability를 경계에서 "
     },
     {
       "id": "R375@5ef23336f83b3ab8",
@@ -9635,6 +9663,10 @@
       "text": "R375@1068c8bedb2c1393 (검토 N3) mmap: 대형 보고서/JSONL/색인 부분 접근, Windows mapping 수명·파일 교체/삭제·truncate·동시 쓰기 안전성 검증."
     },
     {
+      "id": "R375@9243a099682ab1c7",
+      "text": "R375@9243a099682ab1c7 (검토 N3) 기존 공통 경로 resolver/fixture 재사용해 명시적 실행 컨텍스트(운영/시험/게이트 제어), run_id/worker_id/test_id, test root 및 writer capability를 경계에서 "
+    },
+    {
       "id": "R375@8a6c7f03f09f6862",
       "text": "R375@8a6c7f03f09f6862 (검토 N1) **정본 설계 전체의 양방향 연결을 복원**. 현재 repo tree, 원장, 실제 requests/reviews/reports/design 및 로드맵, 규칙, YAML, plugins/setup, 과거 감사·R/키"
     },
@@ -9739,10 +9771,6 @@
       "text": "R375#6 Linux 3.12~3.14 참고 pytest 단계 숨은 실패 20건 건별 원인 분류(Windows 전용 표시·CI 의존성 wcwidth 설치·실제 결함) 후 참고 단계 필수화 판단"
     },
     {
-      "id": "R796#2",
-      "text": "R796#2 [Q06] 스냅샷 같은 초 재현·수정"
-    },
-    {
       "id": "R796#3",
       "text": "R796#3 [Q06] 통합 E2E"
     },
@@ -9759,10 +9787,6 @@
       "text": "R794#1 [Q04] agent_sdk platform/toolchain 능력 필드"
     },
     {
-      "id": "R794#2",
-      "text": "R794#2 [Q04] 능력 활성·버전 전환"
-    },
-    {
       "id": "R795#1",
       "text": "R795#1 [Q05] staged 수정 마무리(FAILED goal 미시작 작업)"
     },
@@ -9773,14 +9797,6 @@
     {
       "id": "R792#1",
       "text": "R792#1 [Q02] 기존 사용 기록으로 동일 부하 토큰·캐시·지연 비교"
-    },
-    {
-      "id": "R792#2",
-      "text": "R792#2 [Q02] 볼륨 감지 재사용 증명"
-    },
-    {
-      "id": "R791#1",
-      "text": "R791#1 [Q01] _closure_signal 수정 커밋·보고 SHA 연결"
     },
     {
       "id": "R791#2",
