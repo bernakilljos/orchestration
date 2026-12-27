@@ -4325,7 +4325,11 @@
     "R375@a60ef0ea20090044": "2026-12-18T14:58:41+00:00",
     "R375@1068c8bedb2c1393": "2026-12-22T05:50:30+00:00",
     "R375@9243a099682ab1c7": "2026-12-27T01:46:50+00:00",
-    "R375@595db1d2b19a4e97": "2026-12-27T01:46:51+00:00"
+    "R375@595db1d2b19a4e97": "2026-12-27T01:46:51+00:00",
+    "R375@0489578f018ecb3e": "2026-12-27T01:55:24+00:00",
+    "R375@b522fc181f818b59": "2026-12-27T01:55:25+00:00",
+    "R375@ce4fcf092c7f898a": "2026-12-27T01:55:25+00:00",
+    "R375@dec173d39ad09de4": "2026-12-27T01:55:25+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -6193,6 +6197,11 @@
         "state": "pending",
         "evidence": "판정 요청 · 572d86f6-12 잔여 구현 db3a2099(12-14): _gate_live_others cmdline None·조회 예외 = UNKNOWN(1 · 대기) · 이름 읽힘+비python = 게이트 아님 · 시험 test_gate_parallel_r375::test_572d_12_unreadable_candidate_is_unknown_not_zero·test_735d_12_* · agent_counts CPU 축 cpu_cap(test_cpu_budget_invalid_load_is_unknown_fallback)",
         "at": "2026-12-15T06:15:00+00:00"
+      },
+      "worktree_병합_안전성": {
+        "state": "verified",
+        "evidence": "리뷰 192be327 ai-collab-partial-review verified: fcedb1f5 apply_merge·3ac3e174 정상/실패/dirty/detached 시험 원문 (evidence_sha c72bf921)",
+        "at": "2026-12-27T01:55:25+00:00"
       }
     },
     "8df4da0f136b7be5": {
@@ -6735,8 +6744,8 @@
       },
       "출처_ID_수명": {
         "state": "verified",
-        "evidence": "리뷰 d144be85 ai-collab-partial-review verified: dc246325 conftest.py blob a7e20bb3 소스 범위 인정 · 표적 실행 7 통과 1 skip(symlink 권한 없음) 기록 evidence/R375/9243a099_id_lifetime_targeted_run_20261227.md",
-        "at": "2026-12-27T01:46:50+00:00"
+        "evidence": "리뷰 d144be85 ai-collab-partial-review verified: dc246325 conftest.py blob a7e20bb3 소스 범위 인정 (실행 반례는 별도 기준 ID_수명_표적_실행)",
+        "at": "2026-12-27T01:55:26+00:00"
       },
       "writer_capability_전체_전달": {
         "state": "pending",
@@ -6752,6 +6761,11 @@
         "state": "pending",
         "evidence": "",
         "at": "2026-12-27T01:47:02+00:00"
+      },
+      "ID_수명_표적_실행": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-27T01:55:27+00:00"
       }
     },
     "595db1d2b19a4e97": {
@@ -6764,6 +6778,42 @@
         "state": "pending",
         "evidence": "",
         "at": "2026-12-27T01:47:02+00:00"
+      },
+      "기존_전파_계약": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-27T01:55:27+00:00"
+      }
+    },
+    "0489578f018ecb3e": {
+      "force_full_및_패키지_지문": {
+        "state": "verified",
+        "evidence": "리뷰 1aa3d699 ai-collab-partial-review verified: 3ac3e174 게이트 제출·lib/independent_verifier.py 7da1ce7c force_full 문서 skip 우회·NO_REUSE 재사용 차단·distributions 정렬 (evidence_sha c72bf921)",
+        "at": "2026-12-27T01:55:24+00:00"
+      },
+      "정책_기준선_전체_지문_경로": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-27T01:55:33+00:00"
+      }
+    },
+    "b522fc181f818b59": {
+      "P0_자기_잠금": {
+        "state": "verified",
+        "evidence": "리뷰 1aa3d699 ai-collab-partial-review verified: repair_sandbox.py fcedb1f5 RLock·test_reserve_memory_reentrant d70455bd 5단언·3ac3e174 게이트 pass (evidence_sha c72bf921)",
+        "at": "2026-12-27T01:55:25+00:00"
+      }
+    },
+    "dec173d39ad09de4": {
+      "동일_소유자_보존_재claim_fencing": {
+        "state": "verified",
+        "evidence": "리뷰 192be327 ai-collab-partial-review verified: 3ac3e174 RESET_KEEP 정상·거부·CLI 시험 원문·task_state 972080e9 (evidence_sha c72bf921)",
+        "at": "2026-12-27T01:55:25+00:00"
+      },
+      "RESET_NULL_경로": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-27T01:55:26+00:00"
       }
     }
   },
