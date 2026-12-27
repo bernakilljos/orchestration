@@ -436,7 +436,7 @@ Target 에는 statusline `[TARGET] <name>` 자동 표시.
 
 ### Git 관련
 - **worktree conflict**: `git worktree prune` 후 `git worktree list`
-- **commit 너무 크다**: `git gc --aggressive` (repository 최적화)
+- **commit 용량이 큼**: `git gc --aggressive` (repository 최적화)
 
 ### Windows WSL/PowerShell
 - **한글 경로 깨짐**: 절대 경로에 한글 사용 X · ASCII 경로만 (C:\pjt\ 등)
