@@ -30,7 +30,7 @@ sys.path.insert(0, str(SCRIPTS / "lib"))
 
 # 같은 작업량 = agent_registry 를 쓰는 계약 시험 묶음 (게이트 영향 단계에서 실제로 도는 파일들)
 # 136차 D7: 같은 작업량에서 시간 상한(3초) 단정 시험은 뺌 — 병렬 판의 부하로 실패하면 그 판이 무효가 되어 비교 자체가 깨짐 (모든 판 같은 선택)
-DESELECT_TIMING = ["-k", "not stays_linear and not finish_quickly"]
+DESELECT_TIMING = ["-k", "not stays_linear and not finish_quickly and not linear_and_same_match and not kills_grandchild_tree and not hook_db_writes_bounded_under_lock and not record_edit_bounded_utc_normalized"]   # 138차 D6: 시간 상한 단정 시험 전부(127 정규식 선형·cfe0 손자 종료·r375 bounded 2개)
 TEST_FILES = [
     "tests/test_7ef56c5b_real_kill_isolation_20261225.py", "tests/test_7ef56c5b_run_dag_upper_stop_20261219.py",
     "tests/test_7ef56c5b_wave_isolation_20261219.py", "tests/test_873b4541_resource_conflict_20261221.py",
@@ -193,7 +193,7 @@ def _run(workers, tag, ps):
 
 def _write_atomic(dest: Path, obj) -> None:
     """134차 S1: 임시 이름에 다 쓴 뒤 이름 바꾸기 — 끊겨도 반쯤 쓴 json 이 남지 않음 (남는 .tmp 는 다음 실행이 덮어씀)."""
-    tmp = dest.with_name(dest.name + ".tmp")
+    tmp = dest.with_name(f"{dest.name}.{os.getpid()}.tmp")   # 138차 D5: 동시 실행 둘이 같은 임시 이름을 덮지 않게
     with open(tmp, "w", encoding="utf-8") as fh:
         fh.write(json.dumps(obj, ensure_ascii=False, indent=1))
         fh.flush()
@@ -258,7 +258,12 @@ def main(argv):
            "order": [f"fixed{w}" for w in fixed] + ["dynamic"], "repeats": 1, "runs": [], "complete": False}
     dest.parent.mkdir(parents=True, exist_ok=True)       # 135차 C5: 첫 판을 다 돌린 뒤 저장하다 죽지 않게 먼저
     if dest.exists():                                    # 136차 D4: 옛 결과는 .prev 로 보존하고, 새 실행은 complete False 껍데기부터 씀
-        os.replace(dest, dest.with_name(dest.stem + ".prev" + dest.suffix))   #   (첫 판 중 죽어도 옛 complete True 를 새 결과로 오인하지 않음)
+        try:                                             # 138차 D5: 완전본(complete True)만 .prev 로 · 껍데기가 직전 완전본을 덮지 않게 (그 밖은 그대로 덮어씀)
+            _old_ok = json.loads(dest.read_text(encoding="utf-8")).get("complete") is True
+        except (OSError, ValueError, AttributeError):
+            _old_ok = False
+        if _old_ok:
+            os.replace(dest, dest.with_name(dest.stem + ".prev" + dest.suffix))   #   (첫 판 중 죽어도 옛 complete True 를 새 결과로 오인하지 않음)
     _write_atomic(dest, res)
     try:
         warm = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--collect-only", *DESELECT_TIMING, *TEST_FILES],
