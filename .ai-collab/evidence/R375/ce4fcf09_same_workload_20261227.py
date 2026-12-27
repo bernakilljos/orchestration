@@ -4,7 +4,8 @@
 
 같은 시험 묶음(같은 nodeid 집합)을 일꾼 수만 바꿔 차례로 돌리고, 판마다 아래를 기록한다.
 - 걸린 시간 · 결과(통과·실패 수) · 실행된 nodeid 집합 지문 (판끼리 같아야 비교가 유효)
-- 0.5초마다 표본: 시스템 CPU% · 물리 메모리 사용% · commit(가상 메모리 합계) · pytest 프로세스 트리 RSS 합계
+- 0.5초마다 표본: 시스템 CPU% · 물리 메모리 사용% · used_plus_swap_gb(물리 사용 + 페이지 파일 사용 · Windows commit charge 아님)
+  · pytest 프로세스 트리 RSS 합계(공유 페이지 중복 = 과대 쪽 · 0.5초보다 짧은 정점은 놓침)
 - 일꾼 수 결정 근거: 동적 판은 게이트와 같은 함수(independent_verifier._gate_workers)가 낸 값과 사유 원문
 
 측정값을 못 얻은 칸은 0 이 아니라 "UNKNOWN" 으로 남긴다 (미측정 ≠ 정상).
@@ -43,6 +44,9 @@ TEST_FILES = [
     "tests/test_r794_manifest_consumer_20261220.py", "tests/test_r795_spawn_least_privilege_20261220.py",
 ]
 START_CPU_MAX = 25.0      # 시작 전 시스템 CPU% 가 이보다 높으면 비교 무효 → 중단 (다른 작업이 돎)
+START_MEM_MAX = 80.0      # 134차 S4: 시작 전 물리 메모리% 상한 (16GB 에서 일꾼 3 메모리 부족 방지 · 메모리 admission 공용 값)
+RUN_TIMEOUT_SEC = 1800    # 134차 S3: 한 판 상한 · 넘으면 그 판 트리만 끝내고 TIMEOUT 기록
+SETTLE_WAIT_SEC = 60      # 134차 S4: 판 사이 CPU 가 START_CPU_MAX 아래로 내려올 때까지 최대 대기
 
 
 def _psutil():
@@ -54,7 +58,7 @@ def _psutil():
 
 
 def _commit(ps):
-    """Windows commit 근사 = 물리 사용 + 페이지 파일 사용 (psutil 이 commit charge 를 직접 주지 않음)."""
+    """물리 사용 + 페이지 파일 사용 (134차 S6: Windows commit charge 아님 — psutil 이 직접 주지 않음 · 키 이름 used_plus_swap_gb)."""
     try:
         vm, sw = ps.virtual_memory(), ps.swap_memory()
         return round((vm.used + sw.used) / 2**30, 2)
@@ -81,7 +85,7 @@ def _sampler(ps, pid, out, stop):
     while not stop.is_set():
         row = {"t": round(time.monotonic(), 2)}
         if ps is None:
-            row.update(cpu="UNKNOWN", mem_pct="UNKNOWN", commit_gb="UNKNOWN", tree_mb="UNKNOWN")
+            row.update(cpu="UNKNOWN", mem_pct="UNKNOWN", used_plus_swap_gb="UNKNOWN", tree_mb="UNKNOWN")
         else:
             try:
                 row["cpu"] = ps.cpu_percent(interval=None)
@@ -91,7 +95,7 @@ def _sampler(ps, pid, out, stop):
                 row["mem_pct"] = ps.virtual_memory().percent
             except Exception:  # noqa: BLE001
                 row["mem_pct"] = "UNKNOWN"
-            row["commit_gb"] = _commit(ps)
+            row["used_plus_swap_gb"] = _commit(ps)
             row["tree_mb"] = _tree_rss(ps, pid)
         out.append(row)
         stop.wait(0.5)
@@ -139,7 +143,24 @@ def _run(workers, tag, ps):
                             text=True, encoding="utf-8", errors="replace")
     th = threading.Thread(target=_sampler, args=(ps, proc.pid, rows, stop), daemon=True)
     th.start()
-    out, _ = proc.communicate()
+    timed_out = False
+    try:
+        out, _ = proc.communicate(timeout=RUN_TIMEOUT_SEC)
+    except subprocess.TimeoutExpired:                   # 134차 S3: 멈춘 판에 영구 대기하지 않음 · 이 스크립트가 띄운 트리만 끝냄
+        timed_out = True
+        if ps is not None:
+            try:
+                for q in ps.Process(proc.pid).children(recursive=True):
+                    q.kill()
+            except Exception:  # noqa: BLE001 — 이미 끝난 자식
+                pass
+        elif os.name == "nt":                           # 135차 C4: psutil 없으면 이 판 트리만 taskkill /T (손자가 파이프를 잡아 영구 대기 방지)
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+        proc.kill()
+        try:
+            out, _ = proc.communicate(timeout=60)
+        except subprocess.TimeoutExpired:
+            out = ""
     sec = round(time.monotonic() - t0, 2)
     stop.set()
     th.join(timeout=5)
@@ -160,12 +181,42 @@ def _run(workers, tag, ps):
         except OSError:
             pass
     return {
-        "tag": tag, "workers": workers, "rc": proc.returncode, "sec": sec, "outcome": outcome,
+        "tag": tag, "workers": workers, "rc": proc.returncode, "timed_out": timed_out, "sec": sec, "outcome": outcome,
         "nodeid_count": len(ids), "nodeid_sha": hashlib.sha256("\n".join(sorted(ids)).encode()).hexdigest()[:16],
         "cpu_mean": _mean(rows, "cpu"), "cpu_peak": _peak(rows, "cpu"), "mem_pct_peak": _peak(rows, "mem_pct"),
-        "commit_gb_peak": _peak(rows, "commit_gb"), "tree_mb_peak": _peak(rows, "tree_mb"), "samples": len(rows),
+        "used_plus_swap_gb_peak": _peak(rows, "used_plus_swap_gb"), "tree_mb_peak": _peak(rows, "tree_mb"), "samples": len(rows),
         "tail": out[-400:],
     }
+
+
+def _write_atomic(dest: Path, obj) -> None:
+    """134차 S1: 임시 이름에 다 쓴 뒤 이름 바꾸기 — 끊겨도 반쯤 쓴 json 이 남지 않음 (남는 .tmp 는 다음 실행이 덮어씀)."""
+    tmp = dest.with_name(dest.name + ".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, dest)
+
+
+def _settle(ps):
+    """134차 S4: 앞 판 잔여 부하가 다음 판을 오염시키지 않게 CPU 가 내려올 때까지 기다림 · 못 내려오면 그 값을 기록."""
+    if ps is None:
+        return "UNKNOWN"
+    t0 = time.monotonic()
+    cpu = ps.cpu_percent(interval=1.0)
+    while cpu > START_CPU_MAX and time.monotonic() - t0 < SETTLE_WAIT_SEC:
+        cpu = ps.cpu_percent(interval=2.0)
+    mem = ps.virtual_memory().percent                    # 135차 C3: 판마다 메모리도 (시작 전에만 보던 것)
+    return {"cpu_1s": cpu, "mem_pct": mem, "waited_sec": round(time.monotonic() - t0, 1),
+            "settled": cpu <= START_CPU_MAX and mem <= START_MEM_MAX}
+
+
+def _valid(runs):
+    """비교가 유효한가 — 모든 판 rc 0 · 시간 초과 없음 · 실패 0 · 같은 nodeid 집합 · nodeid 수 0 아님 (134차: 실패해 일찍 끝난 판을 빠른 판으로 세지 않음)."""
+    shas = {r["nodeid_sha"] for r in runs}
+    ok = bool(runs) and len(shas) == 1 and all(
+        r["rc"] == 0 and not r["timed_out"] and isinstance(r["outcome"], dict) and r["outcome"]["failed"] == 0
+        and r["outcome"]["error"] == 0 and r["nodeid_count"] > 0
+        and not (isinstance(r.get("settle_before"), dict) and not r["settle_before"].get("settled")) for r in runs)   # 135차 C2: 부하가 안 내려온 판은 비교 무효
+    return ok, len(shas) == 1
 
 
 def main(argv):
@@ -175,29 +226,48 @@ def main(argv):
     dest = Path(argv[0])
     fixed = [int(x) for x in argv[1:]] or [0, 2, 3]
     ps = _psutil()
-    pre = {"cpu_1s": "UNKNOWN", "mem_pct": "UNKNOWN", "commit_gb": "UNKNOWN", "total_gb": "UNKNOWN"}
+    pre = {"cpu_1s": "UNKNOWN", "mem_pct": "UNKNOWN", "used_plus_swap_gb": "UNKNOWN", "total_gb": "UNKNOWN"}
     if ps is not None:
         pre = {"cpu_1s": ps.cpu_percent(interval=1.0), "mem_pct": ps.virtual_memory().percent,
-               "commit_gb": _commit(ps), "total_gb": round(ps.virtual_memory().total / 2**30, 1),
+               "used_plus_swap_gb": _commit(ps), "total_gb": round(ps.virtual_memory().total / 2**30, 1),
                "logical_cpus": ps.cpu_count()}
         if pre["cpu_1s"] > START_CPU_MAX:
             print(f"시작 전 CPU {pre['cpu_1s']}% > {START_CPU_MAX}% — 다른 작업이 돌아 비교 무효 · 중단")
             return 3
-    dyn, dyn_why = _dynamic_workers()
-    runs = []
-    for w in fixed:
-        runs.append(_run(w, f"fixed{w}", ps))
-    if dyn is not None:
-        runs.append(_run(dyn, "dynamic", ps))
-    shas = {r["nodeid_sha"] for r in runs}
+        if pre["mem_pct"] > START_MEM_MAX:
+            print(f"시작 전 메모리 {pre['mem_pct']}% > {START_MEM_MAX}% — 비교 무효 · 중단")
+            return 3
+    total = pre.get("total_gb")
     res = {"key": "R375@ce4fcf092c7f898a", "criterion": "16GB동일작업량비교", "measured_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-           "before": pre, "dynamic_workers": dyn if dyn is not None else "UNKNOWN", "dynamic_reason": dyn_why,
-           "same_nodeid_set": len(shas) == 1, "runs": runs}
-    dest.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
-    for r in runs:
+           "before": pre,
+           # 134차 S8: 16GB 판인지 기록 (다른 RAM PC 결과를 16GB 비교로 오인하지 않음 · 15~17GB = 16GB 장착 기준)
+           "ram_is_16gb": (15.0 <= total <= 17.0) if isinstance(total, (int, float)) else "UNKNOWN",
+           # 134차 S5: 판 순서는 고정(직렬 → 고정 일꾼 → 동적) · 판마다 1회 · 첫 판 캐시 냉기 편향을 줄이려 수집만 하는 예열 1회
+           "order": [f"fixed{w}" for w in fixed] + ["dynamic"], "repeats": 1, "runs": [], "complete": False}
+    dest.parent.mkdir(parents=True, exist_ok=True)       # 135차 C5: 첫 판을 다 돌린 뒤 저장하다 죽지 않게 먼저
+    try:
+        warm = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--collect-only", *TEST_FILES],
+                              cwd=str(SCRIPTS), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+        res["warmup_rc"] = warm.returncode
+    except subprocess.TimeoutExpired:
+        res["warmup_rc"] = "TIMEOUT"                     # 135차 C5: 예열 시간 초과도 기록하고 계속
+    for w in fixed:
+        st = _settle(ps)                                 # 판 시작 전 부하 안정 (평가 순서: 안정 → 판)
+        res["runs"].append(dict(_run(w, f"fixed{w}", ps), settle_before=st))
+        _write_atomic(dest, res)                         # 134차 S2: 판마다 저장 (뒤 판에서 끊겨도 앞 판 보존 · complete False)
+    dyn, dyn_why = _dynamic_workers()                    # 134차 S7: 동적 판 바로 앞(앞 판이 끝난 시점 부하)에서 결정
+    res["dynamic_workers"], res["dynamic_reason"] = (dyn if dyn is not None else "UNKNOWN"), dyn_why
+    if dyn is not None:
+        st = _settle(ps)
+        res["runs"].append(dict(_run(dyn, "dynamic", ps), settle_before=st))
+    valid, same = _valid(res["runs"])
+    valid = valid and dyn is not None                    # 135차 C1: 동적 판이 빠지면 «동적 대 고정» 비교가 아님 = 무효
+    res.update(same_nodeid_set=same, comparison_valid=valid, complete=True)
+    _write_atomic(dest, res)
+    for r in res["runs"]:
         print(r["tag"], r["workers"], r["sec"], r["outcome"], r["cpu_mean"], r["mem_pct_peak"], r["tree_mb_peak"])
-    print("같은 nodeid 집합:", res["same_nodeid_set"], "· 동적 일꾼:", res["dynamic_workers"])
-    return 0
+    print("같은 nodeid 집합:", same, "· 비교 유효:", valid, "· 동적 일꾼:", res["dynamic_workers"], "· 16GB:", res["ram_is_16gb"])
+    return 0 if valid else 4                             # 134차 S8: 실패·시간 초과·집합 다름 = 종료 코드 4
 
 
 if __name__ == "__main__":
