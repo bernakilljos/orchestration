@@ -9,6 +9,7 @@
 - 일꾼 수 결정 근거: 동적 판은 게이트와 같은 함수(independent_verifier._gate_workers)가 낸 값과 사유 원문
 
 측정값을 못 얻은 칸은 0 이 아니라 "UNKNOWN" 으로 남긴다 (미측정 ≠ 정상).
+한계(141차): 이 스크립트가 강제 종료되면 돌던 자식 pytest 와 %TEMP% 의 junit xml 은 정리되지 않는다 — 다음 실행은 판 전 부하 안정(_settle)에서 CPU 로 감지해 그 판을 무효로 표시한다.
 사용:  python -X utf8 ce4fcf09_same_workload_20261227.py <결과 json 경로> [고정 일꾼 수 …]
        기본 고정 일꾼 = 0(직렬) 2 3 · 동적 판은 항상 추가.
 다른 무거운 작업(게이트·pytest)이 돌 때 재면 비교가 무효이므로, 시작 전 부하를 함께 기록하고 기준 넘으면 중단한다.
@@ -30,6 +31,7 @@ sys.path.insert(0, str(SCRIPTS / "lib"))
 
 # 같은 작업량 = agent_registry 를 쓰는 계약 시험 묶음 (게이트 영향 단계에서 실제로 도는 파일들)
 # 136차 D7: 같은 작업량에서 시간 상한(3초) 단정 시험은 뺌 — 병렬 판의 부하로 실패하면 그 판이 무효가 되어 비교 자체가 깨짐 (모든 판 같은 선택)
+LOCK_EMPTY_GRACE_SEC = 60                               # 141차: 빈·깨진 잠금을 죽은 것으로 보기까지 (옛 판 강제 종료 잔여)
 DESELECT_TIMING = ["-k", "not stays_linear and not finish_quickly and not linear_and_same_match and not kills_grandchild_tree and not hook_db_writes_bounded_under_lock and not record_edit_bounded_utc_normalized"]   # 138차 D6: 시간 상한 단정 시험 전부(127 정규식 선형·cfe0 손자 종료·r375 bounded 2개)
 TEST_FILES = [
     "tests/test_7ef56c5b_real_kill_isolation_20261225.py", "tests/test_7ef56c5b_run_dag_upper_stop_20261219.py",
@@ -191,6 +193,18 @@ def _run(workers, tag, ps):
     }
 
 
+def _replace_retry(src: Path, dst: Path) -> None:
+    """136차 D8: Windows 에서 읽는 쪽이 dst 를 열고 있으면 PermissionError → 짧게 5번 재시도."""
+    for i in range(5):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if i == 4:
+                raise
+            time.sleep(0.5 * (i + 1))
+
+
 def _write_atomic(dest: Path, obj) -> None:
     """134차 S1: 임시 이름에 다 쓴 뒤 이름 바꾸기 — 끊겨도 반쯤 쓴 json 이 남지 않음 (139차 F4: 이름에 pid 가 붙어 덮어쓰지 않으니 실패한 쓰기는 지우고, 강제 종료로 남은 것은 다음 실행 시작 때 지움)."""
     tmp = dest.with_name(f"{dest.name}.{os.getpid()}.tmp")   # 138차 D5: 동시 실행 둘이 같은 임시 이름을 덮지 않게
@@ -199,14 +213,8 @@ def _write_atomic(dest: Path, obj) -> None:
             fh.write(json.dumps(obj, ensure_ascii=False, indent=1))
             fh.flush()
             os.fsync(fh.fileno())                        # 136차 D8: 정전 때 길이 0 파일 방지
-        for i in range(5):                               # 136차 D8: Windows 에서 읽는 쪽이 dest 를 열고 있으면 PermissionError → 짧게 재시도
-            try:
-                os.replace(tmp, dest)
-                return
-            except PermissionError:
-                if i == 4:
-                    raise
-                time.sleep(0.5 * (i + 1))
+        _replace_retry(tmp, dest)
+        return
     except BaseException:
         tmp.unlink(missing_ok=True)                      # 139차 F4: 실패한 임시 파일을 남기지 않음
         raise
@@ -242,54 +250,114 @@ def main(argv):
     dest = Path(argv[0])
     fixed = [int(x) for x in argv[1:]] or [0, 2, 3]
     ps = _psutil()
-    pre = {"cpu_1s": "UNKNOWN", "mem_pct": "UNKNOWN", "used_plus_swap_gb": "UNKNOWN", "total_gb": "UNKNOWN"}
-    if ps is not None:
-        pre = {"cpu_1s": ps.cpu_percent(interval=1.0), "mem_pct": ps.virtual_memory().percent,
-               "used_plus_swap_gb": _commit(ps), "total_gb": round(ps.virtual_memory().total / 2**30, 1),
-               "logical_cpus": ps.cpu_count()}
-        if pre["cpu_1s"] > START_CPU_MAX or pre["mem_pct"] > START_MEM_MAX:
-            if dest.exists():                            # 139차 F5: 중단 때 남은 결과 파일은 이번 실행 것이 아님을 알림 (measured_at 으로 구분)
-                print(f"{dest.name} 은 이전 실행 결과(갱신 안 됨)")
-        if pre["cpu_1s"] > START_CPU_MAX:
-            print(f"시작 전 CPU {pre['cpu_1s']}% > {START_CPU_MAX}% — 다른 작업이 돌아 비교 무효 · 중단")
-            return 3
-        if pre["mem_pct"] > START_MEM_MAX:
-            print(f"시작 전 메모리 {pre['mem_pct']}% > {START_MEM_MAX}% — 비교 무효 · 중단")
-            return 3
     dest.parent.mkdir(parents=True, exist_ok=True)
     lock = dest.with_name(dest.name + ".lock")           # 139차 F6: 같은 결과 파일에 두 실행이 동시에 쓰지 않게 (뒤 실행은 중단)
-    for _ in range(2):
-        try:
-            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            os.write(fd, str(os.getpid()).encode())
-            os.close(fd)
-            break
-        except FileExistsError:
-            try:
-                _owner = int(lock.read_text(encoding="utf-8").strip() or "0")
-            except (OSError, ValueError):
-                _owner = 0
-            _alive = True                                # 살아 있는지 모르면 산 것으로 봄 (보수)
-            if ps is not None and _owner > 0:
-                _alive = ps.pid_exists(_owner)
-            if _alive:
-                print(f"다른 실행(pid {_owner})이 {dest.name} 을 쓰는 중 — 중단")
-                return 5
-            try:
-                lock.unlink()                            # 강제 종료로 남은 자기 산출물(죽은 pid)만 지움
-            except OSError:
-                pass
-    else:
-        print("잠금을 잡지 못함 — 중단")
+    got, why = _take_lock(lock, ps)                      # 141차: 사전 점검보다 먼저 (돌고 있는 실행의 부하로 rc 3 이 나던 것 → rc 5)
+    if not got:
+        print(f"{why} — {dest.name} 은 다른 실행 몫 · 중단")
         return 5
     try:
+        pre = {"cpu_1s": "UNKNOWN", "mem_pct": "UNKNOWN", "used_plus_swap_gb": "UNKNOWN", "total_gb": "UNKNOWN"}
+        if ps is not None:
+            pre = {"cpu_1s": ps.cpu_percent(interval=1.0), "mem_pct": ps.virtual_memory().percent,
+                   "used_plus_swap_gb": _commit(ps), "total_gb": round(ps.virtual_memory().total / 2**30, 1),
+                   "logical_cpus": ps.cpu_count()}
+            if pre["cpu_1s"] > START_CPU_MAX or pre["mem_pct"] > START_MEM_MAX:
+                if dest.exists():                        # 139차 F5: 중단 때 남은 결과 파일은 이번 실행 것이 아님을 알림 (measured_at 으로 구분)
+                    print(f"{dest.name} 은 이전 실행 결과(갱신 안 됨)")
+            if pre["cpu_1s"] > START_CPU_MAX:
+                print(f"시작 전 CPU {pre['cpu_1s']}% > {START_CPU_MAX}% — 다른 작업이 돌아 비교 무효 · 중단")
+                return 3
+            if pre["mem_pct"] > START_MEM_MAX:
+                print(f"시작 전 메모리 {pre['mem_pct']}% > {START_MEM_MAX}% — 비교 무효 · 중단")
+                return 3
         return _main_locked(dest, fixed, ps, pre)
     finally:
         try:
-            if lock.read_text(encoding="utf-8").strip() == str(os.getpid()):
+            if lock.read_text(encoding="utf-8").split()[:1] == [str(os.getpid())]:
                 lock.unlink()
-        except OSError:
+        except (OSError, IndexError):
             pass
+
+
+def _lock_stamp(ps) -> str:
+    """잠금 내용 = «pid 시작시각» (141차: pid 재사용 — 정전 뒤 다른 프로세스가 같은 pid 면 산 것으로 오인하던 것)."""
+    ct = ""
+    if ps is not None:
+        try:
+            ct = f"{ps.Process(os.getpid()).create_time():.3f}"
+        except Exception:  # noqa: BLE001 — 시작 시각을 못 읽으면 pid 만 (보수: 산 것으로 볼 수 있음)
+            ct = ""
+    return f"{os.getpid()} {ct}".strip()
+
+
+def _lock_alive(text: str, ps, mtime: float) -> bool:
+    """잠금 주인이 살아 있나 — 모르면 산 것으로 봄 (보수)."""
+    parts = text.split()
+    if not parts:
+        return time.time() - mtime < LOCK_EMPTY_GRACE_SEC   # 141차: 빈 잠금(옛 판 강제 종료) 은 잠깐 뒤 죽은 것으로 (영구 중단 방지)
+    try:
+        pid = int(parts[0])
+    except ValueError:
+        return time.time() - mtime < LOCK_EMPTY_GRACE_SEC
+    if ps is None or pid <= 0:
+        return True
+    if not ps.pid_exists(pid):
+        return False
+    if len(parts) > 1:
+        try:
+            return abs(ps.Process(pid).create_time() - float(parts[1])) < 1.0   # 같은 pid 라도 시작 시각이 다르면 다른 프로세스
+        except Exception:  # noqa: BLE001 — 조회 실패는 산 것으로 (보수)
+            return True
+    return True
+
+
+def _take_lock(lock: Path, ps):
+    """잠금을 잡는다 → (성공, 사유). 141차: 내용을 다 쓴 임시 파일을 링크로 만들어 빈 잠금·fd 누수가 없고,
+    죽은 잠금은 고유 이름으로 옮긴 뒤 내용을 다시 확인해 넘겨받는다 (남의 산 잠금을 지우던 경쟁 제거)."""
+    stamp = _lock_stamp(ps)
+    tmp = lock.with_name(f"{lock.name}.{os.getpid()}.new")
+    for _ in range(3):
+        try:
+            tmp.write_text(stamp, encoding="utf-8")
+            try:
+                os.link(tmp, lock)                       # 이미 있으면 FileExistsError (Windows·POSIX 공통 · 내용이 찬 채로 나타남)
+                return True, ""
+            finally:
+                tmp.unlink(missing_ok=True)
+        except FileExistsError:
+            pass
+        except OSError as e:
+            return False, f"잠금 만들기 실패({e.__class__.__name__})"
+        try:
+            seen = lock.read_text(encoding="utf-8")
+            mtime = lock.stat().st_mtime
+        except FileNotFoundError:
+            continue                                     # 그사이 풀림 → 다시 시도
+        except OSError:
+            return False, "잠금 읽기 실패"
+        if _lock_alive(seen, ps, mtime):
+            return False, f"다른 실행({seen.strip() or '빈 잠금'})이 쓰는 중"
+        stale = lock.with_name(f"{lock.name}.{os.getpid()}.stale")
+        try:
+            os.replace(lock, stale)                      # 원자적으로 내 것으로 옮김 (그사이 남이 새로 만든 잠금일 수도 있음)
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return False, "죽은 잠금 옮기기 실패"
+        try:
+            moved = stale.read_text(encoding="utf-8")
+        except OSError:
+            moved = None
+        if moved != seen:                                # 옮긴 것이 내가 죽었다고 본 잠금이 아님 = 남의 새 잠금
+            try:
+                os.link(stale, lock)                     # 되돌림 (그사이 또 다른 잠금이 생겼으면 그대로 둠)
+            except OSError:
+                pass
+            stale.unlink(missing_ok=True)
+            return False, "잠금 넘겨받기 경쟁 — 다른 실행이 먼저 잡음"
+        stale.unlink(missing_ok=True)
+    return False, "잠금을 잡지 못함"
 
 
 def _main_locked(dest, fixed, ps, pre):
@@ -315,7 +383,7 @@ def _main_locked(dest, fixed, ps, pre):
         except (OSError, ValueError, AttributeError):
             _old_ok = False
         if _old_ok:
-            os.replace(dest, dest.with_name(dest.stem + ".prev" + dest.suffix))   #   (첫 판 중 죽어도 옛 complete True 를 새 결과로 오인하지 않음)
+            _replace_retry(dest, dest.with_name(dest.stem + ".prev" + dest.suffix))   # 141차: 읽는 쪽이 잡고 있을 때 재시도   #   (첫 판 중 죽어도 옛 complete True 를 새 결과로 오인하지 않음)
     _write_atomic(dest, res)
     try:
         warm = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--collect-only", *DESELECT_TIMING, *TEST_FILES],
