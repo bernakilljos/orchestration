@@ -118,7 +118,9 @@ def test_unrelated_failures_do_not_mix(tmp_path):
 def test_concurrent_records_all_kept(tmp_path):
     _seed(tmp_path)
     n = 6
-    procs = [subprocess.Popen([BASH, str(HOOK)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=_env(tmp_path))
+    # 12-27 b31 게이트: 전체 회귀 부하에서 훅 6초 예산을 넘겨 «기록 안 됨»(정직한 실패 알림)으로 떨어짐(HEAD 판도 같음) — 이 시험은 동시 기록 보존을 보므로 예산만 넉넉히
+    env = {**_env(tmp_path), "HWF_BUDGET_SEC": "60"}
+    procs = [subprocess.Popen([BASH, str(HOOK)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
              for _ in range(n)]
     for i, p in enumerate(procs):
         p.stdin.write(json.dumps(_payload(tid=f"toolu_C{i}")).encode("utf-8"))
@@ -205,3 +207,33 @@ def test_learn_summarize_counts_and_synced_copies(tmp_path):
     import re as _re
     rx = _re.compile(r'^REPO_ROOT="\$\{CLAUDE_PROJECT_DIR:-\$\(cd "\$\(dirname "\$0"\)(?:/\.\.)+" && pwd\)\}"$')
     assert rx.match(a[diff[0]]) and rx.match(b[diff[0]]), (a[diff[0]], b[diff[0]])
+
+def test_first_record_created_inside_lock_without_outside_write(tmp_path):
+    """리뷰 3b4e4a5c: 파일이 없을 때 잠금 밖에서 빈 구조를 써, 먼저 끝난 동시 기록을 늦게 온 쪽이 덮을 수 있었다 →
+    잠금 밖 셸에 기록 파일 쓰기가 없고(정적) · 파일 없이 시작해도 동시 기록이 모두 남는다(실행)"""
+    import re as _re
+    src = HOOK.read_text(encoding="utf-8")
+    shell = src.split("<<'PYEOF'")[0]
+    outside = _re.findall(r">\s*\"\$PATTERNS_FILE\"", shell)
+    (tmp_path / ".claude" / "learning").mkdir(parents=True)
+    n = 4
+    procs = [subprocess.Popen([BASH, str(HOOK)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=_env(tmp_path))
+             for _ in range(n)]
+    for i, p in enumerate(procs):
+        p.stdin.write(json.dumps(_payload(tid=f"toolu_F{i}")).encode("utf-8"))
+        p.stdin.close()
+    outs = [p.stdout.read().decode("utf-8", "replace") for p in procs]
+    for p in procs:
+        p.wait(timeout=120)
+    saved = sum("기록됨" in o for o in outs)
+    assert (outside, saved, len(_data(tmp_path)["failures"])) == ([], n, n), outs
+
+
+# 12-27 설계 검증 125차 A: 시험 전용 예산 HWF_BUDGET_SEC 는 1~120 정수만 · 앞자리 0(08 = 8진수 산술 오류)·4자리 이상·문자는 운영 값 6
+@pytest.mark.parametrize("val,want", [("", "6"), ("60", "60"), ("1", "1"), ("120", "120"), ("121", "6"), ("0", "6"), ("08", "6"),
+                                      ("007", "6"), ("abc", "6"), ("6x", "6"), ("-5", "6"), ("99999999999999999999", "6")])
+def test_budget_override_accepts_only_plain_1_to_120(val, want):
+    line = next(x for x in HOOK.read_text(encoding="utf-8").splitlines() if x.startswith("_hwf_budget=6;"))
+    r = subprocess.run([BASH, "-c", line + '\necho "$_hwf_budget"'], capture_output=True, text=True, timeout=30,
+                       env={**os.environ, "HWF_BUDGET_SEC": val})
+    assert (r.stdout.strip(), r.stderr.strip()) == (want, "")

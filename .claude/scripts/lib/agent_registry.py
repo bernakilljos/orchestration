@@ -774,7 +774,7 @@ def _any_overlap(xs: set, ys: set) -> bool:
 
 _PORT_BIND_RX = re.compile(r"(?:--port[ =]|\bport\s*[=:]\s*|\bPORT=|-p\s+)(\d{2,5})\b", re.I)
 _PORT_USE_RX = re.compile(r"\b(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])[:](\d{2,5})\b", re.I)
-_DB_RX = re.compile(r"[\w./\\:-]+\.(?:db|sqlite3?)\b", re.I)
+_DB_RX = re.compile(r"(?<![\w./\\:-])[\w./\\:-]+\.(?:db|sqlite3?)\b", re.I)   # 127차 결함2: 시작을 낱말 첫머리로 고정 (같은 결과 · 공백 없는 긴 반복도 선형)
 _DB_WRITE_RX = re.compile(r"\b(?:insert|update|delete|drop|alter|create\s+table|replace\s+into|vacuum|migrat\w*)\b|쓰기|수정|삭제|기록", re.I)
 # 12-21 a4ca50f0 잔여: 계정·환경 변수·worktree·git 색인 (실행되는 명령 모양만 · 낱말 하나로 잡지 않음)
 _ACCT_W_RX = re.compile(r"\b(gh|az|aws|gcloud|npm|docker)\s+(?:auth\s+(?:login|logout|switch|refresh)|login|logout|configure|config\s+set)\b", re.I)
@@ -784,21 +784,376 @@ _ENV_W_RX = re.compile(r"\bsetx\s+(?:/m\s+)?([A-Za-z_]\w*)|\[Environment\]::SetE
 _WORKTREE_RX = re.compile(r"\bgit\s+worktree\s+(?:add|remove|move)\s+(?:-{1,2}\S+\s+)*([^\s;&|]+)", re.I)
 # 12-23 a4ca50f0 잔여(오판 정정): git 전역 옵션(-C·-c·--git-dir 등)을 묶어 잡고 · 앞선 cd·동적 경로는 아래 _git_where 가 판정
 _GIT_TOK = r"(?:\"[^\"]*\"|'[^']*'|[^\s;&|]+)"
-_GIT_INDEX_W_RX = re.compile(r"\bgit((?:\s+-{1,2}[A-Za-z][\w.-]*(?:=" + _GIT_TOK + r")?(?:\s+(?!-)" + _GIT_TOK + r")??)*)"
-                             r"\s+(?:add|commit|checkout|switch|merge|rebase|stash|reset|restore|cherry-pick|pull)\b", re.I)
+_GIT_INDEX_W_RX = re.compile(r"\bgit((?:\s+-{1,2}[A-Za-z][\w.-]*(?:=" + _GIT_TOK + r")?(?:\s+(?!-)" + _GIT_TOK + r")??){0,16})"
+                             r"\s+(?:add|commit|checkout|switch|merge|rebase|stash(?!\s+(?:list|show)\b)|reset|restore|cherry-pick|pull)(?![\w-])", re.I)
+# 125차 C: git 전역 옵션 반복을 상한 없이 잡아 «git -C » 수천 개 한 줄이 제곱 시간(3000개 7초) → 16개까지 (실제 명령은 몇 개)
+# 124차 결함8: 끝 \b 가 - 앞에서도 성립해 merge-base·commit-tree·checkout-index(읽기·보조 명령)를 색인 쓰기로 봤다 · stash list/show 는 읽기
 _GIT_C_RX = re.compile(r"(?:^|\s)-C\s+(" + _GIT_TOK + r")")                     # -C 만 (대문자 · -c 는 설정 값)
 _GIT_DIR_OPT_RX = re.compile(r"(?:^|\s)--(?:git-dir|work-tree)\b", re.I)
 _GIT_ENV_RX = re.compile(r"\bGIT_(?:DIR|WORK_TREE|INDEX_FILE)\s*=")
 _CD_RX = re.compile(r"(?:^|[;&|({\n])\s*(?:cd|pushd|chdir|Set-Location|sl)\b(?![-.\w])"
                     r"(?:[ \t]+(?:/d[ \t]+|--[ \t]+|-(?:Path|LiteralPath)[ \t]+)?(\"[^\"]*\"|'[^']*'|[^\s;&|)]+))?", re.I | re.M)
 _CD_BACK_RX = re.compile(r"(?:^|[;&|({\n])\s*(?:popd|Pop-Location)\b", re.I | re.M)
+# 12-27 r1148 보완 a4ca50f0: 셸 문자열 안의 cd(bash -c 'cd X && git add') = 범위를 글자로 확정 못 함 → UNKNOWN ·
+#   git 바로 앞 env -C X / --chdir=X = 그 폴더 (env 의 VAR=값 사이 허용)
+_QUOTED_CD_RX = re.compile(r"[\"']\s*(?:cd|pushd|chdir|Set-Location|sl)\b(?![-.\w])", re.I)
+_ENV_CHDIR_RX = re.compile(r"\benv((?:\s+(?:-[A-Za-z]+|--[\w-]+(?:=" + _GIT_TOK + r")?|[A-Za-z_]\w*=" + _GIT_TOK + r"|" + _GIT_TOK + r"))*?)\s*$", re.I)
+_ENV_C_OPT_RX = re.compile(r"(?:^|\s)(?:-C\s+|--chdir(?:=|\s+))(" + _GIT_TOK + r")")
 GIT_INDEX_UNKNOWN = "?"          # 대상 저장소를 실행 전에는 확정 못 함 → 모든 git 색인과 충돌 가능으로 취급 (보수 = 직렬)
 # 12-22 b14ada78: 서버형 DB(MySQL·MariaDB·PostgreSQL) · 서비스 재시작 (실행 명령·접속 문자열 모양만)
 _SVC_RX = re.compile(r"\b(?:net\s+(?:stop|start)|sc(?:\.exe)?\s+(?:stop|start)|systemctl\s+(?:stop|start|restart|reload)|service\s+(\S+)\s+(?:stop|start|restart)|(?:Restart|Stop|Start)-Service\s+(?:-Name\s+)?)\s*(?(1)|([\"']?[\w.@-]+[\"']?))", re.I)
-_SRV_DB_URL_RX = re.compile(r"\b(?:jdbc:)?(mysql|mariadb|postgres(?:ql)?)://(?:[^@/\s]+@)?([\w.\-\[\]:]+?)(?::\d{2,5})?/([\w$-]+)", re.I)
-_SRV_DB_CLI_RX = re.compile(r"\b(mysql|mariadb|psql)\b[^;&|\n]*?(?:--database[= ]|--dbname[= ]|\s-D\s*|\s-d\s+)([\w$-]+)", re.I)
+_SRV_DB_URL_RX = re.compile(r"\b(?:jdbc:)?(mysql|mariadb|postgres(?:ql)?)://(?:[^@/\s]+@)?([\w.\-\[\]:$%{}]+?)(?::\d{2,5})?/([\w$%{}-]+)", re.I)   # 135차 A1: $H·/$DB·${DB} 도 읽어 불명(@?)으로
 _SRV_KIND = {"mysql": "mysql", "mariadb": "mysql", "postgres": "postgres", "postgresql": "postgres", "psql": "postgres"}
 _LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1", "[::1]", "0.0.0.0")
+
+
+# 12-27 사용자 결정 b14ada78 «보완 필요»: 서비스 명령 밖의 서버 중지·재시작 꼴 (docker·compose·프로세스 종료·DB 자체 종료 명령)
+# 123차 D6: podman · docker 전역 옵션(-H·--context·--host 값) · 옵션 값(--signal=KILL·-t 10) · $(…) 같은 동적 목록 = 전체(container:*)
+_DOCKER_GLOBAL = r"(?:\s+(?:-H|--host|--context|-c|--config|-l|--log-level)(?:=|\s+)\S+|\s+--(?:debug|tls\w*)\b|\s+-D\b)*"
+_DOCKER_RX = re.compile(r"\b(?:docker|podman)" + _DOCKER_GLOBAL + r"\s+(?:container\s+)?(restart|stop|kill|rm)\b([^;&|\n]*)", re.I)
+_DOCKER_VAL_OPTS = {"-t", "--time", "-s", "--signal", "--timeout"}
+# 124차 결함1: 앞 옵션을 정규식 반복(옵션 값 선택)으로 잡아 «compose -a -a … zzz» 에서 지수 역추적 → 정규식은 compose 뒤 줄만 잡고 낱말은 _compose_verb 가 한 번 훑음
+_COMPOSE_RX = re.compile(r"\b(?:docker|podman)" + _DOCKER_GLOBAL + r"(?:\s+|-)compose\b([^;&|\n]*)", re.I)
+_COMPOSE_VERBS = ("restart", "stop", "down", "kill")
+_COMPOSE_VAL_OPTS = {"-t", "--timeout", "--rmi", "-s", "--signal"}       # 124차 결함4: 서비스 이름이 아닌 옵션 값
+# 123차 D4: taskkill /IM·/FI "IMAGENAME eq x" · Stop-Process 인자 어디든 -Name a,b · Get-Process x | Stop-Process · pkill·killall
+_PKILL_RX = re.compile(r"\b(?:taskkill\b[^;&|\n]*?(?:/IM\s+[\"']?|IMAGENAME\s+eq\s+)([\w.-]+)|(?:pkill|killall)\s+(?:-\w+\s+)*([\w.-]+))", re.I)
+_STOPPROC_RX = re.compile(r"\bStop-Process\b([^;&|\n]*)", re.I)
+_GETPROC_STOP_RX = re.compile(r"\bGet-Process\s+(?:-Name\s+)?([\w.\-\"', ]{1,200}?)\s*\|\s*Stop-Process\b", re.I)  # 124차 결함3: 이름 목록 길이 상한(제곱 시간 방지)
+_DB_SHUTDOWN_RX = re.compile(r"\b(?:(mysqladmin)\b[^;&|\n]*?\bshutdown\b|(pg_ctl)\b[^;&|\n]*?\b(?:stop|restart)\b)", re.I)
+_PROC_DB = (("mysqld", "mysql"), ("mariadbd", "mysql"), ("mysql", "mysql"), ("mariadb", "mysql"), ("postgres", "postgres"), ("postmaster", "postgres"))
+# 12-27 122차 결함1: 경로가 붙은 실행 파일("C:/…/bin/mysql.exe" · /usr/bin/mysql)도 잡는다 (앞 글자 / \ " ' 허용 · 닫는 따옴표 허용)
+# 124차 결함2: 인자를 정규식으로 줄 끝까지 잡으면 같은 줄의 mysql 마다 줄 전체를 다시 훑어 제곱 시간 → 이름까지만 잡고 인자는 _CLI_REST_MAX 글자까지
+_CLI_SEG_RX = re.compile(r"(?:^|[\s;&|(/\\\"'])(mysql|mariadb|psql)(?:\.exe)?[\"']?[ \t]+", re.I)
+_CLI_REST_MAX = 1000
+# 122차 결함2: mysql 의 -p 는 값을 붙여 쓸 때만 암호 (띄우면 다음 낱말 = DB 이름) · psql 의 -p 만 포트 값 · psql -W 는 값 없음
+# 124차 결함5: mysql 의 -c(--comments)·-f(--force)·-U(--safe-updates) 는 값 없는 플래그 · --password 는 = 로 붙일 때만 값 → psql 쪽으로
+_CLI_ARG_OPTS = {"-u", "-h", "-P", "-e", "-S", "--user", "--host", "--port", "--execute",
+                 "--socket", "-D", "-d", "--database", "--dbname"}
+_CLI_ARG_OPTS_PG = {"-p", "-v", "--variable", "--set", "-o", "--output", "-L", "--log-file", "-F", "-R", "-T",
+                    "-U", "-c", "-f", "--command", "--file", "--username"}
+# 123차: 값을 띄어 쓰는 흔한 긴 옵션 (--default-character-set utf8 → utf8 은 DB 아님)
+_CLI_ARG_OPTS |= {"--default-character-set", "--ssl-mode", "--ssl-ca", "--ssl-cert", "--ssl-key", "--protocol", "--login-path",
+                  "--defaults-file", "--defaults-extra-file", "--init-command", "--connect-timeout", "--tls-version",
+                  "--plugin-dir", "--character-sets-dir", "--bind-address", "--max-allowed-packet", "-O", "--set-variable"}
+
+
+def _compose_verb(words: list) -> Optional[list]:
+    """compose 뒤 낱말 → 중지·재시작 동사 뒤 인자 목록 · 그 동사가 아니면 None (compose up 등).
+    앞 옵션(--profile x · -f a.yml · --verbose)은 값을 하나 받을 수 있음 — 다음 낱말이 동사·옵션이면 값 없음 (122차 의미 유지 · 정규식 반복 없이 한 번 훑음)."""
+    i = 0
+    while i < len(words):
+        w = words[i]
+        if w.startswith("-"):
+            nxt = words[i + 1] if i + 1 < len(words) else ""
+            i += 2 if ("=" not in w and nxt and not nxt.startswith("-") and nxt.lower() not in _COMPOSE_VERBS) else 1
+            continue
+        return words[i + 1:] if w.lower() in _COMPOSE_VERBS else None
+    return None
+
+
+def _proc_db_kind(name: str) -> str:
+    n = name.lower()
+    n = n[:-4] if n.endswith(".exe") else n
+    return next((k for p, k in _PROC_DB if n == p), "")
+
+
+_CLI_PUNCT = ";&|()<>"
+_CLI_HOST_DB_OPTS = frozenset({"-h", "--host", "-D", "-d", "--database", "--dbname"})
+# 131차 D4·D5: 종류별 호스트·DB 옵션 (mysql 에 -d 없음 · psql 에 -D 없음) — 앞 명령이 실제로 그 값을 읽었는지 판정에 씀
+_CLI_HOST_DB_OPTS_BY_KIND = {"mysql": frozenset({"-h", "--host", "-D", "--database"}),
+                             "postgres": frozenset({"-h", "--host", "-d", "--dbname"})}
+
+
+_CMD_SUBST_RX = re.compile(r"\$\([^()\n]{0,200}\)")
+_CLI_UNKNOWN = "@?"     # 값을 실행 전에 확정 못 함 ($(…)·$VAR) → 같은 종류 전부와 충돌 (_res_overlap · 보수 = 과차단)
+
+
+def _mask_cmd_subst(s: str) -> str:
+    """D3: 낱말에 붙은 $(…)(-p$(cat f) · 중첩 세 겹)을 같은 길이 % 로 가림 — 괄호를 명령 끝으로 보면 뒤 -D prod 를 놓침 ·
+    길이를 지켜 400자 창 위치 계산이 어긋나지 않음 · 안쪽 mysql 은 바깥 반복이 원문에서 따로 봄."""
+    for _ in range(3):
+        s, n = _CMD_SUBST_RX.subn(lambda m: "%" * len(m.group(0)), s)
+        if not n:
+            break
+    return s
+
+
+def _cli_unknown(v: str) -> bool:
+    """135차 A1·A2: 낱말 중간 $(app_$ENV · db-$N · icm_${ENV})·백틱·%VAR%·가린 $(…) 도 실행 전 값을 모름 (앞머리 $ 만 보면 가짜 이름으로 확정)."""
+    return any(c in v for c in "%$`{")
+
+
+# 137차: shlex(posix · whitespace_split · punctuation_chars=_CLI_PUNCT · 주석 #) 와 같은 낱말을 내는 정규식 분해기
+#   (shlex 는 글자마다 StringIO.read · 위치마다 150µs → 8000회 반복 상한 3초를 부하 때 넘김 · 무작위 20만 건 차등 비교 차이 0)
+#   지연 생성: 닫히지 않은 따옴표·끝의 \ 는 그 낱말에 닿을 때 ValueError (shlex 와 같은 시점)
+_CLI_LEX_RX = re.compile(r"""[ \t\r\n]+|\#[^\n]*\n?|([""" + re.escape(_CLI_PUNCT) + r"""]+)|((?:[^ \t\r\n#""" + re.escape(_CLI_PUNCT)
+                         + r"""'"\\]|'[^']*'|"(?:[^"\\]|\\[\s\S])*"|\\[\s\S])+)""")
+_CLI_LEX_PIECE = re.compile(r"""'([^']*)'|"((?:[^"\\]|\\[\s\S])*)"|\\([\s\S])|([^'"\\]+)""")
+_CLI_LEX_DQ = re.compile(r"\\([\s\S])")
+
+
+def _cli_unquote(w: str) -> str:
+    if not any(c in w for c in "'\"\\"):
+        return w
+    out = []
+    for p in _CLI_LEX_PIECE.finditer(w):
+        a, b, c, d = p.groups()
+        if a is not None:
+            out.append(a)
+        elif b is not None:
+            out.append(_CLI_LEX_DQ.sub(lambda m_: m_.group(1) if m_.group(1) in '"\\' else "\\" + m_.group(1), b))
+        else:
+            out.append(c if c is not None else d)
+    return "".join(out)
+
+
+def _cli_lex_iter(s: str):
+    pos, n = 0, len(s)
+    while pos < n:
+        m = _CLI_LEX_RX.match(s, pos)
+        if not m:
+            raise ValueError("No closing quotation")
+        pos = m.end()
+        if m.group(1):
+            yield m.group(1)
+        elif m.group(2) is not None:
+            if pos < n and s[pos] in "'\"\\":
+                raise ValueError("No closing quotation")
+            yield _cli_unquote(m.group(2))
+
+
+def _cli_tokens(rest: str, val_opts: frozenset = frozenset()) -> list:
+    """mysql·psql 뒤 인자 낱말 — 따옴표 밖 ; & | ( ) 에서 명령 끝 · < > 리다이렉션 대상은 인자 아님.
+    123차 D3: 따옴표 안 ; 는 인자 · 따옴표 밖 ; & | 에서 명령 끝.
+    124차 결함6: $(mysql icm)·(mysql icm) 의 닫는 괄호가 낱말에 붙어 DB 를 놓침 → ( ) 도 끝 · 결함7: > out·< dump 는 DB 이름 아님.
+    짝 안 맞는 따옴표 = 셸 문자열 끝(bash -c 'mysql … icm') → 오른쪽 따옴표부터 하나씩 잘라 다시 읽음(최대 4번) ·
+    그래도 안 되면 따옴표 떼고 낱말로 (124차 결함6: 종전엔 첫 ; 에서 잘라 -e \"select 1; select 2\" 의 1 을 DB 로 봄)."""
+    def _lex(s):
+        toks, skip, absorbed = [], False, 0
+        for t_ in _cli_lex_iter(s):                              # 137차: shlex 대신 같은 결과의 정규식 분해기 (상수 비용 40% 감소)
+            if t_ and set(t_) <= set(_CLI_PUNCT):
+                if set(t_) <= set("<>"):
+                    skip = True                                  # 리다이렉션 다음 낱말 = 파일
+                    continue
+                break
+            if skip:
+                skip = False
+                continue
+            if len(toks) >= 64:
+                break
+            if _CLI_SEG_RX.search(" " + t_ + " "):                # b31 재게이트: match 는 «/mysql» 꼴을 못 봐 64낱말씩 읽음
+                # 126차 C1~C3: DB·호스트 이름 mysql(-D mysql · -h mysql · -u root mysql)을 다음 명령으로 보고 끊어 DB 를 놓침
+                #   → 값 받는 옵션 뒤 = 값(계속) · 경로 없는 낱말 = DB 후보로 넣고 끊음(보수 = 과차단) · 경로 꼴 = 다음 명령
+                if toks and toks[-1] in val_opts and re.fullmatch(r"[\w.$-]+", t_):
+                    toks.append(t_)                              # 127차 결함1: 값은 맨 낱말만 (따옴표 문자열 안 mysql 은 계속 읽지 않음 · 선형 시간)
+                    continue
+                if toks and toks[-1] in val_opts and absorbed < 4:
+                    toks.append(t_)                              # 132차 결함1: -e·--execute 의 따옴표 값 안 mysql 은 값 (뒤 icm·-D real 계속) · 한 번만 (반복 입력 선형)
+                    absorbed += 1                                # 133차 결함1: 한 번뿐이면 -e "…mysql…" -e "…mysql…" icm 의 icm 누락 · 4번까지 (반복 입력 선형)
+                    continue
+                if not re.search(r"[/\\]", t_):
+                    toks.append(t_)
+                break                                            # 124차 결함2: 다음 mysql·psql 낱말은 바깥 반복이 따로 봄 · 낱말 상한 (선형 시간)
+            toks.append(t_)
+        return toks
+
+    rest = _mask_cmd_subst(rest)
+    try:
+        return _lex(rest)
+    except ValueError:
+        pass
+    cut = len(rest)
+    for _ in range(4):
+        cut = max(rest.rfind("'", 0, cut), rest.rfind('"', 0, cut))
+        if cut < 0:
+            break
+        try:
+            return _lex(rest[:cut])
+        except ValueError:
+            continue
+    return [w.strip("\"'") for w in re.split(r"[;&|()]", rest, 1)[0].split()]
+
+
+def _cli_open_quote(pre: str, _at: list = None) -> str:
+    """줄 머리부터 s1 앞까지 셸 따옴표 상태 → 열린 따옴표 문자("·') 또는 "" · 큰따옴표 안 \\" 는 닫지 않음 · 따옴표 밖 \\ 는 다음 글자 건넘 ·
+    137차 F3: 따옴표 밖에서 글자 사이에 낀 ' (don't · it's) 는 아포스트로피로 봄 — 종전 홀짝 계산은 echo don't; /usr/bin/mysql icm 의 mysql 을 따옴표 속 폴더로 보고 놓침."""
+    q, i, n, o = "", 0, len(pre), -1
+    while i < n:
+        c = pre[i]
+        if q:
+            if q == '"' and c == "\\":
+                i += 2
+                continue
+            if c == q:
+                q = ""
+        elif c == "\\":
+            i += 2
+            continue
+        elif c == '"':
+            q, o = c, i
+        elif c == "'" and not (0 < i < n - 1 and pre[i - 1].isalnum() and pre[i + 1].isalnum()):
+            q, o = c, i
+        i += 1
+    if _at is not None:
+        _at.append(o if q else -1)                              # 144차 D1: 열린 따옴표의 시작 위치 (pre.rfind 는 안쪽 \" 를 가리킴)
+    return q
+
+
+# 142차 A: 앞쪽 따옴표 안 ; & | 는 명령 경계가 아님 (ssh h "a && b" '/usr/bin/mysql icm' 놓침) → 따옴표 내용을 같은 길이로 가린 뒤 판정
+# 142차 B: c 결합 플래그는 소문자 짧은 묶음만 (-lc·-xc·-cl·-lic · -Recurse·-Force 같은 긴 옵션 뒤 따옴표 폴더를 명령으로 읽던 과차단)
+# 142차 A3: 따옴표 낱말이 명령 조각 첫머리면 실행 파일 (ssh h 'a' ; '/usr/bin/mysql icm')
+_CLI_QCMD_RX = re.compile(
+    r"(?:^|\s)(?:(?-i:-[a-z]{0,2}c[a-z]{0,2})|/c|/k|-Command)\s*$"
+    r"|(?:^|[\s;&|(])(?:(?:eval|iex|Invoke-Expression)\s*|(?:ssh|watch)\s[^;&|\n]*)$"
+    r"|(?:^|[;&|(\n])\s*$", re.I)
+_CLI_QSPAN_RX = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
+
+
+def _mask_quoted(s: str) -> str:
+    """닫힌 따옴표 구간을 같은 길이의 x 로 바꾼다 (경계 판정용 · 길이·위치 그대로)."""
+    return _CLI_QSPAN_RX.sub(lambda m: "x" * len(m.group(0)), s)
+
+
+_PG_KV_RX = re.compile(r"(\w+)\s*=\s*('(?:[^'\\]|\\.)*'|(?:[^\s'\\]|\\.)+)")
+
+
+def _pg_conninfo(s: str):
+    """144차 D2~D4: libpq 키=값 연결 문자열 → (host 또는 None, dbname 또는 None, 확정 불가 여부) ·
+    작은따옴표 값·역슬래시 이스케이프 풀기 · hostaddr 가 있으면 그 주소 · 소켓 폴더(/…) = localhost ·
+    여러 host(a,b)·service= 는 서버 확정 불가 (보수)."""
+    kv = {}
+    for k, v in _PG_KV_RX.findall(s):
+        if v[:1] == "'" and v[-1:] == "'" and len(v) >= 2:
+            v = v[1:-1]
+        kv[k.lower()] = re.sub(r"\\(.)", r"\1", v)
+    host = kv.get("hostaddr") or kv.get("host")
+    if host and host.startswith("/"):
+        host = "localhost"
+    unk = "service" in kv or bool(host and "," in host)
+    return host, kv.get("dbname"), unk
+
+
+def _cli_db_targets(text: str) -> list:
+    """mysql·mariadb·psql 명령 → [(종류, host, db)] — -D/--database·--dbname·psql -d 값 또는 첫 위치 인자(DB 이름) ·
+    -h/--host 값이 있으면 그 host (없으면 localhost) · 옵션 값(-u root 등)은 DB 이름으로 보지 않음 · DB 를 못 찾으면 빈 목록."""
+    out = []
+    pos = 0
+    text = re.sub(r"[\\`][ \t]*\r?\n", " ", text)           # 123차 D2: 줄 이음(\ · PowerShell `) 은 한 명령
+    while True:
+        m = _CLI_SEG_RX.search(text, pos)
+        if not m:
+            break
+        pos = m.end(1)
+        s1 = m.start(1)
+        nx = text[m.end(1):m.end(1) + 5].lower()
+        if text[s1 - 1:s1] in ("/", "\\"):                      # 123차 D1: 따옴표 판정은 경로 뒤에서만 (bash -c "mysql …" · don't 뒤 mysql 은 명령)
+            pre = text[max(text.rfind("\n", max(0, s1 - 400), s1) + 1, s1 - 400):s1]   # 136차: 줄 머리 찾기도 400자 안만 (줄바꿈 없는 긴 입력에서 매번 앞 전체를 훑던 제곱 시간)   # 124차 결함2: 앞 전체 복사 대신 그 줄만 · 125차 B: 최대 400자 (긴 한 줄 반복도 선형)
+            q = next((c for c in "\"'" if pre.count(c) % 2), "")
+            _qa = []
+            if q != _cli_open_quote(pre, _qa):
+                q = ""                                          # 137차 F3·139차 F1: 홀짝 수와 셸 따옴표 상태(낱말 속 ' 는 아포스트로피)가 둘 다 «따옴표 안» 일 때만 폴더로 봄 —
+                                                                #   한쪽만이면 모호 → 명령으로 읽음 (보수) · don't 는 홀짝만 · a'b c' · -p'secret' 는 상태 계산만 «안» 이라 둘 다 놓치던 것
+            if q and not (nx.startswith(q) or nx.startswith(".exe" + q)) \
+                    and not _CLI_QCMD_RX.search(_mask_quoted(pre[:_qa[0] if _qa and _qa[0] >= 0 else pre.rfind(q)])):   # 140차 1·2: -lc·-xc·-ec 결합 플래그 · ssh 원격 명령 문자열도 명령 · 141차: -cl 순서·eval·watch · ssh·watch 는 같은 명령 조각 안일 때만 (뒤 명령의 따옴표 폴더까지 명령으로 읽던 과차단)   # 139차: bash -c '/usr/bin/mysql icm' · cmd /c "…\\mysql.exe -D icm" 의 따옴표는 명령 문자열
+                continue                                        # 따옴표 경로 안의 폴더 이름 («…/MySQL Server 8.0/…») · 실행 파일 아님
+        # 128차: 같은 명령 조각(줄바꿈·; & | 뒤 아님) 안에 앞선 mysql·psql 이 있을 때만 옵션 값 (watch -d mysql · 앞 줄 -h 는 명령)
+        _w0 = max(0, s1 - 400)
+        _raw = _mask_cmd_subst(text[_w0:s1])                    # D3: $(…) 괄호는 명령 경계 아님 (길이 같음)
+        if _w0 and not re.match(r"[\s;&|()<>`\"'/\\]", text[_w0 - 1]):
+            _raw = re.sub(r"^\S*", "", _raw)                    # 132차 결함2: 400자 창이 낱말 중간에서 시작하면 그 조각(Xmysql 의 mysql)을 명령으로 보지 않음
+        _seg = re.split(r"[;&|()<>`\n]", _raw)[-1]   # 129차 결함1: _cli_tokens 끊는 문자(_CLI_PUNCT)·백틱과 같은 경계 — $(mysql a) -d mysql b 의 b 누락 방지
+        _pw = _seg.split()
+        _lm = None
+        for _lm in _CLI_SEG_RX.finditer(_seg):
+            pass
+        # 131차 D1·D2·130차 A: 앞 mysql 이 이 낱말을 «옵션 값» 으로 실제로 읽었을 때만 건너뜀
+        #   (짝 없는 따옴표·닫힌 따옴표 뒤·64낱말 상한 넘음·종류에 없는 옵션이면 앞 명령이 못 읽으니 새 명령으로 읽음)
+        if _pw and _lm and text[s1 - 1:s1] in (" ", "\t") and _pw[-1] in _CLI_HOST_DB_OPTS:   # 127차 결함3: time -p mysql 등 다른 명령 옵션 뒤는 명령
+            _pk = _SRV_KIND[_lm.group(1).lower()]
+            _p0 = s1 - len(_seg) + _lm.end()
+            _popts = _CLI_ARG_OPTS | (_CLI_ARG_OPTS_PG if _pk == "postgres" else set())
+            _pt = _cli_tokens(text[_p0:m.end(1)], frozenset(_popts))   # 132차 결함4: 앞 명령부터 이 낱말까지만 읽음 (줄 끝까지 다시 읽어 상수 10배 · 최대 400자)
+            _nm = m.group(1).lower()
+            _hd = _CLI_HOST_DB_OPTS_BY_KIND[_pk]
+            if len(_pt) >= 2 and _pt[-2] in _hd and _pt[-1].lower() == _nm:
+                continue                                        # 126차 C3b: -h mysql · -D mysql 의 mysql 은 옵션 값 (새 명령 아님)
+        kind = _SRV_KIND[m.group(1).lower()]
+        eol = text.find("\n", m.end(), m.end() + _CLI_REST_MAX)   # 136차: 상한 안에서만 찾음 (줄바꿈 없는 긴 입력에서 매번 뒤 전체를 훑던 제곱 시간) · 124차 결함2: 뒤 전체 복사 대신 그 줄 끝까지 · 상한 _CLI_REST_MAX
+        rest = text[m.end():eol if eol >= 0 else m.end() + _CLI_REST_MAX]   # 136차: 줄바꿈이 없으면 뒤 전체를 복사한 뒤 자르던 제곱 시간 (상한까지만 자름)
+        opts = _CLI_ARG_OPTS | (_CLI_ARG_OPTS_PG if kind == "postgres" else set())
+        toks = _cli_tokens(rest, frozenset(opts))                              # 123차 D3: 따옴표 안 ; 는 인자 · 따옴표 밖 ; & | 에서 명령 끝 · 짝 안 맞는 따옴표 = 셸 문자열 끝(bash -c 'mysql … icm')
+        host, dbs, i = "localhost", [], 0
+        _hosts, _ci_unk = [], False                             # 144차 D4: -h 와 연결 문자열 host 가 다르면 어느 쪽인지 확정 못 함 (보수)
+        while i < len(toks):
+            tk = toks[i]
+            name, eq, val = tk.partition("=")
+            if tk.startswith("--") and eq:
+                if kind == "postgres" and name == "--dbname" and "=" in val:
+                    toks[i] = val                               # 144차 D2: --dbname=«연결 문자열» → 다음 회차에서 판독
+                    continue
+                if name in ("--host",):
+                    host = val
+                    _hosts.append(val)
+                elif name in ("--database", "--dbname"):
+                    dbs.append(val)
+                i += 1
+                continue
+            if tk in opts:
+                val = toks[i + 1] if i + 1 < len(toks) else ""
+                if tk in ("-h", "--host"):
+                    host = val
+                    _hosts.append(val)
+                elif kind == "postgres" and tk in ("-d", "--dbname") and "=" in val:
+                    i += 1                                      # 144차 D2: psql -d "dbname=… host=…" = 연결 문자열 → 다음 회차에서 판독
+                    continue
+                elif tk in ("-D", "--database", "--dbname") or (tk == "-d" and kind == "postgres"):
+                    dbs.append(val)
+                i += 2
+                continue
+            if len(tk) > 2 and tk[0] == "-" and tk[1] in "hDdupUP" and tk[1] != "-":       # -hHOST · -Dicm · -uroot (붙여 쓰기)
+                if tk[1] == "h":
+                    host = tk[2:]
+                    _hosts.append(tk[2:])
+                elif tk[1] in "Dd" and not (tk[1] == "d" and kind != "postgres"):
+                    dbs.append(tk[2:])
+                i += 1
+                continue
+            if tk.startswith("-"):
+                i += 1
+                continue
+            if kind == "postgres" and re.match(r"\w+\s*=", tk):   # 143차 6: psql 위치 인자 연결 문자열 «dbname=fin host=h» (libpq 키=값)
+                _ch, _cd, _cu = _pg_conninfo(tk)
+                if _ch:
+                    host = _ch
+                    _hosts.append(_ch)
+                _ci_unk = _ci_unk or _cu
+                if _cd and not re.fullmatch(r"[A-Za-z0-9_$-]+", _cd):
+                    _cd = "$?"                                  # 144차 D2: 공백·특수문자 든 DB 이름 = 확정 못 함 (빈 결과로 «충돌 없음» 단정 X)
+                dbs.append(_cd if _cd is not None else "$?")    # 144차 D3: 연결 문자열에 dbname 이 없으면 DB 확정 못 함 (보수)
+                i += 1
+                continue
+            dbs.append(tk)                                      # 위치 인자 = DB 이름 후보 (mysql·psql 공통)
+            i += 1                                              # 122차 보완: 모르는 옵션 값(--default-character-set utf8)과 구분 못 하므로 후보 전부 (보수 = 과차단)
+        h = host.lower().strip("[]")
+        h = "localhost" if h in _LOCAL_HOSTS or h == "::1" else h
+        _hn = {("localhost" if x.lower().strip("[]") in _LOCAL_HOSTS or x.lower().strip("[]") in ("::1",) or x.startswith("/") else x.lower().strip("[]")) for x in _hosts}
+        if _ci_unk or len(_hn) > 1 or _cli_unknown(h):          # 144차 D3·D4: service=·여러 host·-h 와 연결 문자열 host 불일치
+            out.append((kind, _CLI_UNKNOWN, ""))               # D3: 호스트를 확정 못 함(-h$(cat h)) → 그 종류 DB 전부와 충돌
+            continue
+        _bare = re.sub(r"""\\[\s\S]|'[^']*'|"(?:[^"\\]|\\[\s\S])*\"""", "", rest)   # 138차 D2: 따옴표 안 ; | ( ) 는 명령 끝이 아님 · 139차 F2: 역슬래시 이스케이프(\; \| \()도 명령 끝 아님
+        if len(toks) >= 64 or (eol < 0 and m.end() + _CLI_REST_MAX < len(text)
+                               and ("'" in _bare or '"' in _bare or not re.search(r"[;&|()]", _bare))) \
+                or "$(" in _mask_cmd_subst(rest):               # 138차 D3: 네 겹 이상 $(…) 는 가리지 못해 ( 에서 명령이 끊김 → 뒤 -D 를 못 읽음
+            out.append((kind, _CLI_UNKNOWN, ""))               # 137차 F2: 낱말 64개·1000자 상한에서 명령이 잘림(따옴표 안에서 잘림 포함) → 뒤 -h·-D 를 못 읽고 끝 이름이 잘림(tgt → tg) · 그 종류 전부와 충돌 (보수)
+        for db in dict.fromkeys(dbs):
+            if db and "://" in db and _SRV_DB_URL_RX.search(db):
+                continue                                        # 136차 D1: 위치 인자 접속 URL 은 URL 판독(_SRV_DB_URL_RX)이 host/DB 로 읽음 · 비밀번호 $ 때문에 localhost/@? 를 더 만들던 과차단
+            if db and _cli_unknown(db):
+                out.append((kind, h, _CLI_UNKNOWN))            # D3: DB 를 확정 못 함(-D $(cat f) · -D $DB) → 그 host DB 전부와 충돌
+            elif db and re.fullmatch(r"[A-Za-z0-9_$-]+", db):   # 124차 결함7-a: 한글 낱말(«서버를»·«주세요») 은 DB 이름 아님 (\w 는 한글도 맞음)
+                out.append((kind, h, db.lower()))
+    return out
 
 
 def _db_server_of(service: str) -> str:
@@ -838,8 +1193,15 @@ def _git_where(text: str, m: "re.Match") -> Optional[str]:
         return None
     if cds and (_CD_BACK_RX.search(pre) or ")" in pre[cds[0].end():]):
         return None
+    if _QUOTED_CD_RX.search(pre):
+        return None
+    envc = []
+    seg = pre.rsplit("\n", 1)[-1][-400:]                         # 123차 D5: 따옴표 안 ( ; 로 자르지 않음 (_GIT_TOK 가 따옴표 단위)
+    me = _ENV_CHDIR_RX.search(seg)
+    if me:
+        envc = [c.group(1) for c in _ENV_C_OPT_RX.finditer(me.group(1))]
     cur = ""
-    for raw in [c.group(1) for c in cds] + [c.group(1) for c in _GIT_C_RX.finditer(opts)]:
+    for raw in [c.group(1) for c in cds] + envc + [c.group(1) for c in _GIT_C_RX.finditer(opts)]:
         s = _static_dir(raw)
         if s is None:
             return None
@@ -891,12 +1253,13 @@ def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
         kind = _SRV_KIND[m.group(1).lower()]
         host = m.group(2).lower().strip("[]")
         host = "localhost" if host in _LOCAL_HOSTS or host == "::1" else host
-        key = f"db:{kind}:{host}/{m.group(3).lower()}"
+        _udb = m.group(3).lower()
+        key = (f"db:{kind}:{_CLI_UNKNOWN}" if _cli_unknown(host)
+               else f"db:{kind}:{host}/" + (_CLI_UNKNOWN if _cli_unknown(_udb) else _udb))   # 135차 A1: URL 의 $H·/$DB 는 가짜 이름 아님
         out[key] = "w" if wr or out.get(key) == "w" else "r"
         out.setdefault(f"db-server:{kind}", "r")
-    for m in _SRV_DB_CLI_RX.finditer(text):
-        kind = _SRV_KIND[m.group(1).lower()]
-        key = f"db:{kind}:localhost/{m.group(2).lower()}"
+    for kind, host, db in _cli_db_targets(text):              # 12-27: 위치 인자 DB 이름 · -h/--host 값 (종전: -D 만 · 늘 localhost)
+        key = f"db:{kind}:{host}" + (f"/{db}" if db else "")    # D3: 호스트 불명 = db:<종류>:@?
         out[key] = "w" if wr or out.get(key) == "w" else "r"
         out.setdefault(f"db-server:{kind}", "r")
     for m in _SVC_RX.finditer(text):
@@ -907,6 +1270,67 @@ def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
         kind = _db_server_of(name)
         if kind:
             out[f"db-server:{kind}"] = "w"
+    # 12-27 b14ada78 보완: docker 컨테이너·compose 서비스 중지/재시작 · DB 프로세스 강제 종료 · DB 자체 종료 명령 = 그 서버 쓰기
+    for m in _DOCKER_RX.finditer(text):
+        if m.group(1).lower() == "rm" and not re.search(r"(?:^|\s)(?:-\w*f\w*|--force)\b", m.group(2)):
+            continue                                     # rm 은 강제(-f)일 때만 실행 중 컨테이너를 멈춤
+        args, skip = m.group(2).split(), False
+        for j, c in enumerate(args):
+            if skip:
+                skip = False
+                continue
+            if c in _DOCKER_VAL_OPTS:
+                skip = True
+                continue
+            if c.startswith("-"):
+                continue
+            if "$" in c or "`" in c:                     # $(docker ps -q) 등 = 대상 모름 → 전체
+                out["container:*"] = "w"
+                out["db-server:mysql"] = out["db-server:postgres"] = "w"
+                break
+            c = c.strip("\"'()").lower()
+            if not c:
+                continue
+            out[f"container:{c}"] = "w"
+            if _db_server_of(c):
+                out[f"db-server:{_db_server_of(c)}"] = "w"
+    for m in _COMPOSE_RX.finditer(text):
+        verb_args = _compose_verb(m.group(1).split())
+        if verb_args is None:
+            continue
+        svcs, skip = [], False
+        for s in verb_args:                              # 124차 결함4: down -t 10 · restart --timeout 30 의 값은 서비스 아님
+            if skip:
+                skip = False
+                continue
+            if s in _COMPOSE_VAL_OPTS:
+                skip = True
+                continue
+            if not s.startswith("-"):
+                svcs.append(s.strip("\"'").lower())
+        if not svcs:                                     # 서비스 이름 없음 = 전체 (모든 서버형 DB 포함 · 보수)
+            out["compose:*"] = "w"
+            out["db-server:mysql"] = out["db-server:postgres"] = "w"
+        for s in svcs:
+            out[f"container:{s}"] = "w"
+            if _db_server_of(s):
+                out[f"db-server:{_db_server_of(s)}"] = "w"
+    names = [m.group(1) or m.group(2) or "" for m in _PKILL_RX.finditer(text)]
+    for m in _STOPPROC_RX.finditer(text):
+        a = m.group(1)
+        mn = re.search(r"-Name\s+((?:[\"']?[\w.-]+[\"']?\s*,\s*)*[\"']?[\w.-]+[\"']?)", a, re.I)
+        if mn:
+            names += re.split(r"\s*,\s*", mn.group(1))
+        else:
+            names += [w for w in a.split() if not w.startswith("-")][:1]
+    for m in _GETPROC_STOP_RX.finditer(text):
+        names += re.split(r"[\s,]+", m.group(1))
+    for n in names:
+        kind = _proc_db_kind(n.strip("\"' "))
+        if kind:
+            out[f"db-server:{kind}"] = "w"
+    for m in _DB_SHUTDOWN_RX.finditer(text):
+        out["db-server:" + ("mysql" if m.group(1) else "postgres")] = "w"
     return out
 
 
@@ -977,7 +1401,8 @@ def _res_overlap(xs: set, ys: set) -> bool:
         return True
     for a, b in ((xs, ys), (ys, xs)):
         for k in a:
-            if k.endswith("@" + GIT_INDEX_UNKNOWN) and any(o.startswith(k[:-len(GIT_INDEX_UNKNOWN)]) for o in b):
+            p = k[:-len("@" + GIT_INDEX_UNKNOWN)]
+            if k.endswith("@" + GIT_INDEX_UNKNOWN) and any(o.startswith(p) and (p[-1:] in (":", "/") or o[len(p):len(p) + 1] in ("", "@", ":")) for o in b):   # 135차 A6: git:index 접두가 git:indexfoo 와 겹치지 않게 경계   # D3: db:mysql:@? · db:mysql:h/@? 도 같은 규칙 (접두 = @? 앞)
                 return True
     return False
 

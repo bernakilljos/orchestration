@@ -239,5 +239,21 @@ def test_planner_records_session_id(tmp_path, monkeypatch):
     assert _replay(ld, found["decision_id"])["session_id"] == S1
 
 
+def test_failed_commit_without_sha_does_not_link_recent_old_head(tmp_path, monkeypatch):
+    """리뷰 3b4e4a5c: 출력에 SHA 없는 실패 커밋(변경 없음 등)이 300초 안 기존 HEAD 를 «방금 만든 커밋» 으로 보고
+    새 결정에 잘못 연결하던 것 → 이미 관측한 HEAD 와 같으면 새 커밋 아님"""
+    ld = _ld(tmp_path)
+    d1 = ld.log("앞 지시", "claude", 0, {"rationale": "a", "session_id": S1})["decision_id"]
+    h = _hook(monkeypatch, ld)
+    repo = _repo(tmp_path)
+    head, out = _commit(repo, "a.txt")
+    h.run(_ctx(_payload(S1, repo, out)))
+    d2 = ld.log("새 지시", "claude", 0, {"rationale": "b", "session_id": S1})["decision_id"]
+    h.run(_ctx(_payload(S1, repo, "nothing to commit, working tree clean")))
+    rows = _log_rows(ld)
+    assert ("result_sha" in _replay(ld, d2), _replay(ld, d1)["result_sha"] == head,
+            [(r["outcome"], r["reason"]) for r in rows]) == (False, True, [("linked", ""), ("missed", "not_new_commit")])
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))

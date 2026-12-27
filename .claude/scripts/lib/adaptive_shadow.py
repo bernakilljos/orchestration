@@ -152,7 +152,13 @@ def summarize(path=None, root=None, config=None):
                     fc = None
             if fc is not None and math.isfinite(fc) and fc >= 0:
                 out["cost_rows"] += 1
-                out["cost_usd"] = round((out["cost_usd"] or 0.0) + fc, 6)
+                # 리뷰 3b4e4a5c: 행마다 유한이어도 합계가 넘치면 inf → 합계는 미측정(None) + cost_overflow (Infinity 를 내보내지 않음 · 그 뒤 더하지 않음)
+                if not out.get("cost_overflow"):
+                    s = (out["cost_usd"] or 0.0) + fc
+                    if math.isfinite(s):
+                        out["cost_usd"] = round(s, 6)
+                    else:
+                        out["cost_usd"], out["cost_overflow"] = None, True
             elif c is not None:
                 out["cost_invalid"] = out.get("cost_invalid", 0) + 1
     n = out["total"]

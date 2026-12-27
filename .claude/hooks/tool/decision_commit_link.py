@@ -90,6 +90,18 @@ def _append(log_path: Path, row: dict) -> None:
         pass
 
 
+def _seen_sha(log_path: Path, sha: str, tail_bytes: int = 256 * 1024) -> bool:
+    """기록 끝부분(최근 줄)에 같은 HEAD SHA 가 이미 있는가 — 출력에 SHA 가 없을 때 «새 커밋» 판정 보조 · 못 읽으면 False(종전 동작)."""
+    try:
+        with open(log_path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - tail_bytes))
+            tail = f.read().decode("utf-8", errors="replace")
+    except OSError:
+        return False
+    return f'"sha": "{sha}"' in tail
+
+
 def handle(payload: dict, ld) -> dict:
     """판정 1건 → 기록 행 (테스트·run 공용). ld = log-decision 모듈 (DB 위치는 ld.DB_PATH)."""
     sid = payload.get("session_id")
@@ -111,6 +123,10 @@ def handle(payload: dict, ld) -> dict:
             return row
     elif time.time() - ct > FRESH_SEC:
         row.update(outcome="missed", reason="not_new_commit", detail="출력에 커밋 SHA 없음 · HEAD 커밋이 오래됨 (커밋 실패·변경 없음 추정)")
+        return row
+    elif _seen_sha(Path(ld.DB_PATH).parent / LOG_NAME, head):
+        # 리뷰 3b4e4a5c: 출력에 SHA 없는 실패 커밋이 300초 안의 기존 HEAD 를 새 결정에 잘못 연결하던 것 → 이미 관측한 HEAD = 새 커밋 아님
+        row.update(outcome="missed", reason="not_new_commit", detail="출력에 커밋 SHA 없음 · HEAD 가 앞서 관측한 커밋과 같음 (커밋 실패·변경 없음 추정)")
         return row
     if not sid:
         row.update(outcome="missed", reason="no_session")

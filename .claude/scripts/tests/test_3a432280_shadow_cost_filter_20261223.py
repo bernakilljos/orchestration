@@ -47,3 +47,8 @@ def test_huge_int_cost_is_invalid_not_crash(tmp_path):
     """12-24 검토 B3: 1e309 를 넘는 정수 비용 → 종전 math.isfinite OverflowError 로 summarize 전체 예외 · 지금은 cost_invalid."""
     out = _sum(tmp_path, ["0.25", "1" + "0" * 400])
     assert out["cost_rows"] == 1 and out["cost_usd"] == 0.25 and out.get("cost_invalid") == 1, out
+
+def test_finite_costs_whose_sum_overflows_are_not_infinity(tmp_path):
+    """리뷰 3b4e4a5c: 행마다 유한값이어도 합계가 넘치면(1e308+1e308 = inf) cost_usd 가 Infinity 로 나가던 것 → 합계 미측정(None) + cost_overflow 표시"""
+    out = _sum(tmp_path, ["1e308", "1e308", "0.5"])
+    assert (out["cost_usd"], out.get("cost_overflow"), json.dumps(out).count("Infinity")) == (None, True, 0)

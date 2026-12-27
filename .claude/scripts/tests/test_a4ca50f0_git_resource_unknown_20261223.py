@@ -109,3 +109,44 @@ def test_config_option_is_not_a_path_and_declared_dynamic_is_unknown(repos):
     declared = {"id": "d", "prompt": "색인 갱신", "allow_paths": [], "cwd": str(target), "resources": {"git:index:$K": "w"}}
     assert ar._resource_sets(declared)[1] == {"git:index@?"}
     assert ar._conflicts(declared, _p("a", "git add y", cwd=kit))
+
+
+# 12-27 r1148 보완 상세 a4ca50f0: 셸 문자열 안 cd · env -C 충돌 누락 → 그 저장소 색인 또는 UNKNOWN · 읽기 전용 git 허용 유지
+def test_shell_c_string_cd_is_unknown(repos):
+    kit, target = repos
+    t = _p("b", f"bash -c 'cd {kit.as_posix()} && git add z'", cwd=target)
+    assert (ar.derive_resources(t), ar._conflicts(_p("a", "git add y", cwd=kit), t)) == ({"git:index:?": "w"}, True)
+
+
+def test_env_chdir_is_that_repos_index(repos):
+    kit, target = repos
+    for cmd in (f"env -C {kit.as_posix()} git add z", f"env --chdir={kit.as_posix()} git add z"):
+        t = _p("b", cmd, cwd=target)
+        assert (ar._conflicts(_p("a", "git add y", cwd=kit), t), ar._conflicts(_p("x", "git add q", cwd=target), t)) == (True, False), cmd
+
+
+def test_env_chdir_read_only_git_stays_free(repos):
+    kit, _ = repos
+    assert ar.derive_resources(_p("b", f"env -C {kit.as_posix()} git status")) == {}
+
+
+
+def test_env_chdir_quoted_path_with_paren_or_semicolon(tmp_path):
+    for d in ("C:/Program Files (x86)/R", "C:/a;b/R"):
+        assert ar.derive_resources(_p("b", f'env -C "{d}" git add z')) == {f"git:index:{d.lower()}": "w"}, d
+
+
+# 12-27 설계 검증 124차 결함8: 하이픈 붙은 보조 명령·stash list/show 는 색인 쓰기 아님 (stash pop 은 쓰기)
+@pytest.mark.parametrize("cmd,want", [("git merge-base a b", None), ("git commit-tree x", None), ("git checkout-index -a", None),
+                                      ("git stash list", None), ("git stash show", None), ("git stash pop", "w"), ("git add x", "w")])
+def test_124_hyphenated_and_stash_read_forms(cmd, want):
+    assert ar.derive_resources({"command": cmd}).get("git:index") == want
+
+
+# 12-27 설계 검증 125차 C: «git -C » 수천 개 한 줄이 제곱 시간(옛 판 3000개 5~7초) · 전역 옵션 여러 개 뒤 add 는 그대로 색인 쓰기
+def test_125_many_git_global_options_finish_quickly_and_real_form_kept():
+    import time
+    t0 = time.monotonic()
+    ar.derive_resources({"command": "git -C " * 3000})
+    assert (time.monotonic() - t0 < 2.0,
+            ar.derive_resources({"command": "git -C x -c a=b --no-pager add z"})) == (True, {"git:index:x": "w"})

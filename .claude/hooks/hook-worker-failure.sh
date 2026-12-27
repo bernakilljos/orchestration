@@ -22,7 +22,11 @@ HWF_CUT=""
 HWF_TO=""; command -v timeout >/dev/null 2>&1 && HWF_TO="timeout"
 # 21차 #1: 탐침 뒤 python 호출(판정·추출·기록)도 훅 제한 10초 안 — 훅 시작부터 6초까지 남은 시간(최소 1초)
 #   23차 #5: 7초 기준은 호출마다 최소 1초 보장이 겹쳐 실측 9.72초(«9초 안» 주석과 다름) → 6초 · SECONDS 는 정수라 최대 1초 늦게 보임
-_hwf_rem() { local r=$((6 - SECONDS)); [ "$r" -lt 1 ] && r=1; echo "$r"; }
+# 12-27 b31 게이트: 동시 기록 시험이 전체 회귀 부하에서만 6초 예산을 넘겨 «기록 안 됨» 으로 떨어짐(HEAD 판도 같음) → 시험 전용 덮어쓰기
+#   HWF_BUDGET_SEC = 정수 1~120 일 때만 · 그 밖(빈 값·문자·범위 밖) = 운영 값 6 (훅 제한 10초 안) · 운영 설정에는 두지 않음
+#   125차 A: 앞자리 0(08·09)은 8진수로 읽혀 산술 오류 → 운영 값
+_hwf_budget=6; case "${HWF_BUDGET_SEC:-}" in ""|*[!0-9]*|0*|[0-9][0-9][0-9][0-9]*) ;; *) [ "$HWF_BUDGET_SEC" -ge 1 ] && [ "$HWF_BUDGET_SEC" -le 120 ] && _hwf_budget=$HWF_BUDGET_SEC ;; esac
+_hwf_rem() { local r=$((_hwf_budget - SECONDS)); [ "$r" -lt 1 ] && r=1; echo "$r"; }
 # 23차 #1·#2: 판정·추출 python 이 남은 시간에 잘리면 워커 실패를 알림 없이 버렸다 → 시간 초과라고 알린다
 #   25차 #4: 추출 단계는 이미 워커로 판정된 뒤라 «확인 못 함» 은 사실과 다름 → 뒷말을 단계별로
 _hwf_timeout_msg() { echo "{\"continue\": true, \"systemMessage\": \"[learning] python $1 시간 초과 — $2\"}"; }
@@ -253,9 +257,8 @@ fi
 # failure-patterns.json 에 append (JSON lines 형식 추가로 유지)
 saved=0
 {
-  if [ ! -f "$PATTERNS_FILE" ]; then
-    echo '{"failures": []}' > "$PATTERNS_FILE"
-  fi
+  # 리뷰 3b4e4a5c (168e836f): 파일이 없을 때 잠금 밖에서 빈 구조를 쓰면, 먼저 끝난 기록을 늦게 온 쪽이 빈 구조로 덮을 수 있었다
+  #   → 최초 생성도 아래 잠금 안의 python 이 «파일 없음 = 빈 구조» 로 처리 (잠금 밖 쓰기 없음)
 
   # 20차 #3: 탐침(최대 5초)과 잠금 대기(6초)를 따로 세어 훅 제한 10초를 넘겼다 → 잠금 대기 = 훅 시작부터 8초까지 남은 시간 (최소 1초)
   #   21차 #1: 기록 python 도 남은 시간으로 제한 (잠금 대기는 그보다 1초 짧게 · 잘리면 저장 실패로 알림 · 결과 파일은 임시 이름→교체라 반쯤 쓴 파일 없음)
@@ -341,8 +344,11 @@ try:
                 os.remove(old)
         except OSError:
             pass
-    with open(path, "r", encoding="utf-8") as f:
-        raw = f.read()
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            raw = f.read()
+    except FileNotFoundError:                              # 최초 기록 (잠금 안에서만 만든다)
+        raw = ""
     # 읽기·해석 실패는 그대로 실패 (종전: 빈 구조로 덮어써 기존 patterns 를 지울 수 있었음)
     data = json.loads(raw) if raw.strip() else {}
     if isinstance(data, list):                              # 옛 목록 형식 = 패턴 목록 → 내용 그대로 patterns[] 로
