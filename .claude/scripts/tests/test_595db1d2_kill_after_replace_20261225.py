@@ -28,8 +28,6 @@ sys.exit(m.main())
 '''
 
 
-@pytest.mark.xfail(strict=True, reason="결함 재현(12-25 06:2x): 교체 뒤·done 전 종료 → _txn_restore(merge-to-target.py:1768)가 post_sha 없음을 "
-                   "외부 변경으로 보고 이 실행이 쓴 새 판을 보존 («되돌림 0/1 · 외부 변경 보존 1») · 고치면 XPASS 로 실패 → 표시 제거")
 def test_kill_after_replace_before_done_is_rolled_back(kit, tmp_path, monkeypatch):
     m, k, t, b = _setup_v1_then_pin_v2(kit, tmp_path, monkeypatch)
     before = _tree(t)
@@ -75,17 +73,19 @@ def _run_child(src, k, t, tmp_path, who):
     assert r.returncode == 9, r.stdout.decode("utf-8", "replace")[-800:] + r.stderr.decode("utf-8", "replace")[-800:]
 
 
-@pytest.mark.xfail(strict=True, reason="결함 1b 재현(12-25 06:3x): 기존 파일 교체(_swap_existing)는 원본을 옆 파일로 옮긴 뒤 새 판을 연결 — "
-                   "그 사이 종료 → 대상 파일 없음 · 원본은 .kit-merge-aside.* 에 남음 · _txn_recover 가 «외부 변경 보존» 으로 분류해 되돌리지 않음")
 def test_kill_before_replace_keeps_original(kit, tmp_path, monkeypatch):
     m, k, t, b = _setup_v1_then_pin_v2(kit, tmp_path, monkeypatch)
     before = _tree(t)
+    _orig = (t / ".claude/rules/r1.md").read_bytes()
     _run_child(CHILD_REPLACE, k, t, tmp_path, ".claude/rules/r1.md")
     f = t / ".claude/rules/r1.md"
     state = (f.exists(), sorted(x.name for x in f.parent.iterdir()))
     note = m._txn_recover(t)
-    assert "외부 변경" not in note, (note, state)
-    assert _no_txn(_tree(t)) == before
+    assert "외부 변경" not in note, (note, state)              # 이 실행이 옮긴 원본을 «외부 변경» 으로 잘못 분류하지 않음
+    # 12-27 기존 계약 우선 (test_merge_pin:536 «자동 복구 X» · df85_real_kill «aside 를 지우지 않음»):
+    #   원본은 옆 파일에 바이트 그대로 1개 · 대상은 덮지 않음 · «복구 필요» 로 알림
+    kept = [x for x in f.parent.iterdir() if "kit-merge-aside" in x.name]
+    assert ([x.read_bytes() for x in kept], "복구 필요" in note) == ([_orig], True), (note, state)
 
 
 def test_external_edit_after_kill_after_replace_is_preserved(kit, tmp_path, monkeypatch):

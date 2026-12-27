@@ -35,8 +35,8 @@ rem Register project path
 set "PROJ_CONFIG=!REAL_USERPROFILE!\.claude\status-projects.txt"
 if not exist "!PROJ_CONFIG!" echo.> "!PROJ_CONFIG!"
 findstr /i /x /c:"%TARGET%" "!PROJ_CONFIG!" >nul 2>&1
-if errorlevel 1 echo %TARGET%>> "!PROJ_CONFIG!"
-echo       Project registered: %TARGET%
+if errorlevel 1 echo !TARGET!>> "!PROJ_CONFIG!"
+echo       Project registered: !TARGET!
 
 rem Cleanup duplicates
 powershell -NoProfile -Command "$f='!PROJ_CONFIG!'; $lines=Get-Content $f -Encoding UTF8 -ErrorAction SilentlyContinue|Where-Object{$_.Trim()-ne''}; $clean=@();$seen=@{}; foreach($l in $lines){$n=$l.Trim().Replace('/','\').TrimEnd('\'); if(-not $n -or $n.Length -lt 3 -or $n -notmatch '^[A-Za-z]:\\'){continue}; if($seen[$n.ToLower()]){continue}; if(-not(Test-Path $n -PathType Container)){continue}; $seen[$n.ToLower()]=$true;$clean+=$n}; Set-Content $f $clean -Encoding UTF8" >nul 2>&1

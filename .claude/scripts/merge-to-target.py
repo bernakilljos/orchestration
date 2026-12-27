@@ -1284,22 +1284,27 @@ def _write_atomic_raw(dst: Path, data: bytes = None, src: Path = None, expect: b
             raise _TargetChanged(str(dst), "검사 뒤 부모 폴더가 바뀜(교체·정션) — 쓰지 않음", "unsafe-held")
         if not _own_check(tmp):                          # 51차 P0: 교체 직전 임시 파일 소유 신원 재확인
             raise _TargetChanged(str(dst), "임시 파일이 생성 뒤 다른 파일·링크로 바뀜 — 쓰지 않음", "unsafe-held")
-        if expect_absent:
-            # 새 파일 = 확인 뒤 대상이 생겼으면 덮지 않음 — 하드 링크는 대상이 있으면 실패(no-clobber · 원자적)
-            try:
-                os.link(tmp, dst)
+        isha = _txn_intent(dst, tmp)                     # 595db1d2 2판: 모든 확인 뒤 · 교체·연결 직전
+        try:
+            if expect_absent:
+                # 새 파일 = 확인 뒤 대상이 생겼으면 덮지 않음 — 하드 링크는 대상이 있으면 실패(no-clobber · 원자적)
+                try:
+                    os.link(tmp, dst)
+                    return
+                except FileExistsError:
+                    raise _TargetChanged(str(dst), "확인 뒤 없던 대상 파일이 생김")
+                except OSError as e:
+                    # R375 41차 검토 P0: 종전은 존재 확인 뒤 os.replace 로 넘어가 그 사이 생긴 사용자 파일을 덮을 수 있었다 →
+                    #   no-clobber 를 보장할 수 없으면 쓰지 않고 보류 (rc 2 · 기존 파일 보존)
+                    raise _TargetChanged(str(dst), f"덮어쓰지 않기 보장 불가 — 하드 링크 실패 ({type(e).__name__}) · 보류",
+                                         "unsafe-held")
+            if expect is not None:
+                _swap_existing(dst, tmp, expect, target_root)
                 return
-            except FileExistsError:
-                raise _TargetChanged(str(dst), "확인 뒤 없던 대상 파일이 생김")
-            except OSError as e:
-                # R375 41차 검토 P0: 종전은 존재 확인 뒤 os.replace 로 넘어가 그 사이 생긴 사용자 파일을 덮을 수 있었다 →
-                #   no-clobber 를 보장할 수 없으면 쓰지 않고 보류 (rc 2 · 기존 파일 보존)
-                raise _TargetChanged(str(dst), f"덮어쓰지 않기 보장 불가 — 하드 링크 실패 ({type(e).__name__}) · 보류",
-                                     "unsafe-held")
-        if expect is not None:
-            _swap_existing(dst, tmp, expect, target_root)
-            return
-        os.replace(tmp, dst)
+            os.replace(tmp, dst)
+        except Exception:
+            _txn_cancel(dst, isha)                       # 교체가 일어나지 않고 끝남 (_swap_existing 은 예외 = 대상에 이 판 없음)
+            raise
     finally:
         _own_unlink(tmp)                                 # 50차: 내가 만든 그 파일일 때만 정리
 
@@ -1564,6 +1569,11 @@ def _swap_existing(dst: Path, tmp: Path, expect: bytes, target_root: Path = None
     if not _recovery_append(lp, {"stage": "intent", "dst": str(dst), "aside": str(aside)}):   # 45차: 이동 전 내구 기록
         raise _TargetChanged(str(dst), "복구 원장에 이동 의도를 기록하지 못함 — 이동 전 보류", "unsafe-held")
     try:
+        _txn_aside(dst, aside)                          # 595db1d2 2판 (1b): 되돌리기 저널에도 옆 이름 (이동 전)
+    except _TargetChanged:
+        _recovery_append(lp, {"stage": "aborted", "dst": str(dst), "aside": str(aside)})
+        raise
+    try:
         os.replace(dst, aside)
     except FileNotFoundError:
         _recovery_append(lp, {"stage": "aborted", "dst": str(dst), "aside": str(aside)})
@@ -1697,6 +1707,7 @@ def _envf(name: str, default: float) -> float:
 
 _TXN_DIR = None                         # df85 12-14: 영속 되돌리기 저널 폴더 (<대상>/.claude/state/kit-merge-txn/<run_id>) · None = 메모리만
 _TXN_SEQ = 0
+_TXN_OLD: dict = {}                     # 595db1d2 2판: 남아 있는 옛 저널의 경로 키 → [저널 폴더] (새 note 가 superseded 를 덧붙임)
 
 
 def _sha(b) -> str:
@@ -1715,10 +1726,128 @@ def _txn_journal_line(rec: dict) -> None:
     """저널 한 줄 추가 + fsync — 쓰기 전에 먼저 디스크에 남긴다 (강제 종료돼도 다음 실행이 복구)."""
     if _TXN_DIR is None:
         return
-    with open(_TXN_DIR / "journal.jsonl", "ab") as f:
-        f.write((json.dumps(rec, ensure_ascii=False) + "\n").encode("utf-8"))
+    _txn_append(_TXN_DIR / "journal.jsonl", rec)
+
+
+_TXN_TORN = b'{"op": "torn"}\n'
+
+
+def _txn_append(jp: Path, rec: dict) -> None:
+    """595db1d2 2판 (D): 앞 줄이 잘려 끝이 줄바꿈이 아니면 먼저 닫는다 — 다음 줄이 잘린 줄에 이어 붙어 통째로 버려지지 않게."""
+    if os.path.islink(jp) or (os.path.lexists(jp) and not os.path.isfile(jp)):
+        raise OSError(f"저널 파일이 링크·일반 파일 아님: {jp}")      # 2회 검토 N4: 대상 밖에 덧붙이지 않음
+    try:
+        data = (json.dumps(rec, ensure_ascii=False) + "\n").encode("utf-8")
+    except (ValueError, TypeError) as e:              # 116차 D2: 짝 없는 서로게이트 경로 등 = 기록 실패(OSError)로 통일 → 부르는 쪽의 보수적 처리를 그대로 탄다
+        raise OSError(f"저널 줄 인코딩 실패 ({type(e).__name__})") from e
+    with open(jp, "a+b") as f:
+        f.seek(0, os.SEEK_END)
+        lead = b""
+        if f.tell() > 0:
+            f.seek(-1, os.SEEK_END)
+            if f.read(1) != b"\n":
+                lead = b"\n" + _TXN_TORN       # 116차 D1: 끊긴 줄을 닫았다는 표시 — 다음 읽기가 그 줄을 «강제 종료로 끊긴 줄»로 알아봄 (가운데 손상과 구분)
+            f.seek(0, os.SEEK_END)
+        f.write(lead + data)
         f.flush()
         os.fsync(f.fileno())
+
+
+def _txn_norm(path, real: bool = False) -> str:
+    """되돌리기 원장·저널의 경로 비교 키 한 곳 (b29 게이트 12-27: 같은 normcase·abspath 를 여러 곳에 직접 쓰던 것 → 1곳 ·
+    lib/paths 는 시험이 이 파일만 복사해 단독 실행하므로 여기서 불러오지 않음) · real=True = 정션·링크까지 푼 실제 위치."""
+    s = str(path)
+    if real:
+        s = os.path.realpath(s)
+    return os.path.normcase(os.path.abspath(s))
+
+
+def _txn_rkey(path) -> str:
+    """595db1d2 2판 2회 검토 N1: 옛 저널과 같은 경로 판정 = 실제 경로(정션·대소문자·슬래시·상대 표기 흡수) · 실패하면 abspath"""
+    try:
+        return _txn_norm(path, real=True)
+    except (OSError, ValueError):
+        return _txn_norm(path)
+
+
+def _txn_ent(path):
+    if _TXN is None:
+        return None
+    hit = _TXN.get(_txn_norm(path))
+    return hit[2] if hit else None
+
+
+def _txn_intent(path, tmp) -> str:
+    """595db1d2 2판: 교체·연결 직전 «이 실행이 쓸 내용» 해시를 저널에 먼저 (결함 1 · C) · 원장 밖 경로 = 할 일 없음("") ·
+    기록 실패 = 쓰지 않음 (교체 뒤 죽으면 이 실행 판인지 가릴 근거가 없으므로)."""
+    ent = _txn_ent(path)
+    if ent is None:
+        return ""
+    try:
+        sha = _sha(Path(tmp).read_bytes())
+    except OSError as e:
+        raise _TargetChanged(str(path), f"임시 파일을 다시 읽지 못함 ({type(e).__name__}) — 쓰지 않음", "unsafe-held")
+    try:
+        _txn_journal_line({"op": "intent", "i": ent["i"], "post_sha": sha, "tmp": str(tmp)})
+    except OSError as e:
+        raise _TargetChanged(str(path), f"되돌리기 저널(교체 의도) 기록 실패 ({type(e).__name__}) — 쓰지 않음", "unsafe-held")
+    ent.setdefault("intents", []).append(sha)
+    ent.setdefault("tmps", []).append(str(tmp))
+    return sha
+
+
+def _txn_intent_bytes(path, data: bytes) -> str:
+    """107차 F2: 임시 파일 없이 바로 쓰는 경로(manifest write_text)도 쓰기 직전 «이 실행이 쓸 내용» 해시를 저널에 — 쓴 뒤 done 전 종료면
+    복구가 이 실행 판으로 알아봄 (기록 실패 = 쓰지 않음 · 원장 밖 경로 = "")"""
+    ent = _txn_ent(path)
+    if ent is None:
+        return ""
+    sha = _sha(data)
+    try:
+        _txn_journal_line({"op": "intent", "i": ent["i"], "post_sha": sha, "tmp": ""})
+    except OSError as e:
+        raise _TargetChanged(str(path), f"되돌리기 저널(교체 의도) 기록 실패 ({type(e).__name__}) — 쓰지 않음", "unsafe-held")
+    ent.setdefault("intents", []).append(sha)
+    return sha
+
+
+def _txn_revive_old(paths, olds: dict = None, by: str = None) -> None:
+    """107차 F1: 뒤 실행이 같은 경로를 실행 전 판으로 되돌렸으면, 그 실행이 옛 저널에 남긴 superseded 표시를 무효화 (revive) —
+    옛 저널이 다시 그 경로의 «이 실행 판 → 실행 전 바이트» 책임을 진다 · 기록 실패는 보수 쪽(옛 저널이 superseded 로 남음 = 종전 동작)
+    108차: by = 되돌린 실행 이름 — 그 실행이 붙인 superseded 만 취소 (다른 실행 C 가 정상 완료로 해결한 경로까지 되살려 C 결과를 덮던 것)"""
+    olds = _TXN_OLD if olds is None else olds
+    if by is None and _TXN_DIR is not None:
+        by = _TXN_DIR.name
+    for p in paths:
+        for jd in olds.get(_txn_rkey(p), ()):
+            try:
+                _txn_append(Path(jd) / "journal.jsonl", {"op": "revive", "path": str(p), "by": by})
+            except OSError:
+                pass
+
+
+def _txn_aside(path, aside) -> None:
+    """595db1d2 2판 (1b): 원본을 옆으로 옮기기 직전 그 이름을 저널에 — 옮긴 뒤 죽어도 복구가 그 자리에서 되살림 · 실패 = 옮기지 않음"""
+    ent = _txn_ent(path)
+    if ent is None:
+        return
+    try:
+        _txn_journal_line({"op": "aside", "i": ent["i"], "aside": str(aside)})
+    except OSError as e:
+        raise _TargetChanged(str(path), f"되돌리기 저널(옆 이름) 기록 실패 ({type(e).__name__}) — 옮기지 않음", "unsafe-held")
+    ent.setdefault("asides", []).append(str(aside))
+
+
+def _txn_cancel(path, sha: str) -> None:
+    """595db1d2 2판 (높음 2): intent 뒤 교체가 일어나지 않고 끝남 — 그 판을 «이 실행 것» 에서 뺀다 (최선 노력 · 실패 = 그 판이 남음 · 한계)"""
+    ent = _txn_ent(path)
+    if ent is None or not sha:
+        return
+    ent.setdefault("cancels", []).append(sha)
+    try:
+        _txn_journal_line({"op": "cancel", "i": ent["i"], "post_sha": sha})
+    except OSError:
+        pass
 
 
 def _dir_ident(par: Path):
@@ -1736,7 +1865,7 @@ def _txn_note(path) -> None:
     if _TXN is None:
         return
     path = Path(path)
-    key = os.path.normcase(os.path.abspath(str(path)))
+    key = _txn_norm(path)
     if key in _TXN:
         return
     try:
@@ -1750,9 +1879,11 @@ def _txn_note(path) -> None:
            "parent": _dir_ident(path.parent), "post_sha": None}
     if _TXN_DIR is not None:
         try:
+            # 595db1d2 2판 (높음 1 · A·R1): 옛 저널 무효화(superseded) 는 note 가 아니라 _txn_done(실제로 쓴 뒤) 에서 붙인다 (105차 F-2)
+            #   (그 옛 저널이 뒤에 이 실행의 정상 결과를 실행 전 판으로 되돌리지 않게) · 표시 실패 = 쓰지 않음
             if prior is not None:
                 _fsync_write(_TXN_DIR / f"{_TXN_SEQ:06d}.prior", prior)
-            _txn_journal_line({"op": "note", **ent})
+            _txn_journal_line({"op": "note", **{k: v for k, v in ent.items()}})
         except OSError as e:
             raise _TargetChanged(str(path), f"되돌리기 저널 기록 실패 ({type(e).__name__}) — 쓰지 않음", "unsafe-held")
     _TXN[key] = (path, prior, ent)
@@ -1762,7 +1893,7 @@ def _txn_done(path) -> None:
     """쓰기 성공 직후 이 실행이 쓴 내용의 해시 기록 — 되돌릴 때 현재 내용이 이것(또는 원본)이 아니면 외부 변경으로 보고 덮지 않음."""
     if _TXN is None:
         return
-    key = os.path.normcase(os.path.abspath(str(path)))
+    key = _txn_norm(path)
     if key not in _TXN:
         return
     _p, _prior, ent = _TXN[key]
@@ -1770,22 +1901,51 @@ def _txn_done(path) -> None:
         ent["post_sha"] = _sha(Path(path).read_bytes())
     except OSError:
         ent["post_sha"] = None
+    if ent["post_sha"]:
+        ent.setdefault("dones", []).append(ent["post_sha"])
+        # 595db1d2 2판 (높음 1 · A·R1) + 105차 F-2·106차 #3: 옛 저널 무효화 표시는 note 때가 아니라 **실제로 쓴 뒤** —
+        #   note 만 하고 보류·종료한 실행이 옛 저널의 «이 실행이 쓴 판 → 실행 전 바이트» 책임을 지우던 것
+        #   (쓴 뒤·이 표시 전 종료 = 뒤 실행 저널의 intent 가 남아 새 저널부터 복구하므로 순서대로 풀림)
+        if _TXN_DIR is not None:
+            for jd in _TXN_OLD.get(_txn_rkey(path), ()):
+                try:
+                    _txn_append(Path(jd) / "journal.jsonl", {"op": "superseded", "path": str(path), "by": _TXN_DIR.name})
+                except OSError:
+                    pass                                 # 표시 실패 = 옛 저널이 그 경로를 다시 판단 (현재 = 이 실행 판 ∉ 옛 저널 집합 → 외부 변경 보존 · 보수적)
     try:
         _txn_journal_line({"op": "done", "i": ent["i"], "post_sha": ent["post_sha"]})
     except OSError:
         pass                                             # 저널 실패 = post 미상 → 되돌릴 때 보수적(원본·미상 구분 못 하면 덮지 않음)
 
 
-def _txn_restore(ents) -> tuple:
+def _txn_restore(ents, root: Path = None) -> tuple:
     """ents = [(경로, 원본 바이트|None, ent)] 역순 복원 — 외부 변경·부모 교체면 그 파일은 건드리지 않고 충돌로 보고.
     현재 = 원본 → 할 일 없음 · 현재 = 이 실행이 쓴 내용(post_sha) → 원본으로 · 그 밖(외부 수정·post 미상) → 보존(conflict)."""
     import uuid
-    bad, conflict, done = [], [], 0
+    bad, conflict, done, sup, need, left = [], [], 0, 0, [], []
     for path, prior, ent in reversed(ents):
         path = Path(path)
         try:
+            if ent.get("superseded"):                    # 595db1d2 2판: 뒤 실행이 같은 경로를 다시 씀 = 해결됨 (되돌리지 않음)
+                done += 1
+                sup += 1
+                continue
             if ent.get("parent") and _dir_ident(path.parent) not in (None, ent["parent"]):
                 conflict.append(f"{path} (부모 폴더 교체·정션)")
+                continue
+            if root is not None and not _within(path.parent, root):      # 2회 검토 N3: 조작된 저널 path = 대상 밖 → 손대지 않음
+                conflict.append(f"{path} (대상 밖 경로 — 손대지 않음)")
+                continue
+            mine = _txn_mine(ent)
+            tmps = _txn_sides(path, ent.get("tmps", ()), "tmp")
+            asides = _txn_sides(path, ent.get("asides", ()), "aside")
+            _live_asides = [a for a in asides if os.path.isfile(a)]
+            if prior is not None and not os.path.lexists(path) and _live_asides:
+                # 595db1d2 (12-27 기존 계약 우선 · test_merge_pin:536 «자동 복구 X» · test_r375_df85_real_kill «aside 를 지우지 않음»):
+                #   원본을 옆으로 옮긴 뒤 죽음 = 옆 파일이 복구 증거 → 되살리지도 지우지도 않고 «복구 필요» 로 알림 (_pending_recovery)
+                #   «외부 변경» 으로 잘못 분류하지 않는다 · 이 실행의 임시 파일만 정리
+                _txn_sweep(tmps, _txn_mine(ent))
+                need.append(f"{path} (옮긴 파일은 옆 {_live_asides[0].name} 에 보존 · 자동 복구 안 함)")
                 continue
             try:
                 cur = path.read_bytes() if not os.path.islink(path) else None
@@ -1795,8 +1955,12 @@ def _txn_restore(ents) -> tuple:
             cur_sha = _sha(cur) if exists else ""
             if (prior is None and not exists) or (prior is not None and exists and cur == prior):
                 done += 1
+                _txn_sweep(tmps + _txn_sides(path, (), "rb"), mine | {ent.get("prior_sha")})   # 옆 원본(aside)은 복구 증거라 지우지 않음
+                _txn_sweep_dead_tmps(path)
                 continue                                 # 이미 원본 상태 (쓰기 전에 끊김 등)
-            if not ent.get("post_sha") or cur_sha != ent["post_sha"]:
+            _txn_sweep(tmps, mine)                       # 이 실행의 임시 파일 고아 (내용 = 이 실행 것) 는 어느 경우든 정리
+            _txn_sweep_dead_tmps(path)                   # 105차 F-3: intent 기록 전에 죽어 저널에 없는 임시 파일 (만든 pid 가 죽었을 때만)
+            if not mine or cur_sha not in mine:
                 conflict.append(f"{path} (이 실행 뒤 외부에서 바뀜 — 보존)")
                 continue
             if prior is None:
@@ -1812,25 +1976,108 @@ def _txn_restore(ents) -> tuple:
                     f.write(prior)
                     f.flush()
                     os.fsync(f.fileno())
-                if _sha(path.read_bytes()) != ent["post_sha"]:     # 교체 직전 재확인 (그 사이 외부 수정)
+                if _sha(path.read_bytes()) not in mine:           # 교체 직전 재확인 (그 사이 외부 수정)
                     conflict.append(f"{path} (복원 직전 외부에서 바뀜 — 보존)")
                     continue
                 os.replace(tmp, path)
             finally:
                 if os.path.lexists(tmp):
-                    os.unlink(tmp)
+                    try:
+                        os.unlink(tmp)
+                    except OSError:
+                        left.append(str(tmp))            # 119차 뒤 rb: 임시 삭제 실패가 continue·교체 예외를 덮어 같은 경로가 conflict+bad 로 두 번·원래 원인 가려지던 것 → 남은 임시만 따로 알림
             if path.read_bytes() != prior:
                 bad.append(str(path))
             else:
                 done += 1
+                _txn_sweep(_txn_sides(path, (), "rb"), mine | {ent.get("prior_sha")})
         except OSError as e:
             bad.append(f"{path} ({type(e).__name__})")
-    msg = f"되돌림 {done}/{len(ents)}"
+    msg = f"되돌림 {done}/{len(ents)}" + (f" (뒤 실행이 다시 쓴 {sup}건은 되돌리지 않음)" if sup else "")
+    if need:                                          # 외부 변경과 구분 (이 실행이 옮긴 원본 = 사람 복구 대상)
+        msg += f" · 복구 필요 {len(need)}: " + ", ".join(need[:5])
     if conflict:
         msg += f" · 외부 변경 보존 {len(conflict)}: " + ", ".join(conflict[:5])
     if bad:
         msg += f" · 실패 {len(bad)}: " + ", ".join(bad[:5])
-    return not bad and not conflict, msg
+    if left:                                          # ok 규칙은 그대로 (임시 파일만 남은 것은 복원 결과에 영향 없음)
+        msg += f" · 임시 파일 남음 {len(left)}: " + ", ".join(left[:5])
+    return not bad and not conflict and not need, msg
+
+
+def _txn_mine(ent) -> set:
+    """«이 실행이 쓴 내용» = done 전부 ∪ (intent − cancel) (B: 같은 경로 여러 번 · 높음 2: 취소된 쓰기 제외)"""
+    out = set(ent.get("dones") or ())
+    if ent.get("post_sha"):
+        out.add(ent["post_sha"])
+    cancels = list(ent.get("cancels") or ())
+    for s in ent.get("intents") or ():
+        if s in cancels:
+            cancels.remove(s)
+        else:
+            out.add(s)
+    out.discard(None)
+    out.discard("")
+    return out
+
+
+def _txn_sides(path: Path, cands, kind: str) -> list:
+    """저널이 가리키는 옆 파일은 검사 뒤에만 (중간 7): 대상과 같은 부모 · 우리 이름 규칙 · 일반 파일(링크 X) ·
+    kind=rb 는 저널 기록 없이 이름 규칙으로 찾는다 (복구 도중 죽은 되돌림 임시 파일)."""
+    nm = re.escape(path.name)
+    rx = {"aside": rf"^\.{nm}\.kit-merge-aside\.\d+\.[0-9a-f]{{12}}$",
+          "tmp": rf"^\.{nm}\.(?:kit-merge\.)?\d+\.[0-9a-f]{{12}}\.tmp$",
+          "rb": rf"^\.{nm}\.kit-merge-rb\.\d+\.[0-9a-f]{{12}}\.tmp$"}[kind]
+    par = _txn_norm(path.parent)
+    if kind == "rb":
+        try:
+            cands = [str(path.parent / n) for n in os.listdir(path.parent)]
+        except OSError:
+            return []
+    out = []
+    for c in cands:
+        c = Path(c)
+        if (_txn_norm(c.parent) == par and re.match(rx, c.name)
+                and not os.path.islink(c) and os.path.isfile(c)):
+            out.append(c)
+    return out
+
+
+def _txn_sweep_dead_tmps(path: Path) -> None:
+    """105차 F-3: 임시 파일을 만든 뒤 intent 기록 전에 죽으면 저널에 이름이 없다 → 대상과 같은 폴더의 우리 이름 규칙
+    (`.{이름}.kit-merge.<pid>.<12hex>.tmp`) 중 그 pid 가 살아 있지 않은 것만 지움 (살아 있는 다른 실행의 임시 파일 보존 ·
+    pid 조회 불가 = 지우지 않음)"""
+    try:
+        names = os.listdir(path.parent)
+    except OSError:
+        return
+    rx = re.compile(rf"^\.{re.escape(path.name)}\.kit-merge\.(\d+)\.[0-9a-f]{{12}}\.tmp$")
+    for n in names:
+        m = rx.match(n)
+        if not m or int(m.group(1)) == os.getpid():
+            continue
+        try:
+            import psutil
+            if psutil.pid_exists(int(m.group(1))):
+                continue
+        except Exception:
+            continue
+        c = path.parent / n
+        if not os.path.islink(c) and os.path.isfile(c):
+            try:
+                os.unlink(c)
+            except OSError:
+                pass
+
+
+def _txn_sweep(files, ok_shas: set) -> None:
+    """내용이 실행 전 판 또는 «이 실행 것» 인 옆 파일만 지움 (그 밖 = 사람 내용일 수 있어 보존)"""
+    for f in files:
+        try:
+            if _sha(Path(f).read_bytes()) in ok_shas:
+                os.unlink(f)
+        except OSError:
+            pass
 
 
 def _txn_rollback() -> tuple:
@@ -1839,39 +2086,131 @@ def _txn_rollback() -> tuple:
     if not ents:
         return True, "되돌릴 쓰기 없음"
     ok, msg = _txn_restore(ents)
+    _txn_revive_old([p for p, prior, _e in ents if _txn_is_prior(p, prior)])   # 107차 F1
     return ok, (msg + " · 실행 전 바이트와 일치") if ok else msg
+
+
+def _txn_is_prior(path, prior) -> bool:
+    try:
+        if prior is None:
+            return not os.path.lexists(path)
+        return Path(path).read_bytes() == prior
+    except OSError:
+        return False
 
 
 def _txn_root(target: Path) -> Path:
     return Path(target) / ".claude" / "state" / "kit-merge-txn"
 
 
+_TXN_LOAD_BAD = set()   # 113차 D9: 읽을 수 없는 꼴의 줄이 있던 저널 (복구가 지우지 않고 보존)
+
+
 def _txn_load(jdir: Path) -> list:
     ents, by = [], {}
+    _TXN_LOAD_BAD.discard(str(jdir))
     try:
-        lines = (jdir / "journal.jsonl").read_bytes().decode("utf-8", "replace").splitlines()
-    except OSError:
+        # 113차 D11: splitlines() 는 경로 안 U+2028·NEL 에서도 줄을 잘라 note 줄이 통째로 버려졌다
+        #   (쓰기 = json.dumps(ensure_ascii=False) + 줄바꿈 · 문자열 안 줄바꿈·CR 은 이스케이프됨) → 줄은 \n 만
+        lines = [x[:-1] if x.endswith("\r") else x
+                 for x in (jdir / "journal.jsonl").read_bytes().decode("utf-8", "replace").split("\n")]
+    except OSError as e:
+        # 117차 D1: 읽지 못한 저널(폴더로 바뀜·공유 충돌 등)을 «기록 없음» 으로 보고 원본 사본(.prior)째 지우던 것 → 보존 표시
+        #   저널 파일이 없고 폴더도 비었으면(begin 줄 전 종료) 지워도 잃는 것이 없음
+        try:
+            _empty = isinstance(e, FileNotFoundError) and not any(jdir.iterdir())
+        except OSError:
+            _empty = False
+        if not _empty:
+            _TXN_LOAD_BAD.add(str(jdir))
         return []
-    for ln in lines:
+    _nb = [k for k, x in enumerate(lines) if x.strip()]
+    _last = _nb[-1] if _nb else -1
+    _tm = _TXN_TORN.decode().strip()
+    _torn_ok = {a for a, b in zip(_nb, _nb[1:]) if _tm.startswith(lines[b].strip())}   # 116차 D1: 바로 뒤가 «끊긴 줄 닫음» 표시인 줄 · 119차 W2: 표시 자체를 쓰다 끊긴 앞부분도 표시로 봄
+    for _k, ln in enumerate(lines):
+        if not ln.strip():
+            continue
         try:
             r = json.loads(ln)
-        except ValueError:
+        except (ValueError, RecursionError):
+            if _k != _last and _k not in _torn_ok:
+                _TXN_LOAD_BAD.add(str(jdir))             # 115차 D4·D2: 끊긴 마지막 줄이 아닌 가운데 줄이 깨졌으면(깊은 중첩 포함) 그 기록을 잃은 것 → 저널 보존
             continue                                     # 끊긴 마지막 줄 (강제 종료) — 그 쓰기는 시작 전
-        if r.get("op") == "note":
-            prior = None
-            if not r.get("absent"):
-                try:
-                    prior = (jdir / f"{int(r['i']):06d}.prior").read_bytes()
-                except OSError:
-                    continue                             # 원본 사본 없음 = 저널 줄보다 먼저 쓰므로 줄이 있으면 사본도 있음
-                if _sha(prior) != r.get("prior_sha"):
-                    continue
-            ent = {k: r.get(k) for k in ("i", "path", "prior_sha", "absent", "parent", "post_sha")}
-            by[r["i"]] = ent
-            ents.append((r["path"], prior, ent))
-        elif r.get("op") == "done" and r.get("i") in by:
-            by[r["i"]]["post_sha"] = r.get("post_sha")
+        if isinstance(r, dict) and r.get("op") == "torn":
+            continue
+        try:
+            _txn_load_line(r, jdir, ents, by)
+        except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
+            _TXN_LOAD_BAD.add(str(jdir))                 # 113차 D9: 조작·손상 꼴(배열·숫자 줄 · i 글자 · path 없음 · i 목록)이 복구 전체를 멈추던 것 → 그 줄만 건너뛰고 저널은 보존
     return ents
+
+
+def _txn_load_line(r, jdir: Path, ents: list, by: dict) -> None:
+    """저널 한 줄 반영 — 115차 D1·D2: 쓰는 쪽이 만들지 않는 꼴(i 가 정수 아님 · path 가 글자 아님 · sha·tmp 가 글자 아님)은
+    TypeError 로 올려 _txn_load 가 그 저널을 보존 표시 (복원 단계까지 가서 복구 전체를 멈추지 않게)"""
+    if not isinstance(r, dict):
+        raise TypeError("저널 줄이 객체가 아님")
+    op = r.get("op")
+    if op in ("note", "done", "intent", "aside", "cancel") and type(r.get("i")) is not int:
+        raise TypeError("저널 i 가 정수 아님")
+    if op in ("note", "superseded", "revive") and not isinstance(r.get("path"), str):
+        raise TypeError("저널 path 가 글자 아님")
+    for _f in ("prior_sha", "post_sha", "tmp", "aside"):              # parent 는 [dev, ino, 경로] 목록 (_dir_ident)
+        if r.get(_f) is not None and not isinstance(r.get(_f), str):
+            raise TypeError(f"저널 {_f} 가 글자 아님")
+    if r.get("op") == "note":
+        prior = None
+        if not r.get("absent"):
+            try:
+                prior = (jdir / f"{int(r['i']):06d}.prior").read_bytes()
+            except OSError:
+                return None                          # 원본 사본 없음 = 저널 줄보다 먼저 쓰므로 줄이 있으면 사본도 있음
+            if _sha(prior) != r.get("prior_sha"):
+                return None
+        ent = {k: r.get(k) for k in ("i", "path", "prior_sha", "absent", "parent", "post_sha")}
+        by[r["i"]] = ent
+        ents.append((r["path"], prior, ent))
+    elif r.get("op") == "done" and r.get("i") in by:
+        by[r["i"]]["post_sha"] = r.get("post_sha")
+        by[r["i"]].setdefault("dones", []).append(r.get("post_sha"))
+    elif r.get("op") in ("intent", "aside", "cancel") and r.get("i") in by:     # 595db1d2 2판
+        e = by[r["i"]]
+        if r["op"] == "intent":
+            e.setdefault("intents", []).append(r.get("post_sha"))
+            e.setdefault("tmps", []).append(r.get("tmp") or "")
+        elif r["op"] == "aside":
+            e.setdefault("asides", []).append(r.get("aside") or "")
+        else:
+            e.setdefault("cancels", []).append(r.get("post_sha"))
+    elif r.get("op") in ("superseded", "revive"):          # 107차 F1: revive = 뒤 실행이 되돌렸으니 다시 이 저널 책임
+        # 108차: 해결한 실행 이름(by)별로 센다 — revive 는 같은 by 의 superseded 만 취소 · by 없는 revive 는 무시(110차)
+        sk = _txn_rkey(r.get("path") or "")
+        for _p, _pr, e in ents:
+            if _txn_rkey(_p) == sk:
+                _sup = e.setdefault("_sup", set())
+                _by = r.get("by")                  # 111차 D3: 조작 저널의 목록·dict by 가 TypeError 로 복구 전체를 멈추던 것 → 글자로 바꿔 셈 (보수 쪽 · 짝이 안 맞으면 superseded 유지)
+                if _by is not None and not isinstance(_by, str):
+                    _by = json.dumps(_by, sort_keys=True, ensure_ascii=False, default=str)
+                if r["op"] == "superseded":
+                    _sup.add(_by)
+                elif _by is None:
+                    pass                           # 110차 F2: by 없는 revive(커밋 전 107차 판만 씀)는 누가 되돌렸는지 몰라 무시 — 다른 실행의 해결을 지우지 않음 (보수 쪽)
+                else:
+                    _sup.discard(_by)
+                e["superseded"] = bool(_sup)
+    return None
+
+
+def _txn_seq_of(jdir: Path) -> int:
+    """저널 순번 (begin 줄 · 옛 형식 = 0) — 순서는 벽시계가 아니라 대상 잠금 안 단조 번호 (중간 4)"""
+    try:
+        with open(jdir / "journal.jsonl", "rb") as f:
+            r = json.loads(f.readline().decode("utf-8", "replace") or "{}")
+        s = r.get("seq") if r.get("op") == "begin" else 0
+        return s if type(s) is int else 0                  # 115차 D2: seq 1e400·글자 = 옛 형식처럼 0
+    except (OSError, ValueError, TypeError, AttributeError, RecursionError):   # 113차 D9: 첫 줄이 배열·숫자 · 115차: 깊은 중첩
+        return 0
 
 
 def _txn_recover(target: Path) -> str:
@@ -1881,9 +2220,29 @@ def _txn_recover(target: Path) -> str:
     if not root.is_dir():
         return ""
     notes = []
-    for jdir in sorted(d for d in root.iterdir() if d.is_dir()):
-        ents = _txn_load(jdir)
-        ok, msg = _txn_restore(ents) if ents else (True, "기록 없음")
+    _jdirs = sorted((d for d in root.iterdir() if d.is_dir()), key=lambda d: (-_txn_seq_of(d), d.name))   # 새 저널부터
+    for _k, jdir in enumerate(_jdirs):
+        try:
+            ents = _txn_load(jdir)
+            ok, msg = _txn_restore(ents, Path(target)) if ents else (True, "기록 없음")
+            if str(jdir) in _TXN_LOAD_BAD:
+                ok, msg = False, f"{msg} · 읽을 수 없는 줄 있음 → 저널 보존"   # 113차 D9: 손상 저널은 지우지 않음 (원본 사본 .prior 보존)
+            # 107차 F1: 이 (새) 저널이 실행 전 판으로 되돌린 경로는 더 옛 저널의 superseded 를 무효화 (그 옛 저널이 다음 차례에 다시 판단)
+            _restored = [p for p, prior, e in ents if not e.get("superseded") and _txn_is_prior(p, prior)]
+            if _restored:
+                _older = {}
+                for od in _jdirs[_k + 1:]:
+                    _bad_od = str(od) in _TXN_LOAD_BAD
+                    for _p, _pr, _e in _txn_load(od):
+                        _older.setdefault(_txn_rkey(_p), []).append(str(od))
+                    if _bad_od:
+                        _TXN_LOAD_BAD.add(str(od))           # 지도용 다시 읽기가 앞서 매긴 손상 표시를 지우지 않게
+                _txn_revive_old(_restored, _older, jdir.name)
+        except MemoryError:
+            raise                                        # 116차 C2: 메모리 부족은 저널 하나의 문제가 아님 → 다음 저널로 계속 가지 않고 전파를 멈춤 (저널은 그대로 남음)
+        except Exception as e:                           # 115차 D1·D3 + 116차 D2: 되살림·옛 저널 지도 단계까지 포함 — 저널 하나의 예상 못 한 꼴이 복구 전체를 멈추던 것 → 그 저널만 보존하고 다음으로
+            notes.append(f"{jdir.name[:8]}: 복구 실패({type(e).__name__}) → 저널 보존")
+            continue
         notes.append(f"{jdir.name[:8]}: {msg}")
         if ok:
             shutil.rmtree(jdir, ignore_errors=True)
@@ -1891,11 +2250,23 @@ def _txn_recover(target: Path) -> str:
 
 
 def _txn_begin(target: Path, run_id: str) -> None:
-    global _TXN_DIR, _TXN_SEQ
+    """대상 잠금 안에서 호출 (복구 직후) — 남은 옛 저널의 순번 최댓값+1 · 그 경로 지도(_TXN_OLD) · begin 줄 (595db1d2 2판)"""
+    global _TXN_DIR, _TXN_SEQ, _TXN_OLD
     _TXN_SEQ = 0
-    d = _txn_root(target) / run_id
+    root = _txn_root(target)
+    _TXN_OLD, top = {}, 0
+    if root.is_dir():
+        for od in root.iterdir():
+            if not od.is_dir():
+                continue
+            top = max(top, _txn_seq_of(od))
+            for _p, _pr, _e in _txn_load(od):
+                _TXN_OLD.setdefault(_txn_rkey(_p), []).append(str(od))
+    d = root / run_id
     d.mkdir(parents=True, exist_ok=False)
     _TXN_DIR = d
+    import time as _time
+    _txn_append(d / "journal.jsonl", {"op": "begin", "seq": top + 1, "t_ns": _time.time_ns(), "pin": _PIN_CUR or ""})
 
 
 def _txn_end(clear: bool) -> None:
@@ -2945,7 +3316,15 @@ def _atomic_json_raw(path: Path, obj, root: Path = None) -> bool:
             return False
         if not _own_check(tmp):                          # 51차 P0: 임시 파일이 생성 뒤 바뀌었으면 교체 X
             return False
-        os.replace(tmp, path)
+        try:
+            isha = _txn_intent(path, tmp)                # 595db1d2 2판 (C): 원장에 있는 경로만 (상태 파일 = "")
+        except _TargetChanged:
+            return False
+        try:
+            os.replace(tmp, path)
+        except OSError:
+            _txn_cancel(path, isha)
+            raise
         if os.name != "nt":
             # 49차 P0: 폴더 fsync 실패를 성공 내구 기록으로 숨기지 않음 (Windows 는 폴더 fsync 미지원 — os.replace 까지가 보장 범위)
             dfd = os.open(str(path.parent), os.O_RDONLY)
@@ -3389,7 +3768,10 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
                 if apply:
                     man_p.parent.mkdir(parents=True, exist_ok=True)
                     _txn_note(man_p)
-                    man_p.write_text(json.dumps(manifest, ensure_ascii=False, indent=0), encoding="utf-8")
+                    _md = json.dumps(manifest, ensure_ascii=False, indent=0)
+                    _txn_intent_bytes(man_p, _md.replace("\n", os.linesep).encode("utf-8"))   # 107차 F2: write_text 는 줄바꿈을 os.linesep 으로 바꿔 씀
+                    man_p.write_text(_md, encoding="utf-8")
+                    _txn_done(man_p)                                 # 595db1d2: 이 실행이 쓴 판 기록 (교체 뒤 종료 때 복구가 «이 실행 것» 으로 앎 · 비원자 쓰기는 결함 3 범위 밖)
                     _mark_prunable(backup, set(stats["stale-kit"]) | set(stats["test-removed"]) | set(stats["scope-removed"]))
                     print(f"  백업: {backup if _has_files(backup) else '(교체 없음)'}{_prune_backups(target)}")
                     _drop_empty(backup, force_backup)
@@ -3460,7 +3842,10 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
         # 39차 #10: 전파 기록을 먼저 쓰고 끊기면 다음 실행이 «외부 변경 보존» 으로 넘어가 삭제 기록이 영구히 빠졌다 → 삭제 기록 먼저
         _write_removed(target, set(stats["scope-removed"]) | set(stats["test-removed"]), _kit_paths(snap))
         _txn_note(man_p)
-        man_p.write_text(json.dumps(manifest, ensure_ascii=False, indent=0), encoding="utf-8")
+        _md = json.dumps(manifest, ensure_ascii=False, indent=0)
+        _txn_intent_bytes(man_p, _md.replace("\n", os.linesep).encode("utf-8"))   # 107차 F2: write_text 는 줄바꿈을 os.linesep 으로 바꿔 씀
+        man_p.write_text(_md, encoding="utf-8")
+        _txn_done(man_p)                                 # 595db1d2: 이 실행이 쓴 판 기록 (교체 뒤 종료 때 복구가 «이 실행 것» 으로 앎 · 비원자 쓰기는 결함 3 범위 밖)
         _write_retired(target, manifest, snap)
     # 병합한 대상은 이 PC 의 목록에 자동 등록 → git pull (post-merge) 때 자동 재병합
     #   목록은 .claude/state/ (gitignore · PC 별) — 경로를 git 에 박지 않는다
@@ -4371,7 +4756,10 @@ def _report_only(target: Path, only: set, stats: dict, manifest: dict, man_p: Pa
         man_p.parent.mkdir(parents=True, exist_ok=True)
         _write_removed(target, set(stats["scope-removed"]) | set(stats["test-removed"]), present)   # 35차 #9 · 36차 #14 · 39차 #10 (먼저)
         _txn_note(man_p)
-        man_p.write_text(json.dumps(manifest, ensure_ascii=False, indent=0), encoding="utf-8")
+        _md = json.dumps(manifest, ensure_ascii=False, indent=0)
+        _txn_intent_bytes(man_p, _md.replace("\n", os.linesep).encode("utf-8"))   # 107차 F2: write_text 는 줄바꿈을 os.linesep 으로 바꿔 씀
+        man_p.write_text(_md, encoding="utf-8")
+        _txn_done(man_p)                                 # 595db1d2: 이 실행이 쓴 판 기록 (교체 뒤 종료 때 복구가 «이 실행 것» 으로 앎 · 비원자 쓰기는 결함 3 범위 밖)
         _mark_prunable(backup, set(stats["stale-kit"]) | set(stats["test-removed"]) | set(stats["scope-removed"]))
         print(f"  백업: {backup if _has_files(backup) else '(교체 없음)'}{_prune_backups(target)}")
         if stats.get("forced") and force_backup is not None:

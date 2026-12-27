@@ -84,8 +84,20 @@ DESTRUCTIVE = [
     r'^(\s*)(gemini\s+)',
     r'^(\s*)(volta\s)',          # 12-27 97차 #6: 실제 Volta 조회·조건부 uninstall (VOLTA_HOME 상속)
     r'^(\s*)(call\s+volta\s)',
+    r'^(\s*)(call\s+(?:claude|codex|gemini)\b)',   # 12-27 105차 G-1: install.bat:1060 «call claude --dangerously-skip-permissions» 가 감싸지지 않음
+    r'^(\s*)(winget\s)',         # 105차: 874·989 «call» 없는 winget install (실제 시스템 설치)
+    r'^(\s*)(wscript\s)',        # 12-27 영역2: 406줄 «wscript "!RA_VBS!"» 가 감사 중 실제 실행 → 인자 없는 wscript 대화 상자 21개가 남음
+    r'^(\s*)(cscript\s)',
+    r'^(\s*)(timeout\s)',        # Git 의 GNU timeout 이 PATH 앞이면 «/t» 를 시간으로 못 읽음 · 대기는 감사에 무의미
+    r'^(\s*)(choice\s)',         # 5~10초 자동 선택 대기 (감사 시간만 씀)
     r'^(\s*)(install_codex\.bat)',
     r'^(\s*)(install_gemini\.bat)',
+]
+
+# 12-27 105차: 괄호 블록 안의 한 줄짜리 for /f 가 claude 를 실제로 띄움(561 «claude plugin list») — echo 로 감싸면 줄 안 «)» 가
+#   바깥 블록을 닫아 «do was unexpected» → rem 으로 바꾼다 (rem 은 줄 끝까지 무시) · 블록 여는 줄(끝 «(»)은 제외
+REM_PATTERNS = [
+    r'^(\s*)(for\s+/f\b.*[{(\'\s](?:claude|codex|gemini)\s+\w.*[^(\s]\s*$)',
 ]
 
 # admin elevation 우회 (전체 라인 skip)
@@ -104,8 +116,13 @@ def transform(content):
     out = []
     for line in content.splitlines():
         new_line = _RE_REAL_PROFILE.sub(lambda m: f'{m.group(1)}set "REAL_USERPROFILE=%USERPROFILE%"', line)
+        for pat in REM_PATTERNS:
+            m = re.match(pat, new_line, re.IGNORECASE)
+            if m:
+                new_line = f"{m.group(1)}rem [DRYRUN] {new_line[len(m.group(1)):]}"
+                break
         # destructive 명령 -> echo 로 wrap
-        for pat in DESTRUCTIVE:
+        for pat in ([] if new_line.lstrip().lower().startswith("rem [dryrun]") else DESTRUCTIVE):
             m = re.match(pat, new_line, re.IGNORECASE)
             if m:
                 indent = m.group(1)
@@ -124,6 +141,27 @@ def collect_errors(combined):
     return errs
 
 results = []
+# 12-27 영역2: 훅 바깥 상한(tool-dispatch STOP_ASYNC 90초) 안에서 끝나야 통과 표식을 남긴다 — 종전 파일당 60초 × 3 = 180초 →
+#   06:48 이후 15회 강제 종료 · 표식 없음 · 격리 폴더 잔류 → 전체 예산을 나눠 쓰고, 시간 제한이면 손자 프로세스까지 끝낸다
+_BUDGET = float(os.environ.get('AUDIT_DRYRUN_BUDGET_SEC') or 75)
+_T0 = __import__('time').monotonic()
+
+
+def _kill_tree(pid: int) -> None:
+    try:
+        import psutil
+        root = psutil.Process(pid)
+        for c in root.children(recursive=True):
+            try:
+                c.kill()
+            except psutil.Error:
+                pass
+        root.kill()
+    except Exception:
+        subprocess.run(['taskkill', '/F', '/T', '/PID', str(pid)], capture_output=True,
+                       creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+
+
 for target in TARGETS:
     if not Path(target).exists():
         continue
@@ -142,23 +180,36 @@ for target in TARGETS:
                'VOLTA_HOME': str(sandbox / 'localappdata' / 'Volta')}   # 97차 #6: 실제 Volta 설치를 상속하지 않음
     tmp.write_text(transformed, encoding='utf-8')
 
+    left = _BUDGET - (__import__('time').monotonic() - _T0)
     try:
-        # admin 우회를 위해 환경변수 + skip 인자
-        r = subprocess.run(
-            ['cmd', '/c', str(tmp), '--dryrun-skip'],
-            capture_output=True, text=True, timeout=60,
-            encoding='utf-8', errors='replace',
-            input='n\nn\nn\n\n\n\n\n\n\n',  # 모든 prompt 에 N
-            cwd=str(sandbox), env=sbx_env,
-        )
-        combined = (r.stdout or '') + (r.stderr or '')
+        if left < 5:
+            raise subprocess.TimeoutExpired('cmd', 0)
+        # 출력은 파이프가 아니라 파일로 — 시간 제한 뒤 손자 프로세스가 파이프를 쥐고 있으면 communicate 가 영원히 기다렸다
+        outf = sandbox / 'out.txt'
+        with open(outf, 'wb') as fo:
+            p = subprocess.Popen(['cmd', '/c', str(tmp), '--dryrun-skip'], stdin=subprocess.PIPE, stdout=fo,
+                                 stderr=subprocess.STDOUT, cwd=str(sandbox), env=sbx_env,
+                                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            try:
+                p.stdin.write(b'n\nn\nn\n\n\n\n\n\n\n')   # 모든 prompt 에 N
+                p.stdin.close()
+            except OSError:
+                pass
+            try:
+                p.wait(timeout=min(60, left))
+            except subprocess.TimeoutExpired:
+                _kill_tree(p.pid)
+                p.wait(timeout=10)
+                raise
+        combined = outf.read_text(encoding='utf-8', errors='replace')
         errs = collect_errors(combined)
         if errs:
             results.append((target, errs, combined[:2000]))
         else:
             results.append((target, [], None))
-    except subprocess.TimeoutExpired as e:
-        results.append((target, ['TIMEOUT'], (e.stdout or b'').decode('utf-8', errors='replace')[:2000]))
+    except subprocess.TimeoutExpired:
+        _o = sandbox / 'out.txt'
+        results.append((target, ['TIMEOUT'], _o.read_text(encoding='utf-8', errors='replace')[-2000:] if _o.exists() else None))
     except Exception as e:
         results.append((target, [f'EXEC_ERR: {e}'], None))
     finally:

@@ -31,13 +31,15 @@ if %errorlevel% neq 0 (
   echo @echo off > "%TEMP%\_inst_elevate.bat"
   echo chcp 65001 ^>nul >> "%TEMP%\_inst_elevate.bat"
   echo cd /d "%~dp0" >> "%TEMP%\_inst_elevate.bat"
-  echo call "%~f0" %* >> "%TEMP%\_inst_elevate.bat"
-  echo pause >> "%TEMP%\_inst_elevate.bat"
+  rem 12-27 108차: call 은 인자의 ^ 를 두 배로 만들어 delete 가 다른 줄을 지웠다 → call 없이 넘김 · cmd /k 라 끝난 뒤 창은 남아 pause 불필요
+  echo "%~f0" %* >> "%TEMP%\_inst_elevate.bat"
   powershell -NoProfile -Command "Start-Process cmd.exe -ArgumentList @('/k', '%TEMP%\_inst_elevate.bat') -Verb RunAs"
   exit /b
 )
 :_ELEV_DONE
 
+rem 12-27 107차: delete 모드 경로는 지연 확장을 켜기 전에 받는다 — 켠 뒤 %~2 는 ! 를 지워 다른 프로젝트 줄을 지웠다 (설치 경로 ! 는 한계 · guide.txt)
+set "ORCH_DEL_ARG=%~2"
 setlocal enabledelayedexpansion
 
 rem --- 로그 파일 설정 ---
@@ -88,9 +90,9 @@ if /i "%~1"=="gemini" ( set "MODE=gemini" & shift )
 rem Analyze flag
 if /i "%~1"=="anl" (
   set ANALYZE_MODE=true
-  if not "%~2"=="" ( set TARGET=%~2 ) else ( set TARGET=%CD% )
+  if not "%~2"=="" ( set "TARGET=%~2" ) else ( set "TARGET=%CD%" )
 ) else (
-  if not "%~1"=="" ( set TARGET=%~1 ) else ( set TARGET=%CD% )
+  if not "%~1"=="" ( set "TARGET=%~1" ) else ( set "TARGET=%CD%" )
 )
 
 set SCRIPT_DIR=%~dp0
@@ -116,7 +118,7 @@ for /f "delims=" %%I in ("!TARGET!") do if "%%~pnxI"=="\" ( echo [ERROR] 설치 
 
 echo   Mode    : %MODE%
 echo   Analyze : %ANALYZE_MODE%
-echo   Target  : %TARGET%
+echo   Target  : !TARGET!
 echo ============================================================
 
 rem 12-27 101차: 괄호 블록 안 %TARGET% 는 괄호·& 경로에서 깨지고, 블록 안 exit /b 1 뒤 명령이 남으면 cmd /c 종료 코드가 0 이 됐다 → 지연 확장 + 블록 밖 판정
@@ -162,7 +164,7 @@ if exist "%TARGET%\.claude" (
   set BNAME=.claude_backup_%DATE:~0,4%%DATE:~5,2%%DATE:~8,2%_%TIME:~0,2%%TIME:~3,2%%TIME:~6,2%
   set BNAME=!BNAME: =0!
   echo [1/5] Backing up existing .claude...
-  robocopy "%TARGET%\.claude" "%TARGET%\!BNAME!" /E /NFL /NDL /NJH /NJS /NP >nul 2>&1
+  robocopy "!TARGET!\.claude" "!TARGET!\!BNAME!" /E /NFL /NDL /NJH /NJS /NP >nul 2>&1
   echo       Done
 ) else (
   echo [1/5] Fresh install
@@ -340,9 +342,9 @@ echo [LOG] github done %TIME% >> "!LOGFILE!"
 rem Register this project path in status-projects.txt
 set "PROJ_CONFIG=!REAL_USERPROFILE!\.claude\status-projects.txt"
 if not exist "!PROJ_CONFIG!" echo.> "!PROJ_CONFIG!"
-findstr /i /x /c:"%TARGET%" "!PROJ_CONFIG!" >nul 2>&1
-if errorlevel 1 echo %TARGET%>> "!PROJ_CONFIG!"
-echo       Registered project: %TARGET%
+findstr /i /x /c:"!TARGET!" "!PROJ_CONFIG!" >nul 2>&1
+if errorlevel 1 echo !TARGET!>> "!PROJ_CONFIG!"
+echo       Registered project: !TARGET!
 
 rem Cleanup: 중복 제거 + 존재하지 않는 경로 제거
 powershell -NoProfile -Command "$f='!PROJ_CONFIG!';$lines=Get-Content $f -Encoding UTF8 -ErrorAction SilentlyContinue|Where-Object{$_.Trim()-ne''};$clean=@();$seen=@{};foreach($l in $lines){$n=$l.Trim().Replace('/','\').TrimEnd('\');if(-not $n){continue}if($n.Length -lt 3 -or $n -notmatch '^[A-Za-z]:\\'){continue}if($seen[$n.ToLower()]){continue}if(-not(Test-Path $n -PathType Container)){continue}if(-not(Test-Path ($n+'\.claude'))){continue}$seen[$n.ToLower()]=$true;$clean+=$n};Set-Content $f $clean -Encoding UTF8;Write-Host ('      Projects: '+$clean.Count)" 2>nul
@@ -442,7 +444,7 @@ if "!errorlevel!"=="0" (
 
 rem --- CRLF fix: .bat scripts (no LF-only wrappers) ---
 echo [+] Ensuring CRLF line endings in scripts...
-powershell -NoProfile -Command "$enc = New-Object System.Text.UTF8Encoding($false); Get-ChildItem '%TARGET%\.claude\scripts' -Filter '*.bat' -File -ErrorAction SilentlyContinue | ForEach-Object { $c = Get-Content $_.FullName -Raw -Encoding UTF8; $c = $c -replace '\r?\n', ([char]13+[char]10); [System.IO.File]::WriteAllText($_.FullName, $c, $enc) }" >nul 2>&1
+powershell -NoProfile -Command "$enc = New-Object System.Text.UTF8Encoding($false); Get-ChildItem ($env:TARGET + '\.claude\scripts') -Filter '*.bat' -File -ErrorAction SilentlyContinue | ForEach-Object { $c = Get-Content $_.FullName -Raw -Encoding UTF8; $c = $c -replace '\r?\n', ([char]13+[char]10); [System.IO.File]::WriteAllText($_.FullName, $c, $enc) }" >nul 2>&1
 if not "!errorlevel!"=="0" (
   echo [WARN] Failed to normalize .claude\scripts\*.bat line endings
 ) else (
@@ -736,7 +738,7 @@ if errorlevel 1 (
 )
 
 if exist "%TARGET%\.git" (
-  echo [OK] git already initialized in %TARGET%
+  echo [OK] git already initialized in !TARGET!
   goto SKIP_GITHUB_INIT
 )
 
@@ -1105,11 +1107,13 @@ echo       Done
 rem 3) status-projects.txt 에서 경로 제거
 if not "%~2"=="" (
   echo [3/3] Removing project path from status-projects.txt...
-  set "DEL_TARGET=%~2"
+  set "DEL_TARGET=!ORCH_DEL_ARG!"
   set "PROJ_CONFIG=!REAL_USERPROFILE!\.claude\status-projects.txt"
   if exist "!PROJ_CONFIG!" (
-    powershell -NoProfile -Command "$p='!PROJ_CONFIG!'; $t='!DEL_TARGET!'; $lines = Get-Content $p -Encoding UTF8 | Where-Object { $_.Trim() -ne $t.Trim() }; $lines | Set-Content $p -Encoding UTF8"
-    echo       Removed: %~2
+    rem 12-27 106차 #2·107차 H3: 남는 줄 0 이면 Set-Content 가 불리지 않아 그대로인데 Removed · 읽기 실패·지울 줄 없음도 같은 거짓 보고 → 빈 목록도 쓰고 결과 코드로 구분
+    powershell -NoProfile -Command "try { $p=$env:PROJ_CONFIG; $t=$env:DEL_TARGET; $all = @(Get-Content $p -Encoding UTF8 -ErrorAction Stop); $lines = @($all | Where-Object { $_.Trim() -ne $t.Trim() }); if ($lines.Count -eq $all.Count) { exit 2 }; Set-Content -Path $p -Value $lines -Encoding UTF8 -ErrorAction Stop; exit 0 } catch { exit 1 }"
+    set "DEL_RC=!errorlevel!"
+    if "!DEL_RC!"=="0" ( echo       Removed: !DEL_TARGET! ) else if "!DEL_RC!"=="2" ( echo       [INFO] status-projects.txt 에 그 경로가 없음 - 변경 없음: !DEL_TARGET! ) else ( echo [WARN] status-projects.txt 갱신 실패 - 경로를 지우지 못함: !DEL_TARGET! )
   )
 ) else (
   echo [3/3] No path specified — status-projects.txt unchanged

@@ -130,7 +130,21 @@ def test_concurrent_records_all_kept(tmp_path):
     d = _data(tmp_path)                                         # 파일은 항상 온전한 JSON
     assert len(d["failures"]) == saved and len({f["tool_use_id"] for f in d["failures"]}) == saved
     assert len(d["patterns"]) == 1 and d["patterns"][0]["count"] == saved
-    assert saved == n and not list((tmp_path / ".claude" / "learning").glob("*.lock")) and not list((tmp_path / ".claude" / "learning").glob("*.tmp.*"))
+    assert saved == n, outs
+    learn = tmp_path / ".claude" / "learning"
+    assert not list(learn.glob("*.tmp.*")), list(learn.glob("*.tmp.*"))      # 임시 파일은 어느 OS 든 남지 않음
+    locks = list(learn.glob("*.lock"))
+    if os.name == "nt":
+        assert not locks, locks                                              # Windows: 아무도 기다리지 않으면 잠금 파일을 지움
+    else:
+        # R375#6 C 묶음 (12-27): 훅은 POSIX 에서 열린 잠금 파일을 지우면 두 잠금이 생겨 상호 배제가 깨지므로 일부러 남긴다
+        #   (hook-worker-failure.sh 끝 finally) → 이 시험이 Windows 동작만 기대해 Linux CI 3.12~3.14 에서 실패했다.
+        #   POSIX 계약 = 파일은 남아도 아무도 쥐고 있지 않음 (다음 기록이 바로 잡을 수 있음)
+        import fcntl
+        for lk in locks:
+            with open(lk, "a+b") as f:
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)      # 쥔 프로세스가 남아 있으면 BlockingIOError
+                fcntl.flock(f.fileno(), fcntl.LOCK_UN)
 
 
 def test_save_failure_keeps_existing_content_and_is_not_reported_saved(tmp_path):

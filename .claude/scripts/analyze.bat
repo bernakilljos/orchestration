@@ -12,8 +12,8 @@ rem Detects stack, maps files, asks about Codex/Gemini
 rem deep analysis. DB/Query = suggest only (no modify).
 rem =====================================================
 
-set ROOT=%~1
-if "%ROOT%"=="" set ROOT=%CD%
+set "ROOT=%~1"
+if "%ROOT%"=="" set "ROOT=%CD%"
 cd /d "%ROOT%"
 
 if not exist "docs" mkdir docs
@@ -21,7 +21,7 @@ if not exist "docs" mkdir docs
 echo.
 echo ============================================================
 echo   SOURCE ANALYSIS
-echo   Project: %ROOT%
+echo   Project: !ROOT!
 echo ============================================================
 
 rem ─────────────────────────────────────────

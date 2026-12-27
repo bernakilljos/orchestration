@@ -38,7 +38,7 @@ if not exist "%TARGET%\.claude\scripts" mkdir "%TARGET%\.claude\scripts" >nul 2>
 
 if exist "%WRAPPER_SRC%" (
   copy /Y "%WRAPPER_SRC%" "%WRAPPER_DST%" >nul 2>&1
-  echo       Copied to %WRAPPER_DST%
+  echo       Copied to !WRAPPER_DST!
 ) else (
   echo       [WARN] auto-dev-wrapper.bat not found at %WRAPPER_SRC%
   set "FAIL=1"
@@ -49,7 +49,7 @@ echo [+] Registering Task Scheduler (every 4 hours)...
 set "TASK_NAME=OrchestrationAutoDev"
 
 rem /create /f replaces an existing task. Do not delete first: a failed create would lose the old task.
-schtasks /create /tn "%TASK_NAME%" /tr "\"%WRAPPER_DST%\"" /sc HOURLY /mo 4 /st 00:07 /f >nul 2>&1
+schtasks /create /tn "%TASK_NAME%" /tr "\"!WRAPPER_DST!\"" /sc HOURLY /mo 4 /st 00:07 /f >nul 2>&1
 if not "!errorlevel!"=="0" (
   echo       [WARN] Task Scheduler registration failed
   echo       Manual: schtasks /create /tn "%TASK_NAME%" /tr "%WRAPPER_DST%" /sc HOURLY /mo 4 /f
@@ -74,7 +74,7 @@ if not "!errorlevel!"=="0" (
 
 rem === 3. auto-dev 활성 플래그 ===
 echo enabled > "%TARGET%\.claude\auto-dev-enabled"
-echo       Auto-dev flag: %TARGET%\.claude\auto-dev-enabled
+echo       Auto-dev flag: !TARGET!\.claude\auto-dev-enabled
 
 rem === 4. SessionStart hook 등록 (CronCreate 자동 등록) ===
 echo [+] Creating session-start auto-dev hook...
@@ -99,7 +99,7 @@ echo MSG
 echo fi
 echo exit 0
 ) > "%HOOK_FILE%"
-echo       Created: %HOOK_FILE%
+echo       Created: !HOOK_FILE!
 
 rem === 5. Remote Trigger 안내 ===
 echo.

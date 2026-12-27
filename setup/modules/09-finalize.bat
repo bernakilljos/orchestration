@@ -60,7 +60,7 @@ echo ============================================================
 echo   Installation Complete! — Orchestration Kit v1.0
 echo ============================================================
 echo.
-echo   Target: %TARGET%
+echo   Target: !TARGET!
 echo.
 echo   AI 명칭 정리:
 echo     codex-a      단일 태스크 실행
@@ -94,7 +94,7 @@ if not "!LOCAL_LLM_TYPE!"=="null" (
   if errorlevel 2 (
     echo       [SKIP] 로컬 LLM 비활성화
   ) else (
-    powershell -NoProfile -Command "$cfg = Get-Content '%TARGET%\.claude\orca-workers-config.json' | ConvertFrom-Json; $cfg.local_llm.type = '!LOCAL_LLM_TYPE!'; $cfg | ConvertTo-Json -Depth 5 | Set-Content '%TARGET%\.claude\orca-workers-config.json'"
+    powershell -NoProfile -Command "$cfg = Get-Content ($env:TARGET + '\.claude\orca-workers-config.json') | ConvertFrom-Json; $cfg.local_llm.type = '!LOCAL_LLM_TYPE!'; $cfg | ConvertTo-Json -Depth 5 | Set-Content ($env:TARGET + '\.claude\orca-workers-config.json')"
     echo       [OK] orca-workers-config.json 업데이트됨
   )
 ) else (

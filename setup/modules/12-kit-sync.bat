@@ -24,13 +24,13 @@ set "RC=0"
 set "SYNC_LOG=%TEMP%\orch-kit-sync-%RANDOM%%RANDOM%.log"
 
 if not exist "%TARGET%\" (
-  echo       [MISSING] target not found: %TARGET%
+  echo       [MISSING] target not found: !TARGET!
   set "RC=2"
   goto END
 )
 pushd "%TARGET%"
 if errorlevel 1 (
-  echo       [MISSING] target not accessible: %TARGET%
+  echo       [MISSING] target not accessible: !TARGET!
   set "RC=2"
   goto END
 )

@@ -140,7 +140,7 @@ echo ============================================================
 echo   Orchestration Kit Setup
 echo ============================================================
 echo   Mode   : !MODE!
-echo   Target : %TARGET%
+echo   Target : !TARGET!
 echo   Kit    : %SCRIPT_DIR%
 echo ============================================================
 echo.

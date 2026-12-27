@@ -23,13 +23,13 @@ echo.
 echo [+] Orchestration Kit SQLite State DB 초기화...
 
 if not exist "%TARGET%\" (
-  echo       [MISSING] target not found: %TARGET%
+  echo       [MISSING] target not found: !TARGET!
   set "RC=2"
   goto END
 )
 pushd "%TARGET%"
 if errorlevel 1 (
-  echo       [MISSING] target not accessible: %TARGET%
+  echo       [MISSING] target not accessible: !TARGET!
   set "RC=2"
   goto END
 )

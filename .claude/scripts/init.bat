@@ -6,8 +6,8 @@ rem init.bat - Project first-time setup (Windows)
 rem Usage: .claude\scripts\init.bat [project-path]
 rem =====================================================
 
-set TARGET=%~1
-if "%TARGET%"=="" set TARGET=%CD%
+set "TARGET=%~1"
+if "%TARGET%"=="" set "TARGET=%CD%"
 cd /d "%TARGET%" 2>nul
 
 echo.

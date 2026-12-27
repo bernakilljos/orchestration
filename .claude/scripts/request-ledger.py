@@ -2305,21 +2305,44 @@ _CLOSE_REQ_NOT_RX = re.compile(r"(?:종결|인정)\s*요청\s*(?:아님|X|안\s*
 _CLOSE_SCOPE_ONLY_RX = re.compile(r"전체\s*(?:종결|인정)\s*(?:요청\s*)?(?:은\s*)?아님")
 _CLOSE_ASK_RX = re.compile(r"(?:종결|인정|판정)\s*해\s*주세요(?!\s*\d)|(?:종결|인정|판정)\s*(?:승인\s*)?요청(?=\s*(?:$|[.。!(（|]))")   # 85차 #5: key 없는 «요청: 부분 인정 요청» (회귀) · 서술어로 끝날 때만 (83차 #6 «요청 0 ·»·«요청이며» 집계·설명 제외)
 _MD_HEAD_RX = re.compile(r" {0,3}#{1,6}(?:\s|$)")        # 85차 #14: 마크다운 제목만 (앞 공백 3칸까지 · # 뒤 공백) — «#5 결과»·들여쓴 코드 « # 주석» 은 제목 아님
-_FENCE_RX = re.compile(r" {0,3}(```|~~~)")
+_FENCE_RX = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
 
 
 def _fenced_lines(lines: list) -> set:
     """코드 블록 안 줄 번호(0부터 · 울타리 줄 포함) — 85차 #6·#7: ```·~~~ 둘 다 · 닫히지 않은 마지막 울타리는 블록으로 보지 않음(뒤 절 전부가 사라지던 회귀)."""
-    out, open_i, mark = set(), None, ""
-    for i, line in enumerate(lines):
-        m = _FENCE_RX.match(line)
+    ms = [_FENCE_RX.match(x) for x in lines]
+    # 120차 CX1 (119차 W1 보완): 뒤에서부터 글자별 «뒤에 있는 닫을 수 있는 줄(뒤 글 없음)의 최대 길이» 를 한 번 구해 둠 →
+    #   그보다 긴 여는 줄은 끝까지 닫히지 않는 것이 확정 = 일반 줄 (118차 D1) · 다시 훑지 않음 → 길이가 줄어드는 꼴까지 O(n)
+    suf, cur = [None] * (len(lines) + 1), {}
+    suf[len(lines)] = {}
+    for k in range(len(lines) - 1, -1, -1):
+        m = ms[k]
+        if m and not m.group(2).strip(" \t"):
+            c = m.group(1)[0]
+            if len(m.group(1)) > cur.get(c, 0):
+                cur = dict(cur)
+                cur[c] = len(m.group(1))
+        suf[k] = cur
+    out, open_i, mark, i = set(), None, "", 0
+    while i < len(lines):
+        m = ms[i]
         if not m:
+            i += 1
+            if i == len(lines) and open_i is not None:
+                i, open_i = open_i + 1, None            # 118차 D1: 끝까지 닫히지 않은 울타리 = 일반 줄 → 그 다음 줄부터 다시 판정 (위 사전 판정으로 실제로는 오지 않음 · 안전망)
             continue
         if open_i is None:
+            if len(m.group(1)) > suf[i + 1].get(m.group(1)[0], 0):
+                i += 1                                  # 뒤에 닫을 줄이 없는 여는 줄 = 일반 줄
+                continue
             open_i, mark = i, m.group(1)
-        elif m.group(1) == mark:
+        elif m.group(1)[0] == mark[0] and len(m.group(1)) >= len(mark) and not m.group(2).strip(" \t"):   # 118차 C2: 스페이스·탭만
+            # 115차 D9: 닫는 울타리 = 같은 글자 · 여는 것 이상 길이 · 뒤에 글 없음 (CommonMark) — ```` 안의 ``` 예시·«```python» 줄이 블록을 일찍 닫던 것
             out.update(range(open_i, i + 1))
             open_i = None
+        i += 1
+        if i == len(lines) and open_i is not None:
+            i, open_i = open_i + 1, None
     return out
 _CLOSE_ASK_NOT_RX = re.compile(r"(?:종결|인정)\s*요청\s*(?:아님|X|안\s*함|없음)|(?:종결|인정)\s*(?:요청\s*)?(?:하지\s*않|보류)")
 
@@ -3906,14 +3929,37 @@ def _dev_backlog(limit: int = 4) -> list:
     _DEV_BACKLOG_UNKNOWN = False
     f = ROOT / ".claude" / "state" / "next-actions.md"
     try:
-        txt = f.read_text(encoding="utf-8")
+        with open(f, encoding="utf-8", newline="") as _fh:   # 111차 D1: 단독 CR 을 줄바꿈으로 바꾸지 않고 그대로 읽음
+            txt = _fh.read()
     except FileNotFoundError:
         return []
-    except OSError:
+    except (OSError, UnicodeDecodeError):              # 110차 J4: 깨진 UTF-8 이 호출부(Stop 안내)까지 예외로 올라가던 것
         _DEV_BACKLOG_UNKNOWN = True
         return []
     out = []
-    for ln in txt.splitlines():
+    # 12-27: 수동 지시 줄은 writer 계약상 사용자 지시 없이 고칠 수 없어(manual-clear 만) 끝난 «미착수» 줄이 Stop 마다 다시 나왔다 →
+    #   뒤에 덧붙인 줄의 «[해결 i:<12hex>]» 가 그 id(<!--i:…-->) 의 줄을 해결로 표시 (지우지 않고 기록만 · 다른 줄 영향 없음)
+    # 108차: 공백 1칸 고정 · 줄바꿈·NBSP 로 쪼갠 꼴과 «형식 예: [해결 i:…]» 같은 인용(따옴표·백틱 바로 뒤)은 해결로 보지 않음
+    # 110차: 앞 한 글자만 보던 경계가 따옴표 없는 형식 예·같은 줄 표시까지 해결로 셌다 → 표시는 항목 머리(«- » · 선택 «MM-DD HH:MM»)
+    #   바로 뒤에 이어 쓴 것만 · 그 표시를 담은 줄 자신은 해결하지 않음 (다른 줄이어야 함)
+    # 111차 D1: splitlines() 는 U+2028·NEL·FF·단독 CR 도 줄로 잘라 같은 줄 표시가 «다른 줄» 이 됐다 → 줄은 \n 만
+    # 111차 D2: 코드 블록 안 형식 예는 해결 표시로 세지 않음
+    # 113차 D6: ``` 만 보던 자체 판정 → 공통 _fenced_lines(```·~~~ · 닫히지 않은 울타리는 블록 아님) 재사용 ·
+    #   표시 앞 들여쓰기는 3칸까지(4칸·탭 = 마크다운 들여쓴 코드 블록)
+    _lines = txt.lstrip("\ufeff").replace("\r\n", "\n").split("\n")      # 115차 B1: 첫 줄 BOM 이 울타리·머리 판정을 가리던 것
+    settled = {}
+    _fenced = _fenced_lines(_lines)
+    for _n, _ln in enumerate(_lines):
+        if _n in _fenced:
+            continue
+        _hd = re.match(r" {0,3}(?:-\s+)?(?:\d\d-\d\d \d\d:\d\d\s+)?((?:\[해결 i:[0-9a-f]{12}\] ?)+)", _ln)
+        if _hd:
+            for _sid in re.findall(r"\[해결 i:([0-9a-f]{12})\]", _hd.group(1)):
+                settled.setdefault(_sid, set()).add(_n)
+    for _n, ln in enumerate(_lines):
+        _lid = re.search(r"<!--i:([0-9a-f]{12})-->", ln)
+        if _lid and (settled.get(_lid.group(1), set()) - {_n}):
+            continue
         # 12-25 임시 검토자 보완 b: 줄 전체를 건너뛰어 «A (해결) · B 미착수» 의 B 까지 사라졌다 → « · »·«;» 조각마다 판정 ·
         #   «[해결 필요]»·«(해결 안 됨)» 처럼 해결이 아닌 꼴은 해결로 보지 않음 (_BACKLOG_UNSETTLED_RX)
         prev_added = None      # 바로 앞 조각이 이번 줄에서 남은 개발로 들어갔으면 그 글자
