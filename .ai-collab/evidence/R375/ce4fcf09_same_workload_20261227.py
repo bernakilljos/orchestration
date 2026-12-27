@@ -192,20 +192,24 @@ def _run(workers, tag, ps):
 
 
 def _write_atomic(dest: Path, obj) -> None:
-    """134차 S1: 임시 이름에 다 쓴 뒤 이름 바꾸기 — 끊겨도 반쯤 쓴 json 이 남지 않음 (남는 .tmp 는 다음 실행이 덮어씀)."""
+    """134차 S1: 임시 이름에 다 쓴 뒤 이름 바꾸기 — 끊겨도 반쯤 쓴 json 이 남지 않음 (139차 F4: 이름에 pid 가 붙어 덮어쓰지 않으니 실패한 쓰기는 지우고, 강제 종료로 남은 것은 다음 실행 시작 때 지움)."""
     tmp = dest.with_name(f"{dest.name}.{os.getpid()}.tmp")   # 138차 D5: 동시 실행 둘이 같은 임시 이름을 덮지 않게
-    with open(tmp, "w", encoding="utf-8") as fh:
-        fh.write(json.dumps(obj, ensure_ascii=False, indent=1))
-        fh.flush()
-        os.fsync(fh.fileno())                            # 136차 D8: 정전 때 길이 0 파일 방지
-    for i in range(5):                                   # 136차 D8: Windows 에서 읽는 쪽이 dest 를 열고 있으면 PermissionError → 짧게 재시도
-        try:
-            os.replace(tmp, dest)
-            return
-        except PermissionError:
-            if i == 4:
-                raise
-            time.sleep(0.5 * (i + 1))
+    try:                                                 # 140차 5: 쓰기·fsync·이름 바꾸기 어디서 실패해도 임시본을 남기지 않음
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(obj, ensure_ascii=False, indent=1))
+            fh.flush()
+            os.fsync(fh.fileno())                        # 136차 D8: 정전 때 길이 0 파일 방지
+        for i in range(5):                               # 136차 D8: Windows 에서 읽는 쪽이 dest 를 열고 있으면 PermissionError → 짧게 재시도
+            try:
+                os.replace(tmp, dest)
+                return
+            except PermissionError:
+                if i == 4:
+                    raise
+                time.sleep(0.5 * (i + 1))
+    except BaseException:
+        tmp.unlink(missing_ok=True)                      # 139차 F4: 실패한 임시 파일을 남기지 않음
+        raise
 
 
 def _settle(ps):
@@ -243,12 +247,52 @@ def main(argv):
         pre = {"cpu_1s": ps.cpu_percent(interval=1.0), "mem_pct": ps.virtual_memory().percent,
                "used_plus_swap_gb": _commit(ps), "total_gb": round(ps.virtual_memory().total / 2**30, 1),
                "logical_cpus": ps.cpu_count()}
+        if pre["cpu_1s"] > START_CPU_MAX or pre["mem_pct"] > START_MEM_MAX:
+            if dest.exists():                            # 139차 F5: 중단 때 남은 결과 파일은 이번 실행 것이 아님을 알림 (measured_at 으로 구분)
+                print(f"{dest.name} 은 이전 실행 결과(갱신 안 됨)")
         if pre["cpu_1s"] > START_CPU_MAX:
             print(f"시작 전 CPU {pre['cpu_1s']}% > {START_CPU_MAX}% — 다른 작업이 돌아 비교 무효 · 중단")
             return 3
         if pre["mem_pct"] > START_MEM_MAX:
             print(f"시작 전 메모리 {pre['mem_pct']}% > {START_MEM_MAX}% — 비교 무효 · 중단")
             return 3
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    lock = dest.with_name(dest.name + ".lock")           # 139차 F6: 같은 결과 파일에 두 실행이 동시에 쓰지 않게 (뒤 실행은 중단)
+    for _ in range(2):
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, str(os.getpid()).encode())
+            os.close(fd)
+            break
+        except FileExistsError:
+            try:
+                _owner = int(lock.read_text(encoding="utf-8").strip() or "0")
+            except (OSError, ValueError):
+                _owner = 0
+            _alive = True                                # 살아 있는지 모르면 산 것으로 봄 (보수)
+            if ps is not None and _owner > 0:
+                _alive = ps.pid_exists(_owner)
+            if _alive:
+                print(f"다른 실행(pid {_owner})이 {dest.name} 을 쓰는 중 — 중단")
+                return 5
+            try:
+                lock.unlink()                            # 강제 종료로 남은 자기 산출물(죽은 pid)만 지움
+            except OSError:
+                pass
+    else:
+        print("잠금을 잡지 못함 — 중단")
+        return 5
+    try:
+        return _main_locked(dest, fixed, ps, pre)
+    finally:
+        try:
+            if lock.read_text(encoding="utf-8").strip() == str(os.getpid()):
+                lock.unlink()
+        except OSError:
+            pass
+
+
+def _main_locked(dest, fixed, ps, pre):
     total = pre.get("total_gb")
     res = {"key": "R375@ce4fcf092c7f898a", "criterion": "16GB동일작업량비교", "measured_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
            "before": pre,
@@ -257,6 +301,14 @@ def main(argv):
            # 134차 S5: 판 순서는 고정(직렬 → 고정 일꾼 → 동적) · 판마다 1회 · 첫 판 캐시 냉기 편향을 줄이려 수집만 하는 예열 1회
            "order": [f"fixed{w}" for w in fixed] + ["dynamic"], "repeats": 1, "runs": [], "complete": False}
     dest.parent.mkdir(parents=True, exist_ok=True)       # 135차 C5: 첫 판을 다 돌린 뒤 저장하다 죽지 않게 먼저
+    for _old_tmp in dest.parent.glob(dest.name + ".*.tmp"):   # 139차 F4: 강제 종료로 남은 이 결과 파일의 임시본(자기 산출물)만 지움 · 다른 pid 가 지금 쓰는 중이면 지우지 않음
+        try:
+            _pid = int(_old_tmp.name[len(dest.name) + 1:-4])
+            if ps is None or ps.pid_exists(_pid):
+                continue                                 # 살아 있는지 모르거나 살아 있으면 지우지 않음 (보수)
+            _old_tmp.unlink()
+        except (ValueError, OSError):
+            pass
     if dest.exists():                                    # 136차 D4: 옛 결과는 .prev 로 보존하고, 새 실행은 complete False 껍데기부터 씀
         try:                                             # 138차 D5: 완전본(complete True)만 .prev 로 · 껍데기가 직전 완전본을 덮지 않게 (그 밖은 그대로 덮어씀)
             _old_ok = json.loads(dest.read_text(encoding="utf-8")).get("complete") is True
