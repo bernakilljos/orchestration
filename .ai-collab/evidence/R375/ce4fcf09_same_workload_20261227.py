@@ -29,6 +29,8 @@ SCRIPTS = ROOT / ".claude" / "scripts"
 sys.path.insert(0, str(SCRIPTS / "lib"))
 
 # 같은 작업량 = agent_registry 를 쓰는 계약 시험 묶음 (게이트 영향 단계에서 실제로 도는 파일들)
+# 136차 D7: 같은 작업량에서 시간 상한(3초) 단정 시험은 뺌 — 병렬 판의 부하로 실패하면 그 판이 무효가 되어 비교 자체가 깨짐 (모든 판 같은 선택)
+DESELECT_TIMING = ["-k", "not stays_linear and not finish_quickly"]
 TEST_FILES = [
     "tests/test_7ef56c5b_real_kill_isolation_20261225.py", "tests/test_7ef56c5b_run_dag_upper_stop_20261219.py",
     "tests/test_7ef56c5b_wave_isolation_20261219.py", "tests/test_873b4541_resource_conflict_20261221.py",
@@ -129,7 +131,7 @@ def _run(workers, tag, ps):
     import tempfile  # noqa: PLC0415
     report = Path(tempfile.gettempdir()) / f"ce4fcf09_{tag}_{os.getpid()}"   # 저장소 밖 임시 파일
     cmd = [sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rN",
-           f"--junitxml={report}.xml", *TEST_FILES]
+           f"--junitxml={report}.xml", *DESELECT_TIMING, *TEST_FILES]
     if workers and workers > 1:
         cmd[6:6] = ["-n", str(workers), "--dist", "loadfile"]
     rows, stop = [], threading.Event()
@@ -192,8 +194,18 @@ def _run(workers, tag, ps):
 def _write_atomic(dest: Path, obj) -> None:
     """134차 S1: 임시 이름에 다 쓴 뒤 이름 바꾸기 — 끊겨도 반쯤 쓴 json 이 남지 않음 (남는 .tmp 는 다음 실행이 덮어씀)."""
     tmp = dest.with_name(dest.name + ".tmp")
-    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, dest)
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(obj, ensure_ascii=False, indent=1))
+        fh.flush()
+        os.fsync(fh.fileno())                            # 136차 D8: 정전 때 길이 0 파일 방지
+    for i in range(5):                                   # 136차 D8: Windows 에서 읽는 쪽이 dest 를 열고 있으면 PermissionError → 짧게 재시도
+        try:
+            os.replace(tmp, dest)
+            return
+        except PermissionError:
+            if i == 4:
+                raise
+            time.sleep(0.5 * (i + 1))
 
 
 def _settle(ps):
@@ -215,7 +227,7 @@ def _valid(runs):
     ok = bool(runs) and len(shas) == 1 and all(
         r["rc"] == 0 and not r["timed_out"] and isinstance(r["outcome"], dict) and r["outcome"]["failed"] == 0
         and r["outcome"]["error"] == 0 and r["nodeid_count"] > 0
-        and not (isinstance(r.get("settle_before"), dict) and not r["settle_before"].get("settled")) for r in runs)   # 135차 C2: 부하가 안 내려온 판은 비교 무효
+        and isinstance(r.get("settle_before"), dict) and r["settle_before"].get("settled") is True for r in runs)   # 135차 C2: 부하가 안 내려온 판은 비교 무효 · 136차 D5: 미측정(UNKNOWN)도 무효
     return ok, len(shas) == 1
 
 
@@ -245,8 +257,11 @@ def main(argv):
            # 134차 S5: 판 순서는 고정(직렬 → 고정 일꾼 → 동적) · 판마다 1회 · 첫 판 캐시 냉기 편향을 줄이려 수집만 하는 예열 1회
            "order": [f"fixed{w}" for w in fixed] + ["dynamic"], "repeats": 1, "runs": [], "complete": False}
     dest.parent.mkdir(parents=True, exist_ok=True)       # 135차 C5: 첫 판을 다 돌린 뒤 저장하다 죽지 않게 먼저
+    if dest.exists():                                    # 136차 D4: 옛 결과는 .prev 로 보존하고, 새 실행은 complete False 껍데기부터 씀
+        os.replace(dest, dest.with_name(dest.stem + ".prev" + dest.suffix))   #   (첫 판 중 죽어도 옛 complete True 를 새 결과로 오인하지 않음)
+    _write_atomic(dest, res)
     try:
-        warm = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--collect-only", *TEST_FILES],
+        warm = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--collect-only", *DESELECT_TIMING, *TEST_FILES],
                               cwd=str(SCRIPTS), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
         res["warmup_rc"] = warm.returncode
     except subprocess.TimeoutExpired:
@@ -262,6 +277,7 @@ def main(argv):
         res["runs"].append(dict(_run(dyn, "dynamic", ps), settle_before=st))
     valid, same = _valid(res["runs"])
     valid = valid and dyn is not None                    # 135차 C1: 동적 판이 빠지면 «동적 대 고정» 비교가 아님 = 무효
+    valid = valid and res.get("warmup_rc") == 0 and res["ram_is_16gb"] is True   # 136차 D6: 예열 실패·16GB 아닌 PC 는 «16GB 동일 작업량 비교» 가 아님
     res.update(same_nodeid_set=same, comparison_valid=valid, complete=True)
     _write_atomic(dest, res)
     for r in res["runs"]:
