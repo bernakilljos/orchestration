@@ -10,6 +10,8 @@
 
 측정값을 못 얻은 칸은 0 이 아니라 "UNKNOWN" 으로 남긴다 (미측정 ≠ 정상).
 한계(141차): 이 스크립트가 강제 종료되면 돌던 자식 pytest 와 %TEMP% 의 junit xml 은 정리되지 않는다 — 다음 실행은 판 전 부하 안정(_settle)에서 CPU 로 감지해 그 판을 무효로 표시한다.
+한계(142차 D): 잠금은 파일 기반이라 «죽은 잠금 넘겨받기» 중 세 실행이 같은 순간 겹치면(옮김→재확인 사이) 두 실행이 함께 돌 수 있다 — 이 측정은 사람이 1회씩 단독으로 돌리는 도구라 허용 · 겹친 판은 _settle 부하 감지로 무효가 된다.
+142차 C·E: 남은 <잠금>.<pid>.new·.stale 은 주인 pid 가 죽었으면 잠금을 잡은 뒤 지운다 · 하드링크를 못 쓰는 파일 시스템은 배타 생성으로 대신한다.
 사용:  python -X utf8 ce4fcf09_same_workload_20261227.py <결과 json 경로> [고정 일꾼 수 …]
        기본 고정 일꾼 = 0(직렬) 2 3 · 동적 판은 항상 추가.
 다른 무거운 작업(게이트·pytest)이 돌 때 재면 비교가 무효이므로, 시작 전 부하를 함께 기록하고 기준 넘으면 중단한다.
@@ -256,6 +258,7 @@ def main(argv):
     if not got:
         print(f"{why} — {dest.name} 은 다른 실행 몫 · 중단")
         return 5
+    _sweep_lock_leftovers(lock, ps)
     try:
         pre = {"cpu_1s": "UNKNOWN", "mem_pct": "UNKNOWN", "used_plus_swap_gb": "UNKNOWN", "total_gb": "UNKNOWN"}
         if ps is not None:
@@ -278,6 +281,22 @@ def main(argv):
                 lock.unlink()
         except (OSError, IndexError):
             pass
+
+
+def _sweep_lock_leftovers(lock: Path, ps) -> None:
+    """142차 C: 강제 종료로 남은 잠금 임시 파일(<잠금>.<pid>.new·.stale) 중 주인 pid 가 죽은 것만 지운다 (잠금을 잡은 뒤 · psutil 없으면 손대지 않음)."""
+    if ps is None:
+        return
+    for f in list(lock.parent.glob(lock.name + ".*.new")) + list(lock.parent.glob(lock.name + ".*.stale")):
+        try:
+            pid = int(f.name[len(lock.name) + 1:].split(".")[0])
+        except ValueError:
+            continue
+        if pid != os.getpid() and not ps.pid_exists(pid):
+            try:
+                f.unlink()
+            except OSError:
+                pass
 
 
 def _lock_stamp(ps) -> str:
@@ -327,8 +346,20 @@ def _take_lock(lock: Path, ps):
                 tmp.unlink(missing_ok=True)
         except FileExistsError:
             pass
-        except OSError as e:
-            return False, f"잠금 만들기 실패({e.__class__.__name__})"
+        except OSError:
+            # 142차 E: 하드링크를 못 쓰는 파일 시스템 → 배타 생성으로 대신 (빈 잠금 틈은 _lock_alive 의 60초 유예가 처리)
+            try:
+                fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            except FileExistsError:
+                fd = None
+            except OSError as e:
+                return False, f"잠금 만들기 실패({e.__class__.__name__})"
+            if fd is not None:
+                try:
+                    os.write(fd, stamp.encode("utf-8"))
+                finally:
+                    os.close(fd)
+                return True, ""
         try:
             seen = lock.read_text(encoding="utf-8")
             mtime = lock.stat().st_mtime
