@@ -6788,8 +6788,8 @@
     "0489578f018ecb3e": {
       "force_full_및_패키지_지문": {
         "state": "verified",
-        "evidence": "리뷰 1aa3d699 ai-collab-partial-review verified: 3ac3e174 게이트 제출·lib/independent_verifier.py 7da1ce7c force_full 문서 skip 우회·NO_REUSE 재사용 차단·distributions 정렬 (evidence_sha c72bf921)",
-        "at": "2026-12-27T01:55:24+00:00"
+        "evidence": "리뷰 1aa3d699 ai-collab-partial-review verified 원문: 3ac3e174 게이트 제출 및 최신 lib/independent_verifier.py 7da1ce7c: force_full 문서 skip 우회, NO_REUSE 재사용 차단, distributions 정렬. 실제 반례 시험 원문 2+3개 확인. Python importlib.metadata 공식 원문 확인. (evidence_sha c72bf921)",
+        "at": "2026-12-27T02:02:25+00:00"
       },
       "정책_기준선_전체_지문_경로": {
         "state": "pending",
@@ -6800,20 +6800,35 @@
     "b522fc181f818b59": {
       "P0_자기_잠금": {
         "state": "verified",
-        "evidence": "리뷰 1aa3d699 ai-collab-partial-review verified: repair_sandbox.py fcedb1f5 RLock·test_reserve_memory_reentrant d70455bd 5단언·3ac3e174 게이트 pass (evidence_sha c72bf921)",
-        "at": "2026-12-27T01:55:25+00:00"
+        "evidence": "리뷰 1aa3d699 ai-collab-partial-review verified 원문: 최신 repair_sandbox.py fcedb1f5 RLock 및 test_reserve_memory_reentrant d70455bd 5개 실제 단언 확인. 3ac3e174 게이트 pass 제출 재사용. Python threading RLock 공식 원문 확인. (evidence_sha c72bf921)",
+        "at": "2026-12-27T02:02:25+00:00"
+      },
+      "국내_사례": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-27T02:02:24+00:00"
+      },
+      "기존_미충족_기준": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-27T02:02:24+00:00"
       }
     },
     "dec173d39ad09de4": {
       "동일_소유자_보존_재claim_fencing": {
         "state": "verified",
-        "evidence": "리뷰 192be327 ai-collab-partial-review verified: 3ac3e174 RESET_KEEP 정상·거부·CLI 시험 원문·task_state 972080e9 (evidence_sha c72bf921)",
-        "at": "2026-12-27T01:55:25+00:00"
+        "evidence": "리뷰 192be327 ai-collab-partial-review verified 원문: 3ac3e174 RESET_KEEP 정상·거부·CLI 시험 원문 및 최신 task_state 소스 (task_state.py 972080e9 · evidence_sha c72bf921)",
+        "at": "2026-12-27T02:02:25+00:00"
       },
       "RESET_NULL_경로": {
         "state": "pending",
         "evidence": "",
         "at": "2026-12-27T01:55:26+00:00"
+      },
+      "durable_execution_전체_기준": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-27T02:02:24+00:00"
       }
     }
   },
