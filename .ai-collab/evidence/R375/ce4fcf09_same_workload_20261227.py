@@ -12,6 +12,7 @@
 한계(141차): 이 스크립트가 강제 종료되면 돌던 자식 pytest 와 %TEMP% 의 junit xml 은 정리되지 않는다 — 다음 실행은 판 전 부하 안정(_settle)에서 CPU 로 감지해 그 판을 무효로 표시한다.
 한계(142차 D): 잠금은 파일 기반이라 «죽은 잠금 넘겨받기» 중 세 실행이 같은 순간 겹치면(옮김→재확인 사이) 두 실행이 함께 돌 수 있다 — 이 측정은 사람이 1회씩 단독으로 돌리는 도구라 허용 · 겹친 판은 _settle 부하 감지로 무효가 된다.
 한계(144차 D8): psutil 이 없으면 주인 생존을 못 가려 비어 있지 않은 잠금은 산 것으로 본다(보수) — 강제 종료로 남은 잠금은 손으로 지워야 다시 돈다 · 그때 잔여 정리도 하지 않는다.
+146차: 깨진 바이트 잠금·사본은 형식 불명(60초 유예)으로 · 잔여 정리 실패는 잠금을 쥔 채 죽지 않음 · 넘겨받기 경쟁에서 되돌림 링크가 안 되면 배타 생성으로 남의 잠금을 다시 세움.
 144차: 배타 생성 뒤 쓰기 실패·임시 파일 쓰기 실패는 빈 잠금을 남기지 않고 실패 · 넘겨받기 경쟁에서 되돌리지 못한 남의 잠금 사본(.stale)은 지우지 않음 · 잔여 정리는 .stale 내용 주인이 살아 있으면 보존.
 142차 C·E: 남은 <잠금>.<pid>.new·.stale 은 주인 pid 가 죽었으면 잠금을 잡은 뒤 지운다 · 하드링크를 못 쓰는 파일 시스템은 배타 생성으로 대신한다.
 사용:  python -X utf8 ce4fcf09_same_workload_20261227.py <결과 json 경로> [고정 일꾼 수 …]
@@ -260,8 +261,11 @@ def main(argv):
     if not got:
         print(f"{why} — {dest.name} 은 다른 실행 몫 · 중단")
         return 5
-    _sweep_lock_leftovers(lock, ps)
     try:
+        try:
+            _sweep_lock_leftovers(lock, ps)              # 146차 결함2: 잔여 정리 실패가 잠금을 쥔 채 죽지 않게 (try 안 · 실패는 알리고 계속)
+        except Exception as e:  # noqa: BLE001
+            print(f"잠금 잔여 정리 실패({e.__class__.__name__}) — 측정은 계속")
         pre = {"cpu_1s": "UNKNOWN", "mem_pct": "UNKNOWN", "used_plus_swap_gb": "UNKNOWN", "total_gb": "UNKNOWN"}
         if ps is not None:
             pre = {"cpu_1s": ps.cpu_percent(interval=1.0), "mem_pct": ps.virtual_memory().percent,
@@ -279,7 +283,7 @@ def main(argv):
         return _main_locked(dest, fixed, ps, pre)
     finally:
         try:
-            if lock.read_text(encoding="utf-8").split()[:1] == [str(os.getpid())]:
+            if lock.read_text(encoding="utf-8", errors="replace").split()[:1] == [str(os.getpid())]:
                 lock.unlink()
         except (OSError, IndexError):
             pass
@@ -296,7 +300,7 @@ def _sweep_lock_leftovers(lock: Path, ps) -> None:
             continue
         if f.name.endswith(".stale"):
             try:                                         # 144차 D9: .stale 은 옮겨진 잠금 사본 — 내용 주인이 살아 있으면 보존
-                body = f.read_text(encoding="utf-8")
+                body = f.read_text(encoding="utf-8", errors="replace")
                 if _lock_alive(body, ps, f.stat().st_mtime):
                     continue
             except OSError:
@@ -378,7 +382,7 @@ def _take_lock(lock: Path, ps):
                 os.close(fd)
                 return True, ""
         try:
-            seen = lock.read_text(encoding="utf-8")
+            seen = lock.read_text(encoding="utf-8", errors="replace")
             mtime = lock.stat().st_mtime
         except FileNotFoundError:
             continue                                     # 그사이 풀림 → 다시 시도
@@ -394,16 +398,27 @@ def _take_lock(lock: Path, ps):
         except OSError:
             return False, "죽은 잠금 옮기기 실패"
         try:
-            moved = stale.read_text(encoding="utf-8")
+            moved = stale.read_text(encoding="utf-8", errors="replace")
         except OSError:
             moved = None
         if moved != seen:                                # 옮긴 것이 내가 죽었다고 본 잠금이 아님 = 남의 새 잠금
             try:
                 os.link(stale, lock)                     # 되돌림 (그사이 또 다른 잠금이 생겼으면 그대로 둠)
+            except FileExistsError:
+                pass                                     # 그사이 또 다른 잠금이 생김 = 잠금은 비어 있지 않음
             except OSError:
-                # 144차 D7b: 되돌리지 못하면(링크 불가 파일 시스템·그사이 새 잠금) 옮긴 남의 잠금 사본을 지우지 않음 —
-                #   주인이 살아 있는 동안 _sweep_lock_leftovers 도 보존 · 주인은 끝날 때 자기 잠금이 없어도 정상 종료
-                return False, "잠금 넘겨받기 경쟁 — 다른 실행이 먼저 잡음(옮긴 잠금 사본 보존)"
+                # 146차 결함1: 링크 불가 파일 시스템 → 배타 생성으로 옮긴 내용 그대로 다시 세움 (잠금이 빈 채로 남으면 세 번째 실행이 들어옴)
+                try:
+                    fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                    try:
+                        os.write(fd, (moved or "").encode("utf-8"))
+                    finally:
+                        os.close(fd)
+                except FileExistsError:
+                    pass
+                except OSError:
+                    # 144차 D7b: 다시 세우지도 못하면 옮긴 남의 잠금 사본을 지우지 않음 (주인이 살아 있는 동안 잔여 정리도 보존)
+                    return False, "잠금 넘겨받기 경쟁 — 다른 실행이 먼저 잡음(옮긴 잠금 사본 보존 · 잠금 복구 실패)"
             stale.unlink(missing_ok=True)
             return False, "잠금 넘겨받기 경쟁 — 다른 실행이 먼저 잡음"
         stale.unlink(missing_ok=True)
