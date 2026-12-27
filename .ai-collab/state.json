@@ -282,7 +282,7 @@
       "reported_at": "2026-12-27T03:42:54+00:00",
       "reviewed": false,
       "items_sig": "22c65a376014",
-      "report_blob": "776285da39b8d0f2309f198d4c6bb2f98ab29e90",
+      "report_blob": "3e6152163d76ad26698fa847918db497e620c7d6",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
@@ -291,7 +291,7 @@
           "attempt": 1
         }
       ],
-      "report_body_updated_at": "2026-12-27T06:57:38+00:00"
+      "report_body_updated_at": "2026-12-27T07:25:08+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -1932,6 +1932,91 @@
       "rid": "R375",
       "evidence": "사용자 종결 지시 12-27 «chatgpt가 올렸어 종결할꺼 종결해» · 분류 «작업 아님» evidence/R375/r1148_claude_review_20261227.md (232d747c)",
       "at": "2026-12-27T02:45:10+00:00"
+    },
+    "6527241017b723ed": {
+      "rid": "R375",
+      "evidence": "사용자 직접 결정 c6d41867(evidence/R375/user_decision_20261227_additional_closure_b31.md 1항) 종결 · 근거 55baaf51 GitHub Windows 필수 시험 연결 4파일 통과 · ChatGPT 독립 검증 아님",
+      "at": "2026-12-27T07:22:17+00:00"
+    },
+    "8219a9b4b20e75cd": {
+      "rid": "R793",
+      "evidence": "사용자 직접 결정 c6d41867(evidence/R375/user_decision_20261227_additional_closure_b31.md 1항) 종결 · ChatGPT 독립 검증 아님 · 근거 시험 125 통과 · 3ac3e174 이전 코드 78 실패",
+      "at": "2026-12-27T07:22:29+00:00"
+    },
+    "f6e027f4770cf676": {
+      "rid": "R375",
+      "evidence": "사용자 직접 결정 c6d41867(evidence/R375/user_decision_20261227_additional_closure_b31.md 1항) 종결 · ChatGPT 독립 검증 아님 · 근거 키트 시험 범위만 · 대상 프로젝트 제외",
+      "at": "2026-12-27T07:22:30+00:00"
+    },
+    "e818ff066bf284ec": {
+      "rid": "R375",
+      "evidence": "사용자 직접 결정 c6d41867(evidence/R375/user_decision_20261227_additional_closure_b31.md 1항) 종결 · ChatGPT 독립 검증 아님 · 근거 R375 head_commit·report_blob 원격 보고 일치",
+      "at": "2026-12-27T07:22:30+00:00"
+    },
+    "6f8b0c2543485988": {
+      "rid": "R375",
+      "evidence": "사용자 직접 결정 c6d41867(evidence/R375/user_decision_20261227_additional_closure_b31.md 1항) 종결 · ChatGPT 독립 검증 아님 · 근거 규칙 유지 · 작업 목록만 제외",
+      "at": "2026-12-27T07:22:31+00:00"
+    },
+    "eda0b06becb06dd2": {
+      "rid": "R375",
+      "evidence": "사용자 승인 종결 c6d41867 2항: 부모 4a1c8d29 로 통합(부모 유지) · ChatGPT 독립 검증 아님",
+      "at": "2026-12-27T07:24:20+00:00"
+    },
+    "5c9abb202071bbff": {
+      "rid": "R375",
+      "evidence": "사용자 승인 종결 c6d41867 2항: 부모 4a1c8d29 로 통합(부모 유지) · ChatGPT 독립 검증 아님",
+      "at": "2026-12-27T07:24:20+00:00"
+    },
+    "0e8bed1d113ecceb": {
+      "rid": "R375",
+      "evidence": "사용자 승인 종결 c6d41867 2항: 부모 4a1c8d29 로 통합(부모 유지) · ChatGPT 독립 검증 아님",
+      "at": "2026-12-27T07:24:21+00:00"
+    },
+    "f3431464a763b122": {
+      "rid": "R375",
+      "evidence": "사용자 승인 종결 c6d41867 2항: 부모 4a1c8d29 로 통합(부모 유지) · ChatGPT 독립 검증 아님",
+      "at": "2026-12-27T07:24:22+00:00"
+    },
+    "9e99f0dabc53b6c3": {
+      "rid": "R375",
+      "evidence": "사용자 승인 종결 c6d41867 2항: 부모 4a1c8d29 로 통합(부모 유지) · ChatGPT 독립 검증 아님",
+      "at": "2026-12-27T07:24:22+00:00"
+    },
+    "1c068c37c7316721": {
+      "rid": "R375",
+      "evidence": "사용자 승인 종결 c6d41867 2항: 부모 4a1c8d29 로 통합(부모 유지) · ChatGPT 독립 검증 아님",
+      "at": "2026-12-27T07:24:23+00:00"
+    },
+    "9bb9e8c3a2a4bed6": {
+      "rid": "R375",
+      "evidence": "사용자 승인 종결 c6d41867 2항: 부모 4a1c8d29 로 통합(부모 유지) · ChatGPT 독립 검증 아님",
+      "at": "2026-12-27T07:24:23+00:00"
+    },
+    "3490ba71a3dcfe9f": {
+      "rid": "R375",
+      "evidence": "사용자 승인 종결 c6d41867 2항: 부모 4a1c8d29 로 통합(부모 유지) · ChatGPT 독립 검증 아님",
+      "at": "2026-12-27T07:24:24+00:00"
+    },
+    "bcb8413c0a48b0ca": {
+      "rid": "R375",
+      "evidence": "사용자 결정으로 제외(충족 아님) · c6d41867 2항 잔여 조건 제외",
+      "at": "2026-12-27T07:24:24+00:00"
+    },
+    "ce9fa9bd925b14a0": {
+      "rid": "R375",
+      "evidence": "사용자 결정으로 제외(충족 아님) · c6d41867 2항 잔여 조건 제외: 국내 사례·없는 장비",
+      "at": "2026-12-27T07:24:25+00:00"
+    },
+    "63df9e89b157a00e": {
+      "rid": "R375",
+      "evidence": "사용자 결정으로 제외(충족 아님) · c6d41867 2항 잔여 조건 제외: 다른 PC·전체 추적",
+      "at": "2026-12-27T07:24:25+00:00"
+    },
+    "23538762ca05bf08": {
+      "rid": "R375",
+      "evidence": "사용자 결정으로 제외(충족 아님) · c6d41867 2항 잔여 조건 제외: 권한 없는 symlink 시험",
+      "at": "2026-12-27T07:24:26+00:00"
     }
   },
   "review_items_seen": {
@@ -5154,21 +5239,10 @@
     },
     "1068c8bedb2c1393": {
       "names": [
-        "t01_adaptive_compression",
-        "t02_codec_levels",
-        "t03_mmap",
-        "t04_zero_copy",
-        "t05_buffered_io",
-        "t06_batch_io",
-        "t07_incremental_parse",
-        "t08_cas",
-        "t09_cow_copy",
-        "t10_simd",
-        "t11_gpu",
-        "t12_binary_serialization"
+        "t03_mmap"
       ],
-      "evidence": "reviews/R375.md 줄 3791-3808 «R824 추가 가속 기술 12개 적용성 검증» 1~12 항목 (1 Adaptive Compression … 12 Binary serialization)",
-      "at": "2026-12-22T05:49:43+00:00"
+      "evidence": "c6d41867 사용자 직접 결정 1항: 기술별 개별 key 로 통합·개별 key 유지 → 이 key 원문 요구(mmap 부분 접근·Windows mapping 수명·파일 교체·삭제·동시 쓰기) 기준만 선언 · 나머지 11 기술은 각 개별 key 소관",
+      "at": "2026-12-27T07:23:05+00:00"
     }
   },
   "review_items_criteria": {
@@ -8629,6 +8703,29 @@
         "at": "2026-12-13T11:53:02+00:00"
       },
       "at": "2026-12-27T02:28:54+00:00"
+    },
+    {
+      "key": "1068c8bedb2c1393",
+      "rid": "R375",
+      "required_from": {
+        "names": [
+          "t01_adaptive_compression",
+          "t02_codec_levels",
+          "t03_mmap",
+          "t04_zero_copy",
+          "t05_buffered_io",
+          "t06_batch_io",
+          "t07_incremental_parse",
+          "t08_cas",
+          "t09_cow_copy",
+          "t10_simd",
+          "t11_gpu",
+          "t12_binary_serialization"
+        ],
+        "evidence": "reviews/R375.md 줄 3791-3808 «R824 추가 가속 기술 12개 적용성 검증» 1~12 항목 (1 Adaptive Compression … 12 Binary serialization)",
+        "at": "2026-12-22T05:49:43+00:00"
+      },
+      "at": "2026-12-27T07:23:05+00:00"
     }
   ],
   "review_items_groups": {
