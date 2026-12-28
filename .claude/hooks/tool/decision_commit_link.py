@@ -4,6 +4,7 @@
 log-decision.link_result 로 연결한다 (write-once 계약 그대로 · 이미 연결된 결정은 link_result 가 판정).
 연결 못 한 경우(세션 ID 없음·결정 없음·HEAD 조회 실패·새 커밋 아님·이미 연결됨)는 사유를
 <결정 DB 폴더>/decision-commit-link.jsonl 에 한 줄씩 남긴다 → 누락률 = 연결 안 된 줄 / 전체 줄 (summary()).
+출력에 커밋 SHA 가 없으면(-q 등) 명령 전 HEAD(commit_head_before 훅 기록)와 달라진 것이 확인될 때만 연결 · 모르면 누락.
 비차단: 어떤 실패도 도구 흐름을 막지 않는다 (항상 None) · 명령에 git·commit 글자가 없으면 즉시 통과.
 """
 from __future__ import annotations
@@ -19,6 +20,7 @@ from pathlib import Path
 from _common import load_script, msys_to_win, tool_input, tool_name
 
 LOG_NAME = "decision-commit-link.jsonl"
+BEFORE_NAME = "commit-head-before.jsonl"
 LOG_MAX_BYTES = 1024 * 1024
 GIT_TIMEOUT_SEC = 3
 FRESH_SEC = 300          # 출력에서 커밋 SHA 를 못 읽었을 때만: HEAD 커밋 시각이 이 안이면 방금 만든 커밋으로 본다
@@ -34,6 +36,16 @@ def is_commit_command(cmd: str) -> bool:
     if "commit" not in cmd or "git" not in cmd:
         return False
     return bool(_COMMIT_RX.search(cmd)) and not _DRY_RX.search(cmd)
+
+
+def _repo_key(repo: str) -> str:
+    """전후 기록이 같은 저장소인지 비교하는 값 — 경로 정본(lib/paths.canon)."""
+    import sys
+    lib = str(Path(__file__).resolve().parents[2] / "scripts" / "lib")
+    if lib not in sys.path:
+        sys.path.insert(0, lib)
+    import paths
+    return paths.canon(repo)
 
 
 def _repo_dir(cmd: str, cwd: str) -> str:
@@ -102,17 +114,82 @@ def _seen_sha(log_path: Path, sha: str, tail_bytes: int = 256 * 1024) -> bool:
     return f'"sha": "{sha}"' in tail
 
 
+def _target(payload: dict) -> str:
+    ti = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
+    cwd = str(payload.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    return _repo_dir(str(ti.get("command") or ""), cwd)
+
+
+def remember_before(payload: dict, ld) -> None:
+    """명령 전 HEAD 1줄 기록 (commit_head_before 훅) · 커밋 0개 저장소 = "" · 조회 실패·도구 ID 없음 = 기록 안 함(= 모름)."""
+    tid = payload.get("tool_use_id")
+    if not (isinstance(tid, str) and tid):
+        return
+    repo = _target(payload)
+    head, why = _git_head(repo)
+    if head is None:
+        if "any commits yet" not in str(why):
+            return
+        head = ""
+    _append(Path(ld.DB_PATH).parent / BEFORE_NAME,
+            {"at": round(time.time(), 3), "tool_use_id": tid, "repo": _repo_key(repo), "head": head})
+
+
+def _before_head(log_path: Path, tid, repo: str, tail_bytes: int = 256 * 1024):
+    """이 도구 호출의 명령 전 HEAD ("" = 커밋 없던 저장소) · 기록 없음·다른 저장소 = None (모름)."""
+    if not (isinstance(tid, str) and tid):
+        return None
+    try:
+        with open(log_path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - tail_bytes))
+            lines = f.read().decode("utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    for ln in reversed(lines):
+        if tid not in ln:
+            continue
+        try:
+            r = json.loads(ln)
+        except ValueError:
+            continue
+        if isinstance(r, dict) and r.get("tool_use_id") == tid:
+            return r.get("head") if r.get("repo") == _repo_key(repo) and isinstance(r.get("head"), str) else None
+    return None
+
+
+def _last_move_is_commit(repo: str) -> bool:
+    """HEAD 를 마지막으로 옮긴 동작이 commit 인가 (reflog) — «pull 뒤 커밋 실패» 처럼 다른 명령이 옮긴 HEAD 는 연결하지 않음."""
+    kw = {"creationflags": CREATE_NO_WINDOW} if os.name == "nt" else {}
+    try:
+        cp = subprocess.run(["git", "-C", repo, "reflog", "-1", "--format=%gs", "HEAD"], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", timeout=GIT_TIMEOUT_SEC, stdin=subprocess.DEVNULL, **kw)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return cp.returncode == 0 and (cp.stdout or "").startswith("commit")
+
+
+def _subject_in_command(repo: str, sha: str, cmd: str) -> bool:
+    """HEAD 커밋 제목이 이 명령 안에 있는가 — 내 커밋이 실패하는 사이 다른 세션이 만든 커밋을 구분 (-F·-C·편집기 = 확인 불가 → 누락)."""
+    kw = {"creationflags": CREATE_NO_WINDOW} if os.name == "nt" else {}
+    try:
+        cp = subprocess.run(["git", "-C", repo, "log", "-1", "--format=%s", sha], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", timeout=GIT_TIMEOUT_SEC, stdin=subprocess.DEVNULL, **kw)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    subj = " ".join((cp.stdout or "").split())
+    return cp.returncode == 0 and bool(subj) and subj in " ".join(cmd.split())
+
+
 def handle(payload: dict, ld) -> dict:
     """판정 1건 → 기록 행 (테스트·run 공용). ld = log-decision 모듈 (DB 위치는 ld.DB_PATH)."""
     sid = payload.get("session_id")
     sid = sid if isinstance(sid, str) else ""
-    ti = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
-    cmd = str(ti.get("command") or "")
-    cwd = str(payload.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    repo = _target(payload)
     row = {"at": round(time.time(), 3), "session_id": sid or None, "tool_use_id": payload.get("tool_use_id") or None,
            "outcome": "", "reason": "", "decision_id": None, "sha": None}
     out_sha = (_OUT_SHA_RX.search(_response_text(payload)) or [None, None])[1]
-    head, ct = _git_head(_repo_dir(cmd, cwd))
+    head, ct = _git_head(repo)
     if head is None:
         row.update(outcome="missed", reason="head_fail", detail=ct)
         return row
@@ -127,6 +204,16 @@ def handle(payload: dict, ld) -> dict:
     elif _seen_sha(Path(ld.DB_PATH).parent / LOG_NAME, head):
         # 리뷰 3b4e4a5c: 출력에 SHA 없는 실패 커밋이 300초 안의 기존 HEAD 를 새 결정에 잘못 연결하던 것 → 이미 관측한 HEAD = 새 커밋 아님
         row.update(outcome="missed", reason="not_new_commit", detail="출력에 커밋 SHA 없음 · HEAD 가 앞서 관측한 커밋과 같음 (커밋 실패·변경 없음 추정)")
+        return row
+    elif (before := _before_head(Path(ld.DB_PATH).parent / BEFORE_NAME, payload.get("tool_use_id"), repo)) is None:
+        # 12-28 7eeb42a1: 다른 세션이 300초 안에 만든(훅 기록 없는) 커밋을 실패한 커밋의 결과로 연결하던 것 → 전후 변화 확인 필수
+        row.update(outcome="missed", reason="before_unknown", detail="출력에 커밋 SHA 없음 · 명령 전 HEAD 기록 없음")
+        return row
+    elif before == head or not _last_move_is_commit(repo):
+        row.update(outcome="missed", reason="not_new_commit", detail="출력에 커밋 SHA 없음 · 명령 전후 HEAD 가 같거나 커밋이 아닌 동작이 옮김")
+        return row
+    elif not _subject_in_command(repo, head, str((payload.get("tool_input") or {}).get("command") or "")):
+        row.update(outcome="missed", reason="message_unconfirmed", detail="출력에 커밋 SHA 없음 · HEAD 커밋 제목이 이 명령에 없음 (다른 세션 커밋 추정)")
         return row
     if not sid:
         row.update(outcome="missed", reason="no_session")

@@ -255,5 +255,83 @@ def test_failed_commit_without_sha_does_not_link_recent_old_head(tmp_path, monke
             [(r["outcome"], r["reason"]) for r in rows]) == (False, True, [("linked", ""), ("missed", "not_new_commit")])
 
 
+def _pre(monkeypatch, ld, payload):
+    """실제 PreToolUse 기록 훅 실행 (옛 판에는 기록 함수가 없음 = 기록 없음)."""
+    monkeypatch.syspath_prepend(str(HOOKS / "prompt"))
+    spec = importlib.util.spec_from_file_location("tool_commit_head_before_t", str(HOOKS / "tool" / "commit_head_before.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    monkeypatch.setattr(m, "load_script", lambda name: ld if name == "log-decision" else None)
+    assert m.run(_ctx(payload)) is None
+
+
+def _one(tmp_path, monkeypatch, during, out="", pre=True, seed=True, cmd="git commit -q -m 'c mine.txt'"):
+    """전 기록 → 명령 중 일어난 일(during) → 연결 훅 → (연결된 SHA, 결과, 사유, HEAD)."""
+    ld = _ld(tmp_path)
+    did = ld.log("지시", "claude", 0, {"rationale": "a", "session_id": S1})["decision_id"]
+    h = _hook(monkeypatch, ld)
+    repo = _repo(tmp_path)
+    if seed:
+        _commit(repo, "seed.txt")
+    p = _payload(S1, repo, out, cmd)          # 명령의 메시지 = during 이 실제로 만드는 커밋 제목
+    if pre:
+        _pre(monkeypatch, ld, p)
+    during(repo)
+    h.run(_ctx(p))
+    r = _log_rows(ld)[-1]
+    return _replay(ld, did).get("result_sha"), r["outcome"], r["reason"], _git(repo, "rev-parse", "HEAD").stdout.strip()
+
+
+@pytest.mark.parametrize("out", ["", "nothing to commit, working tree clean", "hook rejected"])
+def test_failed_commit_does_not_link_other_sessions_fresh_head(tmp_path, monkeypatch, out):
+    """a3f9da7d: 다른 세션이 300초 안에 만든 커밋(훅 기록 없음) 뒤 내 커밋이 실패 → 연결하지 않음."""
+    assert _one(tmp_path, monkeypatch, lambda r: None, out)[:3] == (None, "missed", "not_new_commit")
+
+
+def test_quiet_commit_links_when_head_moved(tmp_path, monkeypatch):
+    sha, outcome, _r, head = _one(tmp_path, monkeypatch, lambda r: _commit(r, "mine.txt"))
+    assert (sha, outcome) == (head, "linked")
+
+
+def test_quiet_first_commit_of_empty_repo_links(tmp_path, monkeypatch):
+    sha, outcome, _r, head = _one(tmp_path, monkeypatch, lambda r: _commit(r, "first.txt"), seed=False, cmd="git commit -q -m 'c first.txt'")
+    assert (sha, outcome) == (head, "linked")
+
+
+def test_unknown_before_head_is_missed(tmp_path, monkeypatch):
+    assert _one(tmp_path, monkeypatch, lambda r: _commit(r, "mine.txt"), pre=False)[:3] == (None, "missed", "before_unknown")
+
+
+def test_head_moved_by_other_action_is_missed(tmp_path, monkeypatch):
+    """같은 명령의 앞부분(pull·merge 등)이 HEAD 를 옮기고 커밋은 실패."""
+    def during(r):
+        base = _git(r, "rev-parse", "HEAD").stdout.strip()
+        new, _o = _commit(r, "b.txt")
+        assert _git(r, "reset", "-q", "--soft", base).returncode == 0
+        assert _git(r, "merge", "-q", "--ff-only", new).returncode == 0 or _git(r, "reset", "-q", "--soft", new).returncode == 0
+        assert _git(r, "rev-parse", "HEAD").stdout.strip() == new
+    assert _one(tmp_path, monkeypatch, during)[:3] == (None, "missed", "not_new_commit")
+
+
+def test_before_record_registered_and_torn_line_ignored(tmp_path, monkeypatch):
+    src = (HOOKS / "tool-dispatch.py").read_text(encoding="utf-8")
+    assert '("commit-head-before", "commit_head_before", "Bash", 5, None)' in src.split("POST = [", 1)[0]
+    h = _hook(monkeypatch, _ld(tmp_path))
+    f = tmp_path / "b.jsonl"
+    f.write_text(json.dumps({"tool_use_id": "tu1", "repo": h._repo_key("r"), "head": "a" * 40})
+                 + '\n{"tool_use_id": "tu1", "hea', encoding="utf-8")
+    assert (h._before_head(f, "tu1", "r"), h._before_head(f, "tu1", "other"), h._before_head(f, "tu2", "r")) == ("a" * 40, None, None)
+
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))
+
+
+# ── 12-28 설계 검증 결함 2: 내 커밋이 실패하는 동안 다른 세션이 커밋 ──
+def test_other_session_commit_during_my_failed_command_is_missed(tmp_path, monkeypatch):
+    assert _one(tmp_path, monkeypatch, lambda r: _commit(r, "other.txt"))[:3] == (None, "missed", "message_unconfirmed")
+
+
+def test_message_not_in_command_is_missed(tmp_path, monkeypatch):
+    assert _one(tmp_path, monkeypatch, lambda r: _commit(r, "mine.txt"), cmd="git commit -q -F msg.txt")[:3] == (None, "missed", "message_unconfirmed")

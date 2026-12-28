@@ -1692,6 +1692,7 @@ def _prune_backups(target: Path, keep: int = 1) -> str:
 # 한 대상 실패가 다른 대상을 막지 않음 · 일시 오류(네트워크·시간 초과·잠금 경합)만 상한 있는 재시도.
 _PIN_ENV = "KIT_MERGE_PIN_SHA"          # --all 부모가 정한 전파 커밋 (자식 공통)
 _PIN_CUR = ""                           # 이번 대상 실행의 확정 커밋 SHA
+_TXN_MKDIRS: list = []                  # 595db1d2 4항: 이 실행이 새로 만든 대상 폴더 (되돌릴 때 비었으면 지움)
 _TXN = None                             # 되돌리기 원장: 경로 키 → (경로, 실행 전 바이트 | None=없던 파일) · None = 기록 안 함
 _LAST_RESULT: dict = {}                 # 마지막 대상 결과 (같은 프로세스 실행용)
 _RESULT_TAG = "KIT_MERGE_RESULT "       # 자식 → 부모 결과 표지 (KIT_MERGE_EMIT_RESULT=1 일 때만 출력)
@@ -1918,6 +1919,57 @@ def _txn_done(path) -> None:
         pass                                             # 저널 실패 = post 미상 → 되돌릴 때 보수적(원본·미상 구분 못 하면 덮지 않음)
 
 
+def _same_path(a, b) -> bool:
+    return Path(os.path.abspath(str(a))) == Path(os.path.abspath(str(b)))      # pathlib 비교 = Windows 는 대소문자 무시
+
+
+def _txn_mkdir(d, root: Path) -> None:
+    """595db1d2 (12-27 사용자 결정 c6d41867 4항): 대상 폴더를 만들기 전에 «이번 실행이 새로 만드는 폴더» 를 저널에 먼저 남긴다 —
+    새 대상 전파 끝부분 강제 종료 뒤 복구가 파일만 지우고 빈 tests/ 를 남겨 «tests/ 있음 = 시험 틀 넣지 않음» 에 막혀
+    재전파가 pytest.ini·tests/test_example.py 를 설치하지 못하던 것 · 이미 있던 폴더는 기록하지 않음(보존) · 저널을 못 쓰면 만들지 않음."""
+    d = Path(d)
+    made, cur = [], d
+    while not os.path.lexists(cur) and not _same_path(cur, root) and _within(cur.parent, root):
+        made.append(str(cur))
+        cur = cur.parent
+    if made and _TXN is not None:
+        if _TXN_DIR is not None:
+            try:
+                _txn_journal_line({"op": "mkdir", "dirs": made})
+            except OSError as e:
+                raise _TargetChanged(str(d), f"되돌리기 저널 기록 실패 ({type(e).__name__}) — 쓰지 않음", "unsafe-held")
+        _TXN_MKDIRS.extend(made)
+    d.mkdir(parents=True, exist_ok=True)
+
+
+def _txn_rmdirs(dirs, root: Path = None) -> None:
+    """이번 실행이 만든 폴더 중 빈 것만 깊은 것부터 지움 (rmdir = 비었을 때만 성공 · 사람이 넣은 파일이 있으면 보존 · 대상 밖·루트 제외)."""
+    for d in sorted(dict.fromkeys(str(x) for x in dirs if isinstance(x, str)), key=lambda x: -len(Path(x).parts)):
+        try:
+            if root is not None and (_same_path(d, root) or not _within(Path(d).parent, root)):
+                continue
+            os.rmdir(d)
+        except OSError:
+            pass
+
+
+def _txn_mkdirs_of(jdir: Path) -> list:
+    """저널의 mkdir 줄 (끊긴 줄·다른 꼴은 건너뜀)."""
+    out = []
+    try:
+        lines = (jdir / "journal.jsonl").read_bytes().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return out
+    for ln in lines:
+        try:
+            r = json.loads(ln)
+        except (ValueError, RecursionError):
+            continue
+        if isinstance(r, dict) and r.get("op") == "mkdir" and isinstance(r.get("dirs"), list):
+            out.extend(x for x in r["dirs"] if isinstance(x, str))
+    return out
+
+
 def _txn_restore(ents, root: Path = None) -> tuple:
     """ents = [(경로, 원본 바이트|None, ent)] 역순 복원 — 외부 변경·부모 교체면 그 파일은 건드리지 않고 충돌로 보고.
     현재 = 원본 → 할 일 없음 · 현재 = 이 실행이 쓴 내용(post_sha) → 원본으로 · 그 밖(외부 수정·post 미상) → 보존(conflict)."""
@@ -2086,6 +2138,7 @@ def _txn_rollback() -> tuple:
     if not ents:
         return True, "되돌릴 쓰기 없음"
     ok, msg = _txn_restore(ents)
+    _txn_rmdirs(_TXN_MKDIRS)                             # 595db1d2 4항: 이번 실행이 만든 빈 폴더
     _txn_revive_old([p for p, prior, _e in ents if _txn_is_prior(p, prior)])   # 107차 F1
     return ok, (msg + " · 실행 전 바이트와 일치") if ok else msg
 
@@ -2225,6 +2278,7 @@ def _txn_recover(target: Path) -> str:
         try:
             ents = _txn_load(jdir)
             ok, msg = _txn_restore(ents, Path(target)) if ents else (True, "기록 없음")
+            _txn_rmdirs(_txn_mkdirs_of(jdir), Path(target))   # 595db1d2 4항: 강제 종료된 실행이 만든 폴더 중 빈 것만
             if str(jdir) in _TXN_LOAD_BAD:
                 ok, msg = False, f"{msg} · 읽을 수 없는 줄 있음 → 저널 보존"   # 113차 D9: 손상 저널은 지우지 않음 (원본 사본 .prior 보존)
             # 107차 F1: 이 (새) 저널이 실행 전 판으로 되돌린 경로는 더 옛 저널의 superseded 를 무효화 (그 옛 저널이 다음 차례에 다시 판단)
@@ -3241,6 +3295,7 @@ def _merge_one(target: Path, apply: bool, only: set, force: bool) -> int:
         _state_save(target, state)
     _PIN_CUR = pin
     _TXN = {} if apply else None
+    _TXN_MKDIRS.clear()
     rc, status, reason, retry = 2, "failed", "", False
     txn_clear = True
     if apply:
@@ -3439,7 +3494,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
             _root = root if root is not None else target          # 47차: 쓰기 루트 = 대상 (메모리 프로필 = 승인된 메모리 루트)
             if not _within(dst.parent, _root):
                 raise _TargetChanged(str(dst), f"부모 폴더가 승인된 루트({_root}) 밖으로 풀림 — 쓰지 않음", "unsafe-held")
-            dst.parent.mkdir(parents=True, exist_ok=True)
+            _txn_mkdir(dst.parent, _root)                # 595db1d2 4항
             _write_atomic(dst, data=data, expect=base, expect_absent=base is None,
                           guard=(lambda: _pin_guard(target, key)) if pin else None, target_root=target, root=_root)
         except (_TargetChanged, _PinHeld) as e:
@@ -3584,7 +3639,7 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
             if not dst.exists():
                 stats["kit-only"].append(rel)
                 if apply:
-                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    _txn_mkdir(dst.parent, target)       # 595db1d2 4항
                     try:
                         put(rel, sb, dst)
                     except _TargetChanged as e:               # 40차: 확인 뒤 대상이 생김 = 덮지 않음

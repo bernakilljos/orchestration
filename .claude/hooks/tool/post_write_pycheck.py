@@ -53,7 +53,9 @@ def _kill_tree(p) -> bool:
     ok = True
     try:
         if os.name == "nt":
-            from _common import child_creationflags
+            from _common import child_creationflags, kill_own_tree
+            if kill_own_tree(p.pid):
+                return True
             r = subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, timeout=5,
                                stdin=subprocess.DEVNULL, creationflags=child_creationflags())
             ok = r.returncode == 0   # abd6da1a 검토: 직계가 먼저 끝나 taskkill 이 «찾을 수 없음» 이면 손자 생존을 배제 못함 → 미확인

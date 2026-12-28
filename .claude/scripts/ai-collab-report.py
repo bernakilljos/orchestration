@@ -353,13 +353,33 @@ def _load(p: Path, default):
         return default
 
 
+def _leak_lib():
+    """lib/gate_leak (운영 상태 쓰기 기록 · 게이트 앞뒤 비교) — 못 읽으면 None."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("orch_gate_leak", Path(__file__).resolve().parent / "lib" / "gate_leak.py")
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m
+    except Exception:  # noqa: BLE001 — 보조 모듈 없음 = 기록 안 함
+        return None
+
+
 def _save_state(st: dict) -> None:
     STATE.parent.mkdir(parents=True, exist_ok=True)   # 첫 poll 이 보고서보다 먼저 와도 (.ai-collab 없음) 실패하지 않게
     # R375 37차 검토 P0: 고정 이름 state.tmp 를 두 프로세스가 겹쳐 쓰던 경합 → 상태를 바꾸는 명령은 모두 @_locked 로 직렬화
     #   (임시 파일 이름은 그대로 — 남은 반쪽 파일을 다음 저장이 덮어 정리하는 종전 계약 유지)
     tmp = STATE.with_suffix(".tmp")
     tmp.write_text(json.dumps(st, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _new = tmp.read_bytes()                     # 줄바꿈 변환까지 끝난 실제 바이트
+    try:
+        _old = STATE.read_bytes()
+    except OSError:
+        _old = None
     os.replace(tmp, STATE)                      # 쓰는 도중 끊겨도 원본 state.json 보존
+    _gl = _leak_lib()
+    if _gl:                                     # 3e89fe64: 게이트가 «운영 저장» 과 «시험이 쓴 것» 을 구분할 근거
+        _gl.note_write(STATE, _old, _new)
 
 
 def _state() -> dict:
@@ -2022,7 +2042,7 @@ _NOT_SCOPE_WORDS = {"기준", "기존", "같은", "동일", "위", "이번", "�
 _ADVERB_WORDS = {"즉시", "바로", "모두", "최종", "일괄", "정식", "공식", "그대로", "함께", "이제", "지금", "따라서", "그래서", "그러므로", "사용자"}
 _WORK_UNIT_WORDS = {"개발", "작업", "요청", "항목", "과제", "건", "key", "KEY"}      # 그 key 자체를 가리키는 일반 작업 단위 (실제 결정 3b071ca5 «R371 개발을 종결»)
 _ADNOMINAL_ENDINGS = ("한", "된", "인", "는", "던", "할", "될")                     # 관형형 = 종결을 꾸밈 (실제 결정 8645a33d «충분한 종결 증거»)
-_CLAUSE_SPLIT_RX = re.compile(r"[.;。]|\s*(?:하되|하며|이고|이며|지만|으나)\s*")       # 결정 단위 = 한 줄의 한 구절
+_CLAUSE_SPLIT_RX = re.compile(r"[.;。]|\s*(?:(?<!제외)|(?<=범위 제외)|(?<=조건에서 제외))(?:하되|하며|이고|이며|지만|으나)\s*")       # 결정 단위 = 한 줄의 한 구절
 _HEX_ID_RX = re.compile(r"(?<![0-9a-fA-F])[0-9a-f]{8,40}(?![0-9a-fA-F])")
 _REMAINDER_RX = re.compile(r"나머지|남은|잔여|그\s*(?:외|밖)|이외|외에는")
 # 종결 표현을 바로 앞에서 한정한 «<무엇> 기준» (설명 문장의 «기존 기준을 …» 은 무관)
@@ -2142,11 +2162,36 @@ def _decision_subject_others(clause: str, names: set, aliases: frozenset = froze
     return out
 
 
+# 12-28 ccbeb1aa: «<무엇>을 뺀 나머지 종결» 의 <무엇> = 닫지 않는 기준 («제외한다» 는 결정 값이라 표지 아님)
+#   (공백은 부르는 쪽이 한 칸으로 줄인다 — 긴 공백에서 제곱 시간)
+_EXCEPT_RX = re.compile(r"(?:을|를|은|는|만|도|이|가)? ?(?:뺀|빼고|빼면|빼서|빠진|아닌|미포함|제외한(?!다)|제외하(?=[고면며여되])|"
+                        r"제외(?= ?(?:나머지|종결|후 |뒤 |[,，)）]))|이외|(?<![예해국의])외(?:에|의|(?= ))|말고|남기고|남긴)")
+
+
+def _excludes_requested(clause: str, names: set, known: set) -> bool:
+    """제외 표지 앞(직전 결정 표현 뒤)에 요청 기준이 있으면 참 · 제외 대상이 등록된 다른 기준인지 확인 못 하면 참 (fail-closed)."""
+    clause = re.sub(r"\s+", " ", clause)
+    for m in _EXCEPT_RX.finditer(clause):
+        if re.search(r"(?:범위|조건에서) ?$", clause[:m.start()]):      # «범위 제외» = 결정 값
+            continue
+        seg = clause[:m.start()]
+        prev = [a.end() for a in _ACCEPT_RX.finditer(seg)]
+        seg = seg[prev[-1]:] if prev else seg
+        if any(_name_token_in(seg, n) for n in names):
+            return True
+        w = re.search(r"([%s]+)\s*$" % _WORD_CH, re.sub(r"\s*(?:기준|항목|범위)\s*$", "", seg))
+        if not w or _subject_stem(w.group(1)) not in known - names:
+            return True
+    return False
+
+
 def _clause_scope(clause: str, names: set, known: set, aliases: frozenset = frozenset()) -> tuple:
     """긍정 결정 구절이 가리키는 범위 → ("requested"|"other"|"whole", 지목된 다른 기준들).
     다른 기준 = 결정 표현을 «바로 앞에서 한정한» 등록된 다른 기준 이름 또는 «<무엇> 기준»(전체·모든·남은 등 제외) —
     구절에 증거·설명으로 나열된 기준 이름은 범위 한정이 아니다 (실제 결정 8645a33d: «… 명령, 환경, 전후 SHA를 충분한 종결 증거로 인정한다» = key 전체 결정).
     요청 기준과 다른 기준이 함께 있으면 나열(A·B / A, B / A와 B / A 및 B)로 묶인 경우만 요청 기준 결정 · 그 밖은 other (애매하면 거부)."""
+    if _excludes_requested(clause, names, known):      # 12-28 ccbeb1aa: 제외한 기준은 그 결정으로 닫히지 않음
+        return "other", set()
     req = {n for n in names if _name_token_in(clause, n)}
     others = {n for n in known if n not in names and re.search(re.escape(n) + r"(?:\s*기준)?" + _CRIT_TAIL, clause)}
     others |= {w for w in re.findall(r"([0-9A-Za-z가-힣_]+)\s*기준" + _CRIT_TAIL, clause)
@@ -2244,6 +2289,7 @@ def _limited_to_other_criterion(line: str, key: str, name: str) -> bool:
 def _added_outside_fence(commit: str, path: str) -> list:
     """R375 52603ca4 보완 (54dc28f8 판정): 커밋이 추가한 줄 중 «그 커밋 뒤 전체 파일 문맥» 에서 코드펜스 밖인 줄만 ·
     종전엔 추가 줄만으로 펜스 상태를 추정 → 이전 커밋이 열어 둔 펜스 안에 추가한 USER-DECISION 이 정상 절로 오인됐다.
+    12-28 ccbeb1aa: 공백 4칸·탭으로 들여쓴 코드 줄도 뺀다 — 단 목록 안에 들여쓴 하위 목록 줄은 본문 (들여쓴 그 밖의 줄 = fail-closed 제외) ·
     펜스 표시 줄 자체도 뺀다 (뒤 _decision_sections 가 다시 뒤집지 않게) · 파일·diff 조회 실패 = 빈 목록 (fail-closed)."""
     raw = _git_batch([f"{commit}:{path}"], "batch")      # _git 은 strip 해 앞 빈 줄이 사라지면 줄 번호가 어긋난다 → 원본 그대로
     diff = _git("show", "--format=", "-U0", commit, "--", path)
@@ -2253,12 +2299,32 @@ def _added_outside_fence(commit: str, path: str) -> list:
     size = int(raw[:nl].split()[-1])
     lines = raw[nl + 1:nl + 1 + size].decode("utf-8", "replace").splitlines()
     fence_at, fence = [], False
+    item_at = -1                               # 직전 목록 항목의 본문 시작 칸 (-1 = 목록 밖)
+    para = False                               # 바로 앞줄이 본문 문단 — 들여쓴 줄은 그 문단의 이어쓰기 (CommonMark: 들여쓴 코드는 문단을 끊지 못함)
     for ln in lines:
         if re.match(r"\s*(```|~~~)", ln):
             fence_at.append(None)              # 펜스 표시 줄 = 제외
             fence = not fence
+            para = False
             continue
-        fence_at.append(fence)
+        code = False
+        if not fence and ln.strip():
+            x = ln.expandtabs(4)
+            ind = len(x) - len(x.lstrip(" "))
+            mk = re.match(r" *(?:[-*+]|\d{1,9}[.)]) +", x)
+            if ind >= 4:
+                code = not para and not (mk and 0 <= item_at and ind < item_at + 4)
+            if mk and not code:
+                item_at = mk.end()
+            elif ind == 0 and not para:
+                item_at = -1
+            head = re.match(r" {0,3}(?:#{1,6}(?: |$)|(?:[-*_] ?){3,}$)", x)
+            if head:
+                item_at = -1
+            para = not code and not head
+        else:
+            para = False
+        fence_at.append(fence or code)
     out, n = [], 0
     for ln in diff.splitlines():
         m = re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", ln)
@@ -2366,6 +2432,11 @@ _AFFIRM_TAIL_RX = re.compile(r"(?:종결|(?:범위|조건에서)\s*제외|수용
 
 # cbd4e280 독립 검토(52603ca4): 가정·예시·제안·잠정 등 미확정 접두/표지가 긍정 어미로 끝나도 결정 아님 («결정: 가정: 종결»·«예시: 범위 종결»·«결정: 종결 (예시)»)
 _TENTATIVE_RX = re.compile(r"가정|예시|예컨대|가령|제안|잠정|임시|아마|만약|만일|추정|초안|시안|후보")
+# 12-28 ccbeb1aa: 결정 필드에서 떨어져 있어도 줄 전체가 예시인 표지 — 괄호로 묶은 미확정 표지(«(예시) <key> 결정: 종결») · 줄 머리 «예시:»·«예)»
+_EX_WORD = r"(?:(?:작성|형식|표기)\s?)?(?:e\.g\.?|예|" + _TENTATIVE_RX.pattern + r")(?:임|입니다)?"
+_EXAMPLE_MARK_RX = re.compile(r"[(（\[【<「『]\s?" + _EX_WORD + r"\s?(?:[:：][^)）\]】>」』]{0,80})?[)）\]】>」』]|"
+                              r"^\s{0,8}(?:[-*+|]|\d{1,9}[.)])?\s?(?:\[[ xX]\]\s?)?[*_]{0,3}" + _EX_WORD + r"[*_]{0,3}"
+                              r"(?:\s?[:：)）|]|\s[-—–]\s|\s(?=`?[0-9a-fA-F]{8,}))", re.I)
 # 명시 결정 필드(«결정: …»)는 값 «전체» 가 긍정 결정 값과 정확히 일치해야 함 (끝만 맞으면 통과하던 것 → 정확 일치)
 _AFFIRM_FULL_RX = re.compile(r"(?:범위\s*)?" + _AFFIRM_TAIL_RX.pattern)
 
@@ -2394,15 +2465,21 @@ def _scope_closure_affirmed(line: str) -> bool:
     ② 없으면 구절(마침표·;·하되·하며·이고·이며·지만) 단위로 나눠 «종결/범위 제외» 가 든 구절 중 부정 없는 것이 하나라도 있으면 긍정 ·
     다른 구절(설명)의 부정은 무관 · 종결 구절 자체가 부정이면 거부 (fail-closed)."""
     m = re.search(r"결정\s*[:=]\s*([^·;|]+)", line)
+    if not m:
+        c = _CLOSE_RX.search(line)
+        if c and _EXAMPLE_MARK_RX.search(line[:c.start()]):       # 필드 없는 «(예시) <key> 종결»
+            return False
     if m:
         val = m.group(1)
         # 2026-12-15 R375 52603ca4 (5260 잔여): 필드 값만 보고 필드 «앞» 의 미확정 표지(«가정: 결정: 종결한다»·«(예시) 결정: 종결») 를 안 봤다
         #   → 필드 바로 앞이 미확정 표지(+ : ) ] — · 공백)로 끝나면 결정 아님 · 줄 앞쪽 설명의 일반 단어(«S 후보 … 결정: 종결»)는 종전대로
         if re.search(r"(?:" + _TENTATIVE_RX.pattern + r")\s*[:：=)）\]]?\s*(?:[-—–·]\s*)?$", line[:m.start()]):
             return False
+        if _EXAMPLE_MARK_RX.search(line[:m.start()]):
+            return False
         return (bool(_CLOSE_RX.search(val)) and not _not_affirmed(val)
                 and bool(_AFFIRM_FULL_RX.fullmatch(_strip_tail_notes(val))))
-    parts = re.split(r"[.;。]|\s*(?:하되|하며|이고|이며|지만|으나)\s*", line)
+    parts = re.split(r"[.;。]|\s*(?:(?<!제외)|(?<=범위 제외)|(?<=조건에서 제외))(?:하되|하며|이고|이며|지만|으나)\s*", line)
     return any(_CLOSE_RX.search(p) and not _not_affirmed(p) for p in parts)
 
 

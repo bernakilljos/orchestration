@@ -19,13 +19,18 @@ BASENAME=$(basename "$FILE_PATH" 2>/dev/null || echo "")
 # 12-27: 시스템 임시 폴더 안의 일회성 파일은 산출물 아님 (scratchpad 커밋 메시지 txt 오탐 · 정본 tool/block_version_suffix.py _in_temp)
 _TD="${TEMP:-${TMP:-}}"
 if [ -n "$_TD" ]; then
-  _norm() { printf '%s' "$1" | sed 's#\\\\#/#g; s#\\#/#g' | tr '[:upper:]' '[:lower:]'; }
-  # 143차: Git Bash 는 TEMP·TMP 를 /tmp 꼴로 바꿔 넘긴다 → Windows 경로로 되돌려 비교 (cygpath 없으면 그대로)
-  _FP="$FILE_PATH"
+  # 144차 D5: 파이썬 판(정본 paths · realpath)과 같은 판정 — Windows 에서만 대소문자 무시 · 8.3 짧은 이름은 긴 이름으로 ·
+  #   /tmp 처럼 / 로 시작하는 file_path 는 Write 도구에선 현재 드라이브 루트(C:\tmp)라 임시 폴더로 바꾸지 않음
+  _FP=$(printf '%s' "$FILE_PATH" | sed 's#\\\\#/#g; s#\\#/#g')
+  _LC=0
   if command -v cygpath >/dev/null 2>&1; then
-    _TD=$(cygpath -m "$_TD" 2>/dev/null || printf '%s' "$_TD")
-    case "$_FP" in /*) _FP=$(cygpath -m "$_FP" 2>/dev/null || printf '%s' "$_FP") ;; esac
+    _LC=1
+    _TD=$(cygpath -m -l "$_TD" 2>/dev/null || printf '%s' "$_TD")
+    case "$_FP" in
+      [A-Za-z]:*) _FD=$(cygpath -m -l "$(dirname "$_FP")" 2>/dev/null) && [ -n "$_FD" ] && _FP="${_FD%/}/$(basename "$_FP")" ;;
+    esac
   fi
+  _norm() { if [ "$_LC" = 1 ]; then printf '%s' "$1" | sed 's#\\\\#/#g; s#\\#/#g' | tr '[:upper:]' '[:lower:]'; else printf '%s' "$1" | sed 's#\\\\#/#g; s#\\#/#g'; fi; }
   _F=$(_norm "$_FP"); _T=$(_norm "$_TD"); _T="${_T%/}/"
   # 143차: 임시 폴더가 2단 미만(드라이브·루트)이면 면제 없음 · .. 든 경로 X · 임시 폴더 아래 .git 있는 폴더(저장소 사본) 안이면 X
   _DEPTH=$(printf '%s' "$_T" | tr '/' '\n' | grep -v -e '^$' -e ':$' | wc -l)
@@ -33,7 +38,7 @@ if [ -n "$_TD" ]; then
     *..*) ;;
     "$_T"*)
       if [ "$_DEPTH" -ge 2 ]; then
-        _D=$(dirname "$(printf '%s' "$_FP" | sed 's#\\\\#/#g; s#\\#/#g')"); _GIT=0   # 대소문자 보존 (리눅스 .git 확인)
+        _D=$(dirname "$_FP"); _GIT=0   # 대소문자 보존 (리눅스 .git 확인)
         while [ "${#_D}" -gt "${#_T}" ]; do
           [ -e "$_D/.git" ] && { _GIT=1; break; }
           _ND=$(dirname "$_D"); [ "$_ND" = "$_D" ] && break; _D="$_ND"

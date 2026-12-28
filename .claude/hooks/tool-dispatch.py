@@ -71,6 +71,7 @@ PRE = [
     ("pre-commit-full-check", "pre_commit_full_check", "Bash|PowerShell", 30, None),
     # R351 F1 (2026-11-20): pre-commit-infra-check 등록 제거 — 판정 경로가 full-check 와 같고 막는 경우가 그 부분 집합
     #   (문서 3종 모두 없음 ⊂ guide.txt 없음) 이라 매 커밋마다 같은 검사를 한 번 더 돌릴 뿐이었다 · 파일은 보존 (test_r351_commit_hooks_dedup)
+    ("commit-head-before", "commit_head_before", "Bash", 5, None),   # 12-28 7eeb42a1: 커밋 직전 HEAD 기록 (연결은 POST 쪽)
     ("track-agent-dispatch", "track_agent_dispatch", "Agent", 5, "pending"),
     ("wait-with-work", "wait_with_work", "Yield", 5, None),   # 12-10: 실행 가능한 독립 작업이 있는데 기다리기만 하는 것 방지
 ]
@@ -423,6 +424,9 @@ def _kill_tree(proc) -> None:
 
     try:
         if os.name == "nt":
+            from _common import kill_own_tree
+            if kill_own_tree(proc.pid):      # 12-28: 부하 때 taskkill 이 늦으면 손자가 남던 것
+                return
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True,
                            creationflags=CREATE_NO_WINDOW, timeout=10)
         else:

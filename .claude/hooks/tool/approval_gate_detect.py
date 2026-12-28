@@ -58,6 +58,8 @@ _RISKWORD = _LazyRe(
     r"revert|svnadmin|"   # 2026-11-13 R251 SVN 파괴 작업 (svn revert -R · svnadmin)
     # 12-24 설계 검증 실측: approval-gate.py 에 있는 꼴(FLUSHALL·core.hooksPath·--no-verify·MpPreference)이 이 1차 거르기에 없어
     #   훅 경로에서 검사 자체가 안 돌았다 (명령에 다른 위험 낱말이 같이 있을 때만 걸림) → 같은 낱말을 1차에도
+    # 12-28 05d5f0da: git -C <폴더> reset·branch 는 «git reset» 으로 붙어 있지 않아 1차에서 빠졌다
+    r"reset|branch|"
     r"flush|no-verify|hookspath|disableallhooks|mppreference|disablerealtime|advfirewall",
     re.I)
 

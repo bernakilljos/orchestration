@@ -96,3 +96,33 @@ def test_non_suffix_file_not_blocked(tmpenv):
     _, _, repo, env = tmpenv
     py, sh = _both(str(repo / "report.docx"), env)
     assert py == 0 and sh in (0, None)
+
+
+CYGPATH = shutil.which("cygpath")
+
+
+# 144차 D5: 셸 판도 8.3 짧은 이름 TEMP 를 긴 이름으로 맞춰 파이썬 판(realpath)과 같은 판정 (옛 셸 판: 차단 · 파이썬: 통과)
+@pytest.mark.skipif(not (BASH and CYGPATH), reason="Windows Git Bash 전용 (cygpath)")
+def test_144_short_name_temp_same_as_python(tmpenv, monkeypatch):
+    td, _, _, env = tmpenv
+    short = subprocess.run([CYGPATH, "-m", "-s", str(td)], capture_output=True, text=True).stdout.strip()
+    if not short or "~" not in short:
+        pytest.skip("이 드라이브는 8.3 짧은 이름이 꺼져 있음")
+    monkeypatch.setenv("TEMP", short)
+    monkeypatch.setenv("TMP", short)
+    env = dict(env, TEMP=short, TMP=short)
+    fp = str(td / "scratch" / "msg_v2.txt")
+    assert (_py(fp), _sh(fp, env)) == (0, 0)
+
+
+# 144차 D5: / 로 시작하는 /tmp 경로는 Write 도구에선 드라이브 루트(C:\tmp)라 임시 폴더 아님 — 셸 판이 /tmp 를 TEMP 로 바꿔 통과시키던 차이
+@pytest.mark.skipif(not (BASH and CYGPATH), reason="Windows Git Bash 전용 (cygpath)")
+def test_144_slash_tmp_path_same_as_python(tmpenv, monkeypatch):
+    _, _, _, env = tmpenv
+    mnt = subprocess.run([BASH, "-c", "cygpath -m -l /tmp"], capture_output=True, text=True).stdout.strip()
+    if not mnt or mnt.startswith("/"):
+        pytest.skip("/tmp 가 Windows 폴더로 연결되지 않음")
+    monkeypatch.setenv("TEMP", mnt)                     # /tmp 가 가리키는 폴더를 TEMP 로 — 옛 셸 판은 이때 /tmp 경로를 임시 폴더로 보고 통과시킴
+    monkeypatch.setenv("TMP", mnt)
+    env = dict(env, TEMP=mnt, TMP=mnt)
+    assert (_py("/tmp/msg-v2.md"), _sh("/tmp/msg-v2.md", env)) == (2, 2)

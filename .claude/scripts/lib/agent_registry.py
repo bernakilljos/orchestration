@@ -400,7 +400,13 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
     review_required 없는 작업은 종전 그대로.
     R375 873b4541 보완(리뷰 62edd73a): prior_results = 직전 실행의 results — 재개 때 이미 ok 인 작업·실패(반려·예외 포함)는
     다시 dispatch 하지 않고 그대로 이어받음(resumed=True · 중복 실행 0) · 검토 대기(review=pending)였던 작업은 review_check 로
-    다시 판정(승인 이벤트 → 후속 진행 · 반려 → 후속 skip · 여전히 없음 = 대기 유지) · skipped(deferred · 상위 멈춤·메모리 보류)는 다시 실행."""
+    다시 판정(승인 이벤트 → 후속 진행 · 반려 → 후속 skip · 여전히 없음 = 대기 유지) · skipped(deferred · 상위 멈춤·메모리 보류)는 다시 실행.
+    R375 7ef56c5b (3d2a1090 반례): goal_id 가 있으면 작업마다 시작 때 running, 끝나는 즉시 결과를 기록 — 맨 끝에 한 번만 적어 실행 중
+    강제 종료되면 끝난 작업까지 다시 돌던 것. running 으로 남은 작업 = 결과 미확인(unconfirmed) → 그것만 다시 실행.
+    | 만드는 시점 | 정상 | 예외 | 강제 종료·정전 | 다음 실행이 보는 것 |
+    | 실행 전 전체 작업을 «시작 전» 으로 | 결과로 교체 | 실패하면 중간 기록을 하지 않음(맨 끝에만) | «시작 전» 남음 | 다시 실행 |
+    | 시작 직전 running | 결과로 교체 | failed 로 교체 | running 남음 | 결과 미확인 = 다시 실행 |
+    | 종료 직후 결과(검토 필요 = review pending · 후속 생성 = followups 원문 포함) | 맨 끝 전체 기록 | 기록 실패는 record_errors · 실행은 계속 | 그대로 남음 | 이어받음 · 검토 재판정 · 후속 복원 |"""
     sys.path.insert(0, str(LIB))
     import repair_sandbox as _sbp
     if task_check is None and upper_check is None:
@@ -445,6 +451,19 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
         results[tid] = {"status": "failed", "reason": f"duplicate task id: {tid} ({all_ids.count(tid)}건)"}
     before = set(_changed_files(cwd))
     resumed: List[str] = []
+    seq_of = {tid: i for i, tid in enumerate(by_id)}
+    record_errors: List[str] = []
+    note_on = [bool(goal_id)]
+    unconfirmed = {k for k, v in (prior_results or {}).items() if isinstance(v, dict) and v.get("unconfirmed")}
+
+    def _note(*pairs) -> None:
+        """(작업 id, 결과) 를 한 트랜잭션으로 바로 기록 — 실패해도 실행은 계속 (강제 종료되면 그 작업만 다시 실행됨)."""
+        if not note_on[0] or not pairs:
+            return
+        try:
+            _record_nodes(goal_id, [(seq_of.setdefault(i, len(seq_of)), by_id[i], r) for i, r in pairs])
+        except Exception as e:  # noqa: BLE001
+            record_errors.append(f"{pairs[0][0]}: {type(e).__name__}: {e}"[:200])
     for tid, pr in (prior_results or {}).items():
         if tid not in by_id or tid in results or not isinstance(pr, dict):
             continue
@@ -546,9 +565,71 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
             results[tid].pop("review_error", None)
             _review(tid)
     tasks = list(tasks)
-    pending = {t["id"]: t for t in tasks if t["id"] not in results}
-    waves: List[List[str]] = []
     spawned = 0
+
+    def _spawn(tid: str) -> List[str]:
+        """may_spawn 작업의 후속을 새 작업으로 추가 → 추가한 id (결과의 spawned_tasks = 재개 때 그대로 복원할 정의)."""
+        nonlocal spawned
+        t, r, added = by_id[tid], results[tid], []
+        for fu in (r.pop("followups", None) or _followups(r.get("result", ""))):
+            if spawned >= max_dynamic:
+                r.setdefault("spawn_rejected", []).append("max_dynamic reached")
+                break
+            nid = f"{tid}.{fu.get('id') or spawned}"
+            if nid in by_id or not fu.get("prompt"):
+                continue
+            nt = {"id": nid, "needs": fu.get("needs") or ["read"], "skills": fu.get("skills") or [],
+                  "depends_on": [tid], "prompt": fu["prompt"],
+                  "allow_paths": [a for a in fu.get("allow_paths") or [] if a in (t.get("spawn_allow_paths") or [])],
+                  "spawned_by": tid}
+            if "edit" in nt["needs"] and not nt["allow_paths"]:
+                r.setdefault("spawn_rejected", []).append(f"{nid}: edit without permitted paths")
+                continue
+            # R795 Q05 최소권한: 모델 출력이 부모보다 큰 능력을 요구하면 거부 · edit 는 위 spawn_allow_paths 로 이미 제한
+            # 허용 = 부모 needs ∪ read ∪ 부모 spawn_needs(사전 허락) · 알 수 없는 능력은 거부(DAG 전체가 죽지 않게)
+            allowed = set(t.get("needs") or []) | {"read", "edit"} | set(t.get("spawn_needs") or [])
+            over = sorted(set(nt["needs"]) - (allowed & set(TOOL_CAPS)))
+            if over:
+                r.setdefault("spawn_rejected", []).append(f"{nid}: 부모 권한 초과 needs {over}")
+                continue
+            by_id[nid] = nt
+            tasks.append(nt)
+            spawned += 1
+            r.setdefault("spawned", []).append(nid)
+            r.setdefault("spawned_tasks", []).append(nt)
+            added.append(nid)
+        return added
+
+    def _adopt(nid: str) -> None:
+        pr = (prior_results or {}).get(nid)
+        if isinstance(pr, dict) and pr.get("status") in ("ok", "failed"):
+            results[nid] = {**{k: v for k, v in pr.items() if k not in ("started", "ended")}, "resumed": True}
+            resumed.append(nid)
+
+    respawned: List[str] = []
+    for tid in list(resumed):      # 7ef56c5b: 이어받은 may_spawn 작업의 후속 복원 (그 작업을 다시 돌리지 않으므로 여기서 되살림)
+        if results[tid].get("status") != "ok" or not by_id[tid].get("may_spawn"):
+            continue
+        defs = [d for d in results[tid].get("spawned_tasks") or [] if isinstance(d, dict) and d.get("id") and d["id"] not in by_id]
+        if not results[tid].get("spawned_tasks"):
+            if results[tid].get("followups"):          # 후속을 만들기 전에 끊김
+                for nid in _spawn(tid):
+                    _adopt(nid)
+                respawned.append(tid)
+            continue
+        for nt in defs:
+            by_id[nt["id"]] = nt
+            tasks.append(nt)
+            spawned += 1
+            _adopt(nt["id"])
+    pending = {t["id"]: t for t in tasks if t["id"] not in results}
+    # 감독기(supervisor._all_tasks_verified)는 «기록된 작업이 모두 completed» 면 목표 달성으로 본다 → 끝난 것만 먼저 적으면 아직 시작 안 한
+    #   작업을 모른 채 달성으로 오판한다 → 전체를 먼저 등록하고, 그 등록이 실패하면 중간 기록을 하지 않는다 (맨 끝 기록만 = 종전 동작)
+    #   후속을 다시 만든 부모도 같은 트랜잭션에 적는다 (빠지면 두 번째 끊김 뒤 끝난 후속이 다시 돈다 · 12-28 설계 검증 결함 1)
+    _note(*[(tid, results[tid]) for tid in respawned],
+          *[(tid, {"status": "skipped", "deferred": True, "reason": "시작 전", "unconfirmed": tid in unconfirmed}) for tid in pending])
+    note_on[0] = note_on[0] and not record_errors
+    waves: List[List[str]] = []
     t0 = time.time()
     while pending:
         known = set(by_id)
@@ -594,7 +675,25 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
 
         def run_held(tid: str) -> Dict[str, Any]:
             try:
-                return run_one(tid)
+                _note((tid, {"status": "running"}))
+                try:
+                    r = run_one(tid)
+                except Exception as e:
+                    _note((tid, {"status": "failed", "reason": f"{type(e).__name__}: {e}"}))
+                    raise
+                if tid in unconfirmed and r.get("started"):
+                    r["rerun_unconfirmed"] = True      # 직전 실행이 기록 전에 끊겨 다시 돌린 작업 (시작 전 취소는 해당 없음)
+                snap = dict(r)
+                if r.get("status") == "ok" and by_id[tid].get("review_required"):
+                    snap["review"] = "pending"         # 검토 판정 전에 끊겨도 승인된 것으로 이어받지 않게
+                    snap["status"], snap["finished"] = "running", True      # 판정 전에는 감독기에 completed 로 보이지 않게
+                if r.get("status") == "ok" and by_id[tid].get("may_spawn"):
+                    snap["followups"] = _followups(r.get("result", ""))
+                    if snap["followups"]:
+                        snap["status"] = "running"         # 후속을 등록하기 전엔 completed 로 보이지 않게 (목표 달성 오판 방지)
+                        snap["finished"] = True
+                _note((tid, snap))
+                return r
             finally:                       # 시작 실패·예외·정상 종료 모두 해제 (부모가 죽으면 자식 생존 동안 유지 · 전부 종료 시 만료)
                 if len(batch) > 1:         # 병렬 wave = 끝난 작업부터 바로 반환 · 단일 작업 wave 는 peak 측정 뒤 아래에서 관측값과 함께
                     rid = held.pop(tid, None)
@@ -612,6 +711,10 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
                         results[tid] = {"status": "failed", "reason": f"{type(e).__name__}: {e}"}
                     pending.pop(tid, None)
                     _review(tid)
+                    if results[tid].get("review") in ("approved", "rejected"):
+                        fus = _followups(results[tid].get("result", "")) if by_id[tid].get("may_spawn") else []
+                        _note((tid, {**results[tid], "followups": fus, "status": "running", "finished": True}
+                               if fus and results[tid]["status"] == "ok" else results[tid]))
         finally:                           # executor 생성·submit 실패에도 예약 회수 · 관측 peak (단일 작업 wave 만 · 병렬은 귀속 불명)
             peak_one["v"] = watch.stop()
             left = [held.pop(t) for t in batch if t in held]
@@ -621,41 +724,20 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
                 _sbp.release_memory(list(grants[len(batch):]))
             mem_log[-1]["peak_tree_gb"] = peak_one["v"]
         for tid in batch:
-            t = by_id[tid]
-            if results[tid].get("status") != "ok" or not t.get("may_spawn"):
+            if results[tid].get("status") != "ok" or not by_id[tid].get("may_spawn"):
                 continue
-            for fu in _followups(results[tid].get("result", "")):
-                if spawned >= max_dynamic:
-                    results[tid].setdefault("spawn_rejected", []).append("max_dynamic reached")
-                    break
-                nid = f"{tid}.{fu.get('id') or spawned}"
-                if nid in by_id or not fu.get("prompt"):
-                    continue
-                nt = {"id": nid, "needs": fu.get("needs") or ["read"], "skills": fu.get("skills") or [],
-                      "depends_on": [tid], "prompt": fu["prompt"],
-                      "allow_paths": [a for a in fu.get("allow_paths") or [] if a in (t.get("spawn_allow_paths") or [])],
-                      "spawned_by": tid}
-                if "edit" in nt["needs"] and not nt["allow_paths"]:
-                    results[tid].setdefault("spawn_rejected", []).append(f"{nid}: edit without permitted paths")
-                    continue
-                # R795 Q05 최소권한: 모델 출력이 부모보다 큰 능력을 요구하면 거부 · edit 는 위 spawn_allow_paths 로 이미 제한
-                # 허용 = 부모 needs ∪ read ∪ 부모 spawn_needs(사전 허락) · 알 수 없는 능력은 거부(DAG 전체가 죽지 않게)
-                allowed = set(t.get("needs") or []) | {"read", "edit"} | set(t.get("spawn_needs") or [])
-                over = sorted(set(nt["needs"]) - (allowed & set(TOOL_CAPS)))
-                if over:
-                    results[tid].setdefault("spawn_rejected", []).append(f"{nid}: 부모 권한 초과 needs {over}")
-                    continue
-                by_id[nid] = nt
-                tasks.append(nt)
-                pending[nid] = nt
-                spawned += 1
-                results[tid].setdefault("spawned", []).append(nid)
+            added = _spawn(tid)
+            pending.update({n: by_id[n] for n in added})
+            _note((tid, results[tid]), *[(n, {"status": "skipped", "deferred": True, "reason": "후속 작업 — 시작 전"}) for n in added])
     # 작업별 범위 검사 (병렬 작업이 서로의 파일을 건드렸는지)
     changed = sorted(set(_changed_files(cwd)) - before)
     for tid, t in by_id.items():
         if t.get("allow_paths") and results.get(tid, {}).get("status") == "ok":
             results[tid]["files_changed"] = [p for p in changed if p in t["allow_paths"]]
     claimed = {p for t in tasks for p in (t.get("allow_paths") or [])}
+    for tid in unconfirmed:        # 이번에도 못 돌린 작업은 «결과 미확인» 을 다음 재개까지 유지
+        if (results.get(tid) or {}).get("status") == "skipped":
+            results[tid]["unconfirmed"] = True
     metrics = _metrics(results, waves, time.time() - t0)
     if goal_id:
         _record_tasks(goal_id, tasks, results)
@@ -666,6 +748,8 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
             "wave_states": state_log[-50:],
             "review_pending": sorted(k for k, v in results.items() if v.get("review") == "pending"),
             "resumed": resumed,
+            **({"unconfirmed_rerun": sorted(k for k in unconfirmed if (results.get(k) or {}).get("rerun_unconfirmed"))} if unconfirmed else {}),
+            **({"record_errors": record_errors[:20]} if record_errors else {}),
             "unclaimed_changes": [p for p in changed if p not in claimed], "spawned": spawned,
             "metrics": metrics}
 
@@ -1489,17 +1573,24 @@ def _record_run(goal_id: int, metrics: Dict[str, Any]) -> None:
 
 def _record_tasks(goal_id: int, tasks: List[Dict[str, Any]], results: Dict[str, Dict[str, Any]]) -> None:
     """DAG 노드를 goal 의 task 로 기록 (선택 Agent·세션·상태 추적)."""
+    _record_nodes(goal_id, [(seq, t, results.get(t["id"], {})) for seq, t in enumerate(tasks)])
+
+
+def _record_nodes(goal_id: int, rows: List[tuple]) -> None:
+    """[(순서, 작업, 결과)] 를 한 트랜잭션으로 기록 — run_dag 가 작업 시작·종료마다, 그리고 맨 끝에 전체로 부른다."""
     import sqlite3
-    status_map = {"ok": "completed", "failed": "failed", "skipped": "skipped"}
+    status_map = {"ok": "completed", "failed": "failed", "skipped": "skipped", "running": "running"}
     with sqlite3.connect(str(DB)) as c:
-        for seq, t in enumerate(tasks):
-            r = results.get(t["id"], {})
+        for seq, t, r in rows:
             spec = {"kind": "agent", "dag_node": t["id"], "needs": t.get("needs"), "depends_on": t.get("depends_on"),
                     "agent": r.get("agent"), "agent_session_id": r.get("agent_session_id"),
                     "selection": r.get("selection"), "reason": r.get("reason"),
                     # 873b4541 운영 재개: 검토 상태·보류·결과 꼬리 = 다음 실행 prior_results 정본 (load_prior_results)
                     "review": r.get("review"), "deferred": bool(r.get("deferred")),
                     "result": (r.get("result") or "")[-800:]}
+            for k in ("spawned_tasks", "followups", "finished", "unconfirmed"):      # 7ef56c5b: 이어받은 작업의 후속 복원용
+                if r.get(k):
+                    spec[k] = r[k]
             tid = f"g{goal_id}-dag-{t['id']}"
             row = c.execute("SELECT task_file FROM tasks WHERE task_id=?", (tid,)).fetchone()
             try:      # 사람 검토 결정(decide_review)은 재기록에도 보존
@@ -1516,7 +1607,7 @@ def _record_tasks(goal_id: int, tasks: List[Dict[str, Any]], results: Dict[str, 
                       (goal_id, tid, seq))
 
 
-_ST_BACK = {"completed": "ok", "failed": "failed", "skipped": "skipped"}
+_ST_BACK = {"completed": "ok", "failed": "failed", "skipped": "skipped", "pending": "skipped"}   # pending = 감독기가 재시도로 되돌림 → 다시 실행
 
 
 def _dag_rows(goal_id: int) -> Dict[str, Dict[str, Any]]:
@@ -1550,10 +1641,20 @@ def load_prior_results(goal_id: int) -> Dict[str, Dict[str, Any]]:
     for node, s in _dag_rows(goal_id).items():
         r = {"status": _ST_BACK.get(s.get("_status"), "failed"), "agent": s.get("agent"),
              "reason": s.get("reason"), "result": s.get("result") or ""}
+        if s.get("_status") == "running" and s.get("finished"):      # 끝났지만 후속 등록 전에 끊김 = 이어받음
+            r["status"] = "ok"
+        elif s.get("_status") == "running":      # 7ef56c5b: 시작만 기록되고 끝이 없음 = 직전 실행이 끊김 → 결과 미확인 · 다시 실행 대상
+            prior[node] = {"status": "skipped", "deferred": True, "unconfirmed": True, "reason": "결과 미확인 — 실행 중 끊김"}
+            continue
+        for k in ("spawned_tasks", "followups"):
+            if s.get(k):
+                r[k] = s[k]
         if s.get("review"):
             r["review"] = s["review"]
-        if s.get("deferred"):
+        if s.get("deferred") or s.get("_status") == "pending":
             r["deferred"] = True
+        if r["status"] == "skipped" and s.get("unconfirmed"):
+            r["unconfirmed"] = True
         prior[node] = r
     return prior
 
@@ -1590,15 +1691,20 @@ def decide_review(goal_id: int, node: str, decision: str, by: str, reason: str =
 
 
 def dag_status(goal_id: int) -> Dict[str, Any]:
-    """goal DAG 4상태 단일 조회: done(ok) · failed(선행 실패로 건너뜀 포함) · review_pending · deferred(보류·재실행 대상)."""
+    """goal DAG 4상태 단일 조회: done(ok) · failed(선행 실패로 건너뜀 포함) · review_pending · deferred(보류·재실행 대상).
+    시작만 기록된 작업(실행 중이거나 끊김)이 있으면 unconfirmed 로 따로 (없으면 키 없음)."""
     out: Dict[str, List[str]] = {"done": [], "failed": [], "review_pending": [], "deferred": []}
     for node, s in sorted(_dag_rows(goal_id).items()):
         st = _ST_BACK.get(s.get("_status"), "failed")
-        if st == "ok" and s.get("review") == "pending":
+        if s.get("_status") == "running" and s.get("finished"):
+            st = "ok"
+        if (s.get("_status") == "running" and not s.get("finished")) or (st == "skipped" and s.get("unconfirmed")):
+            out.setdefault("unconfirmed", []).append(node)
+        elif st == "ok" and s.get("review") == "pending":
             out["review_pending"].append(node)
         elif st == "ok":
             out["done"].append(node)
-        elif st == "skipped" and s.get("deferred"):     # 보류(상위 멈춤·메모리·검토 대기) = 재실행 대상
+        elif st == "skipped" and (s.get("deferred") or s.get("_status") == "pending"):     # 보류(상위 멈춤·메모리·검토 대기) = 재실행 대상
             out["deferred"].append(node)
         else:
             out["failed"].append(node)

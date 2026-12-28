@@ -2686,6 +2686,45 @@ def test_r375_kill_tree_reports_unverified_when_child_exited_first(monkeypatch):
         assert pw._kill_tree(done) is False
 
 
+@pytest.mark.skipif(os.name != "nt", reason="taskkill 은 Windows 전용 (POSIX 는 killpg)")
+@pytest.mark.parametrize("where", ["post_write_pycheck", "tool-dispatch"])
+def test_kill_tree_ends_grandchild_even_if_taskkill_is_late(tmp_path, monkeypatch, where):
+    """12-28 게이트 3차: 부하로 taskkill 이 제한 시간 안에 못 끝나면 직계만 죽고 손자가 남았다 → taskkill 없이도 손자까지 종료."""
+    import subprocess as sp
+    import time as _t
+    import psutil
+    pidf = tmp_path / "grand.pid"
+    par = sp.Popen([sys.executable, "-c", "import subprocess,sys,time\n"
+                    "g=subprocess.Popen([sys.executable,'-c','import time;time.sleep(120)'])\n"
+                    "open(sys.argv[1],'w').write(str(g.pid)+'.')\ntime.sleep(120)", str(pidf)], creationflags=0x08000000)
+    for _ in range(600):
+        if pidf.exists() and pidf.read_text().endswith("."):
+            break
+        _t.sleep(0.05)
+    grand = psutil.Process(int(pidf.read_text()[:-1]))
+    if where == "tool-dispatch":
+        monkeypatch.syspath_prepend(str(ROOT / ".claude" / "hooks" / "prompt"))
+        spec = importlib.util.spec_from_file_location("td_kill", ROOT / ".claude" / "hooks" / "tool-dispatch.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    else:
+        mod = _pwp_mod()
+
+    def late(cmd, *a, **k):
+        raise sp.TimeoutExpired(cmd, 5)
+    monkeypatch.setattr(sp, "run", late)
+    try:
+        mod._kill_tree(par)
+        gone = psutil.wait_procs([grand], timeout=10)[1] == []
+    finally:
+        for q in (grand, par):
+            try:
+                q.kill()
+            except (psutil.Error, OSError):
+                pass
+    assert gone
+
+
 def test_fb80_concurrent_sessions_do_not_clobber_gate_loop_state(tmp_path):
     """fb80600f 동시쓰기재현: 두 세션 Stop 을 실제 동시 프로세스로 4회씩 섞어 실행 → 세션별 파일이 서로 횟수를 지우지 않음 ·
     각 세션은 자기 4번째(=GATE_LOOP_MAX+1)에 반복 해제 · 해제 뒤 같은 세션은 통과, 다른 세션 상태는 그대로."""

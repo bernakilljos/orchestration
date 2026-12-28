@@ -161,11 +161,13 @@ def cleanup_image_cache() -> None:
         log(f"cleaned image-cache: {n} files")
 
 
-def main() -> int:
-    log("=== nightly-optimize start ===")
+def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    backup_only = "--backup-only" in argv      # 12-27 e6cefb03: NO-SCHTASKS 킬스위치가 있을 때 실행기가 백업 단계만 부름
+    log("=== nightly-optimize start ===" + (" (백업만)" if backup_only else ""))
     # R375 12-08: 로그 보존은 cleanup-pollution.sh 한 곳 (2달력월 · 승인·감사·원장·복구 로그 제외) — 여기 14일 삭제는 보호 로그까지 지워 제거
     failed = 0
-    for fn in (backup_db, compress_conversations, vacuum_db, cleanup_image_cache):
+    for fn in ((backup_db,) if backup_only else (backup_db, compress_conversations, vacuum_db, cleanup_image_cache)):
         try:
             fn()
         except Exception as e:

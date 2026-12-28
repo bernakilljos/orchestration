@@ -126,6 +126,30 @@ def msys_to_win(p) -> str:
 _BASH_CACHE: list = []
 
 
+def kill_own_tree(pid: int, wait: float = 2.0):
+    """내가 띄운 pid 와 하위 프로세스 전부 종료 → True(다 끝남) · False(남음) · None(판정 못 함 = 호출부가 taskkill 등으로).
+    12-28 게이트 실측: taskkill 은 따로 뜨는 프로그램이라 부하 때 제한 시간 안에 못 끝나면 직계만 죽고 손자가 살아남았다 → 먼저 이 프로세스 안에서 종료.
+    뿌리를 멈춘(suspend) 뒤 목록을 뜬다 — 목록과 종료 사이에 새 자식이 생기는 틈을 줄임."""
+    try:
+        import psutil
+        root = psutil.Process(pid)
+        try:
+            root.suspend()
+        except psutil.Error:
+            pass
+        procs = root.children(recursive=True) + [root]
+    except Exception:  # noqa: BLE001 — psutil 없음·이미 끝남(손자 생존을 배제 못 함)
+        return None
+    for q in procs:
+        try:
+            q.kill()
+        except psutil.NoSuchProcess:
+            pass
+        except psutil.Error:
+            continue
+    return not psutil.wait_procs(procs, timeout=wait)[1]
+
+
 def child_creationflags(depth: int = 0) -> int:
     """자식 프로세스 생성 플래그 (R363 · 2026-11-23). 부모에게 콘솔이 붙어 있으면 0 (자식이 그 숨은 콘솔을 물려받아 conhost 가 새로 안 생김)
     · 콘솔이 없으면 CREATE_NO_WINDOW (콘솔 앱이 새 콘솔을 만들며 창이 보이는 것 방지).

@@ -402,10 +402,15 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
         if _orphans:
             print(f"[gate-isolated] 강제 종료로 남은 스냅샷 폴더 {len(_orphans)}개 정리")
         try:   # 같은 입력 대기자가 결과를 공유하도록 진행 중 표시 (주인 판정은 잠금 · 이 파일은 정보용)
-            running.write_text(json.dumps({"tree": tree, "head": head, "env": env_key_fresh(), "pid": os.getpid(),
-                                           "started": int(_t.time())}), encoding="utf-8")
+            _rt = running.with_name(running.name + f".{os.getpid()}.tmp")      # 3e89fe64 결함 7: 반쯤 쓴 표식이 남지 않게
+            _rt.write_text(json.dumps({"tree": tree, "head": head, "env": env_key_fresh(), "pid": os.getpid(),
+                                       "started": int(_t.time())}), encoding="utf-8")
+            os.replace(_rt, running)
         except OSError:
             pass
+        _leak = _leak_lib()                # 3e89fe64: 시험이 운영 원장·DB 를 건드렸는지 앞뒤 비교 (정책 gate_leak_watch)
+        _leak_mode = _leak.mode(repo) if _leak else "off"
+        _leak_t0, _leak_before = _t.time(), (_leak.fingerprint(repo) if _leak_mode != "off" else None)
         _reuse_log(repo, "run", tree)
         wt = worktree_path(repo, tree) if snap else worktree_path(repo)   # 기본 호출 형태는 종전 그대로
         _prep0 = _t.perf_counter()        # 12-20 R375 4f65157a: worktree 준비 비용(생성·트리 펼치기)을 결과에 남김 (종전 미기록)
@@ -471,6 +476,16 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
             res["bound"] = {"tests": len(res.get("tests") or []),
                             "nodeids": ((res.get("chunked") or {}).get("collect") or {}).get("nodeids"),
                             "policy_env_fp": res.get("env_fp"), "env": env_key()}
+        if _leak_mode != "off":            # 결과를 게시하기 전에 판정한다 (게시 뒤 무효로 돌리지 않음)
+            _lk = _leak.compare(repo, _leak_before, _leak.fingerprint(repo), _leak_t0)
+            _lk["mode"] = _leak_mode
+            res["leak_watch"] = _lk
+            for _x in [*_lk["leak"], *_lk["unknown"], *_lk["unattributed"]]:
+                print(f"[gate-isolated] 운영 상태 변화 [{_lk['verdict']}] {_x}")
+            if _leak_mode == "block" and _lk["verdict"] != "clean":
+                res["status_before_leak"], res["status"] = res.get("status"), "blocked"
+                rc = rc or 5
+                print("[gate-isolated] 시험 중 운영 상태 변화 — 이 결과는 무효 (재사용·게시 안 함)")
         _tmp = keep.with_name(keep.name + f".{os.getpid()}.tmp")       # 12-24 실패 경로 표: 임시 이름에 다 쓰고 → 이름 바꾸기 → 그다음 표식 삭제
         _tmp.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
         os.replace(_tmp, keep)
@@ -505,6 +520,18 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
 
 
 GATE_RUNS_LOG = Path(".claude") / "logs" / "gate-runs.jsonl"
+
+
+def _leak_lib():
+    """lib/gate_leak (운영 상태 쓰기 기록 · 게이트 앞뒤 비교) — 못 읽으면 None."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("orch_gate_leak", Path(__file__).resolve().parent / "lib" / "gate_leak.py")
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m
+    except Exception:  # noqa: BLE001 — 보조 모듈 없음 = 기록 안 함
+        return None
 
 
 def _note_interrupted(repo: Path, running: Path) -> None:
@@ -863,14 +890,20 @@ def _result_by_code_fp(repo: Path, fp: str):
     """코드 지문이 같은 통과 결과 (게이트 중 문서만 들어와 트리만 달라진 경우 · 커밋 훅·게시와 같은 기준 641ed5fa)."""
     if not fp:
         return None
+    hit, leak_at = None, -1
     for f in sorted((repo / ".claude" / "state").glob("regression-gate.*.json")):
         try:
             res = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if res.get("code_tree") == fp and res.get("status") in ("pass", "preexisting"):
-            return res
-    return None
+        if res.get("code_tree") != fp:
+            continue
+        if res.get("status") == "blocked" and res.get("status_before_leak") is not None:
+            leak_at = max(leak_at, int(res.get("at") or 0))      # 3e89fe64 결함 9: 누출로 무효가 된 실행 (다른 이유의 blocked 는 아님)
+        if res.get("status") in ("pass", "preexisting") and (hit is None or int(res.get("at") or 0) > int(hit.get("at") or 0)):
+            hit = res
+    # 누출로 무효가 된 뒤의 통과만 근거로 쓴다 (그 전 통과는 같은 코드라도 다시 확인해야 함)
+    return hit if hit is not None and int(hit.get("at") or 0) > leak_at else None
 
 
 def push_check(repo: Path, lines: list) -> tuple:

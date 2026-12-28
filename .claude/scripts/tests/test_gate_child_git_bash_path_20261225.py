@@ -64,6 +64,9 @@ def test_real_child_finds_bash_from_powershell_like_path():
     gd = next((a / "cmd" for a in Path(git).resolve().parents if (a / "cmd" / "git.exe").is_file()), Path(git).parent)
     env["PATH"] = os.pathsep.join([str(gd), str(Path(sys.executable).parent), sysroot + r"\System32"])
     env = _gi()._with_git_bash_path(env)
-    r = subprocess.run([sys.executable, "-c", "import subprocess;print(subprocess.run(['bash','-c','echo ok'],"
+    # 12-28 R375#4: System32\\bash.exe(WSL 껍데기)가 있으면 CreateProcess 는 이름만으로 부를 때 PATH 보다 그것을 먼저 고른다 (PATH 로 못 고침 ·
+    #   제품 코드는 bash_exe() 전체 경로 사용) → 그 PC 에서는 PATH 조회 결과가 Git bash 인지로 확인 · 없는 PC 는 종전대로 이름만으로
+    name = "shutil.which('bash')" if (Path(sysroot) / "System32" / "bash.exe").exists() else "'bash'"
+    r = subprocess.run([sys.executable, "-c", f"import shutil,subprocess;print(subprocess.run([{name},'-c','echo ok'],"
                         "capture_output=True,text=True).stdout.strip())"], env=env, capture_output=True, text=True, timeout=60)
     assert (r.stdout or "").strip() == "ok", (r.stdout, (r.stderr or "")[-300:])

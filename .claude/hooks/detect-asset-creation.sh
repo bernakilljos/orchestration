@@ -71,13 +71,13 @@ elif [ "$kind" = "hook_ps" ]; then
   [ ! -f "$sh_path" ] && sibling_warn="bash 자매 미존재: $sh_path (Linux/Mac 사용자 대비)"
 fi
 
-# systemMessage warn (block X — 경고만)
+# 안내만 (block X · 허용 결정도 X — 12-28 05d5f0da: 안내용 훅이 permissionDecision=allow 를 내 사용자 권한 확인을 건너뛰게 했다)
 msg="[자산 감지] 유형: $kind - 신규: $BASENAME"
 [ -n "$similar_files" ] && msg="$msg\\n\\n[WARN] 유사 자산 존재:\\n$(echo "$similar_files" | sed 's/^/  - /' | tr '\\n' '_' | sed 's/_/\\\\n/g')\\n\\n-> 기존 확장 검토 (consistency.md § 함수-훅-룰 중복 금지)"
 [ -n "$sibling_warn" ] && msg="$msg\\n\\n[WARN] $sibling_warn"
 msg="$msg\\n\\n워크플로우: plugins/exec_orch/skills/asset-creation-workflow.md"
 
 cat <<EOF
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"$msg"}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"$msg"}}
 EOF
 exit 0

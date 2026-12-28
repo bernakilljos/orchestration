@@ -30,6 +30,8 @@ _UPLOAD = (r"[^\n;&|]*?(?:(?:\s-d|\s--data[\w-]*|\s-F|\s--form[\w-]*|\s-Body)[=\
            r"(?:@|<|\$\([^)\n]*?\s|`[^`\n]*?\s|\(Get-Content\s+(?:-Raw\s+)?)"
            r"|(?:\s-T|\s--upload-file|\s--post-file|\s--body-file|\s-InFile)[=\s]+)")
 
+# 다음 «git reset» 을 만나면 멈춤 — 그 자리에서 다시 검사하므로 빠지는 것 없이 반복 입력에도 선형
+_GIT_RESET_HARD = r"\bgit\s+reset\b(?:(?!\bgit\s+reset\b)[^;&|\n])*\s--hard\b"
 RISK_PATTERNS = {
     "data_loss": [
         (r"\bDROP\s+TABLE\b", "DROP TABLE — 영구 데이터 삭제"),
@@ -64,6 +66,7 @@ RISK_PATTERNS = {
         (r"\bRemove-Item\b[^;\n]*-Recurse\b", "Remove-Item -Recurse — 폴더 삭제"),
         (r"\bgit\s+push\s+--force\b", "force push — 원격 history 덮어쓰기"),
         (r"\bgit\s+reset\s+--hard\b", "git reset --hard — 로컬 변경 손실"),
+        (_GIT_RESET_HARD, "git reset … --hard — 로컬 변경 손실"),   # 12-28: 사이에 -q·HEAD~1 이 끼어도 (위 규칙을 대신하지 않음 — \s 가 줄바꿈을 넘는 꼴)
         (r"\bgit\s+clean\s+-[a-zA-Z]*f", "git clean -f — 추적 안 된 파일 삭제"),
         (r"\bgit\s+checkout\s+--\s+\.(?=\s|$|[\"'])", "git checkout -- . — 작업 중 변경 폐기"),
         (r"\bgit\s+restore\s+(?:--\S+\s+)*\.(?=\s|$|[\"'])", "git restore . — 작업 중 변경 폐기"),
@@ -241,6 +244,25 @@ def is_plain_push(command: str) -> bool:
     return all(s is pushes[0] or _RO_SEG_RE.fullmatch(s) for s in segs)
 
 
+# 12-28 R375 05d5f0da: `git -C <폴더> reset --hard` 처럼 전역 옵션이 끼면 위 git 규칙(git\\s+reset …)이 끊겨 통과하던 것 (clean 만 따로 보완돼 있었음)
+#   → 전역 옵션을 뺀 형태도 같이 검사 (reset·checkout·restore·stash·branch·push 공통 · 옵션 값의 따옴표 안 공백 포함)
+#   값 받는 옵션과 그 밖 옵션, 따옴표 값과 맨 값이 서로 겹치지 않게 나눔 — 겹치면 «-c -c -c …» 에서 시간이 지수로 늘어 훅이 멈춘다
+_GIT_VAL_OPT = r"(?:-C|-c|--git-dir|--work-tree|--namespace|--config-env)"
+#   반복 상한 = 실패한 자리마다 끝까지 다시 훑는 제곱 시간을 막음 · 상한을 넘는 명령은 «판정 불가» 로 승인 대상 (숨기기 방지)
+_GIT_OPT_MAX = 40
+
+
+def _git_opts(value: str) -> str:
+    return (r"\bgit(?:\.exe)?(?:\s+(?:" + _GIT_VAL_OPT + r"(?:=|\s+)(?:\"[^\"\n]*\"|'[^'\n]*'|" + value + r")"
+            r"|(?!" + _GIT_VAL_OPT + r"(?:=|\s))--?[A-Za-z][\w-]*(?:=\S+)?))")
+
+
+_GIT_GLOBAL_OPTS = re.compile(_git_opts(r"[^\s\"']\S*") + r"{0,%d}\s+(?=[a-z])" % _GIT_OPT_MAX)
+_GIT_GLOBAL_OPTS_ESC = re.compile(_git_opts(r"(?:\\[^\n]|[^\s\"'\\])(?:\\[^\n]|[^\s\\])*") + r"{0,%d}\s+(?=[a-z])" % _GIT_OPT_MAX)   # my\\ repo
+_GIT_TOO_MANY_OPTS = re.compile(_git_opts(r"[^\s\"']\S*") + r"{%d}" % (_GIT_OPT_MAX + 1))
+_LINE_JOIN = re.compile(r"[\\`^]\r?\n")        # bash \ · PowerShell ` · cmd ^ 줄 이음
+
+
 def detect_risk(command: str) -> dict | None:
     """명령 문자열 -> 매치된 위험 dict 반환 (또는 None).
     2026-11-09: 셸은 따옴표·이스케이프를 지운 뒤 실행한다 ("gi"t · g\\it · gi''t · ^git → git) →
@@ -248,9 +270,14 @@ def detect_risk(command: str) -> dict | None:
     if is_plain_push(command):
         return None   # 2026-11-13 R250 사용자 위임 (위 _PLAIN_PUSH_RE 설명)
     variants = [command]
-    dequoted = re.sub(r"[\"'\\^`]", "", command)
-    if dequoted != command:
-        variants.append(dequoted)
+    if _LINE_JOIN.search(command):
+        variants.append(_LINE_JOIN.sub(" ", command))      # 12-28 설계 검증 결함 1·3: 줄을 이은 명령은 셸처럼 한 줄로도 본다
+    variants += [v for v in dict.fromkeys(re.sub(r"[\"'\\^`]", "", x) for x in variants) if v not in variants]
+    if any(_GIT_TOO_MANY_OPTS.search(x) for x in variants):
+        return {"category": "data_loss", "pattern": "git global options", "command": command[:500],
+                "description": f"git 전역 옵션이 {_GIT_OPT_MAX}개를 넘어 하위 명령을 판정할 수 없음"}
+    variants += [v for v in dict.fromkeys(rx.sub("git ", x) for x in variants for rx in (_GIT_GLOBAL_OPTS, _GIT_GLOBAL_OPTS_ESC))
+                 if v not in variants]
     for category, patterns in RISK_PATTERNS.items():
         for pattern, desc in patterns:
             if any(re.search(pattern, v, re.IGNORECASE | re.MULTILINE) for v in variants):

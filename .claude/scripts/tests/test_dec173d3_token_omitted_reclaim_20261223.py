@@ -114,6 +114,44 @@ def test_cli_stale_run_without_token_does_not_complete(tmp_path):
     assert _row(c)[0] == "completed"
 
 
+@pytest.mark.parametrize("final", ["completed", "failed"])
+@pytest.mark.parametrize("name", ["codex-1", ""])
+def test_same_name_reclaim_after_owner_cleared_rejects_token_omitted(tmp_path, monkeypatch, final, name):
+    """402f0735 재현: worker_id=NULL·pending 이 된 뒤 같은 이름이 재claim → 옛 실행의 토큰 없는 완료·실패 거부 · 새 토큰은 성공."""
+    t, c = _mk(tmp_path, monkeypatch)
+    old, new = _reclaim(t, c, RESET_NULL, w1=name, w2=name)
+    who = name or "unknown"
+    assert [t.update("t", final, name), t.update("t", final, who, old), _row(c)[0]] == [False, False, "locked"]
+    assert t.update("t", final, who, new) is True
+
+
+def test_same_name_after_other_owner_in_between_is_still_recognized(tmp_path, monkeypatch):
+    t, c = _mk(tmp_path, monkeypatch)
+    _reclaim(t, c, RESET_NULL, w1="codex-1", w2="codex-2")
+    c.execute(RESET_NULL)
+    assert t.update("t", "locked", "codex-1") and t.update("t", "completed", "codex-1") is False
+
+
+def test_failed_claim_leaves_no_name_history(tmp_path, monkeypatch):
+    t, c = _mk(tmp_path, monkeypatch)
+    assert t.update("t", "locked", "codex-1") and t.update("t", "locked", "codex-2") is False
+    assert c.execute("SELECT worker_id FROM task_claim_names").fetchall() == [("codex-1",)]
+
+
+def test_return_to_pending_needs_current_owner(tmp_path, monkeypatch):
+    """3d2a1090: update(id, "pending") 이 소유자 확인 없이 실행 중·완료 작업을 되돌리던 것."""
+    t, c = _mk(tmp_path, monkeypatch)
+    assert t.update("t", "locked", "codex-1")
+    tok = _row(c)[2]
+    assert [t.update("t", "pending"), t.update("t", "pending", "codex-2", tok), t.update("t", "pending", "codex-1"),
+            t.update("t", "pending", "codex-1", tok - 1), t.update("t", "pending", "codex-1", "x"), _row(c)[0]] == [False] * 5 + ["locked"]
+    assert t.update("t", "pending", "codex-1", tok) is True
+    assert t.update("t", "locked", "codex-1") and t.update("t", "failed", "codex-1", _row(c)[2])
+    assert t.update("t", "pending") is True                             # 실패한 작업의 재대기는 종전대로
+    assert t.update("t", "locked", "codex-1") and t.update("t", "completed", "codex-1", _row(c)[2])
+    assert (t.update("t", "pending"), _row(c)[0]) == (False, "completed")
+
+
 # ── 기존 계약 보존 (옛 판·새 판 모두 통과해야 함) ─────────────────────────────
 def test_first_claim_token_omitted_still_completes(tmp_path, monkeypatch):
     t, c = _mk(tmp_path, monkeypatch)
@@ -142,7 +180,7 @@ def test_fence_state_names_each_case(tmp_path, monkeypatch):
     assert t.fence_state("none") == "missing"
     assert t.update("t", "locked", "codex-1") and t.fence_state("t") == "legacy"
     c.execute(RESET_NULL)
-    assert t.update("t", "locked", "codex-1") and t.fence_state("t") == "legacy"      # 앞 소유자 모름 = 세지 않음 (한계 · 호환)
+    assert t.update("t", "locked", "codex-1") and t.fence_state("t") == "token_required"   # 12-28 402f0735: 소유자가 지워져도 같은 이름 재claim 은 센다
     c.execute(RESET_KEEP)
     assert t.update("t", "locked", "codex-1") and t.fence_state("t") == "token_required"
 
@@ -154,3 +192,11 @@ def test_schema_without_reclaim_column_is_reported_unknown_and_keeps_old_behavio
     assert t.fence_state("t") == "unknown"
     assert t.update("t", "completed", "codex-1", old) is False          # 토큰 fencing 은 그대로
     assert t.update("t", "completed", "codex-1", new) is True
+
+
+def test_running_row_is_not_returned_to_pending_without_owner(tmp_path, monkeypatch):
+    """12-28 설계 검증 결함 10: 실행 중(running) 행도 소유자 없이 되돌리지 않는다 (locked 와 같은 조건)."""
+    t, c = _mk(tmp_path, monkeypatch)
+    c.execute("UPDATE tasks SET status='running', worker_id='codex-1' WHERE task_id='t'")
+    c.commit()
+    assert (t.update("t", "pending"), _row(c)[0]) == (False, "running")

@@ -61,6 +61,10 @@ def decide(message, actual=None, config=None):
         elif _any(cfg["model_required_patterns"], text):
             klass, kind = "unknown", "model"
             reasons.append("판단·설계 어휘 -> 허용 모델")
+        elif "mutating_patterns" not in cfg or _any(cfg["mutating_patterns"], text):
+            # 12-28 3a432280: 조회 어휘가 하나만 있어도 읽기 전용으로 보던 것 («서버 재시작하고 로그 확인») → 바꾸는 동작이 섞이면 불명
+            klass, kind = "unknown", "model"
+            reasons.append("바꾸는 동작이 섞임(또는 변경 어휘 설정 없음) -> 허용 모델")
         elif _any(cfg["read_only_patterns"], text):
             klass, kind = "read_only", cfg["candidates"]["read_only"]["kind"]
             reasons.append("읽기 전용 어휘 -> 기존 CLI/Skill 후보")
@@ -156,11 +160,13 @@ def summarize(path=None, root=None, config=None):
                 if not out.get("cost_overflow"):
                     s = (out["cost_usd"] or 0.0) + fc
                     if math.isfinite(s):
-                        out["cost_usd"] = round(s, 6)
+                        out["cost_usd"] = s      # 반올림은 마지막에 한 번 (행마다 하면 0.0000004 x 1,000건 = 0.0)
                     else:
                         out["cost_usd"], out["cost_overflow"] = None, True
             elif c is not None:
                 out["cost_invalid"] = out.get("cost_invalid", 0) + 1
+    if out["cost_usd"] is not None:
+        out["cost_usd"] = round(out["cost_usd"], 6)
     n = out["total"]
     out["same_path_rate"] = round(out["same_path"] / n, 4) if n else None
     out["fail_rate"] = round((out["risk_load_fail"] + out["malformed"]) / (n + out["malformed"]), 4) if (n + out["malformed"]) else None

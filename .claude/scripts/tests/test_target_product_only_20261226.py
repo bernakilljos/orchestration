@@ -24,6 +24,10 @@ NEW_FILES = [".claude/scripts/lib/target_scope.py", ".claude/hooks/tool/block_ki
              ".claude/hooks/tool/protect_critical_files.py", ".claude/hooks/pre-commit-full-check.sh"]
 KINDS = ["web", "server", "java", "docs", "nogit"]
 
+# 12-28: 실제 훅을 띄워 훅의 시간 제한 안에 판정이 나오는지 보는 시험들 — 병렬 부하(CPU 100%)에서 훅이 TIMEOUT 으로 안전 차단해
+#   매개변수 하나씩 «전체 실행에서만 실패» 로 게이트를 버렸다(7건 학습) → 파일 전체를 직렬 단계에서 실행 (단언·개수 그대로)
+pytestmark = pytest.mark.timing
+
 
 def _w(p: Path, text: str) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)

@@ -4,6 +4,10 @@
     "근거": "sandbox = git worktree = HEAD 의 모든 tracked 파일 checkout. 2.45GB 중 2.44GB 가 docs/screens 디자인 참조 이미지 · 코드는 수 MB",
     "변경 방법": "이 파일만 수정 · 코드 수정 X"
   },
+  "gate_leak_watch": {
+    "mode": "record",
+    "_note": "회귀 게이트 앞뒤 운영 원장·DB 비교 (R375 3e89fe64). record = 기록만 · block = 누출·확인 불가면 결과 무효 · off = 끔. 처음 5회는 record 로 오탐을 센 뒤 block 전환 판단"
+  },
   "sparse_exclude": [
     "docs/screens/"
   ],
@@ -215,6 +219,8 @@
       "end.to.end",
       "integration",
       "gate-isolated",
+      "empty_tests_dir_recover",
+      "e6cefb03_nightly",
       "merge-to-target",
       "install-to",
       "install_target",

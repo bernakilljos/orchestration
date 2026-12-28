@@ -375,6 +375,9 @@ def test_81_svn_status_lookup_stays_within_hook_budget(tmp_path, monkeypatch):
             clock[0] += asked[-1]
             raise m.subprocess.TimeoutExpired(args, k.get("timeout") or 0)
         return real(args, *a, **k)
+    import shutil   # 12-28 R375#4: svn 없는 PC(CI)에서는 도구 없음으로 끝나 시간 예산을 못 봄 → 있는 것처럼 (실행은 위 가짜가 받음)
+    which = shutil.which
+    monkeypatch.setattr(shutil, "which", lambda c, *a, **k: str(tmp_path / "svn.exe") if c == "svn" else which(c, *a, **k))
     monkeypatch.setattr(m.subprocess, "run", fake)
     assert m._dirty(str(w / "a.py")) is None
     assert asked and sum(asked) <= 4.5

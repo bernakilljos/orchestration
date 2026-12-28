@@ -67,3 +67,59 @@ def test_lookup_error_keeps_all(rl, monkeypatch):
         raise RuntimeError("주입")
     monkeypatch.setattr(rl, "dispatch_recent_blocked", boom)
     assert rl._collab_unblocked(LINES) == LINES
+
+
+# ── 12-28 결함 점검 D1: 협업 막힘이 90분마다 풀려 새 리뷰가 없는데도 같은 지시를 다시 안내 (stop-gate-loop.log collab-pending 37회) ──
+def _doc(m, kind, rid, mins_ago):
+    import os
+    f = m.ROOT / ".ai-collab" / kind / f"{rid}.md"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("원문", encoding="utf-8")
+    t = (datetime.now(timezone.utc) - timedelta(minutes=mins_ago)).timestamp()
+    os.utime(f, (t, t))
+
+
+def test_unchanged_docs_keep_block_after_ttl(rl):
+    _doc(rl, "requests", "R798", 600)
+    _doc(rl, "reviews", "R798", 500)
+    _end(rl, "R798#collab", HARD, mins_ago=200)
+    assert rl._collab_unblocked(LINES) == [LINES[2], LINES[3]]
+
+
+def test_new_review_after_block_reoffers(rl):
+    _doc(rl, "requests", "R798", 600)
+    _doc(rl, "reviews", "R798", 100)
+    _end(rl, "R798#collab", HARD, mins_ago=200)
+    assert rl._collab_unblocked(LINES) == LINES
+
+
+def test_new_request_after_block_reoffers(rl):
+    _doc(rl, "requests", "R798", 100)
+    _doc(rl, "reviews", "R798", 500)
+    _end(rl, "R798#collab", HARD, mins_ago=200)
+    assert rl._collab_unblocked(LINES) == LINES
+
+
+def test_block_reoffered_after_one_day(rl):
+    _doc(rl, "requests", "R798", 5000)
+    _end(rl, "R798#collab", HARD, mins_ago=25 * 60)
+    assert rl._collab_unblocked(LINES) == LINES
+
+
+def test_resource_claim_not_extended(rl):
+    _doc(rl, "requests", "R798", 600)
+    at = (datetime.now(timezone.utc) - timedelta(minutes=200)).isoformat()
+    rl.DISPATCH_LOG.write_text(json.dumps({"at": at, "event": "end", "cid": "R798#collab", "result": "cancelled",
+                                           "evidence": "BLOCKED: 자원(메모리) 부족", "hard": ["자원(메모리)"]}, ensure_ascii=False) + "\n",
+                               encoding="utf-8")
+    assert rl._collab_unblocked(LINES) == LINES
+
+
+def test_candidate_key_ttl_unchanged(rl):
+    _doc(rl, "requests", "R798", 600)
+    _end(rl, "R798@aaaaaaaaaaaaaaaa", HARD, mins_ago=200)     # 일반 후보는 종전 90분 그대로
+    assert rl.dispatch_recent_blocked() == set()
+
+
+def test_stop_text_tells_how_to_record(rl):
+    assert "dispatch-start R<n>#collab" in rl.COLLAB_BLOCK_HINT

@@ -46,6 +46,13 @@ def _has_reclaim_col(c) -> bool:
     return any(r[1] == "retry_count" for r in c.execute("PRAGMA table_info(tasks)"))
 
 
+# 12-28 dec173d3 (402f0735 정정): 앞 소유자를 지운(worker_id NULL · expire_stale_locks 형) 뒤 같은 이름이 다시 claim 하면 tasks 행만으로는
+#   같은 이름인지 알 수 없어 옛 실행의 토큰 없는 완료가 통과했다 → claim 한 이름을 따로 남긴다 (다른 이름이 이어받은 행의 토큰 생략 호환은 그대로).
+#   | 만드는 시점 | 정상 | 예외 | 강제 종료 | 다음 실행이 보는 것 |
+#   | claim 과 같은 트랜잭션 | (작업, 이름) 1줄 유지 | claim 과 함께 취소 | claim 과 함께 취소 | 줄이 있으면 같은 이름 재claim → 토큰 필수 |
+_CLAIM_NAMES = "CREATE TABLE IF NOT EXISTS task_claim_names (task_id TEXT NOT NULL, worker_id TEXT NOT NULL, PRIMARY KEY (task_id, worker_id))"
+
+
 def fence_state(task_id: str) -> str:
     """토큰 없는 완료·실패가 이 행에서 통하는지의 근거를 명시 상태로 (읽기 전용 · R375 dec173d3 12-23).
     token_required = 같은 이름 재claim 이력 있음 · legacy = 이력 없음(앞 소유자 모름 포함 · 토큰 생략 호환)
@@ -75,16 +82,22 @@ def update(task_id: str, status: str, worker_id: str = "", claim_token=None) -> 
                 # 2026-12-18 fencing: 재claim 마다 locked_at 이 엄격히 증가 (같은 초·같은 worker 이름의 재claim 도 옛 claim 과 구분)
                 # 2026-12-23 dec173d3 잔여: 같은 worker 이름의 재claim(앞 claim 흔적 locked_at 있음 + 남아 있는 worker_id 가 같음)을
                 #   retry_count 에 센다 → 그 뒤 토큰 없는 완료·실패는 거부 (옛 실행과 새 실행을 이름만으로 구분 못 함).
-                #   앞 소유자를 알 수 없는 재claim(worker_id NULL — expire_stale_locks 형)은 세지 않음 = 기존 호환 유지 (fence_state = legacy)
+                #   앞 소유자가 지워진 재claim(worker_id NULL)은 이름 이력(task_claim_names)으로 같은 이름만 센다 · 다른 이름 = 기존 호환
+                named = _has_reclaim_col(c)
+                if named:
+                    c.execute(_CLAIM_NAMES)
                 bump = (", retry_count=COALESCE(retry_count, 0) + "
-                        "(CASE WHEN locked_at IS NOT NULL AND worker_id=? THEN 1 ELSE 0 END) ") if _has_reclaim_col(c) else " "
+                        "(CASE WHEN (locked_at IS NOT NULL AND worker_id=?) OR EXISTS (SELECT 1 FROM task_claim_names n "
+                        "WHERE n.task_id=tasks.task_id AND n.worker_id=?) THEN 1 ELSE 0 END) ") if named else " "
                 wid = worker_id or "unknown"
                 cur = c.execute(
                     "UPDATE tasks SET status=?, worker_id=?, "
                     "locked_at=MAX(?, COALESCE(locked_at, 0) + 1)" + bump +
                     "WHERE task_id=? AND status='pending'",
-                    (status, wid, now) + ((wid,) if bump.strip() else ()) + (task_id,),
+                    (status, wid, now) + ((wid, wid) if named else ()) + (task_id,),
                 )
+                if named and cur.rowcount > 0:
+                    c.execute("INSERT OR IGNORE INTO task_claim_names (task_id, worker_id) VALUES (?, ?)", (task_id, wid))
                 return cur.rowcount > 0
             elif status in ("completed", "failed") and worker_id:
                 # 2026-12-18 R375: 소유 worker CAS — 남이 claim 한 작업을 completed/failed 로 바꾸지 못함 (locked 상태 + 같은 worker 만)
@@ -113,9 +126,16 @@ def update(task_id: str, status: str, worker_id: str = "", claim_token=None) -> 
                 )
                 return cur.rowcount > 0
             else:
+                # 12-28 dec173d3 (3d2a1090): pending 등으로 되돌리기가 소유자 확인 없이 남의 실행 중·완료 작업을 덮던 것 →
+                #   실행 중(locked)은 이번 claim 의 worker+토큰이 맞을 때만 · completed 는 되돌리지 않음 · 그 밖의 행은 종전대로
+                try:
+                    tok = int(claim_token) if claim_token not in (None, "") else -1
+                except (TypeError, ValueError):
+                    tok = -1
                 cur = c.execute(
-                    "UPDATE tasks SET status=? WHERE task_id=?",
-                    (status, task_id),
+                    "UPDATE tasks SET status=? WHERE task_id=? AND status!='completed' "
+                    "AND (status NOT IN ('locked', 'running') OR (worker_id=? AND locked_at=?))",
+                    (status, task_id, worker_id or None, tok),
                 )
                 return cur.rowcount > 0
     except Exception:

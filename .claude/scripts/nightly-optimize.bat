@@ -13,11 +13,11 @@ title ORCH 야간 최적화 · %date% %time%
 set "SCRIPT_DIR=%~dp0"
 set "PROJECT_ROOT=%SCRIPT_DIR%..\.."
 
-if exist "%USERPROFILE%\.claude\NO-SCHTASKS" (
-  echo [nightly-optimize] NO-SCHTASKS present, skipping. >> "%PROJECT_ROOT%\.claude\logs\nightly-optimize.log" 2>nul
-  timeout /t 2 /nobreak >nul
-  exit /b 0
-)
+REM 2026-12-27 e6cefb03 user decision: with NO-SCHTASKS run the DB backup step only (no backups since 12-17).
+REM   Other steps stay off under the kill switch. ASCII only here: UTF-8 lines shift cmd line offsets.
+set "NIGHTLY_ARGS="
+if exist "%USERPROFILE%\.claude\NO-SCHTASKS" set "NIGHTLY_ARGS=--backup-only"
+if defined NIGHTLY_ARGS echo [nightly-optimize] NO-SCHTASKS present, backup only. >> "%PROJECT_ROOT%\.claude\logs\nightly-optimize.log" 2>nul
 
 set "PY_CMD="
 for /f "delims=" %%A in ('where py 2^>nul') do (
@@ -35,7 +35,7 @@ if not defined PY_CMD (
 )
 
 echo [nightly-optimize] running: %PY_CMD% %SCRIPT_DIR%nightly-optimize.py
-%PY_CMD% "%SCRIPT_DIR%nightly-optimize.py" >> "%PROJECT_ROOT%\.claude\logs\nightly-optimize.log" 2>&1
+%PY_CMD% "%SCRIPT_DIR%nightly-optimize.py" %NIGHTLY_ARGS% >> "%PROJECT_ROOT%\.claude\logs\nightly-optimize.log" 2>&1
 set RC=%ERRORLEVEL%
 echo [nightly-optimize] exit %RC%
 timeout /t 2 /nobreak >nul

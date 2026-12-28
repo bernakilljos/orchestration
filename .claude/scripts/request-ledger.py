@@ -365,6 +365,18 @@ def expire_stale_approvals(data: dict, now: datetime | None = None) -> list:
     return out
 
 
+def _leak_lib():
+    """lib/gate_leak (운영 상태 쓰기 기록 · 게이트 앞뒤 비교) — 못 읽으면 None."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("orch_gate_leak", Path(__file__).resolve().parent / "lib" / "gate_leak.py")
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m
+    except Exception:  # noqa: BLE001 — 보조 모듈 없음 = 기록 안 함
+        return None
+
+
 def _save(data: dict) -> None:
     _guard_operational()
     LEDGER.parent.mkdir(parents=True, exist_ok=True)
@@ -392,7 +404,14 @@ def _save(data: dict) -> None:
             body = json.dumps(data, ensure_ascii=True, indent=2)
             raw = body.encode("utf-8")
         json.loads(body)  # 쓰기 전 직렬화 결과 재확인
+        try:
+            _old = LEDGER.read_bytes()
+        except OSError:
+            _old = None
         _atomic_write(LEDGER, raw)
+        _gl = _leak_lib()
+        if _gl:                      # 3e89fe64: 게이트가 «운영 저장» 과 «시험이 쓴 것» 을 구분할 근거
+            _gl.note_write(LEDGER, _old, raw)
         try:  # 검사를 통과해 저장된 최신 정상본 = 복구본 (원장이 나중에 깨져도 0건 손실로 되살림)
             _atomic_write(_backup(), raw)
         except LedgerError:
@@ -3466,6 +3485,31 @@ def _candidate_text(cid: str) -> str:
     return ""
 
 
+_COLLAB_BLOCK_MAX_SEC = 24 * 3600      # 대화로만 승인이 나는 경우(문서 변화 없음)를 위해 하루 한 번은 다시 안내
+COLLAB_BLOCK_HINT = ("선행 승인·의존으로 지금 못 하면 `request-ledger.py dispatch-start R<n>#collab --agent claude` 뒤 "
+                     "`dispatch-end R<n>#collab --token <출력된 token> --result cancelled --evidence \"BLOCKED: 외부/사용자 결정: <리뷰 인용> · "
+                     "재평가 조건 = …\"` (그 지시·리뷰 문서가 바뀌면 다시 안내)")
+
+
+def _collab_block_holds(cid: str, hard, at: float, now: float) -> bool:
+    """12-28 결함 점검 D1: «R<n>#collab» 막힘은 일반 후보의 90분 대신 그 지시·리뷰 문서가 기록 뒤 바뀔 때까지 유지 (최대 하루).
+    승인·외부 결정 범주만 (자원 주장은 종전 만료) · 문서가 하나도 없거나 조회 실패 = 유지하지 않음 (숨기지 않는 쪽)."""
+    m = re.fullmatch(r"(R\d+)#collab", str(cid))
+    if not m or now - at > _COLLAB_BLOCK_MAX_SEC or not isinstance(hard, list) or all(str(c).startswith("자원") for c in hard):
+        return False
+    seen = False
+    for kind in ("requests", "reviews"):
+        try:
+            if (ROOT / ".ai-collab" / kind / f"{m.group(1)}.md").stat().st_mtime > at:
+                return False
+            seen = True
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return False
+    return seen
+
+
 def dispatch_recent_blocked(events: list | None = None, now: float | None = None) -> set:
     """12-25 실측(세션 116ad088): dispatch-end --result cancelled --evidence "BLOCKED: …" 로 막힘을 기록한 후보를 Stop 훅이
     같은 턴에 곧바로 다시 «다음 작업» 으로 내밀었다 (제외 기준이 held·busy 뿐). 마지막 신호가 BLOCKED 취소이고
@@ -3486,7 +3530,7 @@ def dispatch_recent_blocked(events: list | None = None, now: float | None = None
             at = datetime.fromisoformat(str(e["at"]).replace("Z", "+00:00")).timestamp()
         except (ValueError, TypeError, KeyError):
             continue
-        if now - at > ttl:
+        if now - at > ttl and not _collab_block_holds(cid, e.get("hard"), at, now):
             continue
         inf = e.get("interferer")
         if isinstance(inf, dict):          # 측정 간섭: 매 Stop 다시 확인 (hard 칸에 넣지 않음 · pid 끝나면 바로 재후보)
@@ -4347,7 +4391,8 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
         _pl = _collab_unblocked(_pl)          # 12-25: «R<n>#collab» BLOCKED 기록 = 안내에서 뺌
         if _pl:
             run = [{"id": "collab-pending", "text": "협업 미처리 " + " | ".join(_pl[:4])
-                    + " — 원격 리뷰 전문을 읽고 판정 반영·보완 개발·보고 (리뷰 반영 병합은 게이트 뒤 · 읽기·대조·보고 초안은 지금)"}]
+                    + " — 원격 리뷰 전문을 읽고 판정 반영·보완 개발·보고 (리뷰 반영 병합은 게이트 뒤 · 읽기·대조·보고 초안은 지금) · "
+                    + COLLAB_BLOCK_HINT}]
             mark = _hl.sha256((mark + json.dumps(_pl, ensure_ascii=False)).encode("utf-8")).hexdigest()[:16]
     undelivered = [] if run or not (gate_bg or mine) else _undelivered_work(st)
     if not run and not undelivered:

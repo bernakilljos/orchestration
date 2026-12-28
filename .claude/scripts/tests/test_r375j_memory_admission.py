@@ -972,7 +972,7 @@ def _param_repo(tmp_path, volatile=True):
     """모듈을 불러올 때 tempfile.mkdtemp 경로를 매개변수 id 에 넣는 시험 (66차 실측 오탐과 같은 구조) + 고정 매개변수 시험."""
     d = tmp_path / "prepo" / "tests"
     d.mkdir(parents=True)
-    src = ["import tempfile", "import pytest", ("D = tempfile.mkdtemp(prefix='agd-', dir=%r)" % str(tmp_path) if volatile else "D = 'fixed-agd-dir'"), "",   # 12-25: 시험 임시 폴더 안 (TEMP 에 빈 폴더 4천 개 남던 것)
+    src = ["import tempfile", "import pytest", ("D = __import__('os').path.basename(tempfile.mkdtemp(prefix='agd-', dir=%r))" % str(tmp_path) if volatile else "D = 'fixed-agd-dir'"), "",   # 12-25: 시험 임시 폴더 안 (TEMP 에 빈 폴더 4천 개 남던 것) · 12-28: pytest 9.2 는 긴 문자열 id 를 x0 으로 바꿔 긴 임시 경로(CI)에서만 실패 → 폴더 이름만
            "@pytest.mark.parametrize('x', [D + '/a', D + '/b'])", "def test_p(x):", "    assert x", "",
            "@pytest.mark.parametrize('y', ['k', 'm'])", "def test_s(y):", "    assert y", ""]
     (d / "test_p.py").write_text(chr(10).join(src), encoding="utf-8")

@@ -455,6 +455,7 @@ def test_watchdog_kills_editor_only_with_explicit_flag_and_stale(tmp_path, monke
 def test_watchdog_helper_kill_fallback_targets_one_pid(monkeypatch):
     h = _load("hr_helpers", "lib/watchdog_helpers.py")
     calls = []
+    h.platform.system()                       # 12-28: OS 이름 조회를 먼저 캐시 — WMI 가 바쁘면 파이썬이 `ver` 를 subprocess 로 불러 아래 기록에 섞임
     monkeypatch.setattr(h, "_HAS_PSUTIL", False)                                     # psutil 없는 PC
     monkeypatch.setattr(h.subprocess, "run", lambda cmd, **k: calls.append(cmd) or subprocess.CompletedProcess(cmd, 0, "", ""))
     assert h.kill_worker_tree(0) is False and h.kill_worker_tree(-1) is False and h.kill_worker_tree(5, dry_run=True) is True
