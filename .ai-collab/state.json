@@ -282,12 +282,12 @@
       "reported_at": "2026-12-28T01:27:09+00:00",
       "reviewed": false,
       "items_sig": "1e72b2845765",
-      "report_blob": "869c63e73fc34bd6a0a4e19bc63cef88c8df0429",
+      "report_blob": "65c6962890a59ff8c7895d68564bff3262484138",
       "report_eps": [],
       "answered": {
         ".ai-collab/reviews/R375.md": "82fc0fc224b23e8d7d1c7909faf7d9511dd730c4"
       },
-      "report_body_updated_at": "2026-12-28T10:41:01+00:00"
+      "report_body_updated_at": "2026-12-28T14:59:52+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -2577,6 +2577,36 @@
       "rid": "R375",
       "evidence": "무결성 시험 1회 통과 · 시험한 코드 = 커밋 0cd27387 · 나머지는 사용자 결정 · USER-DECISION-20261228-1830 (69dd8287) 사용자 결정 · 충족이 아니라 범위 제외 또는 이관 · ChatGPT 독립 승인 아님",
       "at": "2026-12-28T10:40:36+00:00"
+    },
+    "3a4322809e7441cf": {
+      "rid": "R375",
+      "at": "2026-12-28T14:46:34+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha b5e2d1ffe6f1a05d077aee34bfc29c03c9e3fe64"
+    },
+    "dec173d39ad09de4": {
+      "rid": "R375",
+      "at": "2026-12-28T14:46:34+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 8b19c0b6d87cc25e2fdcf533122dda79df8b1857"
+    },
+    "7ef56c5b4973a852": {
+      "rid": "R375",
+      "at": "2026-12-28T14:46:34+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 2b7cc97ed0370685d3c1f313c7f6bcec403d8daf"
+    },
+    "0b0df31f30969e35": {
+      "rid": "R375",
+      "at": "2026-12-28T14:46:34+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 037c61574f16ab66a60dac6a3e1971f46fca7ff2"
+    },
+    "b14ada7872b570c2": {
+      "rid": "R375",
+      "evidence": "커밋 daee2f7a push · 격리 게이트 50c3f67c pass(새 실패 0 · 9,073+직렬 126 통과) · 완료 조건(compose 서비스의 DB 를 compose 파일로 확인·모르면 UNKNOWN 충돌) compose 시험 45 통과·옛 판 27 실패 · evidence b14ada78_compose_service_20261228.md · 사용자 결정 5a380a95·69dd8287 사전 허락에 따른 CLI 종결(ChatGPT 독립 승인 아님)",
+      "at": "2026-12-28T14:46:35+00:00"
+    },
+    "a9a4cd89c1eaf22c": {
+      "rid": "R375",
+      "evidence": "커밋 daee2f7a push · 격리 게이트 50c3f67c pass(새 실패 0 · 9,073+직렬 126 통과) · 조건 1 실측 2.0GB 5회 뒤 예약 1.2→2.4GB · 조건 2 대기자 시작 옛 판 30분 못 함→새 판 30초(가상 시계) · evidence a9a4cd89_wait_priority_20261228.md · 실제 부하 대기 시간은 미측정 · 사용자 결정 5a380a95·69dd8287 사전 허락에 따른 CLI 종결(ChatGPT 독립 승인 아님)",
+      "at": "2026-12-28T14:46:35+00:00"
     }
   },
   "review_items_seen": {
@@ -5429,8 +5459,7 @@
     "R375@a56dc4a293979aff": "2026-12-18T14:58:41+00:00",
     "R375@0c626a65ae75b2e9": "2026-12-17T09:27:29+00:00",
     "R375@fc9d6559024bb150": "2026-12-14T15:19:19+00:00",
-    "R375@9243a099682ab1c7": "2026-12-27T01:46:50+00:00",
-    "R375@dec173d39ad09de4": "2026-12-27T01:55:25+00:00"
+    "R375@9243a099682ab1c7": "2026-12-27T01:46:50+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -8153,18 +8182,18 @@
     "dec173d39ad09de4": {
       "동일_소유자_보존_재claim_fencing": {
         "state": "verified",
-        "evidence": "리뷰 192be327 ai-collab-partial-review verified 원문: 3ac3e174 RESET_KEEP 정상·거부·CLI 시험 원문 및 최신 task_state 소스 (task_state.py 972080e9 · evidence_sha c72bf921)",
-        "at": "2026-12-27T02:02:25+00:00"
+        "evidence": "원격 승인 8b19c0b6: dec173d3 — Durable Execution 기존 세 기준 종결: 동일_소유자_보존_재claim_fencing, RESET_NULL_경로, durable_execution_전체_기준. 09bfd81c task_state.py(023afdc9)는 claim 이름 이력을 같은 트랜잭션에 기록하고 RESET_NULL 뒤 같은 이름 재claim의 retry_count를 증가시켜 토큰 없는 완료/실패를 거부한다. test_dec",
+        "at": "2026-12-28T14:46:34+00:00"
       },
       "RESET_NULL_경로": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-27T01:55:26+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 8b19c0b6: dec173d3 — Durable Execution 기존 세 기준 종결: 동일_소유자_보존_재claim_fencing, RESET_NULL_경로, durable_execution_전체_기준. 09bfd81c task_state.py(023afdc9)는 claim 이름 이력을 같은 트랜잭션에 기록하고 RESET_NULL 뒤 같은 이름 재claim의 retry_count를 증가시켜 토큰 없는 완료/실패를 거부한다. test_dec",
+        "at": "2026-12-28T14:46:34+00:00"
       },
       "durable_execution_전체_기준": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-27T02:02:24+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 8b19c0b6: dec173d3 — Durable Execution 기존 세 기준 종결: 동일_소유자_보존_재claim_fencing, RESET_NULL_경로, durable_execution_전체_기준. 09bfd81c task_state.py(023afdc9)는 claim 이름 이력을 같은 트랜잭션에 기록하고 RESET_NULL 뒤 같은 이름 재claim의 retry_count를 증가시켜 토큰 없는 완료/실패를 거부한다. test_dec",
+        "at": "2026-12-28T14:46:34+00:00"
       }
     },
     "945b2878cd0e67a2": {
@@ -8172,18 +8201,23 @@
         "state": "pending",
         "evidence": "3814b1c5 B: ac1e1c86 의 남은 개발 3개를 945b2878 에 옮겨 적음 · 결정문에 3개 이름이 없어 ac1e1c86 원문(역검증·실제 실행 6항목+설치본 E2E) 전체를 이관 표시 — 3개 특정은 검토자 확인 필요",
         "at": "2026-12-27T07:41:47+00:00"
+      },
+      "이관_7ef56c5b_앞실행생존중_동시재개": {
+        "state": "pending",
+        "evidence": "ChatGPT 판정 2b7cc97e: 이전 실행이 살아 있는 동시 재개를 945b2878 의 정확히 1회 재개 조건으로 이관",
+        "at": "2026-12-28T14:46:47+00:00"
       }
     },
     "0b0df31f30969e35": {
       "관측이벤트_원장구분": {
-        "state": "pending",
-        "evidence": "사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4",
-        "at": "2026-12-28T01:26:02+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 037c6157: 0b0df31f — 명시적 deny 및 관측 원장 분리 종결: 명시적deny관계, 관측이벤트_원장구분. 09bfd81c tool-dispatch.py(3134de75)의 _RANK 및 _merge에서 deny 우선순위를 확인하고 test_0b0df31f_approval_edges_20261220.py(7a46ae4a), test_permission_denied_observe_20261217.py(558be5c3)의 승인 소비·",
+        "at": "2026-12-28T14:46:34+00:00"
       },
       "명시적deny관계": {
-        "state": "pending",
-        "evidence": "사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4",
-        "at": "2026-12-28T01:26:11+00:00"
+        "state": "verified",
+        "evidence": "원격 승인 037c6157: 0b0df31f — 명시적 deny 및 관측 원장 분리 종결: 명시적deny관계, 관측이벤트_원장구분. 09bfd81c tool-dispatch.py(3134de75)의 _RANK 및 _merge에서 deny 우선순위를 확인하고 test_0b0df31f_approval_edges_20261220.py(7a46ae4a), test_permission_denied_observe_20261217.py(558be5c3)의 승인 소비·",
+        "at": "2026-12-28T14:46:34+00:00"
       }
     },
     "4fd6e6b5d8af6c12": {
@@ -8219,6 +8253,20 @@
         "state": "verified",
         "evidence": "원격 승인 3f3027fc: 303169e9 — 12개 시험 최적화 기법 적용성 검토 종결: 기존 리뷰의 잔여 조건인 12개 기법 적용/미적용 사유 표를 원격 증거 .ai-collab/evidence/R375/303169e9_12_techniques_20261228.md (69dd8287 기준)에서 직접 확인했다. 적용 4·부분 3·미적용 5, AST 삭제 후보 0, 자동 삭제 없음, 절감 미측정, 기존 force_full/NO_REUSE/7계층/7200",
         "at": "2026-12-28T10:36:38+00:00"
+      }
+    },
+    "3a4322809e7441cf": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 b5e2d1ff: 3a432280 — Adaptive shadow 잔여 수정 종결: 09bfd81c adaptive_shadow.py(1079f49e) 및 test_3a432280_mixed_request_20261228.py(443b97d2)에서 변경 어휘 우선 UNKNOWN, 설정 누락 시 UNKNOWN, 비용 마지막 1회 반올림, 유한 비용 검사와 adopted=False/existing_route 고정을 확인했다. 제출 Linux 23 ",
+        "at": "2026-12-28T14:46:34+00:00"
+      }
+    },
+    "7ef56c5b4973a852": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 2b7cc97e: 7ef56c5b — Hierarchical Control 중단·재개 기록 종결: 09bfd81c agent_registry.py(ec45f78c)와 test_7ef56c5b_kill_resume_records_20261228.py(32a7f1f1)의 완료 노드 재실행 방지, 미검토 상태 분리, 후속 작업 복구, 기록 실패 및 반복 kill 시험을 대조했다. 제출 Linux 11 실패→12 통과를 제출 증거로 인정한다. 이전 실",
+        "at": "2026-12-28T14:46:34+00:00"
       }
     }
   },
@@ -11097,6 +11145,42 @@
       "at": "2026-12-28T10:36:38+00:00",
       "ident": "c9855b2a053d7839",
       "commit": "3f3027fcd666a4adc1c0a1a3c3a4e34378c33e72",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "3a4322809e7441cf",
+      "evidence_sha": "b5e2d1ffe6f1a05d077aee34bfc29c03c9e3fe64",
+      "at": "2026-12-28T14:46:34+00:00",
+      "ident": "a430eeb56aafe491",
+      "commit": "b5e2d1ffe6f1a05d077aee34bfc29c03c9e3fe64",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "dec173d39ad09de4",
+      "evidence_sha": "8b19c0b6d87cc25e2fdcf533122dda79df8b1857",
+      "at": "2026-12-28T14:46:34+00:00",
+      "ident": "284569a8d608d111",
+      "commit": "8b19c0b6d87cc25e2fdcf533122dda79df8b1857",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "7ef56c5b4973a852",
+      "evidence_sha": "2b7cc97ed0370685d3c1f313c7f6bcec403d8daf",
+      "at": "2026-12-28T14:46:34+00:00",
+      "ident": "167e891e28c95a40",
+      "commit": "2b7cc97ed0370685d3c1f313c7f6bcec403d8daf",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "0b0df31f30969e35",
+      "evidence_sha": "037c61574f16ab66a60dac6a3e1971f46fca7ff2",
+      "at": "2026-12-28T14:46:34+00:00",
+      "ident": "ee2113f1fbcb930f",
+      "commit": "037c61574f16ab66a60dac6a3e1971f46fca7ff2",
       "gen": 0
     }
   ],
