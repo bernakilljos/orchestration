@@ -453,7 +453,8 @@ def _peak_proc(args):
 def test_331d_concurrent_peak_history_integrity(tmp_path):
     """331d576a-4: 실제 동시 4 프로세스 × 40행 기록 → 160행 전부 온전한 JSON · 관측 최대(kind) 명시 · 이력 판독 정상."""
     import json as _j
-    import multiprocessing as mp
+    from multiprocessing import get_context
+    mp = get_context("spawn")      # Windows 기본과 같게 — 3.14 Linux 기본 forkserver 는 명령 인자가 길면 BrokenPipeError (3.14.4 NEWS)
     libdir = str(Path(iv.__file__).resolve().parent)
     with mp.Manager() as mgr:
         bar = mgr.Barrier(4)
@@ -503,7 +504,8 @@ def _admit_interval(args):
 
 def test_65de_12_total_reservation_never_exceeds_budget(tmp_path):
     """65deb937-12: 실제 동시 4 프로세스 — 직렬 끼어들기 없이 대기 → 어느 순간에도 예약 합(직렬=1) ≤ 예산 4 · 모두 결국 실행."""
-    import multiprocessing as mp
+    from multiprocessing import get_context
+    mp = get_context("spawn")      # Windows 기본과 같게 — 3.14 Linux 기본 forkserver 는 명령 인자가 길면 BrokenPipeError (3.14.4 NEWS)
     libdir = str(Path(iv.__file__).resolve().parent)
     with mp.Manager() as mgr:
         bar = mgr.Barrier(4)

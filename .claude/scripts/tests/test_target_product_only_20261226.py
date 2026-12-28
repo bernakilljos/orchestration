@@ -277,7 +277,10 @@ def test_review_exceptions_and_protections(targets):
     assert rc == 2 and "disableAllHooks" in out, (rc, out[-500:])
     assert ok("Write", {"file_path": str(t / ".claude" / "settings.local.json"), "content": '{"env": {"A": "1"}}'})[0] == 0
     kit = t / ".claude" / "hooks" / "tool-dispatch.py"
-    for p in (str(kit).upper(), "/" + str(kit)[0].lower() + str(kit)[2:].replace("\\", "/")):
+    # 같은 파일을 가리키는 다른 표기 — Windows = 대소문자·/c/ 꼴 · POSIX 는 대소문자가 다르면 다른 파일이라 /./ 와 // 표기로
+    same = ((str(kit).upper(), "/" + str(kit)[0].lower() + str(kit)[2:].replace("\\", "/")) if os.name == "nt"
+            else (str(kit).replace("/.claude/", "/./.claude//"), str(kit.parent / ".." / "hooks" / kit.name)))
+    for p in same:
         rc, out = ok("Edit", {"file_path": p, "old_string": "a", "new_string": "b"})
         assert rc == 2 and "키트에서 고치세요" in out, (p, rc, out[-500:])
     rc, out = ok("NotebookEdit", {"notebook_path": str(kit), "new_source": "x"})

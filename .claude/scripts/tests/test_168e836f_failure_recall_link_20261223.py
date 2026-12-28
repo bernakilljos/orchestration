@@ -149,6 +149,34 @@ def test_concurrent_records_all_kept(tmp_path):
                 fcntl.flock(f.fileno(), fcntl.LOCK_UN)
 
 
+@pytest.mark.skipif(os.name != "nt", reason="공유 거부로 여는 것은 Windows 전용")
+def test_lock_file_briefly_unopenable_is_retried_not_dropped(tmp_path):
+    """먼저 끝난 기록이 잠금 파일을 지우는 순간처럼 잠깐 못 여는 동안 기록을 버리지 않고 기다렸다가 저장한다."""
+    import ctypes
+    import threading
+    import time
+    _seed(tmp_path)
+    lk = tmp_path / ".claude" / "learning" / "failure-patterns.json.lock"
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateFileW.restype = ctypes.c_void_p
+    k.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p]
+    k.CloseHandle.argtypes = [ctypes.c_void_p]
+    h = k.CreateFileW(str(lk), 0x80000000, 0, None, 2, 0x80, None)              # 공유 없음 = 다른 프로세스가 열면 거부
+    p = subprocess.Popen([BASH, str(HOOK)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env={**_env(tmp_path), "HWF_BUDGET_SEC": "60"})
+    try:
+        p.stdin.write(json.dumps(_payload()).encode("utf-8"))
+        p.stdin.close()
+        t_end = time.time() + 8                                                  # 옛 판은 이 사이에 «저장 실패» 로 끝난다
+        while time.time() < t_end and p.poll() is None:
+            time.sleep(0.1)
+        early = p.poll() is not None
+    finally:
+        threading.Thread(target=k.CloseHandle, args=(h,)).start()
+    out = p.stdout.read().decode("utf-8", "replace")
+    p.wait(timeout=90)
+    assert (early, "기록됨" in out, len(_data(tmp_path)["failures"])) == (False, True, 1), out
+
+
 def test_save_failure_keeps_existing_content_and_is_not_reported_saved(tmp_path):
     _seed(tmp_path)
     broken = '{"patterns": [{"id": "FP-001", "trigger": "수동 패턴", "fix": "고침"}], "failures": ['    # 잘린 JSON

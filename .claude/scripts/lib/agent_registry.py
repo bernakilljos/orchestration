@@ -424,16 +424,22 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
     state_log: List[Dict[str, Any]] = []
     held: Dict[str, Any] = {}   # tid → 예약 id (프로세스 간 공통 장부 · 작업 끝·실패·예외에 해제)
 
+    import uuid as _uuid
+    # a9a4cd89: 오래 기다리면 뒤에 온 작업보다 먼저 · 같은 goal 은 같은 이름 → 이번에 못 들어가 보류돼도 다시 올 때 기다린 시각을 잇는다
+    wait_id = f"run_dag:goal:{int(goal_id)}" if goal_id else f"run_dag:{os.getpid()}:{_uuid.uuid4().hex[:12]}"
+
     def admit_wave(want: int):
         t_start = time.monotonic()
         delay = 2.0
         while True:
             want_n = want if cap_parallel is None else min(want, max(0, int(cap_parallel)))
-            adm = _sbp.reserve_memory(want_n, owner=f"run_dag:{goal_id}")
+            adm = _sbp.reserve_memory(want_n, owner=f"run_dag:{goal_id}", wait_id=wait_id)
             n = int(adm.get("max_parallel") or 0)
             mem_log.append({"level": adm.get("level"), "start": n, "reserved": adm.get("reserved"),
                             "others_gb": adm.get("reserved_gb_others")})
             if n > 0 or time.monotonic() - t_start >= mem_wait:
+                if n <= 0:
+                    _sbp.cancel_wait(wait_id, keep_since=bool(goal_id))
                 return n, list(adm.get("granted") or [])
             time.sleep(min(delay, max(0.0, mem_wait - (time.monotonic() - t_start))))
             delay = min(delay * 2, 30.0)
@@ -936,6 +942,104 @@ def _compose_verb(words: list) -> Optional[list]:
     return None
 
 
+_COMPOSE_TOK_RX = re.compile(r"(?:\"[^\"]*\"|'[^']*'|[^\s\"']|[\"'])+")      # 따옴표 안 공백은 한 낱말 (-f "my dir/x.yml")
+_COMPOSE_REDIR_RX = re.compile(r"\d*[<>]+[ \t]*\S*")                        # 2>/dev/null 은 서비스 이름 아님
+# 기본 파일 이름과 우선순위 · 상위 폴더 탐색 · 같은 폴더 override 합침 = Docker 공식 문서(compose-application-model · envvars#COMPOSE_FILE · merge)
+_COMPOSE_NAMES = ("compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml")
+_COMPOSE_OVERRIDES = ("compose.override.yaml", "compose.override.yml", "docker-compose.override.yml", "docker-compose.override.yaml")
+_COMPOSE_MAX_BYTES = 1_000_000
+_COMPOSE_MAX_LOOKUPS = 20      # 한 작업에서 파일로 확인하는 compose 명령 수 상한 · 넘으면 확인 안 함 = UNKNOWN (긴 글에서 제곱 시간 방지)
+_IMAGE_DB = (("percona", "mysql"), ("postgis", "postgres"), ("timescale", "postgres"), ("pgvector", "postgres"))
+_DB_DATA_HINT_RX = re.compile(r"/var/lib/(?:mysql|postgresql)|(?:^|:)(?:3306|5432)(?:/tcp)?$", re.I)
+
+
+def _compose_files(words: list, where: Optional[str], base: str, text: str) -> Optional[List[str]]:
+    """compose 명령이 읽을 파일 목록 · 확정 못 하면 None (동적 경로 · COMPOSE_FILE · --project-directory/--env-file · 파일 없음)."""
+    if where is None:
+        return None
+    root = os.path.abspath(os.path.join(base, where) if where else base)
+    given, other, i = [], False, 0
+    while i < len(words) and words[i].startswith("-"):
+        w = words[i]
+        name, eq, val = w.partition("=")
+        nxt = words[i + 1] if i + 1 < len(words) else ""
+        if name in ("-f", "--file"):
+            given.append(val if eq else nxt)
+            i += 1 if eq else 2
+            continue
+        if w.startswith("-f") and not w.startswith("--"):
+            given.append(w[2:])
+        other = other or name in ("--project-directory", "--env-file", "--workdir")
+        i += 2 if (not eq and nxt and not nxt.startswith("-") and nxt.lower() not in _COMPOSE_VERBS) else 1
+    if given:
+        paths = [None if g.strip("\"'") == "-" else _static_dir(g) for g in given]
+        if any(p is None or p.startswith("//") or "://" in p for p in paths):
+            return None
+        return [os.path.join(root, p) for p in paths]
+    if other or os.environ.get("COMPOSE_FILE") or "COMPOSE_FILE" in text:
+        return None
+    try:
+        with open(os.path.join(root, ".env"), encoding="utf-8", errors="replace") as fh:
+            if "COMPOSE_FILE" in fh.read(_COMPOSE_MAX_BYTES):
+                return None
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return None
+    cur = root
+    while True:
+        main = next((n for n in _COMPOSE_NAMES if os.path.isfile(os.path.join(cur, n))), "")
+        if main:
+            over = next((n for n in _COMPOSE_OVERRIDES if os.path.isfile(os.path.join(cur, n))), "")
+            return [os.path.join(cur, n) for n in (main, over) if n]
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            return None
+        cur = parent
+
+
+def _compose_services(files: Optional[List[str]]) -> Optional[Dict[str, List[dict]]]:
+    """서비스 이름 → 파일 순서대로의 정의 목록 · 하나라도 못 읽으면 None (일부만 읽고 단정하지 않음)."""
+    if not files:
+        return None
+    out: Dict[str, List[dict]] = {}
+    try:
+        import yaml
+        for f in files:
+            if os.path.getsize(f) > _COMPOSE_MAX_BYTES:
+                return None
+            with open(f, encoding="utf-8-sig") as fh:
+                doc = yaml.safe_load(fh)
+            svcs = (doc or {}).get("services") or {}
+            for name, d in svcs.items():
+                out.setdefault(str(name).lower(), []).append(d if isinstance(d, dict) else {"extends": True})
+    except Exception:  # noqa: BLE001 — yaml 없음·문법 오류·모르는 태그·권한·인코딩 = 모두 «확인 못 함»
+        return None
+    return out
+
+
+def _compose_db_kind(defs: Optional[List[dict]]) -> Optional[str]:
+    """서비스 정의 → 서버형 DB 종류 · DB 아님 '' · 모름 None (정의 없음 · build · extends · 이름이 변수인 이미지 · DB 데이터 폴더/포트만 보임)."""
+    if not defs:
+        return None
+    image = next((str(d["image"]) for d in reversed(defs) if d.get("image")), "").lower()
+    kind = _db_server_of(image) or next((k for n, k in _IMAGE_DB if n in image), "")
+    if kind:
+        return kind
+    head = image.split("$", 1)[0]
+    if not image or any(d.get("build") or d.get("extends") for d in defs) or ("$" in image and ":" not in head.rsplit("/", 1)[-1]):
+        return None
+    if re.search(r"db|sql", head.rsplit("/", 1)[-1].split(":", 1)[0]):       # corp/icm-db 처럼 종류를 알 수 없는 DB 이미지
+        return None
+    for d in defs:
+        for key in ("volumes", "ports", "expose"):
+            for v in (d.get(key) if isinstance(d.get(key), list) else []):
+                v = v.get("target") if isinstance(v, dict) else v
+                if isinstance(v, (str, int)) and _DB_DATA_HINT_RX.search(re.sub(r":(?:ro|rw|z)$", "", str(v))):
+                    return None
+    return ""
+
+
 def _proc_db_kind(name: str) -> str:
     n = name.lower()
     n = n[:-4] if n.endswith(".exe") else n
@@ -1275,6 +1379,12 @@ def _git_where(text: str, m: "re.Match") -> Optional[str]:
     cds = list(_CD_RX.finditer(pre))
     if _GIT_ENV_RX.search(text) or _GIT_DIR_OPT_RX.search(opts):
         return None
+    where = _cmd_where(pre, cds, opts)
+    return where if where is None else where.lower()
+
+
+def _cmd_where(pre: str, cds: list, opts: str = "") -> Optional[str]:
+    """명령 앞 글(pre)의 cd·env -C 와 git 의 -C(opts)를 이어 붙인 폴더 — git·compose 공용 · 대소문자는 그대로(Linux 파일 찾기)."""
     if cds and (_CD_BACK_RX.search(pre) or ")" in pre[cds[0].end():]):
         return None
     if _QUOTED_CD_RX.search(pre):
@@ -1291,8 +1401,8 @@ def _git_where(text: str, m: "re.Match") -> Optional[str]:
             return None
         cur = s if (not cur or s.startswith("/") or re.match(r"^[A-Za-z]:", s)) else cur.rstrip("/") + "/" + s
     if re.match(r"^[A-Za-z]:$", cur.rstrip("/")):
-        return cur.rstrip("/").lower() + "/"
-    return (cur.rstrip("/") or cur).lower()
+        return cur.rstrip("/") + "/"
+    return cur.rstrip("/") or cur
 
 
 def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
@@ -1378,8 +1488,12 @@ def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
             out[f"container:{c}"] = "w"
             if _db_server_of(c):
                 out[f"db-server:{_db_server_of(c)}"] = "w"
-    for m in _COMPOSE_RX.finditer(text):
-        verb_args = _compose_verb(m.group(1).split())
+    gm = list(_COMPOSE_RX.finditer(gtext))               # cd 는 줄 맨 앞만 인정하므로 폴더는 필드별 글(gtext)에서 판정
+    cm = list(_COMPOSE_RX.finditer(text))
+    lookups = 0
+    for i, m in enumerate(cm):
+        words = _COMPOSE_TOK_RX.findall(_COMPOSE_REDIR_RX.sub(" ", m.group(1)))
+        verb_args = _compose_verb(words)
         if verb_args is None:
             continue
         svcs, skip = [], False
@@ -1390,15 +1504,28 @@ def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
             if s in _COMPOSE_VAL_OPTS:
                 skip = True
                 continue
-            if not s.startswith("-"):
-                svcs.append(s.strip("\"'").lower())
+            s = s.strip("\"'`()").lower()
+            if s and not s.startswith("-"):
+                svcs.append(s)
         if not svcs:                                     # 서비스 이름 없음 = 전체 (모든 서버형 DB 포함 · 보수)
             out["compose:*"] = "w"
             out["db-server:mysql"] = out["db-server:postgres"] = "w"
+        # 12-28 b14ada78 완료 조건: 이름만으로 모르는 서비스는 compose 파일의 image 로 판정 · 확인 못 하면 UNKNOWN(db-server:@?) = 모든 서버형 DB 와 충돌
+        defs: Any = False
         for s in svcs:
             out[f"container:{s}"] = "w"
-            if _db_server_of(s):
-                out[f"db-server:{_db_server_of(s)}"] = "w"
+            kind = _db_server_of(s)
+            if not kind:
+                if defs is False and lookups >= _COMPOSE_MAX_LOOKUPS:
+                    defs = None
+                if defs is False:
+                    lookups += 1
+                    pre = gtext[:gm[i].start()] if len(gm) == len(cm) else None
+                    where = None if pre is None else _cmd_where(pre, list(_CD_RX.finditer(pre)))
+                    defs = _compose_services(_compose_files(words, where, str(t.get("cwd") or _DAG_CWD or os.getcwd()), text))
+                kind = _compose_db_kind((defs or {}).get(s))
+            if kind != "":
+                out[f"db-server:{kind or _CLI_UNKNOWN}"] = "w"
     names = [m.group(1) or m.group(2) or "" for m in _PKILL_RX.finditer(text)]
     for m in _STOPPROC_RX.finditer(text):
         a = m.group(1)

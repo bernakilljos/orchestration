@@ -96,7 +96,8 @@ def test_6_no_targets_does_nothing(m):
 
 
 def test_target_case_and_slash_normalized(m):
-    assert dec(m, _runs(("c:/ifrs_pjt", TIP, "ok"), (T2, TIP, "ok"))) is False
+    # Windows 는 대소문자·구분자만 다르면 같은 대상 · POSIX 는 다른 폴더라 그 대상의 성공 기록이 아님 → 다시 전파
+    assert dec(m, _runs(("c:/ifrs_pjt", TIP, "ok"), (T2, TIP, "ok"))) is (os.name != "nt")
 
 
 # ── 파일·표식 경로 (_retry_pending) ──

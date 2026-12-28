@@ -58,16 +58,23 @@ def _file(tmp_path):
     return tmp_path / "gate-reservations.json"
 
 
+_REAL_TIME, _REAL_SLEEP = time.time, time.sleep
+
+
 class Clock:
-    """가짜 시계 — sleep 이 시간을 앞당기고 호출 수를 센다 · cap 을 넘으면 «끝나지 않음» 으로 예외."""
+    """가짜 시계 — sleep 이 시간을 앞당기고 호출 수를 센다 · cap 을 넘으면 «끝나지 않음» 으로 예외.
+    time.time·time.sleep 은 프로세스 전체가 함께 쓰므로 이 시계를 만든 스레드에만 적용한다 — 앞 시험이 남긴 배경 스레드가
+    sleep 할 때마다 시계를 돌려 횟수·시간이 어긋나던 것 (12-28 게이트 8090e996 · 전체 실행에서만 실패)."""
 
     def __init__(self, cap=5000):
-        self.t, self.n, self.cap = 1_000_000.0, 0, cap
+        self.t, self.n, self.cap, self.owner = 1_000_000.0, 0, cap, threading.get_ident()
 
     def time(self):
-        return self.t
+        return self.t if threading.get_ident() == self.owner else _REAL_TIME()
 
     def sleep(self, s):
+        if threading.get_ident() != self.owner:
+            return _REAL_SLEEP(s)
         self.n += 1
         self.t += s
         if self.n > self.cap:
@@ -130,6 +137,27 @@ def test_starve_invalid_wait_value_falls_back_to_default_1800(tmp_path, monkeypa
     assert iv._gate_admit_and_reserve(tmp_path, []) is None
     assert "1800초 초과" in iv._LAST_GATE_WORKERS["why"]
     assert 1790 <= c.n <= 1810
+
+
+def test_clock_is_not_driven_by_other_threads(tmp_path, monkeypatch):
+    """앞 시험이 남긴 배경 스레드가 계속 sleep 해도 대기 횟수·시간은 이 시험의 것만 센다."""
+    stop = threading.Event()
+
+    def leaked():
+        while not stop.is_set():
+            time.sleep(0.01)
+    th = threading.Thread(target=leaked, daemon=True)
+    th.start()
+    try:
+        c = _clock(monkeypatch, cap=5000)
+        _REAL_SLEEP(0.05)
+        monkeypatch.setenv("ORCH_GATE_RESV_WAIT_SEC", "1800")
+        monkeypatch.setattr(iv, "_gate_workers", _always_wait)
+        assert iv._gate_admit_and_reserve(tmp_path, []) is None
+        assert 1790 <= c.n <= 1810
+    finally:
+        stop.set()
+        th.join(timeout=5)
 
 
 def test_starve_zero_cap_gives_up_immediately_no_spin(tmp_path, monkeypatch):

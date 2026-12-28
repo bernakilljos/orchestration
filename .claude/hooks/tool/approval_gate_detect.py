@@ -148,7 +148,15 @@ _LEAD_CD_FILTERS = {"head", "tail", "grep", "wc", "cat"}
 # 12-26 설계 검증 7차 A1: 경로의 `[ ] ? * ~ { } # !` 는 셸이 펼침·주석·기록 확장으로 바꿀 수 있어 cd 경로에서도 제외
 #   12-26 B14 3차 게이트: `~` 는 단어 맨 앞에서만 펼쳐진다(bash) · 이 경로는 `/`·드라이브로 시작하므로 중간 `~` 는 그대로 →
 #   허용 (게이트 임시 폴더 `orch-gate-…~해시`·8.3 짧은 이름 `JA205~1` 경로가 거부되던 것) · 뒤쪽 인자의 `~` 거부는 그대로
-_RX_LEAD_CD_HEAD = re.compile(r"cd[ \t]+(/[a-zA-Z]/[^\s;&|'\"\\$`\[\]?*{}#!]*|[A-Za-z]:/[^\s;&|'\"\\$`\[\]?*{}#!]*)[ \t]*&&[ \t]*")
+_LEAD_CD_CH = r"[^\s;&|'\"\\$`\[\]?*{}#!]*"
+
+
+def _lead_cd_head_rx(posix: bool):
+    """cd 뒤 절대 경로 꼴 — Windows 는 드라이브 경로만(/tmp 등은 셸마다 다른 폴더) · POSIX 는 / 로 시작하면 그대로 절대 경로 (12-28 R375#4: Linux 에서 늘 거부되던 것)."""
+    return re.compile(r"cd[ \t]+(" + ("/" + _LEAD_CD_CH + "|" if posix else "") + "/[a-zA-Z]/" + _LEAD_CD_CH + "|[A-Za-z]:/" + _LEAD_CD_CH + r")[ \t]*&&[ \t]*")
+
+
+_RX_LEAD_CD_HEAD = _lead_cd_head_rx(os.name != "nt")
 _RX_LEAD_CD_OPT = re.compile(r"-(?:[uBEI]+|X)$")  # python 옵션 중 위치·실행 대상을 바꾸지 않는 것만 (-c·-m·-S X · bash -s 는 표준 입력을 실행 = X · 12-26 점검)
 
 

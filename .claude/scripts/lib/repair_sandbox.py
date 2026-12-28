@@ -1332,7 +1332,63 @@ def _book_out(live: dict, book: dict, suspect: Optional[dict] = None) -> dict:
     if isinstance(book.get("observed_gb"), list) and book["observed_gb"]:
         obs = dict(obs, default=(list(book["observed_gb"]) + list(obs.get("default") or []))[-50:])
     out["observed"] = {k: list(v)[-50:] for k, v in obs.items() if isinstance(v, list)}
+    for f in ("waiting", "gave_up"):
+        if isinstance(book.get(f), dict) and book[f]:
+            out[f] = book[f]
     return out
+
+
+# ── 12-28 R375 a9a4cd89: 오래 기다린 작업 우선 ─────────────────────────────
+# 대기자는 간격을 늘려 가며 다시 물어볼 뿐 장부에 흔적이 없어, 그 사이 새로 온 짧은 작업이 빈자리를 계속 먼저 가져갔다.
+# | 만드는 시점 | 정상 | 예외·포기 | 강제 종료·정전 | 다음 실행이 보는 것 |
+# | 자리를 못 받은 wait_id 요청 | 자리를 받으면 줄 삭제 | cancel_wait · 못 불렀으면 _WAIT_STALE_SEC 뒤 무시 | 줄이 남음 | 주인 프로세스가 끝났으면 무시·삭제 |
+_WAIT_STALE_SEC = 90          # 대기자의 최대 확인 간격(run_dag 30초)보다 길게
+
+
+def _live_waiting(book: dict, now: float) -> dict:
+    out = {}
+    for wid, e in (book.get("waiting") if isinstance(book.get("waiting"), dict) else {}).items():
+        if not (isinstance(e, dict) and _fin(e.get("since"), 0, 1e11) and _fin(e.get("seen"), 0, 1e11)):
+            continue
+        if 0 <= now - e["seen"] <= _WAIT_STALE_SEC and _holder_state(e) != "dead":
+            out[wid] = e
+    return out
+
+
+def _holds_slot(live: dict) -> bool:
+    """이 프로세스나 부모가 이미 자리를 가졌는가 — 막으면 자리를 가진 작업이 하위 작업을 못 띄워 서로 기다린다."""
+    me = {os.getpid(), os.getppid()}
+    return any(e.get("pid") in me or any(p.get("pid") in me for p in e.get("pids") or []) for e in live.values())
+
+
+def _yield_to(waiting: dict, wait_id: Optional[str], now: float, pol: dict, held_gb: float = 0.0,
+              free_gb: Optional[float] = None) -> Optional[str]:
+    """먼저 보내야 할 대기자 id (없으면 None) — 기다린 시간이 한도를 넘고, 우선권 상한은 안 넘은 가장 오래된 것.
+    지금 예약이 전부 풀려도(여유 + 예약분) 못 들어가는 큰 작업에는 양보하지 않는다 — 막아 봐야 그 작업도 시작하지 못한다."""
+    bad: list = []
+    lo = _num(pol.get("mem_wait_priority_sec", 20), 20, 0, 3600, bad, "mem_wait_priority_sec")
+    hi = _num(pol.get("mem_wait_priority_max_sec", 600), 600, 0, 86400, bad, "mem_wait_priority_max_sec")
+    mine = waiting.get(wait_id) if wait_id else None
+    cand = sorted((e["since"], wid) for wid, e in waiting.items()
+                  if wid != wait_id and lo <= now - e["since"] <= hi and (mine is None or e["since"] < mine["since"])
+                  and not (free_gb is not None and _fin(e.get("need_gb"), 0, 1e6) and e["need_gb"] > free_gb + held_gb))
+    return cand[0][1] if cand else None
+
+
+_WAIT_RESUME_SEC = 3600       # 포기한 대기자가 이 안에 다시 오면 그때까지 기다린 시간을 잇는다
+
+
+def cancel_wait(wait_id: str, keep_since: bool = False) -> bool:
+    """대기 포기(시간 초과·예외) — 줄을 지워 뒤에 온 작업을 막지 않게. keep_since = 기다린 시간만 남김(막는 힘 없음)."""
+    def fn(live, book):
+        w = book.get("waiting") if isinstance(book.get("waiting"), dict) else {}
+        e = w.pop(wait_id, None)
+        gave = {k: v for k, v in (book.get("gave_up") if isinstance(book.get("gave_up"), dict) else {}).items()
+                if isinstance(v, dict) and _fin(v.get("at"), 0, 1e11) and time.time() - v["at"] <= _WAIT_RESUME_SEC}
+        if keep_since and isinstance(e, dict) and _fin(e.get("since"), 0, 1e11):
+            gave[wait_id] = {"at": time.time(), "waited": max(0.0, time.time() - e["since"])}
+        book["gave_up"] = gave
+    return _edit_book(fn)
 
 
 def _unconsumed(e: dict, side: str, now: Optional[float] = None) -> float:
@@ -1381,13 +1437,15 @@ def _flush_pending(live: dict) -> int:
 
 
 def reserve_memory(n_wanted: int, owner: str, est_gb: Optional[float] = None, essential: bool = False,
-                   pol: Optional[dict] = None, cm: Optional[dict] = None, kind: str = "default") -> dict:
+                   pol: Optional[dict] = None, cm: Optional[dict] = None, kind: str = "default",
+                   wait_id: Optional[str] = None) -> dict:
     """판정과 예약을 한 잠금 안에서 — 다른 예약의 미소비분을 측정 여유(commit·물리 각각)에서 빼고 판정한 뒤 허용 수만큼 장부에 적는다.
     반환 max_parallel = 실제로 확보한 예약 수 (len(granted)) — 호출부는 이 수만큼만 시작한다.
     선택 작업: 장부 잠금 실패·손상/접근 실패·쓰기 실패·스키마 이상 항목 존재 = 0 (예약 없는 시작 X).
     필수 복구(essential): 정상 장부에서도 공통 OS 잠금 슬롯(mem_essential_parallel)으로 프로세스 간 상한 · 장부를 못 쓰면 unbooked 표시.
     unknown(측정 불완전)은 전역 상한(constrained_parallel)에서 살아 있는 다른 예약 수를 뺀다.
-    시험 전용 무장부 경로(pytest 중 ORCH_MEM_RESERVATIONS 미지정)는 book='disabled_test' 로 구분."""
+    시험 전용 무장부 경로(pytest 중 ORCH_MEM_RESERVATIONS 미지정)는 book='disabled_test' 로 구분.
+    wait_id: 자리를 못 받으면 이 이름으로 대기 줄에 남는다 — 오래 기다린 대기자가 있으면 뒤에 온 선택 작업은 0 (a9a4cd89)."""
     pol = _policy() if pol is None else pol
     t = admission_thresholds(pol)
     path = _mem_reservation_path()
@@ -1427,6 +1485,14 @@ def reserve_memory(n_wanted: int, owner: str, est_gb: Optional[float] = None, es
         adm = admission_now(adj, pol, per)
         k = min(n_wanted, int(adm.get("max_parallel") or 0))
         why = ""
+        waiting = _live_waiting(book, now)
+        _free = min((float(adj[f]) - m for f, m in (("free_gb", t["min_free_gb"]), ("phys_free_gb", t["min_phys_free_gb"]))
+                     if f not in bad and _fin(adj.get(f), 0, 1e6)), default=None)
+        first = None if essential or _holds_slot(live) else _yield_to(waiting, wait_id, now, pol, held_gb=max(oc, op), free_gb=_free)
+        if k and first:
+            k = 0
+            adm["yield_to"] = first
+            adm["reason"] = f"{adm.get('reason', '')} · 먼저 기다린 작업({waiting[first].get('owner')} · {now - waiting[first]['since']:.0f}초)에 양보"
         if adm.get("level") == "unknown":
             k = min(k, max(0, min(t["max_parallel"], t["constrained_parallel"]) - len(mine)))
         if not usable:
@@ -1444,7 +1510,22 @@ def reserve_memory(n_wanted: int, owner: str, est_gb: Optional[float] = None, es
                 slots.append(s)
             k = len(slots)
         granted = []
-        if not k and flushed and usable:            # 해제 대기분만 정리된 경우도 저장 (실패하면 대기 목록 복원)
+        queue_changed = waiting != (book.get("waiting") or {})
+        if wait_id and n_wanted:
+            if k:
+                queue_changed = waiting.pop(wait_id, None) is not None or queue_changed
+            else:
+                st = _proc_start(os.getpid())
+                gave = book.get("gave_up") if isinstance(book.get("gave_up"), dict) else {}
+                g = gave.pop(wait_id, None)
+                g0 = now - g["waited"] if isinstance(g, dict) and _fin(g.get("waited"), 0, 1e6) and _fin(g.get("at"), 0, 1e11) \
+                    and 0 <= now - g["at"] <= _WAIT_RESUME_SEC else now
+                waiting[wait_id] = {"owner": str(owner)[:80], "pid": os.getpid(), "start": st if st and st > 0 else None,
+                                    "since": (waiting.get(wait_id) or {}).get("since", g0), "seen": now,
+                                    "need_gb": round(per * t["margin"], 3)}
+                queue_changed = True
+        book["waiting"] = waiting
+        if not k and (flushed or queue_changed) and usable:            # 해제 대기분만 정리된 경우도 저장 (실패하면 대기 목록 복원)
             try:
                 mb.write(_book_out(live, book, suspect))
             except Exception:  # noqa: BLE001

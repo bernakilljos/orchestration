@@ -170,7 +170,8 @@ def test_60_d1_stale_marker_cleanup_failure_still_blocks(tmp_path):
     try:
         assert _dec(_run_id(tmp_path, UNPROVEN, "d1x")) == "block"
     finally:
-        os.chmod(old, stat.S_IWRITE | stat.S_IREAD)
+        if old.exists():                       # POSIX 는 읽기 전용 파일도 지워지므로(폴더 권한이 기준) 정리가 성공해 없을 수 있음
+            os.chmod(old, stat.S_IWRITE | stat.S_IREAD)
 
 
 def test_60_d2_guillemet_wrapped_tag_exempt_for_forbid_agent(tmp_path):

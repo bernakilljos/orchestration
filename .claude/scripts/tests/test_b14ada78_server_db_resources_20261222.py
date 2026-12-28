@@ -86,7 +86,11 @@ def test_compose_without_service_is_whole(cmd):
     assert (r.get("db-server:mysql"), r.get("db-server:postgres"), _wave(LONG, cmd)) == ("w", "w", ["t0"])
 
 
-def test_compose_with_db_service_and_non_db_service():
+def test_compose_with_db_service_and_non_db_service(tmp_path, monkeypatch):
+    # 12-28 완료 조건(«모르면 충돌 가능»)에 맞춰 web 이 DB 아님을 compose 파일로 확인할 수 있게 둠 (파일 없는 경우는 아래 UNKNOWN 시험)
+    (tmp_path / "compose.yaml").write_text("services:\n  web:\n    image: nginx:1.27\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("COMPOSE_FILE", raising=False)
     assert (_d("docker compose restart mysql").get("db-server:mysql"), _wave(LONG, "docker compose restart web")) == ("w", ["t0", "t1"])
 
 
@@ -552,3 +556,128 @@ def test_144_escaped_quote_and_pg_conninfo(cmd, keys):
 # 144차 경계: 따옴표 경로 속 폴더는 그대로 명령 아님
 def test_144_quoted_folder_still_not_command():
     assert not [k for k in _d('ls "/opt/MySQL Server/bin/mysql icm"') if k.startswith("db:")]
+
+
+# ── 12-28 완료 조건: compose 서비스가 어떤 DB 인지 compose 파일로 확인 · 모르면 UNKNOWN(충돌 가능) ─────────────
+YML = """services:
+  store:
+    image: mysql:8.0
+  fin:
+    image: ${REG:-docker.io}/postgres:16
+  web:
+    image: nginx:${TAG:-latest}
+  cache: {image: "redis:7"}
+  app:
+    build: .
+    image: corp/app:1
+  odd:
+    image: ${IMG}
+  corpdb:
+    image: corp/icm-db:3
+  hidden:
+    image: corp/base:1
+    volumes: ["data:/var/lib/mysql:rw"]
+  child:
+    extends: {file: other.yml, service: x}
+"""
+
+
+@pytest.fixture
+def proj(tmp_path, monkeypatch):
+    monkeypatch.delenv("COMPOSE_FILE", raising=False)
+    (tmp_path / "compose.yaml").write_text(YML, encoding="utf-8")
+    return tmp_path
+
+
+def _srv(cwd, cmd):
+    r = ar.derive_resources({"command": cmd, "cwd": str(cwd)})
+    return sorted(k[len("db-server:"):] for k, v in r.items() if k.startswith("db-server:") and v == "w")
+
+
+def _wave_in(cwd, *cmds):
+    by_id = {f"t{i}": {"id": f"t{i}", "command": c, "cwd": str(cwd)} for i, c in enumerate(cmds)}
+    return ar._conflict_free(list(by_id), by_id)
+
+
+@pytest.mark.parametrize("svc,want", [("store", ["mysql"]), ("fin", ["postgres"]), ("web", []), ("cache", []), ("app", ["@?"]),
+                                      ("odd", ["@?"]), ("corpdb", ["@?"]), ("hidden", ["@?"]), ("child", ["@?"]), ("nosuch", ["@?"]),
+                                      ("$SVC", ["@?"]), ("web cache", []), ("web store", ["mysql"]), ("web 2>/dev/null", [])])
+def test_compose_service_kind_from_file(proj, svc, want):
+    assert _srv(proj, f"docker compose restart {svc}") == want
+
+
+def test_compose_alias_service_conflicts_only_with_same_db(proj):
+    cmd = "docker compose restart store"
+    assert (_wave_in(proj, LONG, cmd), _wave_in(proj, PG_LONG, cmd)) == (["t0"], ["t0", "t1"])
+
+
+def test_compose_unknown_service_conflicts_with_every_server_db(proj):
+    cmd = "docker compose restart app"
+    assert (_wave_in(proj, LONG, cmd), _wave_in(proj, PG_LONG, cmd), _wave_in(proj, "pytest unit", cmd)) == (["t0"], ["t0"], ["t0", "t1"])
+
+
+@pytest.mark.parametrize("body", [None, "services: [", "services:\n  web: !reset null\n", "", "[]"],
+                         ids=["no_file", "broken", "unknown_tag", "empty", "not_mapping"])
+def test_compose_unreadable_file_is_unknown(tmp_path, monkeypatch, body):
+    monkeypatch.delenv("COMPOSE_FILE", raising=False)
+    monkeypatch.setattr(ar, "_COMPOSE_NAMES", ("only-here.yaml",))      # 상위 폴더의 실제 compose 파일이 섞이지 않게
+    if body is not None:
+        (tmp_path / "only-here.yaml").write_text(body, encoding="utf-8")
+    assert _srv(tmp_path, "docker compose restart web") == ["@?"]
+
+
+def test_compose_file_option_forms_and_merge(proj):
+    d = proj / "My Dir"
+    d.mkdir()
+    (d / "a.yml").write_text("services:\n  web:\n    image: nginx\n  data:\n    image: nginx\n", encoding="utf-8")
+    (d / "b.yml").write_text("services:\n  data:\n    image: mariadb:11\n", encoding="utf-8")
+    got = [_srv(proj, f"docker compose {o} restart data") for o in
+           ('-f "My Dir/a.yml"', '-f "My Dir/a.yml" -f "My Dir/b.yml"', '--file="My Dir/b.yml"', "-f missing.yml", "-f $F", "-f -",
+            '-p x -f "My Dir/b.yml"')]
+    assert got == [[], ["mysql"], ["mysql"], ["@?"], ["@?"], ["@?"], ["mysql"]]
+
+
+def test_compose_one_of_many_files_unreadable_is_unknown(proj):
+    assert _srv(proj, "docker compose -f compose.yaml -f missing.yml restart web") == ["@?"]
+
+
+def test_compose_override_file_and_parent_search(proj):
+    (proj / "compose.override.yaml").write_text("services:\n  web:\n    image: mysql:9\n", encoding="utf-8")
+    (proj / "sub").mkdir()
+    assert (_srv(proj, "docker compose restart web"), _srv(proj / "sub", "docker compose restart web")) == (["mysql"], ["mysql"])
+
+
+def test_compose_cd_folder_is_used_with_original_case(tmp_path, monkeypatch):
+    monkeypatch.delenv("COMPOSE_FILE", raising=False)
+    (tmp_path / "Stack").mkdir()
+    (tmp_path / "Stack" / "compose.yml").write_text("services:\n  store:\n    image: postgres\n", encoding="utf-8")
+    assert (_srv(tmp_path, "cd Stack && docker compose restart store"), _srv(tmp_path, "cd $D && docker compose restart store")) == (["postgres"], ["@?"])
+
+
+@pytest.mark.parametrize("how", ["env", "dotenv", "inline", "project_dir", "env_file"])
+def test_compose_file_chosen_elsewhere_is_unknown(proj, monkeypatch, how):
+    cmd = "docker compose restart web"
+    if how == "env":
+        monkeypatch.setenv("COMPOSE_FILE", "other.yml")
+    elif how == "dotenv":
+        (proj / ".env").write_text("COMPOSE_FILE=other.yml\n", encoding="utf-8")
+    else:
+        cmd = {"inline": "COMPOSE_FILE=o.yml " + cmd, "project_dir": "docker compose --project-directory x restart web",
+               "env_file": "docker compose --env-file x.env restart web"}[how]
+    assert _srv(proj, cmd) == ["@?"]
+
+
+def test_compose_redirect_only_is_still_whole(proj):
+    assert _srv(proj, "docker compose restart 2>/dev/null") == ["mysql", "postgres"]
+
+
+@pytest.mark.timing
+def test_compose_many_commands_stay_linear_and_unknown_after_limit(proj):
+    import time as _t
+    t0 = _t.process_time()
+    got = _srv(proj, "docker compose restart web ; " * 5000)
+    assert (got, _t.process_time() - t0 < 3.0) == (["@?"], True)
+
+
+def test_compose_commands_within_limit_are_all_checked(proj):
+    assert _srv(proj, "docker compose restart web ; " * 19 + "docker compose restart store") == ["mysql"]

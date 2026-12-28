@@ -1249,7 +1249,7 @@ def test_statusline_corrupt_committed_baseline_is_unknown(sl_kit):
     assert ok is None and "UNKNOWN" in msg
 
 
-def test_statusline_concurrent_runs_isolated(sl_kit):
+def test_statusline_concurrent_runs_isolated(sl_kit, tmp_path, monkeypatch):
     """동시 실행 — 서로 다른 격리 폴더 · 둘 다 같은 판정 · 임시 폴더 남지 않음."""
     import tempfile
     import threading
@@ -1257,7 +1257,11 @@ def test_statusline_concurrent_runs_isolated(sl_kit):
     m2 = _load()
     m2.KIT = kit
     m2._SNAP_CUR = m2._Snap.load()
-    before = set(Path(tempfile.gettempdir()).glob("kit-sl-*"))
+    own = tmp_path / "t"                 # 이 시험만의 임시 폴더 — 공용 폴더를 세면 같은 순간 다른 일꾼이 만든 kit-sl-* 까지 셈 (12-28 게이트 27eb5374)
+    own.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(own))
+    made, real = [], tempfile.mkdtemp
+    monkeypatch.setattr(tempfile, "mkdtemp", lambda *a, **k: made.append(real(*a, **k)) or made[-1])
     res = {}
     ths = [threading.Thread(target=lambda k=k, mm=mm: res.__setitem__(k, mm._kit_statusline_verdict()[0]))
            for k, mm in (("a", m), ("b", m2))]
@@ -1267,7 +1271,8 @@ def test_statusline_concurrent_runs_isolated(sl_kit):
         th.join(180)
     m2._SNAP_CUR.close()
     assert res == {"a": True, "b": True}
-    assert set(Path(tempfile.gettempdir()).glob("kit-sl-*")) - before == set()
+    mine = {d for d in made if Path(d).name.startswith("kit-sl-")}
+    assert (len(mine), {str(Path(d).parent) for d in mine}, list(own.glob("kit-sl-*"))) == (2, {str(own)}, [])     # 서로 다른 폴더 2개를 실제로 쓰고 다 지움
 
 
 

@@ -66,6 +66,9 @@ def _audit_r8(reg: Path, monkeypatch) -> dict:
     return {"counts": r8["target_counts"], "summary": ia.propagation_summary(r8)}
 
 
+# 실제 전파를 여러 번 돌림 — 병렬 단계에서 PC 의 가상 메모리가 85% 를 넘으면 전파가 규칙대로 «자원 부족» 으로 건너뛴다(12-28 게이트 1171a2f7 · 88.2%)
+#   → 단독 직렬 단계에서 (test_install_continuity_e2e 와 같은 이유 · 검사 내용은 그대로)
+@pytest.mark.timing
 def test_three_then_four_registered_counted_by_propagation_and_audit(tmp_path, monkeypatch):
     sols = _solutions(tmp_path)
     reg = tmp_path / "merge-targets.txt"

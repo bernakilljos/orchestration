@@ -59,7 +59,8 @@ def test_korean_and_space_paths_keep_verdict(target):
 
 def test_backslash_and_forward_slash_same_verdict(target):
     k = target / ".claude" / "rules" / "공통 규칙.md"
-    assert (_v(target, str(k).replace("/", "\\")), _v(target, str(k).replace("\\", "/"))) == ("deny", "deny")
+    # POSIX 에서 \\ 는 구분자가 아니라 파일 이름 글자 → 키트 파일이 아닌 다른 이름 (Windows 는 같은 파일)
+    assert (_v(target, str(k).replace("/", "\\")), _v(target, str(k).replace("\\", "/"))) == ("deny" if os.name == "nt" else "allow", "deny")
 
 
 def test_missing_files(target):

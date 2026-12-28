@@ -2002,7 +2002,7 @@ def _txn_restore(ents, root: Path = None) -> tuple:
             try:
                 cur = path.read_bytes() if not os.path.islink(path) else None
                 exists = os.path.lexists(path)
-            except FileNotFoundError:
+            except (FileNotFoundError, UnicodeEncodeError):      # 12-28 R375#4: 이 OS 가 표현 못 하는 이름(Linux 의 외톨이 서로게이트) = 있을 수 없는 파일
                 cur, exists = None, False
             cur_sha = _sha(cur) if exists else ""
             if (prior is None and not exists) or (prior is not None and exists and cur == prior):

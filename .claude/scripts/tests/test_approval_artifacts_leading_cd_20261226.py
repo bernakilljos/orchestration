@@ -217,3 +217,14 @@ def test_tilde_inside_cd_path_allowed(tmp_path):
 def test_leading_tilde_cd_still_refused(tmp_path):
     with pytest.raises(agd._ArtifactRefused):
         agd._artifacts("cd ~/repo && bash s/run.sh", str(tmp_path))
+
+
+@pytest.mark.parametrize("posix,cmd,ok", [
+    (True, "cd /tmp/repo && bash s/run.sh", True), (False, "cd /tmp/repo && bash s/run.sh", False),       # Windows 의 /tmp 는 셸마다 다른 폴더
+    (True, "cd /home/u/r && bash s/run.sh", True), (False, "cd /c/repo && bash s/run.sh", True), (False, "cd C:/repo && bash s/run.sh", True),
+    (True, "cd repo && bash s/run.sh", False), (True, "cd ~/repo && bash s/run.sh", False), (True, "cd $D && bash s/run.sh", False),
+    (True, "cd /a/$X && bash s/run.sh", False), (True, "cd /a/*/b && bash s/run.sh", False),
+])
+def test_lead_cd_absolute_path_form_per_os(posix, cmd, ok):
+    """R375#4: Linux 의 절대 경로(/tmp·/home)는 한 글자 드라이브 꼴이 아니라서 늘 거부되던 것 · 변수·펼침·상대 경로는 어느 OS 든 거부."""
+    assert bool(agd._lead_cd_head_rx(posix).match(cmd)) is ok

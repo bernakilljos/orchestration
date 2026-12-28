@@ -263,7 +263,8 @@ def _start_worker(args):
 
 def test_concurrent_start_only_one_wins(rl, tmp_path):
     """실제 동시 프로세스 barrier — 확인→기록이 원자적이면 rc 0 은 정확히 1개, 나머지 3 (중복 배정)."""
-    import multiprocessing as mp
+    from multiprocessing import get_context
+    mp = get_context("spawn")      # Windows 기본과 같게 — 3.14 Linux 기본 forkserver 는 명령 인자가 길면 BrokenPipeError (3.14.4 NEWS)
     cid = "R375@c0c0c0c0c0c0c0c0"
     with mp.Manager() as mgr:
         bar = mgr.Barrier(6)

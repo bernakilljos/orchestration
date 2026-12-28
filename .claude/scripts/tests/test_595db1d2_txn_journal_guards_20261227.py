@@ -408,6 +408,26 @@ def test_surrogate_path_journals_do_not_stop_recovery(tmp_path, kit):
     assert (isinstance(got, str), sorted(d.name for d in m._txn_root(tgt).iterdir())) == (True, [])   # 117차 C5: 그 경로는 실행 전에도 없었고 지금도 없음 = 되돌릴 것 없이 끝난 저널이라 둘 다 정리 (되살림 기록 실패는 무시 · 잃는 것 없음)
 
 
+def test_unencodable_path_is_treated_as_absent_like_linux(tmp_path, kit, monkeypatch):
+    """R375#4: Linux 는 외톨이 서로게이트 경로를 읽을 때 UnicodeEncodeError 를 낸다(Windows 는 «없음») — 그 조건을 흉내 내 같은 결과를 확인."""
+    m = kit[0]
+    tgt = tmp_path / "t"
+    tgt.mkdir()
+    jd = m._txn_root(tgt) / "run1"
+    jd.mkdir(parents=True)
+    (jd / "journal.jsonl").write_text(json.dumps({"op": "begin", "seq": 1}) + "\n"
+                                      + json.dumps({"op": "note", "i": 1, "path": str(tgt / "a") + "\ud800", "absent": True}) + "\n", encoding="utf-8")
+    real = Path.read_bytes
+
+    def linux_like(self):
+        if "\ud800" in str(self):
+            raise UnicodeEncodeError("utf-8", str(self), 0, 1, "surrogates not allowed")
+        return real(self)
+    monkeypatch.setattr(Path, "read_bytes", linux_like)
+    got = m._txn_recover(tgt)
+    assert (isinstance(got, str), list(m._txn_root(tgt).iterdir())) == (True, [])
+
+
 def test_memory_error_in_recover_is_not_swallowed(tmp_path, kit, monkeypatch):
     """116차 C2: 복구 중 MemoryError 는 «그 저널만 보존하고 다음으로» 가 아니라 그대로 올라가고 저널은 남는다"""
     m = kit[0]

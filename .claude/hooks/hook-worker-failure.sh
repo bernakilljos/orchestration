@@ -310,14 +310,21 @@ def upsert(patterns, e):
 
 # 동시 기록: 읽고-고치고-쓰기를 잠금 파일로 직렬화 (잠금 없이 둘이 겹치면 한쪽 기록이 사라짐) · 훅 제한 10초 안에서만 기다림
 lock = path + ".lock"
-deadline = time.monotonic() + min(6.0, max(1.0, float(os.environ.get("HWF_LOCK_SEC") or 6)))
+# 대기 한도 = 훅이 넘긴 남은 시간 (운영 예산 6초 − 1초 · 상한 119초는 시험용 예산 120초까지) — 종전엔 6초로 묶여 예산을 늘려도 그대로였다
+deadline = time.monotonic() + min(119.0, max(1.0, float(os.environ.get("HWF_LOCK_SEC") or 6)))
 # 28·30차: 파일 존재 잠금의 «죽은 잠금 회수» 는 읽기·옮기기·지우기가 원자적이지 않아 대기자 3명이면 살아 있는 잠금을 빼앗고
 #   두 기록이 겹쳐 한쪽이 사라졌다(사라진 쪽도 «기록됨») → 커널 잠금(정본 lib/proc_lock.os_lock 과 같은 방식 · 훅은 -I 로 돌아 직접 구현)
 #   주인이 죽으면 OS 가 풀어 주므로 회수·기한·주인 확인이 필요 없고 잠금 파일은 지우지 않는다 (옛 판이 남긴 잠금 파일도 그대로 잡힘)
-try:
-    lf = open(lock, "a+b")
-except OSError:
-    sys.exit(3)                                         # 잠금 파일을 못 염 = 저장 실패
+while True:                                             # 12-28 게이트(cba2f981 · 12-27 도 같음): 여는 것도 기한까지 다시 시도
+    try:                                                #   먼저 끝난 기록이 잠금 파일을 지우는 순간·백신 검사 순간엔 열기가 잠깐 거부된다 → 바로 «저장 실패» 로 버리던 것
+        lf = open(lock, "a+b")
+        break
+    except PermissionError:
+        if time.monotonic() > deadline:
+            sys.exit(3)                                 # 끝내 못 염 = 저장 실패
+        time.sleep(0.05)
+    except OSError:
+        sys.exit(3)
 def _os_lock():
     try:
         if os.name == "nt":
