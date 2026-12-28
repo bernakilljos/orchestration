@@ -1838,10 +1838,19 @@ def _band_hw_worker(cwd: str) -> int:
     except Exception:  # noqa: BLE001
         prev = {}
     llm, llm_ts = _band_llm(cwd, prev if isinstance(prev, dict) else {})
+    body = json.dumps({"ts": time.time(), "hw": _band_hw(cwd), "llm": llm, "llm_ts": llm_ts}, ensure_ascii=False)
+    # 12-28 결함 점검: 파일을 연 채 하드웨어 값을 재던 사이 프로세스가 끝나면 0바이트 임시 파일이 남았다 (44개) → 값을 다 만든 뒤 연다
     tmp = "%s.%d.tmp" % (st, os.getpid())
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump({"ts": time.time(), "hw": _band_hw(cwd), "llm": llm, "llm_ts": llm_ts}, f, ensure_ascii=False)
-    os.replace(tmp, st)
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(body)
+        os.replace(tmp, st)
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
     return 0
 
 

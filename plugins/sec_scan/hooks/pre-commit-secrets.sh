@@ -80,7 +80,21 @@ SCAN_DIR="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 
 if [ -n "$GITLEAKS_BIN" ]; then
   GL_RC=0
-  ( cd "$SCAN_DIR" && "$GITLEAKS_BIN" protect --staged --report-format json --report-path "$RESULT_FILE" ) 2>>"$LOG" || GL_RC=$?
+  # 12-28 R375 USER-URGENT-1350: 협업 원장의 실제 검토 번호(본문으로 재계산해 확인된 것)만 줄 위치와 무관하게 제외 —
+  #   종전 .gitleaksignore 줄 번호 예외는 원장이 늘 때마다 줄이 밀려 다시 막혔다. 원장이 스테이징됐을 때만 · 못 만들면 기본 검사 그대로.
+  GL_CFG="${PROJECT_ROOT}/.claude/state/gitleaks-review-ids.$$.toml"
+  GL_DONE=0
+  if git -C "$SCAN_DIR" diff --cached --name-only -- .ai-collab/state.json 2>/dev/null | grep -q . \
+     && python -X utf8 "${PROJECT_ROOT}/.claude/scripts/lib/gitleaks_review_ids.py" "$SCAN_DIR" "$GL_CFG" 2>>"$LOG"; then
+    rm -f "$RESULT_FILE"
+    ( cd "$SCAN_DIR" && "$GITLEAKS_BIN" protect --staged -c "$GL_CFG" --report-format json --report-path "$RESULT_FILE" ) 2>>"$LOG" || GL_RC=$?
+    # 결과 파일이 없으면 설정을 못 읽은 것 → 통과로 보지 않고 아래 기본 검사를 다시 한다
+    if [ -s "$RESULT_FILE" ]; then GL_DONE=1; else GL_RC=0; fi
+  fi
+  rm -f "$GL_CFG"
+  if [ "$GL_DONE" = "0" ]; then
+    ( cd "$SCAN_DIR" && "$GITLEAKS_BIN" protect --staged --report-format json --report-path "$RESULT_FILE" ) 2>>"$LOG" || GL_RC=$?
+  fi
   # 리포트에 실제 발견이 있는가 — 파일이 없거나 빈 배열이면 발견 0
   GL_FOUND=0
   if [ -s "$RESULT_FILE" ]; then

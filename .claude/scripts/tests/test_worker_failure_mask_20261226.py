@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._nopython import tools_without_python
+
 KIT = Path(__file__).resolve().parents[3]
 # 65차: HWF_SRC 로 옛 판을 지정해 역검증 (시험이 임시 구조로 복사해 쓰므로 실제 파일 교체 불필요)
 HOOK = Path(os.environ.get("HWF_SRC") or KIT / "plugins" / "exec_learning" / "hooks" / "hook-worker-failure.sh")
@@ -132,7 +134,8 @@ def test_broken_python_first_working_python_later_on_path_records(tmp_path, copy
 
 def _tools_dir():
     bash = Path(_bash())
-    return bash, (bash.parent if (bash.parent / "cat.exe").exists() or (bash.parent / "cat").exists() else bash.parent.parent / "usr" / "bin")
+    return bash, tools_without_python(bash.parent if (bash.parent / "cat.exe").exists() or (bash.parent / "cat").exists()
+                                      else bash.parent.parent / "usr" / "bin")
 
 
 def _hook_copy(tmp_path, copy):

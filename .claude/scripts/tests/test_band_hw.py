@@ -143,3 +143,16 @@ def test_worker_writes_measured_value(tmp_path, monkeypatch):
     assert sc._band_hw_worker(str(tmp_path)) == 0
     d = json.loads((tmp_path / ".claude" / "state" / "band-hw.json").read_text(encoding="utf-8"))
     assert d["hw"] == "HW-" + str(tmp_path)[-3:] and d["ts"] > 0
+
+
+def test_worker_killed_while_measuring_leaves_no_temp_file(tmp_path):
+    """12-28 결함 점검: 파일을 연 채 값을 재다가 끝나면 0바이트 임시 파일이 남았다 — 측정 중 강제 종료를 실제 프로세스로 확인."""
+    import subprocess
+    import sys
+    from pathlib import Path
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True)
+    code = ("import sys, os; sys.path.insert(0, sys.argv[1]); import statusline_context as sc; "
+            "sc._band_llm = lambda c, p: ('', 0); sc._band_hw = lambda c: os._exit(9); sc._band_hw_worker(sys.argv[2])")
+    r = subprocess.run([sys.executable, "-X", "utf8", "-c", code, str(Path(sc.__file__).parent), str(tmp_path)], timeout=60, capture_output=True)
+    assert (r.returncode, [p.name for p in st.iterdir()]) == (9, [])

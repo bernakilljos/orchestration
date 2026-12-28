@@ -9,6 +9,7 @@ from pathlib import Path
 import sys as _sys_be  # noqa: E402
 _sys_be.path.insert(0, str(Path(__file__).resolve().parents[2] / "hooks" / "prompt"))
 from _common import bash_exe  # noqa: E402  12-27 94차: 정본 재사용 (R346 후속 8 · System32 WSL bash 회피)
+from tests._nopython import tools_without_python  # noqa: E402
 
 SRC = Path(__import__("os").environ.get("ONERR_SRC") or Path(__file__).resolve().parents[2] / "hooks" / "on_error.sh")   # 79차: 옛 판 역검증
 REDACT = Path(__file__).resolve().parents[1] / "lib" / "redact.py"
@@ -132,6 +133,7 @@ def test_without_python_marks_omission(tmp_path):
         pytest.skip("Git Bash 없음")
     bash = Path(bash_exe())
     tools = bash.parent if (bash.parent / "tr.exe").exists() or (bash.parent / "tr").exists() else bash.parent.parent / "usr" / "bin"
+    tools = tools_without_python(tools)          # Linux 는 /usr/bin 에 python3 가 같이 있음
     assert not (tools / "python.exe").exists() and not (tools / "python3").exists()
     env = dict(os.environ, PATH=str(tools))     # Git 의 기본 도구만 · python 없음
     hooks = _setup(tmp_path)
@@ -154,6 +156,7 @@ def test_python_present_but_broken_marks_omission(tmp_path):
         pytest.skip("Git Bash 없음")
     bash = Path(bash_exe())
     tools = bash.parent if (bash.parent / "tr.exe").exists() or (bash.parent / "tr").exists() else bash.parent.parent / "usr" / "bin"
+    tools = tools_without_python(tools)          # Linux 는 /usr/bin 에 python3 가 같이 있음
     env = dict(os.environ, PATH=str(stub) + os.pathsep + str(tools))
     hooks = _setup(tmp_path)
     r = subprocess.run([str(bash), str(hooks / "on_error.sh"), "인자 메시지", "src.py"],
@@ -191,6 +194,7 @@ def test_broken_python_first_working_python_later_on_path_records(tmp_path):
         pytest.skip("Git Bash 없음")
     bash = Path(bash_exe())
     tools = bash.parent if (bash.parent / "tr.exe").exists() or (bash.parent / "tr").exists() else bash.parent.parent / "usr" / "bin"
+    tools = tools_without_python(tools)          # Linux 는 /usr/bin 에 python3 가 같이 있음
     stub, good = tmp_path / "stub", tmp_path / "good"
     stub.mkdir()
     good.mkdir()

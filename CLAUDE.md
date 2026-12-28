@@ -355,7 +355,7 @@ SQLite 기반 quota·budget 관리 → 자동 fallback + 지수 backoff.
 |---|---|---|
 | F1 | `.claude/` 직접 편집 X (sync 덮어씀) — `plugins/` 원본만 | SoT 원칙 · `sync-workflow.md` |
 | F2 | `~/.claude/` 직접 수정 X · 다른 프로젝트 폴더 직접 수정 X — `setup/templates/` + `setup/modules/` 거쳐 install 배포 | Template kit 원칙 · `best-practices.md § Template kit` |
-| F3 | 사용자 액션 요구 X (Zero-touch) — 알림 크리티컬 5가지만 (시크릿·데이터손실·보안·비용·시스템손상) | `best-practices.md § Zero-touch` |
+| F3 | 사용자 액션 요구 X (Zero-touch) — 묻는 일 4가지만 (`complete-output.md` 정본) | `best-practices.md § Zero-touch` |
 | F4 | 누락 의존성 사용자에게 X — `nohup` 백그라운드 자동 install (`auto-install-deps.sh` SessionStart hook 1h throttle) · 사용자 명시 거부 시만 skip | `feedback_auto_install_no_ask.md` |
 | F5 | 사용자 요청 받자마자 auto-planner 5단계 (전수조사·분석·실행·확인·보고) + 30+ rule 자가 점검 + 막히면 codex/gemini 위임 | `plugins/exec_orch/skills/auto-planner.md` |
 | F6 | **함수·훅·룰·skill·command 중복 X** — 새로 만들기 전 grep · A/B/C 접두사만 다른 동일 함수 X · `_v2`/`_new`/`_final` 접미사 X · 정본 덮어쓰기 + `.bak` | `consistency.md § 함수·훅·룰 중복` · `feedback_no_duplicate_function.md` |

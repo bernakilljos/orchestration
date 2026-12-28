@@ -58,7 +58,7 @@ python .claude/scripts/route.py --check claude-fable-5
 ### Step 5. 보고 (N/N 완료 후 1회만 · 2026-10-16 외부 감사 반영)
 - **중간보고 금지** — Request Ledger N/N 완료 전 보고 X (execution-contract § 2)
 - **A/B 플랜 제시 금지** — 사용자가 이미 지시했음. 가장 합리적 옵션 자동 선택 후 진행
-- **"남은 결정사항" 질문 금지** — 크리티컬 5가지 (시크릿·데이터손실·보안·비용·시스템손상) 외
+- **"남은 결정사항" 질문 금지** — 묻는 일 4가지(`complete-output.md`) 외
 - 보고 포맷: 표·목록 · Before/After · 증명 (diff·test·실측)
 - 기존 "A/B 선택 요구" 는 사용자 "다 해줘" 와 매번 충돌 → 폐지
 
@@ -71,7 +71,7 @@ python .claude/scripts/route.py --check claude-fable-5
 | 카테고리 | 항목 |
 |---|---|
 | **전수조사 위반** | 전수조사·분석·확인·보고 5단계 모두? 일부 샘플로 단정 X? |
-| **Zero-touch** | 사용자 액션 요구 0? 알림은 크리티컬 5가지만? |
+| **Zero-touch** | 사용자 액션 요구 0? 묻는 일 4가지만 물었나? |
 | **하드 경로** | 사용자명·Python버전·OS 절대경로 박았나? `where`/`tempfile` 동적? |
 | **Template kit** | `~/.claude/` 직접 수정 X, `setup/templates/` 통해서? |
 | **교재 8섹션** | 핵심·표·흐름·강점·약점·강추·우리매핑·점검 다 있나? |
