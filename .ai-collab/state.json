@@ -274,24 +274,20 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "55baaf510f15316cf1648a3f5460c0625c881795",
-      "base_commit": "c72bf92118c1bb71257bec74d5f3482757fcaddb",
-      "range_tip": "4bfe84eb17d4c444639ee48dce5f0cb87cd230fd",
+      "head_commit": "4206028577e977ca6f43a21867facc47e88581a0",
+      "base_commit": "55baaf510f15316cf1648a3f5460c0625c881795",
+      "range_tip": "4206028577e977ca6f43a21867facc47e88581a0",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2026-12-27T03:42:54+00:00",
+      "reported_at": "2026-12-28T01:27:09+00:00",
       "reviewed": false,
-      "items_sig": "22c65a376014",
-      "report_blob": "879e689da2f4684bb7bf78f4d2c9790272e9874c",
-      "report_eps": [
-        {
-          "path": ".ai-collab/reviews/R375.md",
-          "blob": "7dc506f7fc68a4f1f555d481a9a48ccc2f348c29",
-          "session": "5214cfe488e0",
-          "attempt": 1
-        }
-      ],
-      "report_body_updated_at": "2026-12-27T07:42:39+00:00"
+      "items_sig": "1e72b2845765",
+      "report_blob": "88903a6e492605c683370749f1fb778c8c07ca49",
+      "report_eps": [],
+      "answered": {
+        ".ai-collab/reviews/R375.md": "82fc0fc224b23e8d7d1c7909faf7d9511dd730c4"
+      },
+      "report_body_updated_at": "2026-12-28T04:50:04+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -591,7 +587,8 @@
       "reviewed": false,
       "items_sig": "658d94fbf560",
       "report_blob": "65cb35519f4312939171f453ba3a450f7809b5f8",
-      "report_eps": []
+      "report_eps": [],
+      "report_pushed_at": "2026-12-28T01:26:55+00:00"
     },
     "R792": {
       "head_commit": "6be05163eef99f3afd80039051fdb1f2c0c51a8f",
@@ -613,7 +610,8 @@
       ],
       "answered": {
         ".ai-collab/requests/R792.md": "3173a341d1c1c9677ffce05bcc8f8dd92f2af231"
-      }
+      },
+      "report_pushed_at": "2026-12-28T01:26:55+00:00"
     },
     "R793": {
       "head_commit": "6be05163eef99f3afd80039051fdb1f2c0c51a8f",
@@ -643,7 +641,8 @@
         ".ai-collab/requests/R793.md": "a001de507bccca0146f30ae67e5c56e404b63b97",
         ".ai-collab/reviews/R793.md": "d04923635fe73c48ef81df80e5a0b582f63a8990"
       },
-      "report_body_updated_at": "2026-12-25T07:14:46+00:00"
+      "report_body_updated_at": "2026-12-25T07:14:46+00:00",
+      "report_pushed_at": "2026-12-28T01:26:55+00:00"
     },
     "R794": {
       "head_commit": "86f622e23641744f1e2e31c3dd595e4a895ae5ac",
@@ -655,7 +654,8 @@
       "reviewed": false,
       "items_sig": "46f28caff6fb",
       "report_blob": "440a63d2d3ba94cf5a646c4cfa12db3a2beb5b4f",
-      "report_eps": []
+      "report_eps": [],
+      "report_pushed_at": "2026-12-28T01:26:55+00:00"
     },
     "R795": {
       "head_commit": "1456bd0620438dc8040cc8d3a041fe5784aa542f",
@@ -677,7 +677,8 @@
       ],
       "answered": {
         ".ai-collab/requests/R795.md": "a779bc179e47213a93de8cb2829a164e666256ad"
-      }
+      },
+      "report_pushed_at": "2026-12-28T01:26:55+00:00"
     },
     "R796": {
       "head_commit": "3ac3e1745d617fbd9ed634f4bfb02112a7827fa3",
@@ -701,7 +702,8 @@
         ".ai-collab/requests/R796.md": "f57c18633d0097cce526d9dcc28fbec1ae03410f"
       },
       "head_override": true,
-      "head_override_reason": "12-22 개정 지시 뒤 작업(3ac3e174 · 개정 커밋 후손) 연결"
+      "head_override_reason": "12-22 개정 지시 뒤 작업(3ac3e174 · 개정 커밋 후손) 연결",
+      "report_pushed_at": "2026-12-28T01:26:55+00:00"
     },
     "R797": {
       "head_commit": "6be05163eef99f3afd80039051fdb1f2c0c51a8f",
@@ -731,7 +733,8 @@
         ".ai-collab/requests/R797.md": "867bc0cd4809c4da2b304eead3c8f4a0c98a3cbc",
         ".ai-collab/reviews/R797.md": "42f09fdcf25a5e02da60e8265d01137b307f4e03"
       },
-      "report_body_updated_at": "2026-12-25T07:14:49+00:00"
+      "report_body_updated_at": "2026-12-25T07:14:49+00:00",
+      "report_pushed_at": "2026-12-28T01:26:55+00:00"
     },
     "R798": {
       "head_commit": "c9221b3c471e4897c928695bd8f4fa1551935705",
@@ -758,28 +761,27 @@
       "report_pushed_at": "2026-12-25T01:41:57+00:00"
     },
     "R799": {
-      "head_commit": "c9221b3c471e4897c928695bd8f4fa1551935705",
-      "base_commit": "1946f94b467a3f58c31f3d559c60745956d1e2e5",
-      "range_tip": "c9221b3c471e4897c928695bd8f4fa1551935705",
+      "head_commit": "4206028577e977ca6f43a21867facc47e88581a0",
+      "base_commit": "c9221b3c471e4897c928695bd8f4fa1551935705",
+      "range_tip": "4206028577e977ca6f43a21867facc47e88581a0",
       "status": "PARTIAL",
       "report": "reports/R799.md",
-      "reported_at": "2026-12-20T16:32:30+00:00",
+      "reported_at": "2026-12-28T04:50:10+00:00",
       "reviewed": false,
-      "items_sig": "665f66b0cf05",
-      "report_blob": "2a494470b70d48c2bb54d8bb26d5f696f044e159",
+      "items_sig": "5abe4e712e4b",
+      "report_blob": "1f88cc86bd18d457096e3ea55aca4b4a47cc9e37",
       "report_eps": [
         {
           "path": ".ai-collab/requests/R799.md",
-          "blob": "774dcd82c08fe28927e05988e7ea5827113b78ca",
-          "session": "5214cfe488e0",
-          "attempt": 16
+          "blob": "0676769461fb8e34bf1a61c545966f7d1db40ed3",
+          "session": "cd5695a0b1e3",
+          "attempt": 4
         }
       ],
       "answered": {
-        ".ai-collab/requests/R799.md": "774dcd82c08fe28927e05988e7ea5827113b78ca"
-      },
-      "report_body_updated_at": "2026-12-23T17:11:21+00:00",
-      "report_pushed_at": "2026-12-25T01:41:57+00:00"
+        ".ai-collab/requests/R799.md": "0676769461fb8e34bf1a61c545966f7d1db40ed3",
+        ".ai-collab/reviews/R799.md": "3ca07d0a10f0de5bc283b3b668f43a5475cd8570"
+      }
     },
     "R800": {
       "head_commit": "c9221b3c471e4897c928695bd8f4fa1551935705",
@@ -849,7 +851,8 @@
       ],
       "answered": {
         ".ai-collab/requests/R802.md": "0f797d91217e5647047130c9326d3b66724f0bc1"
-      }
+      },
+      "report_pushed_at": "2026-12-28T01:26:55+00:00"
     },
     "R803": {
       "head_commit": "f37be762e11c9cea4d5e67b8b1fa878ea6109ee0",
@@ -876,7 +879,7 @@
       "report_pushed_at": "2026-12-23T07:04:29+00:00"
     }
   },
-  "last_head": "4bfe84eb17d4c444639ee48dce5f0cb87cd230fd",
+  "last_head": "4206028577e977ca6f43a21867facc47e88581a0",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -900,7 +903,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "c7be00d042d6d92ce837733e99e9a03ac20f4c2b",
     ".ai-collab/requests/R375.md": "cfb5c1197fd85945e2a7613b53ca1402148d4e1e",
-    ".ai-collab/reviews/R375.md": "f820f6431295563de419ba640c6abd6a4e1c23da",
+    ".ai-collab/reviews/R375.md": "82fc0fc224b23e8d7d1c7909faf7d9511dd730c4",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -915,9 +918,15 @@
     ".ai-collab/requests/R795.md": "a779bc179e47213a93de8cb2829a164e666256ad",
     ".ai-collab/requests/R791.md": "8169ee44c8523c85efa7dd4ba3a2ddf3717ff231",
     ".ai-collab/requests/R803.md": "4ad9c52e5e873e53dc9abd8cffa297d0157c9996",
-    ".ai-collab/requests/R802.md": "0f797d91217e5647047130c9326d3b66724f0bc1"
+    ".ai-collab/requests/R802.md": "0f797d91217e5647047130c9326d3b66724f0bc1",
+    ".ai-collab/reviews/R368.md": "ff39dc313cd5ab6db69fdc134919cdb63353f061",
+    ".ai-collab/reviews/R798.md": "255097871f8916e99659c7bb9e73c0a4c0b1ed7c",
+    ".ai-collab/reviews/R799.md": "3ca07d0a10f0de5bc283b3b668f43a5475cd8570",
+    ".ai-collab/reviews/R800.md": "57a1e84aa73b553294bbf8fa2077f58752a7085c",
+    ".ai-collab/reviews/R801.md": "e302479144c56381df557f251099a1552a9a4453",
+    ".ai-collab/requests/R368.md": "b095c83f2377abfdb8b964cff8e0c9892aac9225"
   },
-  "last_poll_hit": "2026-12-25T01:41:57+00:00",
+  "last_poll_hit": "2026-12-28T02:52:54+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -939,7 +948,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "55baaf510f15316cf1648a3f5460c0625c881795",
+    "R375": "4206028577e977ca6f43a21867facc47e88581a0",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -992,15 +1001,6 @@
       "at": "2026-11-24T05:21:26+00:00",
       "n": 0
     },
-    ".ai-collab/requests/R368.md": {
-      "blob": "b095c83f2377abfdb8b964cff8e0c9892aac9225",
-      "at": "2026-12-25T01:41:57+00:00",
-      "n": 3,
-      "first": "2026-12-22T22:37:23+00:00",
-      "wh": "6f9652314aabbd5cc55be1c8a6d8abcb7d993035",
-      "sid": "5214cfe488e0",
-      "frr": true
-    },
     ".ai-collab/requests/R792.md": {
       "blob": "3173a341d1c1c9677ffce05bcc8f8dd92f2af231",
       "at": "2026-12-22T22:37:23+00:00",
@@ -1027,61 +1027,58 @@
     },
     ".ai-collab/requests/R798.md": {
       "blob": "5067e459537e5c1f32cb54065d854cb31a683fb9",
-      "at": "2026-12-25T01:41:57+00:00",
-      "n": 3,
+      "at": "2026-12-28T01:26:55+00:00",
+      "n": 4,
       "first": "2026-12-22T22:37:23+00:00",
-      "wh": "6f9652314aabbd5cc55be1c8a6d8abcb7d993035",
-      "sid": "5214cfe488e0"
+      "wh": "4206028577e977ca6f43a21867facc47e88581a0",
+      "sid": "cd5695a0b1e3",
+      "read_blob": "5067e459537e5c1f32cb54065d854cb31a683fb9",
+      "read_sid": "cd5695a0b1e3",
+      "read_at": "2026-12-28T02:30:02+00:00"
     },
     ".ai-collab/requests/R799.md": {
       "blob": "0676769461fb8e34bf1a61c545966f7d1db40ed3",
-      "at": "2026-12-25T01:41:57+00:00",
-      "n": 3,
+      "at": "2026-12-28T01:26:55+00:00",
+      "n": 4,
       "first": "2026-12-22T22:37:23+00:00",
-      "wh": "6f9652314aabbd5cc55be1c8a6d8abcb7d993035",
-      "sid": "5214cfe488e0"
+      "wh": "4206028577e977ca6f43a21867facc47e88581a0",
+      "sid": "cd5695a0b1e3",
+      "read_blob": "0676769461fb8e34bf1a61c545966f7d1db40ed3",
+      "read_sid": "cd5695a0b1e3",
+      "read_at": "2026-12-28T02:30:09+00:00"
     },
     ".ai-collab/requests/R800.md": {
       "blob": "20b08e456f229332aa59b7bcc21c609bef49dc88",
-      "at": "2026-12-25T01:41:57+00:00",
-      "n": 3,
+      "at": "2026-12-28T01:26:55+00:00",
+      "n": 4,
       "first": "2026-12-22T22:37:23+00:00",
-      "wh": "6f9652314aabbd5cc55be1c8a6d8abcb7d993035",
-      "sid": "5214cfe488e0"
+      "wh": "4206028577e977ca6f43a21867facc47e88581a0",
+      "sid": "cd5695a0b1e3",
+      "read_blob": "20b08e456f229332aa59b7bcc21c609bef49dc88",
+      "read_sid": "cd5695a0b1e3",
+      "read_at": "2026-12-28T02:30:17+00:00"
     },
     ".ai-collab/requests/R801.md": {
       "blob": "d25c600e4f791b3b56d63321ef986689bfadc848",
-      "at": "2026-12-25T01:41:57+00:00",
-      "n": 3,
+      "at": "2026-12-28T01:26:55+00:00",
+      "n": 4,
       "first": "2026-12-22T22:37:23+00:00",
-      "wh": "6f9652314aabbd5cc55be1c8a6d8abcb7d993035",
-      "sid": "5214cfe488e0"
-    },
-    ".ai-collab/reviews/R375.md": {
-      "blob": "7dc506f7fc68a4f1f555d481a9a48ccc2f348c29",
-      "at": "2026-12-25T01:41:57+00:00",
-      "n": 1,
-      "first": "2026-12-23T07:45:50+00:00",
-      "wh": "6f9652314aabbd5cc55be1c8a6d8abcb7d993035",
-      "sid": "5214cfe488e0",
-      "frr": true
+      "wh": "4206028577e977ca6f43a21867facc47e88581a0",
+      "sid": "cd5695a0b1e3",
+      "read_blob": "d25c600e4f791b3b56d63321ef986689bfadc848",
+      "read_sid": "cd5695a0b1e3",
+      "read_at": "2026-12-28T02:30:22+00:00"
     },
     ".ai-collab/requests/R803.md": {
       "blob": "a1c5e42e23232b53de8eecccbb532c057b6e6b9c",
-      "at": "2026-12-25T01:41:57+00:00",
-      "n": 3,
+      "at": "2026-12-28T01:26:55+00:00",
+      "n": 4,
       "first": "2026-12-22T22:37:23+00:00",
-      "wh": "6f9652314aabbd5cc55be1c8a6d8abcb7d993035",
-      "sid": "5214cfe488e0"
-    },
-    ".ai-collab/reviews/R368.md": {
-      "blob": "ff39dc313cd5ab6db69fdc134919cdb63353f061",
-      "at": "2026-12-25T01:41:57+00:00",
-      "n": 2,
-      "first": "2026-12-23T07:04:29+00:00",
-      "wh": "6f9652314aabbd5cc55be1c8a6d8abcb7d993035",
-      "sid": "5214cfe488e0",
-      "frr": true
+      "wh": "4206028577e977ca6f43a21867facc47e88581a0",
+      "sid": "cd5695a0b1e3",
+      "read_blob": "a1c5e42e23232b53de8eecccbb532c057b6e6b9c",
+      "read_sid": "cd5695a0b1e3",
+      "read_at": "2026-12-28T02:30:27+00:00"
     },
     ".ai-collab/reviews/R793.md": {
       "blob": "d04923635fe73c48ef81df80e5a0b582f63a8990",
@@ -1099,37 +1096,13 @@
       "wh": "6f9652314aabbd5cc55be1c8a6d8abcb7d993035",
       "sid": "5214cfe488e0"
     },
-    ".ai-collab/reviews/R798.md": {
-      "blob": "255097871f8916e99659c7bb9e73c0a4c0b1ed7c",
-      "at": "2026-12-25T01:41:57+00:00",
-      "n": 2,
-      "first": "2026-12-23T07:04:29+00:00",
-      "wh": "6f9652314aabbd5cc55be1c8a6d8abcb7d993035",
-      "sid": "5214cfe488e0"
-    },
-    ".ai-collab/reviews/R799.md": {
-      "blob": "3ca07d0a10f0de5bc283b3b668f43a5475cd8570",
-      "at": "2026-12-25T01:41:57+00:00",
-      "n": 2,
-      "first": "2026-12-23T07:04:29+00:00",
-      "wh": "6f9652314aabbd5cc55be1c8a6d8abcb7d993035",
-      "sid": "5214cfe488e0"
-    },
-    ".ai-collab/reviews/R800.md": {
-      "blob": "57a1e84aa73b553294bbf8fa2077f58752a7085c",
-      "at": "2026-12-25T01:41:57+00:00",
-      "n": 2,
-      "first": "2026-12-23T07:04:29+00:00",
-      "wh": "6f9652314aabbd5cc55be1c8a6d8abcb7d993035",
-      "sid": "5214cfe488e0"
-    },
-    ".ai-collab/reviews/R801.md": {
-      "blob": "e302479144c56381df557f251099a1552a9a4453",
-      "at": "2026-12-25T01:41:57+00:00",
-      "n": 2,
-      "first": "2026-12-23T07:04:29+00:00",
-      "wh": "6f9652314aabbd5cc55be1c8a6d8abcb7d993035",
-      "sid": "5214cfe488e0"
+    ".ai-collab/reviews/R375.md": {
+      "blob": "6bc3bde6d6bcf28f359c1012e456db9776fab8bb",
+      "at": "2026-12-28T02:52:54+00:00",
+      "n": 0,
+      "first": "2026-12-28T02:52:54+00:00",
+      "wh": "4206028577e977ca6f43a21867facc47e88581a0",
+      "sid": "cd5695a0b1e3"
     }
   },
   "review_items_done": {
@@ -2272,6 +2245,251 @@
       "rid": "R375",
       "evidence": "3814b1c5 reviews/R375.md USER-DECISION-20261227 R1148 추가 종결(사용자 결정 + Claude 별도 세션 검토 · ChatGPT 승인 아님) C 사용자 결정으로 범위 제외(충족 아님): 자연 발생 미관측 · 발생하면 재개",
       "at": "2026-12-27T07:41:20+00:00"
+    },
+    "a4ca50f07cd98f13": {
+      "rid": "R375",
+      "evidence": "b31 커밋 42060285 push · 격리 게이트 263ce7c6 통과(바뀐 함수 422·영향 734·나머지 전체 7667 passed) · 사용자 결정 c6d41867 3항·b5a21751 2항 «통과 시 commit/push 후 3a432280 제외 4건 종결»",
+      "at": "2026-12-27T11:37:09+00:00"
+    },
+    "168e836fb6a93466": {
+      "rid": "R375",
+      "evidence": "b31 커밋 42060285 push · 격리 게이트 263ce7c6 통과(바뀐 함수 422·영향 734·나머지 전체 7667 passed) · 사용자 결정 c6d41867 3항·b5a21751 2항 «통과 시 commit/push 후 3a432280 제외 4건 종결»",
+      "at": "2026-12-27T11:37:09+00:00"
+    },
+    "fb767756261cadb9": {
+      "rid": "R375",
+      "evidence": "사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4 · 기준 3 verified(12e167e2)",
+      "at": "2026-12-28T01:25:55+00:00"
+    },
+    "d65df684fc4ad2fd": {
+      "rid": "R375",
+      "evidence": "사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4 · 타 PC 는 0c626a65 이관 (ChatGPT 독립 승인 아님)",
+      "at": "2026-12-28T01:25:55+00:00"
+    },
+    "80c952b24a080a72": {
+      "rid": "R375",
+      "evidence": "사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4 · M03·M04·M07 은 충족 아님 · 8df4da0f 로 이관",
+      "at": "2026-12-28T01:25:58+00:00"
+    },
+    "6c231a9e41ec4e0b": {
+      "rid": "R375",
+      "evidence": "사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4 · 산물 Git 출처 검증은 충족 아님 · e94a469f 로 이관",
+      "at": "2026-12-28T01:26:00+00:00"
+    },
+    "f01b3888aeb24847": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 945b2878 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:15+00:00"
+    },
+    "7223519a507c477e": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key fc9d6559 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:15+00:00"
+    },
+    "46127c722d4a11be": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key e6cefb03 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:15+00:00"
+    },
+    "59982e2c79263b12": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key b14ada78(b31) 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:15+00:00"
+    },
+    "7ddb0551f567d8f7": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key fc9d6559·e6cefb03 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:16+00:00"
+    },
+    "36b8f291a791e908": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key b14ada78·7eeb42a1·3a432280 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:16+00:00"
+    },
+    "27388bddede9675f": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 595db1d2·fc9d6559·R375#4 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:16+00:00"
+    },
+    "770117f55eeb9611": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 9243a099·d9c3c29a·3e89fe64 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:16+00:00"
+    },
+    "5f292add7d8a1242": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key dec173d3·7ef56c5b·a9a4cd89·945b2878 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:17+00:00"
+    },
+    "ba164ab26d0114a8": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 4b7ec129·3fec6744 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:17+00:00"
+    },
+    "9ae2b7a545900886": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key e580e73d·a3137f0e 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:17+00:00"
+    },
+    "8edfd7799dd4fb91": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key ce4fcf09·7d59cb7b·1521b7a7·996f622c 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:17+00:00"
+    },
+    "8bfb64dfadea6a19": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key dec173d3 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:18+00:00"
+    },
+    "abf9905d4df246e5": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 7ef56c5b 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:18+00:00"
+    },
+    "2ce7e955ad879998": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 3a432280 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:18+00:00"
+    },
+    "c1de46c416150918": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 3fec6744 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:18+00:00"
+    },
+    "81f56fafee82f0f6": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 4fd6e6b5·7ae27bbd 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:18+00:00"
+    },
+    "2494df92145fcbed": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 1b36a5fc·0b0df31f 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:19+00:00"
+    },
+    "951a3ae091568a9d": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key ccbeb1aa 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:19+00:00"
+    },
+    "3622456acd4afa6d": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 05d5f0da 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:19+00:00"
+    },
+    "7f32c6381936a782": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 9243a099 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:19+00:00"
+    },
+    "43f4eeb3a5f4fe35": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 3e89fe64 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:20+00:00"
+    },
+    "9a41b67cb983fa2e": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key d9c3c29a 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:20+00:00"
+    },
+    "7760bd8730b28ee3": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 86fb5f66 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:20+00:00"
+    },
+    "01af88ba3996b982": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 303169e9 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:20+00:00"
+    },
+    "bd4e284f812c1a01": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 7ae27bbd 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:20+00:00"
+    },
+    "75cad29232391d04": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 4a1c8d29 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:21+00:00"
+    },
+    "60d140c0362c3cdc": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 75d0096b 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:21+00:00"
+    },
+    "a819267641235e00": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 7ae27bbd 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:21+00:00"
+    },
+    "fe6ac6bf7ce77e34": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key e94a469f 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:21+00:00"
+    },
+    "3cf3423e0bc71523": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key a56dc4a2 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:21+00:00"
+    },
+    "93d0aaec36b9fd5d": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님): 검토 설명의 번호 목록이 자동 등록됨 · 검토 원문 «신규 R/key 없음» · 기존 key 5b3bc151 에서 계속 (열린 채 유지)",
+      "at": "2026-12-28T01:28:22+00:00"
+    },
+    "d3ce7aea58fba39c": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님) — 197db9a0 의 완료 조건 설명 줄이 새 항목으로 자동 등록됨 · 원래 key a9a4cd89 는 열린 채 유지하고 이 조건을 적용",
+      "at": "2026-12-28T04:48:48+00:00"
+    },
+    "95f07bda3ad88d1f": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님) — 197db9a0 의 완료 조건 설명 줄이 새 항목으로 자동 등록됨 · 원래 key 945b2878 는 열린 채 유지하고 이 조건을 적용",
+      "at": "2026-12-28T04:48:48+00:00"
+    },
+    "986efff723a99e80": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님) — 197db9a0 의 완료 조건 설명 줄이 새 항목으로 자동 등록됨 · 원래 key e580e73d 는 열린 채 유지하고 이 조건을 적용",
+      "at": "2026-12-28T04:48:48+00:00"
+    },
+    "a4747eca82ee6606": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님) — 197db9a0 의 완료 조건 설명 줄이 새 항목으로 자동 등록됨 · 원래 key 4b7ec129 는 열린 채 유지하고 이 조건을 적용",
+      "at": "2026-12-28T04:48:49+00:00"
+    },
+    "543fe52338a07abe": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님) — 197db9a0 의 완료 조건 설명 줄이 새 항목으로 자동 등록됨 · 원래 key ce4fcf09 는 열린 채 유지하고 이 조건을 적용",
+      "at": "2026-12-28T04:48:49+00:00"
+    },
+    "8bd0f429c67dce6d": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님) — 197db9a0 의 완료 조건 설명 줄이 새 항목으로 자동 등록됨 · 원래 key 7d59cb7b 는 열린 채 유지하고 이 조건을 적용",
+      "at": "2026-12-28T04:48:49+00:00"
+    },
+    "c3226d486e72490e": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님) — 197db9a0 의 완료 조건 설명 줄이 새 항목으로 자동 등록됨 · 원래 key 1521b7a7 는 열린 채 유지하고 이 조건을 적용",
+      "at": "2026-12-28T04:48:50+00:00"
+    },
+    "8a89453cfea9d59f": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님) — 197db9a0 의 완료 조건 설명 줄이 새 항목으로 자동 등록됨 · 원래 key 996f622c 는 열린 채 유지하고 이 조건을 적용",
+      "at": "2026-12-28T04:48:50+00:00"
+    },
+    "8ed9fa1e1f24d533": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님) — 197db9a0 의 완료 조건 설명 줄이 새 항목으로 자동 등록됨 · 원래 key 8f39808f 는 열린 채 유지하고 이 조건을 적용",
+      "at": "2026-12-28T04:48:50+00:00"
+    },
+    "27746e3766507ab0": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님) — 197db9a0 의 완료 조건 설명 줄이 새 항목으로 자동 등록됨 · 원래 key 87855695 는 열린 채 유지하고 이 조건을 적용",
+      "at": "2026-12-28T04:48:50+00:00"
+    },
+    "c59414e64c708a04": {
+      "rid": "R375",
+      "evidence": "중복 등록 정리(개발 완료 아님) — 197db9a0 의 완료 조건 설명 줄이 새 항목으로 자동 등록됨 · 원래 key 8df4da0f 는 열린 채 유지하고 이 조건을 적용",
+      "at": "2026-12-28T04:48:51+00:00"
     }
   },
   "review_items_seen": {
@@ -4455,15 +4673,362 @@
       "first_at": "2026-12-23T07:04:58+00:00",
       "owner": "claude",
       "legacy": "eb0316ae70e0"
+    },
+    "f01b3888aeb24847": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "945b2878로 옮긴 ac1e1c86의 남은 개발 3개는 다음이다. (출처: .ai-collab/evidence/R375/ac1e1c86_existing_test_map_20261225.md 마지막 줄, blob acfa6567a25ec269ccb78fd2e35c72fb12b4fac0 직접 대조)",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "b8af085146f1"
+    },
+    "7223519a507c477e": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "git pull로 6a74194a를 받고, 오류 창 지시의 1~4번을 먼저 해서 보고한다.",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "a4a8573fc551"
+    },
+    "46127c722d4a11be": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "야간 백업을 실제로 켰는지, 다음 실행 시각이 언제인지 보고한다.",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "93f8c0ce4c06"
+    },
+    "59982e2c79263b12": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "b31 게이트가 지금 도는 중인지, 끝났으면 결과를 보고한다.",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "7cdf66391839"
+    },
+    "7ddb0551f567d8f7": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "바로 보고",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "7044402089ad"
+    },
+    "36b8f291a791e908": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "b31 마무리: b14ada78, a4ca50f0, 168e836f, 7eeb42a1 종결.",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "24295d82eb8a"
+    },
+    "27388bddede9675f": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "작은 수정 묶음",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "ecd3c9fded18"
+    },
+    "770117f55eeb9611": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "시험 격리: 9243a099, d9c3c29a, 3e89fe64",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "6bb82a133e76"
+    },
+    "5f292add7d8a1242": {
+      "rid": "R375",
+      "prio": "N5",
+      "text": "작업 재개: dec173d3, 7ef56c5b, a9a4cd89, 945b2878",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "1a28f329ecb1"
+    },
+    "ba164ab26d0114a8": {
+      "rid": "R375",
+      "prio": "N6",
+      "text": "전파와 관제: 4b7ec129, 3fec6744",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "733ed5365259"
+    },
+    "9ae2b7a545900886": {
+      "rid": "R375",
+      "prio": "N7",
+      "text": "학습과 연결: R802#1, fb767756, a3137f0e",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "765a35046aaa"
+    },
+    "8edfd7799dd4fb91": {
+      "rid": "R375",
+      "prio": "N8",
+      "text": "PC 측정은 게이트가 없을 때 한 번에: ce4fcf09, 7d59cb7b, 1521b7a7, 996f622c",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "a8b59e84d8bd"
+    },
+    "ea15fc330b7ec32c": {
+      "rid": "R375",
+      "prio": "N9",
+      "text": "dec173d3, 7ef56c5b, 3fec6744는 독립 승인 필수이므로",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "184da9046470",
+      "needs_independent": true
+    },
+    "8bfb64dfadea6a19": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "dec173d39ad09de4 — 종결 의견",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "f9ee3229b1f9"
+    },
+    "abf9905d4df246e5": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "7ef56c5b4973a852 — 보완 필요",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "4f5c6694c22a"
+    },
+    "2ce7e955ad879998": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "3a4322809e7441cf — 보완 필요",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "46b3fc1d56e9"
+    },
+    "c1de46c416150918": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "3fec674444664908 — 부분 인정",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "bc1c042796a7"
+    },
+    "81f56fafee82f0f6": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "4fd6e6b5d8af6c12 → 7ae27bbd7c3e42b0로 통합. 관련 시험(m02_residual 31, failure_replay_gaps 14) 통과, 새로 재현되는 실패 없음.",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "f89e6ab1afa6"
+    },
+    "2494df92145fcbed": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "1b36a5fc → 0b0df31f로 통합. 요구 원문이 같다. approval_edges 66 통과.",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "5a56ec388b3c"
+    },
+    "951a3ae091568a9d": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "ccbeb1aae1da5681 — 제출된 반례 3건은 통과. 새 반례 3건이 user_accepted로 잘못 받아들여진다(각각 따로 실행).",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "b2a64e4255a2"
+    },
+    "3622456acd4afa6d": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "05d5f0dafa6b8764 — tool-dispatch.py pre로 확인.",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "734eff8ed59a"
+    },
+    "7f32c6381936a782": {
+      "rid": "R375",
+      "prio": "N5",
+      "text": "9243a099682ab1c7 — 직접 연결, 심볼릭 링크, 상대 경로, state_db를 부른 자식은 차단된다(symlink는 Linux에서 확인).",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "aeafe836cd27"
+    },
+    "43f4eeb3a5f4fe35": {
+      "rid": "R375",
+      "prio": "N6",
+      "text": "3e89fe64abc708b1 — 경로 탈출 차단은 인정. \"누출 시 게이트 무효\"는 설계 문서만 있다.",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "52ead0d801b2"
+    },
+    "9a41b67cb983fa2e": {
+      "rid": "R375",
+      "prio": "N7",
+      "text": "d9c3c29a8dec3746 — DB 3개 표와 스풀 재유입 0은 인정. 7계층 전체 쓰기 0은 미증명.",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "306b0550a9af"
+    },
+    "7760bd8730b28ee3": {
+      "rid": "R375",
+      "prio": "N8",
+      "text": "86fb5f66a7643d69 — 기능별 의견",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "f7ded5372735"
+    },
+    "01af88ba3996b982": {
+      "rid": "R375",
+      "prio": "N9",
+      "text": "303169e93550666f — AST 중복 스캔 인정, 삭제 후보 0. 12개 기법 중 나머지의 적용/미적용 사유를 표로 남기면 판정 가능.",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "8336c794af29"
+    },
+    "bd4e284f812c1a01": {
+      "rid": "R375",
+      "prio": "N10",
+      "text": "7ae27bbd7c3e42b0 — 학습 전후 같은 과제의 AI 출력 쌍이 없다. 유료 실행은 사용자 승인 전 금지. 코드 결함으로 세지 않는다.",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "f6d20eda0664"
+    },
+    "75cad29232391d04": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "4a1c8d29a3545495 이름 전환 (ORCA → ORCH)",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "144ccd7df8ec"
+    },
+    "60d140c0362c3cdc": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "75d0096b9cbd155f 오염 기록",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "aea778817398"
+    },
+    "a819267641235e00": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "7ae27bbd7c3e42b0 학습 전후 비교",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "52eb71b62ebb"
+    },
+    "fe6ac6bf7ce77e34": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "e94a469fed49cb54 승인 주체 확인 (6c231a9e 포함)",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "cd123dabffc1"
+    },
+    "3cf3423e0bc71523": {
+      "rid": "R375",
+      "prio": "N5",
+      "text": "a56dc4a293979aff 네트워크 시험",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "727b20f7696b"
+    },
+    "93d0aaec36b9fd5d": {
+      "rid": "R375",
+      "prio": "N6",
+      "text": "5b3bc151e503fb60 관리자 설치·되돌리기",
+      "first_at": "2026-12-28T01:27:05+00:00",
+      "owner": "claude",
+      "legacy": "9e0f620da6c3"
+    },
+    "d3ce7aea58fba39c": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "a9a4cd89: 실제 메모리·시간이 예측과 다를 때 다음 예측이 바뀌는 것을 전후 값으로 보인다.",
+      "first_at": "2026-12-28T02:53:03+00:00",
+      "owner": "claude",
+      "legacy": "ca63d9a9dc8e"
+    },
+    "95f07bda3ad88d1f": {
+      "rid": "R375",
+      "prio": "N2",
+      "text": "945b2878: 앞 작업이 기다리는 동안 관계없는 작업이 시작되고, 재개는 정확히 1회임을 시험한다.",
+      "first_at": "2026-12-28T02:53:03+00:00",
+      "owner": "claude",
+      "legacy": "1b8c6a3053b2"
+    },
+    "986efff723a99e80": {
+      "rid": "R375",
+      "prio": "N3",
+      "text": "e580e73d: 시험용 실패 1건으로 원인 기록 → 해결 기록 → 다음 작업에서 조회 → 재발 여부 기록까지",
+      "first_at": "2026-12-28T02:53:03+00:00",
+      "owner": "claude",
+      "legacy": "ea8746c67478"
+    },
+    "a4747eca82ee6606": {
+      "rid": "R375",
+      "prio": "N4",
+      "text": "4b7ec129: 자산마다 소유자·버전·복구 방법이 채워지고, 분류 안 된 자산을 넣으면 검출되는 시험을 통과한다.",
+      "first_at": "2026-12-28T02:53:03+00:00",
+      "owner": "claude",
+      "legacy": "3bc1c65f7423"
+    },
+    "543fe52338a07abe": {
+      "rid": "R375",
+      "prio": "N5",
+      "text": "ce4fcf09: 여유가 있을 때와 부족할 때 실제 동시 실행 수가 달라지는 기록. 기존 필수 기준 4개를 각각 표시한다.",
+      "first_at": "2026-12-28T02:53:03+00:00",
+      "owner": "claude",
+      "legacy": "1b4cca85897c"
+    },
+    "8bd0f429c67dce6d": {
+      "rid": "R375",
+      "prio": "N6",
+      "text": "7d59cb7b: 확장 끔 / 최소 확장 / PowerShell 단독을 같은 작업으로 비교한 시간·CPU·메모리 표.",
+      "first_at": "2026-12-28T02:53:03+00:00",
+      "owner": "claude",
+      "legacy": "4f0a0c115eab"
+    },
+    "c3226d486e72490e": {
+      "rid": "R375",
+      "prio": "N7",
+      "text": "1521b7a7: 실제 Windows에서 Stop 처리의 전후 시간·CPU·메모리, 설치 버전별 결과.",
+      "first_at": "2026-12-28T02:53:03+00:00",
+      "owner": "claude",
+      "legacy": "b88b16f17451"
+    },
+    "8a89453cfea9d59f": {
+      "rid": "R375",
+      "prio": "N8",
+      "text": "996f622c: 창 숨김 설정이 직접 호출과 자식 프로세스에서 유지되는지 관측한 목록. 못 본 경로는 UNKNOWN으로 둔다.",
+      "first_at": "2026-12-28T02:53:03+00:00",
+      "owner": "claude",
+      "legacy": "1cf28db94b0b"
+    },
+    "8ed9fa1e1f24d533": {
+      "rid": "R375",
+      "prio": "N9",
+      "text": "8f39808f: 메모리·토큰 실측과 최신 정보 선택 결과를 낸다. 정답 채점은 ChatGPT가 한다.",
+      "first_at": "2026-12-28T02:53:03+00:00",
+      "owner": "claude",
+      "legacy": "c1f4a7affeb2"
+    },
+    "27746e3766507ab0": {
+      "rid": "R375",
+      "prio": "N10",
+      "text": "87855695: 승인된 사실만 학습하는지, 구현 전에 사례를 찾는지, 결정과 해결책이 연결되는지 실제 기록으로 보인다.",
+      "first_at": "2026-12-28T02:53:03+00:00",
+      "owner": "claude",
+      "legacy": "2f7041fd448c"
+    },
+    "c59414e64c708a04": {
+      "rid": "R375",
+      "prio": "N11",
+      "text": "8df4da0f: 질문 응답 p95, 운영 5종, 정상 재시작·동시 실행 무결성, 시험한 코드와 현재 코드의 해시 일치.",
+      "first_at": "2026-12-28T02:53:03+00:00",
+      "owner": "claude",
+      "legacy": "f3f0bb125028"
     }
   },
   "replan_history": [
-    {
-      "at": "2026-12-08T12:26:23+00:00",
-      "from": "R375@ebd8c22f7646abc9",
-      "to": "R375@ce4fcf092c7f898a",
-      "reason": "더 높은 우선순위 도착 (P0 < 이전 P1)"
-    },
     {
       "at": "2026-12-08T18:27:01+00:00",
       "from": "R375@ce4fcf092c7f898a",
@@ -4757,16 +5322,20 @@
       "from": "R375@0c626a65ae75b2e9",
       "to": "R375@fc9d6559024bb150",
       "reason": "고착 기한 초과 6시간 (기아 방지 · 차단 가능성 확인 필요)"
+    },
+    {
+      "at": "2026-12-28T01:27:06+00:00",
+      "from": "R375@fc9d6559024bb150",
+      "to": "R375@0c626a65ae75b2e9",
+      "reason": "고착 기한 초과 17시간 (기아 방지 · 차단 가능성 확인 필요)"
     }
   ],
   "next_candidate": {
-    "id": "R375@fc9d6559024bb150",
-    "since": "2026-12-27T07:42:14+00:00"
+    "id": "R375@0c626a65ae75b2e9",
+    "since": "2026-12-28T01:27:06+00:00"
   },
   "claims": {
-    "R375@e94a469fed49cb54": "2026-12-06T15:10:17+00:00",
-    "R375@6c231a9e41ec4e0b": "2026-12-06T15:51:05+00:00",
-    "R375@d65df684fc4ad2fd": "2026-12-13T08:40:17+00:00",
+    "R375@e94a469fed49cb54": "2026-12-28T01:26:02+00:00",
     "R375@5b3bc151e503fb60": "2026-12-17T07:17:34+00:00",
     "R375@a3137f0ebcce1c25": "2026-12-13T08:40:18+00:00",
     "R375@8f39808fe09f628e": "2026-12-13T14:31:10+00:00",
@@ -4774,12 +5343,12 @@
     "R375@0c626a65ae75b2e9": "2026-12-17T09:27:29+00:00",
     "R375@996f622c7f9e0b93": "2026-12-13T14:40:17+00:00",
     "R375@fc9d6559024bb150": "2026-12-14T15:19:19+00:00",
-    "R375@80c952b24a080a72": "2026-12-15T07:05:47+00:00",
     "R375@1521b7a741c51805": "2026-12-27T02:30:12+00:00",
     "R375@9243a099682ab1c7": "2026-12-27T01:46:50+00:00",
     "R375@595db1d2b19a4e97": "2026-12-27T01:46:51+00:00",
     "R375@ce4fcf092c7f898a": "2026-12-27T01:55:25+00:00",
-    "R375@dec173d39ad09de4": "2026-12-27T01:55:25+00:00"
+    "R375@dec173d39ad09de4": "2026-12-27T01:55:25+00:00",
+    "R375@8df4da0f136b7be5": "2026-12-28T01:26:00+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -4893,10 +5462,11 @@
       "names": [
         "구현",
         "표적시험",
-        "독립주체인증_기준없음호환"
+        "독립주체인증_기준없음호환",
+        "산물Git출처검증"
       ],
-      "evidence": "ChatGPT 8fedc1cd 판정 보류 사유를 기준으로 추가(기존 key 유지 · 새 key 없음)",
-      "at": "2026-12-06T13:34:29+00:00"
+      "evidence": "사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4 6항: 6c231a9e 의 산물 Git 출처 검증 이관",
+      "at": "2026-12-28T01:26:01+00:00"
     },
     "e607d89e5db7815d": {
       "names": [
@@ -5236,10 +5806,13 @@
         "M04stdin_CPU_RSS",
         "M07운영5종",
         "Windows정상재시작동시무결성",
-        "testedtree코드해시재검증"
+        "testedtree코드해시재검증",
+        "이관_M03동일부하ABBA",
+        "이관_M04예산근거",
+        "이관_M07격리재시작중단동시무결성"
       ],
-      "evidence": "원문: M02 독립 rubric 20사례·M03 p95 79.9초 개선·M04 stdin CPU/RSS·M07 운영 5종 UNKNOWN·Windows 안전 증거·tested tree 재검증",
-      "at": "2026-12-13T14:52:50+00:00"
+      "evidence": "사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4 6항: 80c952b2 기준을 기존 목록에 더함",
+      "at": "2026-12-28T01:26:00+00:00"
     },
     "80c952b24a080a72": {
       "names": [
@@ -5510,6 +6083,14 @@
       ],
       "evidence": "3814b1c5 D항: 요구 기준 목록 먼저 선언 (원문 요구 기준)",
       "at": "2026-12-27T07:39:45+00:00"
+    },
+    "0b0df31f30969e35": {
+      "names": [
+        "명시적deny관계",
+        "관측이벤트_원장구분"
+      ],
+      "evidence": "사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4 6항 · 원문: 명시적 deny 반례 · 관측 이벤트와 승인 원장 구분",
+      "at": "2026-12-28T01:26:02+00:00"
     }
   },
   "review_items_criteria": {
@@ -5632,9 +6213,10 @@
         "at": "2026-12-06T09:54:59+00:00"
       },
       "동일크기시각변경_provenance": {
-        "state": "external_blocked",
-        "evidence": "12-07 두 기준으로 분리 대체: 동일크기시각변경 = verified(a29b2271) · Git출처검증 = external_blocked(발신 서명 키 필요) → 남은 부분은 Git 출처 외부 조건",
-        "at": "2026-12-06T15:51:05+00:00"
+        "state": "user_accepted",
+        "evidence": "0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4 USER-DECISION-20261228 · 충족 아님 · e94a469f 로 이관",
+        "at": "2026-12-28T01:25:59+00:00",
+        "decision": "0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4"
       },
       "동일크기시각변경": {
         "state": "verified",
@@ -5642,9 +6224,10 @@
         "at": "2026-12-06T15:50:57+00:00"
       },
       "Git출처검증": {
-        "state": "external_blocked",
-        "evidence": "발신 인증 = 산물 서명 또는 발신 전용 키 필요(e94a469f 와 같은 조건 · 원격 커밋 작성자 = 사용자 계정 · 서명 없음) → 사용자 결정 대기",
-        "at": "2026-12-06T15:50:57+00:00"
+        "state": "user_accepted",
+        "evidence": "0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4 USER-DECISION-20261228 · 충족 아님 · e94a469f 로 이관",
+        "at": "2026-12-28T01:26:00+00:00",
+        "decision": "0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4"
       }
     },
     "7adefb5daf2b0c61": {
@@ -5720,6 +6303,11 @@
         "state": "external_blocked",
         "evidence": "12-07 확인: 원격 검토 커밋 작성자 = 사용자 GitHub 계정(bernakilljos)과 같음 · 서명 상태 %G?=N(서명 없음) → 작성자·reflog·email 로는 독립 주체(ChatGPT) 인증 불가 · 인증 = 검토 전용 서명 키(GPG/SSH signed commit) 또는 별도 계정 도입 필요 → 사용자 결정 대기 · 기준 없는 key 호환 통과는 기존 동작(자동 적용 OFF·수동 독립 확인 유지)",
         "at": "2026-12-06T15:10:17+00:00"
+      },
+      "산물Git출처검증": {
+        "state": "external_blocked",
+        "evidence": "6c231a9e 에서 이관 · 서명 키 또는 별도 계정 필요 · 사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4",
+        "at": "2026-12-28T01:26:02+00:00"
       }
     },
     "e607d89e5db7815d": {
@@ -6307,9 +6895,9 @@
         "at": "2026-12-13T08:40:17+00:00"
       },
       "상태시험매핑_상태줄웹표시증거": {
-        "state": "pending",
-        "evidence": "판정 요청 · 12-17 웹 관제에 재시작·중단 구분 추가(web-control._gate_runs) → 정상·실패·timeout·자원부족·중단·재시작 모두 웹 표시 · 시험 22 passed · 상태줄은 사용자 동결(83b7fe5a)이라 변경 없음 — 웹 표시로 충족되는지 판정 · 다중PC 는 단일 PC 범위",
-        "at": "2026-12-17T00:53:02+00:00"
+        "state": "verified",
+        "evidence": "사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4 «상태줄 대신 웹 표시» · 12-28 웹 관제 시험 3파일 84 passed · 화면 d65df684_screen_20261218.png · 매핑 d65d_state_test_display_map_20261215.md · 타 PC 는 0c626a65 로 이관",
+        "at": "2026-12-28T01:25:55+00:00"
       }
     },
     "5b3bc151e503fb60": {
@@ -6664,21 +7252,59 @@
     },
     "8df4da0f136b7be5": {
       "M02독립rubric20사례": {
+        "state": "verified",
+        "evidence": "reviews/R375.md 5271행 부분 판정 2606c9a1 · 사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4 6항",
+        "at": "2026-12-28T01:26:00+00:00"
+      },
+      "M04stdin_CPU_RSS": {
+        "state": "verified",
+        "evidence": "reviews/R375.md 5271행 부분 판정 2606c9a1 · 사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4 6항",
+        "at": "2026-12-28T01:26:00+00:00"
+      },
+      "이관_M03동일부하ABBA": {
         "state": "pending",
-        "evidence": "f6c91af9 INDEPENDENT-20261214-M02-5e431797 사례별 독립 중간 판정: F(첫 통과) 실패 7/20 · R(재작업 없음) 실패 6/20 · A(오판 없음) 확정 0/20 · 나머지 UNKNOWN · 이론 상한 80점(실측 아님) · case-links.py 는 시험 본문을 현재 worktree 에서 읽어 최초 nodeid 증거 단독 사용 불가 · 재작성·재시험 금지 · 독립 판정자 계속 대조",
-        "at": "2026-12-14T00:57:04+00:00"
+        "evidence": "80c952b2 에서 이관 · 사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4",
+        "at": "2026-12-28T01:26:01+00:00"
+      },
+      "이관_M04예산근거": {
+        "state": "pending",
+        "evidence": "80c952b2 에서 이관 · 사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4",
+        "at": "2026-12-28T01:26:01+00:00"
+      },
+      "이관_M07격리재시작중단동시무결성": {
+        "state": "pending",
+        "evidence": "80c952b2 에서 이관 · 사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4",
+        "at": "2026-12-28T01:26:01+00:00"
       }
     },
     "80c952b24a080a72": {
       "M02_20사례독립판정": {
-        "state": "pending",
-        "evidence": "f6c91af9 INDEPENDENT-20261214-M02-5e431797 사례별 독립 중간 판정: F(첫 통과) 실패 7/20 · R(재작업 없음) 실패 6/20 · A(오판 없음) 확정 0/20 · 나머지 UNKNOWN · 이론 상한 80점(실측 아님) · case-links.py 는 시험 본문을 현재 worktree 에서 읽어 최초 nodeid 증거 단독 사용 불가 · 재작성·재시험 금지 · 독립 판정자 계속 대조",
-        "at": "2026-12-14T00:57:05+00:00"
+        "state": "verified",
+        "evidence": "reviews/R375.md 5266행 부분 판정 2606c9a1 · 60칸 전부 기록 · 95 목표 미달 확정(품질 합격 아님)",
+        "at": "2026-12-28T01:25:56+00:00"
       },
       "M02비식별20개push": {
         "state": "verified",
         "evidence": "원격 판정 83b7fe5a «M02비식별20개push = verified (자료 20개 게시 기준만)» · 독립 채점·AI 행동 합격 아님",
         "at": "2026-12-15T07:05:47+00:00"
+      },
+      "M03동일부하ABBA": {
+        "state": "user_accepted",
+        "evidence": "0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4 USER-DECISION-20261228 · 충족 아님 · 8df4da0f 로 이관",
+        "at": "2026-12-28T01:25:56+00:00",
+        "decision": "0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4"
+      },
+      "M04예산근거": {
+        "state": "user_accepted",
+        "evidence": "0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4 USER-DECISION-20261228 · 충족 아님 · 8df4da0f 로 이관",
+        "at": "2026-12-28T01:25:57+00:00",
+        "decision": "0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4"
+      },
+      "M07격리재시작중단동시무결성": {
+        "state": "user_accepted",
+        "evidence": "0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4 USER-DECISION-20261228 · 충족 아님 · 8df4da0f 로 이관",
+        "at": "2026-12-28T01:25:58+00:00",
+        "decision": "0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4"
       }
     },
     "7131114a780604fb": {
@@ -6960,19 +7586,19 @@
     },
     "fb767756261cadb9": {
       "정답fixture7종": {
-        "state": "pending",
-        "evidence": "2337: 기존 독립 검증기·정답 fixture 차이만 구현",
-        "at": "2026-12-14T15:19:53+00:00"
+        "state": "verified",
+        "evidence": "12e167e2 ChatGPT 독립 대조 «기술 기준 충족 인정 · 세 기준 충족» · 7/7 일치 · 오합격 0/6 · 오불합격 0/1 · 12-28 재실행 test_judge_code_state 12 passed",
+        "at": "2026-12-28T01:25:54+00:00"
       },
       "ChatGPT_Claude판정대조": {
-        "state": "pending",
-        "evidence": "2337: 기존 독립 검증기·정답 fixture 차이만 구현",
-        "at": "2026-12-14T15:19:54+00:00"
+        "state": "verified",
+        "evidence": "12e167e2 ChatGPT 독립 대조 «기술 기준 충족 인정 · 세 기준 충족» · 7/7 일치 · 오합격 0/6 · 오불합격 0/1 · 12-28 재실행 test_judge_code_state 12 passed",
+        "at": "2026-12-28T01:25:54+00:00"
       },
       "오합격오불합격일치율": {
-        "state": "pending",
-        "evidence": "2337: 기존 독립 검증기·정답 fixture 차이만 구현",
-        "at": "2026-12-14T15:19:54+00:00"
+        "state": "verified",
+        "evidence": "12e167e2 ChatGPT 독립 대조 «기술 기준 충족 인정 · 세 기준 충족» · 7/7 일치 · 오합격 0/6 · 오불합격 0/1 · 12-28 재실행 test_judge_code_state 12 passed",
+        "at": "2026-12-28T01:25:55+00:00"
       }
     },
     "3fec674444664908": {
@@ -7332,6 +7958,18 @@
         "state": "pending",
         "evidence": "3814b1c5 B: ac1e1c86 의 남은 개발 3개를 945b2878 에 옮겨 적음 · 결정문에 3개 이름이 없어 ac1e1c86 원문(역검증·실제 실행 6항목+설치본 E2E) 전체를 이관 표시 — 3개 특정은 검토자 확인 필요",
         "at": "2026-12-27T07:41:47+00:00"
+      }
+    },
+    "0b0df31f30969e35": {
+      "관측이벤트_원장구분": {
+        "state": "pending",
+        "evidence": "사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4",
+        "at": "2026-12-28T01:26:02+00:00"
+      },
+      "명시적deny관계": {
+        "state": "pending",
+        "evidence": "사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4",
+        "at": "2026-12-28T01:26:11+00:00"
       }
     }
   },
@@ -9174,6 +9812,151 @@
         "at": "2026-12-27T02:02:24+00:00"
       },
       "at": "2026-12-27T07:39:50+00:00"
+    },
+    {
+      "key": "b14ada7872b570c2",
+      "rid": "R375",
+      "done": {
+        "rid": "R375",
+        "evidence": "b31 커밋 42060285 push · 격리 게이트 263ce7c6 통과(바뀐 함수 422·영향 734·나머지 전체 7667 passed) · 사용자 결정 c6d41867 3항·b5a21751 2항 «통과 시 commit/push 후 3a432280 제외 4건 종결»",
+        "at": "2026-12-27T11:37:09+00:00"
+      },
+      "reopen_reason": "사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4: 열린 채 유지 — docker compose restart <서비스> 를 compose 파일로 확인 · 모르면 UNKNOWN (12-27 20:37 로컬 종결을 되돌림)",
+      "gen": 1,
+      "criteria_before": null,
+      "at": "2026-12-28T01:25:54+00:00"
+    },
+    {
+      "key": "7eeb42a1463cfb3c",
+      "rid": "R375",
+      "done": {
+        "rid": "R375",
+        "evidence": "b31 커밋 42060285 push · 격리 게이트 263ce7c6 통과(바뀐 함수 422·영향 734·나머지 전체 7667 passed) · 사용자 결정 c6d41867 3항·b5a21751 2항 «통과 시 commit/push 후 3a432280 제외 4건 종결»",
+        "at": "2026-12-27T11:37:10+00:00"
+      },
+      "reopen_reason": "사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4 · a3f9da7d [2]: 처음 보는 HEAD 면 실패한 git commit 을 linked 로 기록하는 반례 남음 — 개발 계속 (12-27 20:37 로컬 종결을 되돌림)",
+      "gen": 1,
+      "criteria_before": null,
+      "at": "2026-12-28T01:25:54+00:00"
+    },
+    {
+      "key": "fb767756261cadb9",
+      "rid": "R375",
+      "criterion": "정답fixture7종",
+      "from": {
+        "state": "pending",
+        "evidence": "2337: 기존 독립 검증기·정답 fixture 차이만 구현",
+        "at": "2026-12-14T15:19:53+00:00"
+      },
+      "at": "2026-12-28T01:25:54+00:00"
+    },
+    {
+      "key": "fb767756261cadb9",
+      "rid": "R375",
+      "criterion": "ChatGPT_Claude판정대조",
+      "from": {
+        "state": "pending",
+        "evidence": "2337: 기존 독립 검증기·정답 fixture 차이만 구현",
+        "at": "2026-12-14T15:19:54+00:00"
+      },
+      "at": "2026-12-28T01:25:54+00:00"
+    },
+    {
+      "key": "fb767756261cadb9",
+      "rid": "R375",
+      "criterion": "오합격오불합격일치율",
+      "from": {
+        "state": "pending",
+        "evidence": "2337: 기존 독립 검증기·정답 fixture 차이만 구현",
+        "at": "2026-12-14T15:19:54+00:00"
+      },
+      "at": "2026-12-28T01:25:55+00:00"
+    },
+    {
+      "key": "d65df684fc4ad2fd",
+      "rid": "R375",
+      "criterion": "상태시험매핑_상태줄웹표시증거",
+      "from": {
+        "state": "pending",
+        "evidence": "판정 요청 · 12-17 웹 관제에 재시작·중단 구분 추가(web-control._gate_runs) → 정상·실패·timeout·자원부족·중단·재시작 모두 웹 표시 · 시험 22 passed · 상태줄은 사용자 동결(83b7fe5a)이라 변경 없음 — 웹 표시로 충족되는지 판정 · 다중PC 는 단일 PC 범위",
+        "at": "2026-12-17T00:53:02+00:00"
+      },
+      "at": "2026-12-28T01:25:55+00:00"
+    },
+    {
+      "key": "80c952b24a080a72",
+      "rid": "R375",
+      "criterion": "M02_20사례독립판정",
+      "from": {
+        "state": "pending",
+        "evidence": "f6c91af9 INDEPENDENT-20261214-M02-5e431797 사례별 독립 중간 판정: F(첫 통과) 실패 7/20 · R(재작업 없음) 실패 6/20 · A(오판 없음) 확정 0/20 · 나머지 UNKNOWN · 이론 상한 80점(실측 아님) · case-links.py 는 시험 본문을 현재 worktree 에서 읽어 최초 nodeid 증거 단독 사용 불가 · 재작성·재시험 금지 · 독립 판정자 계속 대조",
+        "at": "2026-12-14T00:57:05+00:00"
+      },
+      "at": "2026-12-28T01:25:56+00:00"
+    },
+    {
+      "key": "6c231a9e41ec4e0b",
+      "rid": "R375",
+      "criterion": "동일크기시각변경_provenance",
+      "from": {
+        "state": "external_blocked",
+        "evidence": "12-07 두 기준으로 분리 대체: 동일크기시각변경 = verified(a29b2271) · Git출처검증 = external_blocked(발신 서명 키 필요) → 남은 부분은 Git 출처 외부 조건",
+        "at": "2026-12-06T15:51:05+00:00"
+      },
+      "at": "2026-12-28T01:25:59+00:00"
+    },
+    {
+      "key": "6c231a9e41ec4e0b",
+      "rid": "R375",
+      "criterion": "Git출처검증",
+      "from": {
+        "state": "external_blocked",
+        "evidence": "발신 인증 = 산물 서명 또는 발신 전용 키 필요(e94a469f 와 같은 조건 · 원격 커밋 작성자 = 사용자 계정 · 서명 없음) → 사용자 결정 대기",
+        "at": "2026-12-06T15:50:57+00:00"
+      },
+      "at": "2026-12-28T01:26:00+00:00"
+    },
+    {
+      "key": "8df4da0f136b7be5",
+      "rid": "R375",
+      "required_from": {
+        "names": [
+          "M02독립rubric20사례",
+          "M03질문p95개선",
+          "M04stdin_CPU_RSS",
+          "M07운영5종",
+          "Windows정상재시작동시무결성",
+          "testedtree코드해시재검증"
+        ],
+        "evidence": "원문: M02 독립 rubric 20사례·M03 p95 79.9초 개선·M04 stdin CPU/RSS·M07 운영 5종 UNKNOWN·Windows 안전 증거·tested tree 재검증",
+        "at": "2026-12-13T14:52:50+00:00"
+      },
+      "at": "2026-12-28T01:26:00+00:00"
+    },
+    {
+      "key": "8df4da0f136b7be5",
+      "rid": "R375",
+      "criterion": "M02독립rubric20사례",
+      "from": {
+        "state": "pending",
+        "evidence": "f6c91af9 INDEPENDENT-20261214-M02-5e431797 사례별 독립 중간 판정: F(첫 통과) 실패 7/20 · R(재작업 없음) 실패 6/20 · A(오판 없음) 확정 0/20 · 나머지 UNKNOWN · 이론 상한 80점(실측 아님) · case-links.py 는 시험 본문을 현재 worktree 에서 읽어 최초 nodeid 증거 단독 사용 불가 · 재작성·재시험 금지 · 독립 판정자 계속 대조",
+        "at": "2026-12-14T00:57:04+00:00"
+      },
+      "at": "2026-12-28T01:26:00+00:00"
+    },
+    {
+      "key": "e94a469fed49cb54",
+      "rid": "R375",
+      "required_from": {
+        "names": [
+          "구현",
+          "표적시험",
+          "독립주체인증_기준없음호환"
+        ],
+        "evidence": "ChatGPT 8fedc1cd 판정 보류 사유를 기준으로 추가(기존 key 유지 · 새 key 없음)",
+        "at": "2026-12-06T13:34:29+00:00"
+      },
+      "at": "2026-12-28T01:26:01+00:00"
     }
   ],
   "review_items_groups": {
@@ -9324,7 +10107,7 @@
       "at": "2026-12-06T14:13:25+00:00"
     }
   },
-  "p0_streak": 2,
+  "p0_streak": 3,
   "reservations": {
     "R375@0c0ed3991f93955d": "2026-12-07T03:16:18+00:00",
     "R375@ebd8c22f7646abc9": "2026-12-11T09:37:20+00:00",
@@ -9334,8 +10117,8 @@
     "R354#4": "2026-12-23T05:05:54+00:00",
     "R375@52603ca445b6b8d1": "2026-12-25T01:42:52+00:00",
     "R375@7ae27bbd7c3e42b0": "2026-12-26T18:10:09+00:00",
-    "R375@0c626a65ae75b2e9": "2026-12-27T01:08:33+00:00",
-    "R375@fc9d6559024bb150": "2026-12-27T07:42:14+00:00"
+    "R375@fc9d6559024bb150": "2026-12-27T07:42:14+00:00",
+    "R375@0c626a65ae75b2e9": "2026-12-28T01:27:06+00:00"
   },
   "review_approvals": [
     {
@@ -9863,12 +10646,12 @@
   ],
   "runnable": [
     {
-      "id": "R375@fc9d6559024bb150",
-      "text": "R375@fc9d6559024bb150 (검토 N4) 기존 안전장치가 왜 실제 현상을 막지 못했는지 코드 위치·호출 트리·재현 증거로 보고. Windows 실제 창 생성 이벤트/프로세스 트리/오류 로그를 허용된 경량 계측으로 연결하고 관측 누락 명시. 정상 작업, 반복"
-    },
-    {
       "id": "R375@0c626a65ae75b2e9",
       "text": "R375@0c626a65ae75b2e9 (검토 N1) 기존 설치/launcher/VS Code 프로필/kit 전파/설정 manifest 및 실제 소비 경로 분석. 모든 등록 PC 기본 AUTO_DEV: VS Code 경량 프로필(불필요한 확장 기본 OFF, 실제 필수 "
+    },
+    {
+      "id": "R375@fc9d6559024bb150",
+      "text": "R375@fc9d6559024bb150 (검토 N4) 기존 안전장치가 왜 실제 현상을 막지 못했는지 코드 위치·호출 트리·재현 증거로 보고. Windows 실제 창 생성 이벤트/프로세스 트리/오류 로그를 허용된 경량 계측으로 연결하고 관측 누락 명시. 정상 작업, 반복"
     },
     {
       "id": "R375@86fb5f66a7643d69",
@@ -9895,16 +10678,8 @@
       "text": "R375@a3137f0ebcce1c25 (검토 N1) 개발 전 기존 전체 실행 경로에서 환경 의존성 원장 작성: 파일/함수/호출자/대상(오케스트레이션 자체 또는 대상 프로젝트)/현재 가정/실제 탐지 근거/미지원 대체 경로/검증 ID. git 명령뿐 아니라 .git 존재"
     },
     {
-      "id": "R375@d65df684fc4ad2fd",
-      "text": "R375@d65df684fc4ad2fd (검토 N3) 실제 합격 시험: A 전체 회귀를 격리 실행하는 동안 독립 B의 실제 소스 변경+표적 시험 착수/완료 시각 기록; A 실패 시 B 독립 진행 및 A 의존 C 차단; A 시험 중 B 변경이 A 결과를 오염시키지 않음;"
-    },
-    {
       "id": "R375@945b2878cd0e67a2",
       "text": "R375@945b2878cd0e67a2 (검토 N2) 격리된 설치 대상에서 A 장시간 백그라운드 캡처, B 독립 작업, C 의도적 Python syntax 오류, D 승인 대기/외부 DB 미접속/회귀 게이트를 조합하여 재현. A/D 대기 중 B 실제 착수·진행·검증·허"
-    },
-    {
-      "id": "R375@fb767756261cadb9",
-      "text": "R375@fb767756261cadb9 (검토 N2) P1 Judge Calibration: 기존 독립 검토/회귀/품질 지표 재사용. 실제 코드·CI·실행 증거로 사람이 확인 가능한 정답 fixture(정상/부분/실패/미검증/가짜 PASS/다른 SHA/전파만 성공)를 "
     },
     {
       "id": "R375@7d59cb7bc38b715b",
@@ -9937,10 +10712,6 @@
     {
       "id": "R375@7ef56c5b4973a852",
       "text": "R375@7ef56c5b4973a852 (검토 N7) Hierarchical Control (Q03~Q06/Q13): 상위 목표·의도/위험/승인 판단, 중앙 기존 SDK/registry/오케스트레이션의 admission·계획·handoff, 하위 검증된 SDK/CLI/"
-    },
-    {
-      "id": "R375@a4ca50f07cd98f13",
-      "text": "R375@a4ca50f07cd98f13 (검토 N1) 최신 tool-dispatch.py Stop/계약 시험/admission/dispatch/작업 상태/전파 호출부 및 대상 프로젝트 설정·테스트 확인. 작업별 실제 read/write 자원(서버 인스턴스, 포트, DB"
     },
     {
       "id": "R375@4b7ec129facf685d",
@@ -9991,10 +10762,6 @@
       "text": "R375@8df4da0f136b7be5 (검토 P1) M02/03/04/07: M02 미제출, 승인 비용 내 독립 rubric 20사례 또는 차단 근거. M03 100은 기존 SLO 있는 일부 작업만, 실제 질문 p95 79.9초(n33), 작업 중 23초(n15) 개"
     },
     {
-      "id": "R375@80c952b24a080a72",
-      "text": "R375@80c952b24a080a72 (검토 P1) M02/03/04/07: 기존 미완료 과제 유지. M02 비식별 대표 20개 입력·기대 rubric·실제 출력·판정 근거를 push하여 독립 검토 가능하게 하고 외부 유료 호출은 승인 전 금지. M03 질문 p95 "
-    },
-    {
       "id": "R375@8785569513028f8d",
       "text": "R375@8785569513028f8d (검토 P1) 판단: 기존 decisions/problem_solutions 및 M02 20사례 재사용. 실패 원인·적용 조건·반례·검증된 해결책·유효기간·출처 SHA를 연결하고 구현 전 관련 사례 검색, 독립 승인된 사실만 학습"
     },
@@ -10015,10 +10782,6 @@
       "text": "R375@9243a099682ab1c7 (검토 N3) 기존 공통 경로 resolver/fixture 재사용해 명시적 실행 컨텍스트(운영/시험/게이트 제어), run_id/worker_id/test_id, test root 및 writer capability를 경계에서 "
     },
     {
-      "id": "R375@168e836fb6a93466",
-      "text": "R375@168e836fb6a93466 (검토 N2) **현재 재현 결함 즉시 수정**. 모든 현재/미래 R과 요청 종류 공통 eligibility와 오류 학습 계약(앞선 리뷰 참조) 및 workflow-run.py/01~08 YAML의 입출력·실제 CLI/스크립트 인"
-    },
-    {
       "id": "R375@ccbeb1aae1da5681",
       "text": "R375@ccbeb1aae1da5681 (검토 N2) 52603ca445b6b8d1 — f6bd1983 3항의 ‘화면만 종결’ 등 3개 반례를 기존 Git CLI 두 소비 경로로 확인. 오수용 시 공통 함수 최소 수정. 정상 전체·정확 기준과 기존 사용자 결정 16개 "
     },
@@ -10031,12 +10794,12 @@
       "text": "R375@4fd6e6b5d8af6c12 (검토 N5) 7ae27bbd7c3e42b0 — 기존 m02-cases·failure-replay와 이미 등록된 독립 판정을 대조. 재현 가능한 미해결 실패만 수정. 원본·첫 출력·미사용 평가 사례를 분리하고 누락 증거 명시. 독"
     },
     {
-      "id": "R375#4",
-      "text": "R375#4 SHA별 CI 종료 결과 보고 (51760a6d 이후)"
+      "id": "R375@ea15fc330b7ec32c",
+      "text": "R375@ea15fc330b7ec32c (검토 N9) dec173d3, 7ef56c5b, 3fec6744는 독립 승인 필수이므로"
     },
     {
-      "id": "R802#1",
-      "text": "R802#1 [Q12] 학습 효과 실측"
+      "id": "R375#4",
+      "text": "R375#4 SHA별 CI 종료 결과 보고 (51760a6d 이후)"
     }
   ],
   "review_items_gen": {
@@ -10044,7 +10807,9 @@
     "83ba34cc6468ff39": 1,
     "d65df684fc4ad2fd": 1,
     "0e13de6ab64feee0": 1,
-    "f8280f34d83b9b24": 1
+    "f8280f34d83b9b24": 1,
+    "b14ada7872b570c2": 1,
+    "7eeb42a1463cfb3c": 1
   },
   "claim_owner": {
     "R375@0ba3b013ca07a1ee": {
@@ -10057,8 +10822,8 @@
   },
   "acked": {
     ".ai-collab/reviews/R375.md": {
-      "blob": "f820f6431295563de419ba640c6abd6a4e1c23da",
-      "at": "2026-12-22T04:03:44+00:00"
+      "blob": "82fc0fc224b23e8d7d1c7909faf7d9511dd730c4",
+      "at": "2026-12-28T01:27:07+00:00"
     },
     ".ai-collab/requests/R375.md": {
       "blob": "cfb5c1197fd85945e2a7613b53ca1402148d4e1e",
@@ -10091,6 +10856,30 @@
     ".ai-collab/reviews/R354.md": {
       "blob": "c7be00d042d6d92ce837733e99e9a03ac20f4c2b",
       "at": "2026-12-22T02:32:46+00:00"
+    },
+    ".ai-collab/reviews/R368.md": {
+      "blob": "ff39dc313cd5ab6db69fdc134919cdb63353f061",
+      "at": "2026-12-28T02:29:34+00:00"
+    },
+    ".ai-collab/reviews/R798.md": {
+      "blob": "255097871f8916e99659c7bb9e73c0a4c0b1ed7c",
+      "at": "2026-12-28T02:29:39+00:00"
+    },
+    ".ai-collab/reviews/R799.md": {
+      "blob": "3ca07d0a10f0de5bc283b3b668f43a5475cd8570",
+      "at": "2026-12-28T02:29:44+00:00"
+    },
+    ".ai-collab/reviews/R800.md": {
+      "blob": "57a1e84aa73b553294bbf8fa2077f58752a7085c",
+      "at": "2026-12-28T02:29:48+00:00"
+    },
+    ".ai-collab/reviews/R801.md": {
+      "blob": "e302479144c56381df557f251099a1552a9a4453",
+      "at": "2026-12-28T02:29:52+00:00"
+    },
+    ".ai-collab/requests/R368.md": {
+      "blob": "b095c83f2377abfdb8b964cff8e0c9892aac9225",
+      "at": "2026-12-28T02:30:01+00:00"
     }
   }
 }
