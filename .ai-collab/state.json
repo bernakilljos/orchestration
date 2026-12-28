@@ -282,12 +282,12 @@
       "reported_at": "2026-12-28T01:27:09+00:00",
       "reviewed": false,
       "items_sig": "1e72b2845765",
-      "report_blob": "e981312339ee8914d9a9eacd8dadfe7b635a3e3c",
+      "report_blob": "869c63e73fc34bd6a0a4e19bc63cef88c8df0429",
       "report_eps": [],
       "answered": {
         ".ai-collab/reviews/R375.md": "82fc0fc224b23e8d7d1c7909faf7d9511dd730c4"
       },
-      "report_body_updated_at": "2026-12-28T09:13:14+00:00"
+      "report_body_updated_at": "2026-12-28T10:41:01+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -927,7 +927,7 @@
     ".ai-collab/reviews/R801.md": "e302479144c56381df557f251099a1552a9a4453",
     ".ai-collab/requests/R368.md": "b095c83f2377abfdb8b964cff8e0c9892aac9225"
   },
-  "last_poll_hit": "2026-12-28T09:12:08+00:00",
+  "last_poll_hit": "2026-12-28T10:36:27+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -1092,6 +1092,14 @@
       "first": "2026-12-23T07:04:29+00:00",
       "wh": "6f9652314aabbd5cc55be1c8a6d8abcb7d993035",
       "sid": "5214cfe488e0"
+    },
+    ".ai-collab/reviews/R375.md": {
+      "blob": "a14baa6cf91e91840cef2fcfe9d6b12089c8e72f",
+      "at": "2026-12-28T10:36:27+00:00",
+      "n": 0,
+      "first": "2026-12-28T10:36:27+00:00",
+      "wh": "0cd27387ca6e111b451cec5831db77e1e38876ee",
+      "sid": "cd5695a0b1e3"
     }
   },
   "review_items_done": {
@@ -2544,6 +2552,31 @@
       "rid": "R375",
       "evidence": "커밋 09bfd81c push · 격리 게이트 6ce3b935 pass(새 실패 0 · 6202+2767+직렬 121 통과) · git 전역 옵션·줄 이음 위험 명령 반례 차단 tool-dispatch pre 확인 · 시험 통과 · 사용자 결정 5a380a95 사전 허락(ChatGPT 독립 승인 아님)",
       "at": "2026-12-28T09:12:37+00:00"
+    },
+    "303169e93550666f": {
+      "rid": "R375",
+      "at": "2026-12-28T10:36:38+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 3f3027fcd666a4adc1c0a1a3c3a4e34378c33e72"
+    },
+    "595db1d2b19a4e97": {
+      "rid": "R375",
+      "evidence": "등록 기준 3개 verified(09bfd81c push · 게이트 6ce3b935 pass) + 실행 ACK 이관 · USER-DECISION-20261228-1830 (69dd8287) 사용자 결정 · 충족이 아니라 범위 제외 또는 이관 · ChatGPT 독립 승인 아님",
+      "at": "2026-12-28T10:40:22+00:00"
+    },
+    "a3137f0ebcce1c25": {
+      "rid": "R375",
+      "evidence": "4환경실측 verified + 전수는 사용자 결정 · 미증명 179곳 UNKNOWN · USER-DECISION-20261228-1830 (69dd8287) 사용자 결정 · 충족이 아니라 범위 제외 또는 이관 · ChatGPT 독립 승인 아님",
+      "at": "2026-12-28T10:40:24+00:00"
+    },
+    "ce4fcf092c7f898a": {
+      "rid": "R375",
+      "evidence": "worktree 안전성 verified + 4개 사용자 결정 · USER-DECISION-20261228-1830 (69dd8287) 사용자 결정 · 충족이 아니라 범위 제외 또는 이관 · ChatGPT 독립 승인 아님",
+      "at": "2026-12-28T10:40:28+00:00"
+    },
+    "8df4da0f136b7be5": {
+      "rid": "R375",
+      "evidence": "무결성 시험 1회 통과 · 시험한 코드 = 커밋 0cd27387 · 나머지는 사용자 결정 · USER-DECISION-20261228-1830 (69dd8287) 사용자 결정 · 충족이 아니라 범위 제외 또는 이관 · ChatGPT 독립 승인 아님",
+      "at": "2026-12-28T10:40:36+00:00"
     }
   },
   "review_items_seen": {
@@ -5392,16 +5425,12 @@
   "claims": {
     "R375@e94a469fed49cb54": "2026-12-28T01:26:02+00:00",
     "R375@5b3bc151e503fb60": "2026-12-17T07:17:34+00:00",
-    "R375@a3137f0ebcce1c25": "2026-12-13T08:40:18+00:00",
     "R375@8f39808fe09f628e": "2026-12-13T14:31:10+00:00",
     "R375@a56dc4a293979aff": "2026-12-18T14:58:41+00:00",
     "R375@0c626a65ae75b2e9": "2026-12-17T09:27:29+00:00",
     "R375@fc9d6559024bb150": "2026-12-14T15:19:19+00:00",
     "R375@9243a099682ab1c7": "2026-12-27T01:46:50+00:00",
-    "R375@595db1d2b19a4e97": "2026-12-28T09:12:35+00:00",
-    "R375@ce4fcf092c7f898a": "2026-12-27T01:55:25+00:00",
-    "R375@dec173d39ad09de4": "2026-12-27T01:55:25+00:00",
-    "R375@8df4da0f136b7be5": "2026-12-28T01:26:00+00:00"
+    "R375@dec173d39ad09de4": "2026-12-27T01:55:25+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -6144,6 +6173,25 @@
       ],
       "evidence": "사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4 6항 · 원문: 명시적 deny 반례 · 관측 이벤트와 승인 원장 구분",
       "at": "2026-12-28T01:26:02+00:00"
+    },
+    "595db1d2b19a4e97": {
+      "names": [
+        "복구_결함_분석_및_설계",
+        "b29_b30_구현_시험_복구",
+        "기존_전파_계약",
+        "이관_설치대상_실행ACK"
+      ],
+      "evidence": "USER-DECISION-20261228-1830 이관 기록: 요구 기준을 이 4개로 선언",
+      "at": "2026-12-28T10:40:21+00:00"
+    },
+    "dec173d39ad09de4": {
+      "names": [
+        "동일_소유자_보존_재claim_fencing",
+        "RESET_NULL_경로",
+        "durable_execution_전체_기준"
+      ],
+      "evidence": "USER-DECISION-20261228-1830 이관 기록: ChatGPT 승인 전에 요구 기준 3개 선언",
+      "at": "2026-12-28T10:40:36+00:00"
     }
   },
   "review_items_criteria": {
@@ -7048,9 +7096,10 @@
         "at": "2026-12-13T08:40:18+00:00"
       },
       "환경의존성원장_전수": {
-        "state": "pending",
-        "evidence": "판정 요청 · 12-17 구문 분석으로 미증명 385→179: 진입점에서 이어지는 실행 경로 206지점 확인(a3137f0e_static_reach_20261217.md·.json 파일별 경로) · 남은 179 = 사람이 직접 실행·예약 작업·대체된 훅 61파일 목록 · 한계: 파일 단위 정적 경로 · 시험 없음 237 그대로",
-        "at": "2026-12-17T01:02:03+00:00"
+        "state": "user_accepted",
+        "evidence": "USER-DECISION-20261228-1830 (69dd8287) 사용자 결정 · 충족이 아니라 범위 제외 또는 이관 · ChatGPT 독립 승인 아님 · 목록은 있음 · 미증명 179곳은 UNKNOWN 유지",
+        "at": "2026-12-28T10:40:23+00:00",
+        "decision": "69dd82878a6732977c4883de1b2df045027991fd"
       }
     },
     "52603ca445b6b8d1": {
@@ -7215,6 +7264,11 @@
         "state": "pending",
         "evidence": "이관 기록 20261228-1510 (5a380a95d2f66be79d40c18932698907543f5454) — 다른 PC 확인",
         "at": "2026-12-28T06:18:44+00:00"
+      },
+      "이관_595db1d2_설치대상_실행ACK": {
+        "state": "pending",
+        "evidence": "이관 기록 20261228-1830 (69dd8287) - 설치 대상 실제 실행과 ACK",
+        "at": "2026-12-28T10:40:57+00:00"
       }
     },
     "0faec58ae2ba3de9": {
@@ -7323,14 +7377,33 @@
     },
     "ce4fcf092c7f898a": {
       "동적병렬도_admission": {
-        "state": "pending",
-        "evidence": "판정 요청 · 572d86f6-12 잔여 구현 db3a2099(12-14): _gate_live_others cmdline None·조회 예외 = UNKNOWN(1 · 대기) · 이름 읽힘+비python = 게이트 아님 · 시험 test_gate_parallel_r375::test_572d_12_unreadable_candidate_is_unknown_not_zero·test_735d_12_* · agent_counts CPU 축 cpu_cap(test_cpu_budget_invalid_load_is_unknown_fallback)",
-        "at": "2026-12-15T06:15:00+00:00"
+        "state": "user_accepted",
+        "evidence": "USER-DECISION-20261228-1830 (69dd8287) 사용자 결정 · 충족이 아니라 범위 제외 또는 이관 · ChatGPT 독립 승인 아님 · 게이트 일꾼 수가 여유 때 8~9개·부하 때 1개로 바뀐 기록(12-28 b33 4차) · 동일 작업량 비교는 하지 않음",
+        "at": "2026-12-28T10:40:25+00:00",
+        "decision": "69dd82878a6732977c4883de1b2df045027991fd"
       },
       "worktree_병합_안전성": {
         "state": "verified",
         "evidence": "리뷰 192be327 ai-collab-partial-review verified: fcedb1f5 apply_merge·3ac3e174 정상/실패/dirty/detached 시험 원문 (evidence_sha c72bf921)",
         "at": "2026-12-27T01:55:25+00:00"
+      },
+      "66차nodeid_deadline_peak결함": {
+        "state": "user_accepted",
+        "evidence": "USER-DECISION-20261228-1830 (69dd8287) 사용자 결정 · 충족이 아니라 범위 제외 또는 이관 · ChatGPT 독립 승인 아님 · 게이트 일꾼 수가 여유 때 8~9개·부하 때 1개로 바뀐 기록(12-28 b33 4차) · 동일 작업량 비교는 하지 않음",
+        "at": "2026-12-28T10:40:26+00:00",
+        "decision": "69dd82878a6732977c4883de1b2df045027991fd"
+      },
+      "미측정UNKNOWN": {
+        "state": "user_accepted",
+        "evidence": "USER-DECISION-20261228-1830 (69dd8287) 사용자 결정 · 충족이 아니라 범위 제외 또는 이관 · ChatGPT 독립 승인 아님 · 게이트 일꾼 수가 여유 때 8~9개·부하 때 1개로 바뀐 기록(12-28 b33 4차) · 동일 작업량 비교는 하지 않음",
+        "at": "2026-12-28T10:40:27+00:00",
+        "decision": "69dd82878a6732977c4883de1b2df045027991fd"
+      },
+      "16GB동일작업량비교": {
+        "state": "user_accepted",
+        "evidence": "USER-DECISION-20261228-1830 (69dd8287) 사용자 결정 · 충족이 아니라 범위 제외 또는 이관 · ChatGPT 독립 승인 아님 · 게이트 일꾼 수가 여유 때 8~9개·부하 때 1개로 바뀐 기록(12-28 b33 4차) · 동일 작업량 비교는 하지 않음",
+        "at": "2026-12-28T10:40:28+00:00",
+        "decision": "69dd82878a6732977c4883de1b2df045027991fd"
       }
     },
     "8df4da0f136b7be5": {
@@ -7345,19 +7418,45 @@
         "at": "2026-12-28T01:26:00+00:00"
       },
       "이관_M03동일부하ABBA": {
-        "state": "pending",
-        "evidence": "80c952b2 에서 이관 · 사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4",
-        "at": "2026-12-28T01:26:01+00:00"
+        "state": "user_accepted",
+        "evidence": "USER-DECISION-20261228-1830 (69dd8287) 사용자 결정 · 충족이 아니라 범위 제외 또는 이관 · ChatGPT 독립 승인 아님",
+        "at": "2026-12-28T10:40:29+00:00",
+        "decision": "69dd82878a6732977c4883de1b2df045027991fd"
       },
       "이관_M04예산근거": {
-        "state": "pending",
-        "evidence": "80c952b2 에서 이관 · 사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4",
-        "at": "2026-12-28T01:26:01+00:00"
+        "state": "user_accepted",
+        "evidence": "USER-DECISION-20261228-1830 (69dd8287) 사용자 결정 · 충족이 아니라 범위 제외 또는 이관 · ChatGPT 독립 승인 아님",
+        "at": "2026-12-28T10:40:30+00:00",
+        "decision": "69dd82878a6732977c4883de1b2df045027991fd"
       },
       "이관_M07격리재시작중단동시무결성": {
-        "state": "pending",
-        "evidence": "80c952b2 에서 이관 · 사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4",
-        "at": "2026-12-28T01:26:01+00:00"
+        "state": "user_accepted",
+        "evidence": "USER-DECISION-20261228-1830 (69dd8287) 사용자 결정 · 충족이 아니라 범위 제외 또는 이관 · ChatGPT 독립 승인 아님",
+        "at": "2026-12-28T10:40:32+00:00",
+        "decision": "69dd82878a6732977c4883de1b2df045027991fd"
+      },
+      "M03질문p95개선": {
+        "state": "user_accepted",
+        "evidence": "USER-DECISION-20261228-1830 (69dd8287) 사용자 결정 · 충족이 아니라 범위 제외 또는 이관 · ChatGPT 독립 승인 아님",
+        "at": "2026-12-28T10:40:33+00:00",
+        "decision": "69dd82878a6732977c4883de1b2df045027991fd"
+      },
+      "M07운영5종": {
+        "state": "user_accepted",
+        "evidence": "USER-DECISION-20261228-1830 (69dd8287) 사용자 결정 · 충족이 아니라 범위 제외 또는 이관 · ChatGPT 독립 승인 아님",
+        "at": "2026-12-28T10:40:34+00:00",
+        "decision": "69dd82878a6732977c4883de1b2df045027991fd"
+      },
+      "Windows정상재시작동시무결성": {
+        "state": "user_accepted",
+        "evidence": "USER-DECISION-20261228-1830 (69dd8287) 사용자 결정 · 충족이 아니라 범위 제외 또는 이관 · ChatGPT 독립 승인 아님",
+        "at": "2026-12-28T10:40:35+00:00",
+        "decision": "69dd82878a6732977c4883de1b2df045027991fd"
+      },
+      "testedtree코드해시재검증": {
+        "state": "verified",
+        "evidence": "커밋 0cd27387 무결성 시험 통과(유실 0·깨짐 0·재시작 20/20×3) · code_tree e044535a = 게이트 1813cc67 pass · evidence 8df4da0f_integrity_run_20261228.md",
+        "at": "2026-12-28T10:40:35+00:00"
       }
     },
     "80c952b24a080a72": {
@@ -8011,6 +8110,12 @@
         "state": "verified",
         "evidence": "55baaf51·0611b2a2 전파 대상 2곳 rc=0(전파 장부 94회 실패 0) · 커밋 09bfd81c push · 격리 게이트 6ce3b935 pass(새 실패 0 · 6202+2767+직렬 121 통과)",
         "at": "2026-12-28T09:12:35+00:00"
+      },
+      "이관_설치대상_실행ACK": {
+        "state": "user_accepted",
+        "evidence": "USER-DECISION-20261228-1830 (69dd8287) 사용자 결정 · 충족이 아니라 범위 제외 또는 이관 · ChatGPT 독립 승인 아님 · 설치 대상 실제 실행과 ACK 는 4b7ec129·0c626a65 가 맡음",
+        "at": "2026-12-28T10:40:22+00:00",
+        "decision": "69dd82878a6732977c4883de1b2df045027991fd"
       }
     },
     "0489578f018ecb3e": {
@@ -8107,6 +8212,13 @@
         "state": "verified",
         "evidence": "원격 승인 d0ca8a14: 86fb5f66 — 기능별 증거 인정 및 Durable 대표 건 통합: f92b1dcd diff 및 0611b2a2의 repair_sandbox.py __main__에서 stdout/stderr UTF-8 재설정을 직접 확인했다. Claude 제출 cp949:strict 동일 조건 역검증(rc=1→0, ✓ 정상)을 해당 수정 범위에서 인정한다. Python 공식 https://docs.python.org/3/library/io",
         "at": "2026-12-28T09:12:21+00:00"
+      }
+    },
+    "303169e93550666f": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 3f3027fc: 303169e9 — 12개 시험 최적화 기법 적용성 검토 종결: 기존 리뷰의 잔여 조건인 12개 기법 적용/미적용 사유 표를 원격 증거 .ai-collab/evidence/R375/303169e9_12_techniques_20261228.md (69dd8287 기준)에서 직접 확인했다. 적용 4·부분 3·미적용 5, AST 삭제 후보 0, 자동 삭제 없음, 절감 미측정, 기존 force_full/NO_REUSE/7계층/7200",
+        "at": "2026-12-28T10:36:38+00:00"
       }
     }
   },
@@ -10201,6 +10313,61 @@
         "at": "2026-12-27T01:55:27+00:00"
       },
       "at": "2026-12-28T09:12:35+00:00"
+    },
+    {
+      "key": "a3137f0ebcce1c25",
+      "rid": "R375",
+      "criterion": "환경의존성원장_전수",
+      "from": {
+        "state": "pending",
+        "evidence": "판정 요청 · 12-17 구문 분석으로 미증명 385→179: 진입점에서 이어지는 실행 경로 206지점 확인(a3137f0e_static_reach_20261217.md·.json 파일별 경로) · 남은 179 = 사람이 직접 실행·예약 작업·대체된 훅 61파일 목록 · 한계: 파일 단위 정적 경로 · 시험 없음 237 그대로",
+        "at": "2026-12-17T01:02:03+00:00"
+      },
+      "at": "2026-12-28T10:40:23+00:00"
+    },
+    {
+      "key": "ce4fcf092c7f898a",
+      "rid": "R375",
+      "criterion": "동적병렬도_admission",
+      "from": {
+        "state": "pending",
+        "evidence": "판정 요청 · 572d86f6-12 잔여 구현 db3a2099(12-14): _gate_live_others cmdline None·조회 예외 = UNKNOWN(1 · 대기) · 이름 읽힘+비python = 게이트 아님 · 시험 test_gate_parallel_r375::test_572d_12_unreadable_candidate_is_unknown_not_zero·test_735d_12_* · agent_counts CPU 축 cpu_cap(test_cpu_budget_invalid_load_is_unknown_fallback)",
+        "at": "2026-12-15T06:15:00+00:00"
+      },
+      "at": "2026-12-28T10:40:25+00:00"
+    },
+    {
+      "key": "8df4da0f136b7be5",
+      "rid": "R375",
+      "criterion": "이관_M03동일부하ABBA",
+      "from": {
+        "state": "pending",
+        "evidence": "80c952b2 에서 이관 · 사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4",
+        "at": "2026-12-28T01:26:01+00:00"
+      },
+      "at": "2026-12-28T10:40:29+00:00"
+    },
+    {
+      "key": "8df4da0f136b7be5",
+      "rid": "R375",
+      "criterion": "이관_M04예산근거",
+      "from": {
+        "state": "pending",
+        "evidence": "80c952b2 에서 이관 · 사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4",
+        "at": "2026-12-28T01:26:01+00:00"
+      },
+      "at": "2026-12-28T10:40:30+00:00"
+    },
+    {
+      "key": "8df4da0f136b7be5",
+      "rid": "R375",
+      "criterion": "이관_M07격리재시작중단동시무결성",
+      "from": {
+        "state": "pending",
+        "evidence": "80c952b2 에서 이관 · 사용자 결정 USER-DECISION-20261228 0f6ddb26eea8c87be48ef245ad1d72fd94ba53f4",
+        "at": "2026-12-28T01:26:01+00:00"
+      },
+      "at": "2026-12-28T10:40:32+00:00"
     }
   ],
   "review_items_groups": {
@@ -10922,6 +11089,15 @@
       "ident": "d2f1a9d0648429b8",
       "commit": "d0ca8a14034ecd0feef694f789b95bbcd4942a38",
       "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "303169e93550666f",
+      "evidence_sha": "3f3027fcd666a4adc1c0a1a3c3a4e34378c33e72",
+      "at": "2026-12-28T10:36:38+00:00",
+      "ident": "c9855b2a053d7839",
+      "commit": "3f3027fcd666a4adc1c0a1a3c3a4e34378c33e72",
+      "gen": 0
     }
   ],
   "runnable": [
@@ -10932,10 +11108,6 @@
     {
       "id": "R375@0c626a65ae75b2e9",
       "text": "R375@0c626a65ae75b2e9 (검토 N1) 기존 설치/launcher/VS Code 프로필/kit 전파/설정 manifest 및 실제 소비 경로 분석. 모든 등록 PC 기본 AUTO_DEV: VS Code 경량 프로필(불필요한 확장 기본 OFF, 실제 필수 "
-    },
-    {
-      "id": "R799@e6cefb038157b9e0",
-      "text": "R799@e6cefb038157b9e0 (검토 P0) 백업 중단은 Q08 의존 대기와 무관한 기존 운영 리스크로 분리. NO-SCHTASKS·예약 작업 정책 및 운영 데이터 무단 변경 금지. 사용자 결정을 기다리는 동안 기존 백업 상태/실패 원인과 복원 절차를 읽기 전"
     },
     {
       "id": "R375@ce4fcf092c7f898a",
@@ -10952,6 +11124,10 @@
     {
       "id": "R375@a3137f0ebcce1c25",
       "text": "R375@a3137f0ebcce1c25 (검토 N1) 개발 전 기존 전체 실행 경로에서 환경 의존성 원장 작성: 파일/함수/호출자/대상(오케스트레이션 자체 또는 대상 프로젝트)/현재 가정/실제 탐지 근거/미지원 대체 경로/검증 ID. git 명령뿐 아니라 .git 존재"
+    },
+    {
+      "id": "R375@595db1d2b19a4e97",
+      "text": "R375@595db1d2b19a4e97 (검토 N3) 절차: 고정 release SHA로 clean staging/package 생성→대상/기능/환경 discovery→현재 hash/버전/설정 차이 및 지원 여부 확인→dry-run 및 영향 범위→필요 시 일관된 백업·"
     },
     {
       "id": "R375@945b2878cd0e67a2",
@@ -10974,10 +11150,6 @@
       "text": "R375@a9a4cd89c1eaf22c (검토 N5) Predictive Scheduling (Q01/Q05/R824): 현재 router RouteDecision worker_count와 기존 resource admission/independent_verifier _"
     },
     {
-      "id": "R375@7eeb42a1463cfb3c",
-      "text": "R375@7eeb42a1463cfb3c (검토 N6) Decision Replay (Q06/Q13): log-decision.py 정본과 existing trace/원장/state_db 활용, 결정 ID/정책·환경·실행자 버전, 입력의 비식별 지문, 사용 근거 및 후보"
-    },
-    {
       "id": "R375@7ef56c5b4973a852",
       "text": "R375@7ef56c5b4973a852 (검토 N7) Hierarchical Control (Q03~Q06/Q13): 상위 목표·의도/위험/승인 판단, 중앙 기존 SDK/registry/오케스트레이션의 admission·계획·handoff, 하위 검증된 SDK/CLI/"
     },
@@ -10986,20 +11158,8 @@
       "text": "R375@4b7ec129facf685d (검토 N1) 전파 자산 인벤토리를 기존 kit manifest/merge-to-target.py/sync-plugins.py/health-check.py/설치 및 원장 증거와 연계해 단일 정본 계약으로 확장한다. git 추적된 "
     },
     {
-      "id": "R375@303169e93550666f",
-      "text": "R375@303169e93550666f (검토 N2) Test Suite Minimization/Reduction, AST Clone Detection, Semantic Similarity, Mutation Testing, Coverage Overlap, Cost-aw"
-    },
-    {
       "id": "R375@4a1c8d29a3545495",
       "text": "R375@4a1c8d29a3545495 (검토 N3) 최종 수용 기준: (a) 모든 실제 사용 환경에서 신규 ORCH 경로 정상, (b) 기존 ORCA/ORCL/ORCR 자사 명칭에 대한 활성 실행 경로·내부/외부 호출·환경변수/설정·스케줄러·플러그인 및 구형 alia"
-    },
-    {
-      "id": "R375@05d5f0dafa6b8764",
-      "text": "R375@05d5f0dafa6b8764 (검토 N3) (승인어) 및 bypassPermissions는 기존 신뢰 출처와 작업 범위 계약 안에서만 적용. 자체 승인 중복/오탐은 실제 근거와 반례로 수정하되 Claude 자체 안전 확인/명시적 deny/관리 정책/OS 권한"
-    },
-    {
-      "id": "R375@595db1d2b19a4e97",
-      "text": "R375@595db1d2b19a4e97 (검토 N3) 절차: 고정 release SHA로 clean staging/package 생성→대상/기능/환경 discovery→현재 hash/버전/설정 차이 및 지원 여부 확인→dry-run 및 영향 범위→필요 시 일관된 백업·"
     },
     {
       "id": "R375@0b0df31f30969e35",
