@@ -4,7 +4,8 @@
   save <폴더> [설치 대상 폴더]   지금 상태를 저장 (예약 작업 XML · 레지스트리 값 9개 · 비밀 환경 변수의 있음/바뀜 · 원격 데스크톱 방화벽 규칙 · 사용자 설정 파일 · Defender 예외 · git 전역 설정)
   diff <앞 폴더> <뒤 폴더>   바뀐 항목과 되돌리는 명령
 관리자 창과 일반 창은 보이는 예약 작업이 달라 섞어 비교하지 않는다. 비교하지 않는 것: 설치 대상 폴더에서 설정 7개를 뺀 나머지(.claude 전체, plugins, docs·context·templates·outputs), winget 으로 깐 프로그램, ~/.claude/skills, OneDrive 로 옮겨진 문서 폴더의 PowerShell 프로필.
-저장 폴더에는 계정 이름과 SID, 설정 파일 원문(토큰이 있을 수 있음)이 들어간다 → Git 저장소 안에는 저장하지 않는다.
+비밀값이 든 파일은 사본을 만들지 않고 바뀜만 본다(가림 도구 lib/redact.py 가 고칠 곳을 찾으면 비밀값이 든 것으로 본다). 그 파일이 바뀌면 되돌리는 명령 대신 «확인 필요» 가 나온다.
+저장 폴더에는 계정 이름과 SID 가 들어간다 → Git 저장소 안에는 저장하지 않는다.
 """
 import hashlib
 import json
@@ -21,6 +22,9 @@ try:
 except ImportError:                 # Windows 전용 도구 (다른 OS 에서는 save 를 쓰지 않는다)
     winreg = None
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / ".claude" / "scripts" / "lib"))
+import redact  # noqa: E402 — 비밀값 형식 정본
+
 NOWIN = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}
 TASK = re.compile(r"^\\(orca|orch|claude|webtech)", re.I)          # 설치 단계 15·18·19·register-* 와 권한 상승 실행기가 쓰는 이름
 FILES = (".claude/settings.json", ".claude/CLAUDE.md", ".claude/CLAUDE.md.bak",
@@ -29,7 +33,7 @@ FILES = (".claude/settings.json", ".claude/CLAUDE.md", ".claude/CLAUDE.md.bak",
          *(f"AppData/Roaming/npm/{n}.bat" for n in ("codex-a", "codex-auto", "codex-auto-global", "gemini-a", "gemini-auto", "gemini-auto-global", "gemini-verify", "claude-auto", "haiku-auto")))      # 04-commands.bat 의 목록과 같다
 IN_TARGET = (".claude/settings.json", ".vscode/settings.json", ".vscode/settings.json.bak", ".claude/orca-stopped", "CLAUDE.md", ".gitignore", ".env")      # 설치 대상 폴더에서 설치가 고치는 설정 (03-settings.bat · 01-core.bat)
 HASH_ONLY = ".env"                  # 키가 든 파일 이름 — 바뀜만 보고 사본은 만들지 않는다
-FORMAT = 3                          # 저장 항목이 바뀌면 올린다 — 다른 판의 저장본과 섞어 비교하면 빠진 항목을 «새로 생김» 으로 읽는다
+FORMAT = 4                          # 저장 항목이 바뀌면 올린다 — 다른 판의 저장본과 섞어 비교하면 빠진 항목을 «새로 생김» 으로 읽는다
 REG = (("HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem", "LongPathsEnabled"), ("HKCU\\Environment", "CLAUDE_CODE_MAX_THINKING_TOKENS"),
        ("HKCU\\Environment", "CLAUDE_AUTOCOMPACT_THRESHOLD"), ("HKCU\\Environment", "CLAUDE_CODE_SUBAGENT_MODEL"),
        ("HKCU\\Environment", "Path"), ("HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "OrchestrationStatusPush"),
@@ -82,6 +86,15 @@ def files_of(home, target):
     return list(dict.fromkeys([*FILES, *(p.relative_to(home).as_posix() if p.is_relative_to(home) else p.as_posix() for p in more)]))
 
 
+def secretish(raw):
+    """비밀값이 든 것으로 보이면 참 (읽을 수 없는 글도 참 — 모르는 내용은 사본을 만들지 않는다)."""
+    try:
+        text = raw if isinstance(raw, str) else raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
+    except UnicodeDecodeError:
+        return True
+    return redact.mask(text) != text
+
+
 def names_of(home):
     """설치가 늘리는 것의 이름만: MCP 서버(사용자 전체와 폴더별) · 플러그인 · 전역 npm 꾸러미와 Python 꾸러미(버전 포함). 설정 내용에는 토큰이 있을 수 있어 저장하지 않는다."""
     def read(p, pick):
@@ -106,7 +119,7 @@ def names_of(home):
 def save(out, target=None):
     out = Path(out).resolve()
     if any((d / ".git").exists() for d in (out, *out.parents)):
-        sys.exit("거부: Git 저장소 안에는 저장하지 않는다 — 설정 파일 원문에 토큰이 있을 수 있음")
+        sys.exit("거부: Git 저장소 안에는 저장하지 않는다 — 계정 이름과 설정이 들어간다")
     if out.exists():
         sys.exit(f"거부: {out} 가 이미 있음 — 없는 폴더 이름을 줘야 한다 (state.json 이 없으면 저장하다 멈춘 폴더이니 확인 뒤 지운다)")
     if target and not Path(target).is_dir():
@@ -136,7 +149,8 @@ def save(out, target=None):
             state["tasks"][name] = "읽지 못함"
             continue
         f = out / "tasks" / (name.strip("\\").replace("\\", "__") + ".xml")
-        f.write_text(xml.replace("\r\n", "\n"), encoding="utf-16")        # schtasks /create /xml 이 받는 인코딩
+        if not secretish(xml):
+            f.write_text(xml.replace("\r\n", "\n"), encoding="utf-16")        # schtasks /create /xml 이 받는 인코딩
         state["tasks"][name] = hashlib.sha256(xml.encode()).hexdigest()[:16]
     for key, val in REG:
         state["reg"][f"{key}|{val}"] = reg_get(key, val)
@@ -150,13 +164,15 @@ def save(out, target=None):
     for rel in files_of(home, target):
         p = home / rel                      # 절대 경로면 그대로 그 파일이다
         state["files"][rel] = hashlib.sha256(p.read_bytes()).hexdigest()[:16] if p.is_file() else None
-        if p.is_file() and p.name != HASH_ONLY:
+        if p.is_file() and p.name != HASH_ONLY and not secretish(p.read_bytes()):
             shutil.copy2(p, out / "files" / slot(rel))
     state["names"] = names_of(home)
     cmds = home / ".claude" / "commands"
     state["commands"] = {p.relative_to(cmds).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()[:16] for p in sorted(cmds.rglob("*")) if p.is_file()} if cmds.is_dir() else {}
-    if cmds.is_dir():
-        shutil.copytree(cmds, out / "commands")
+    for rel in state["commands"]:
+        if not secretish((cmds / rel).read_bytes()):
+            (out / "commands" / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(cmds / rel, out / "commands" / rel)
     rc, t = run("powershell", "-NoProfile", "-Command", "(Get-MpPreference).ExclusionPath -join '|'")
     state["defender"] = "관리자만 볼 수 있음" if "administrator" in t.lower() or "관리자" in t else (t.strip() if rc == 0 else "읽지 못함")
     rc, t = run("git", "config", "--global", "core.longpaths")
@@ -190,6 +206,8 @@ def undo(a_dir, a, b):
     home_ = lambda rel: q(str(Path(a["home"]) / rel).replace("/", "\\"))      # 저장한 계정의 실제 폴더 — 관리자 창이 다른 계정이면 $env:USERPROFILE·HKCU 는 그 관리자를 가리킨다
 
     def put(src, rel):                          # 이름의 $·[] 를 글자 그대로 · 없어진 상위 폴더부터 만든다
+        if not Path(src).is_file():
+            return f"# 확인 필요: {rel} 이 바뀜 (비밀값이 들어 있어 사본이 없음)"
         return f"New-Item -ItemType Directory -Force -Path (Split-Path -LiteralPath {home_(rel)}) | Out-Null; Copy-Item -Force -LiteralPath {q(str(src))} -Destination {home_(rel)}"
     out = ["# PowerShell 관리자 창에서 한 줄씩 확인하며 실행"]
     if not a["target"]:
@@ -204,7 +222,7 @@ def undo(a_dir, a, b):
             continue
         f = Path(a_dir) / "tasks" / (n.strip("\\").replace("\\", "__") + ".xml")
         out.append(f'schtasks /delete /tn "{n}" /f' if n not in a["tasks"] else
-                   (f'schtasks /create /tn "{n}" /xml "{f}" /f' if f.is_file() else f"# 확인 필요: {n} 의 설치 전 XML 이 없음"))
+                   (f'schtasks /create /tn "{n}" /xml "{f}" /f' if f.is_file() else f"# 확인 필요: {n} 의 설치 전 XML 사본이 없음"))
     for k in a["reg"]:
         if a["reg"][k] != b["reg"].get(k) and "읽지 못함" not in (a["reg"][k], b["reg"].get(k)):
             key, val = k.split("|")
