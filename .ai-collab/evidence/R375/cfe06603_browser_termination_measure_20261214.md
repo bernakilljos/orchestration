@@ -10,7 +10,7 @@ R375 리뷰 항목: «종료·timeout·취소·재시작·예외 경로 검증 �
 
 ## 1. Playwright launch() 기본 timeout [확인]
 
-**실증 위치**: `C:\Users\ja205\AppData\Roaming\Python\Python311\site-packages\playwright\_impl\_helper.py` L284-296
+**실증 위치**: `C:\Users\<사용자>\AppData\Roaming\Python\Python311\site-packages\playwright\_impl\_helper.py` L284-296
 
 ```python
 DEFAULT_PLAYWRIGHT_LAUNCH_TIMEOUT_IN_MILLISECONDS = 180000  # L284
@@ -109,7 +109,7 @@ else:
 
 **명령**:
 ```bash
-python capture-browser-errors.py "file:///C:/Users/ja205/AppData/Local/Temp/tmpXXXXXX.html" --timeout 2
+python capture-browser-errors.py "file:///C:/Users/<사용자>/AppData/Local/Temp/tmpXXXXXX.html" --timeout 2
 ```
 
 **결과** [확인]:

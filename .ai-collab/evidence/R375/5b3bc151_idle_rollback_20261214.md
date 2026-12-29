@@ -220,7 +220,7 @@ python -X utf8 $C/verify-no-mojibake.py .ai-collab/evidence/R375/
 | 측정 스크립트 | .ai-collab/evidence/R375/idle_result_*.* | ✓ 완료 |
 | 증거 파일 | .ai-collab/evidence/R375/5b3bc151_*.md | ✓ 완료 |
 | 프로세스 | 모두 종료 | ✓ |
-| 임시 폴더 | /c/Users/ja205/AppData/Local/Temp/claude/.../R375_measure | ✓ 정리 |
+| 임시 폴더 | /c/Users/<사용자>/AppData/Local/Temp/claude/.../R375_measure | ✓ 정리 |
 
 ## 다음 (참고용)
 

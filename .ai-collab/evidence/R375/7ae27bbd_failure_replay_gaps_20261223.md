@@ -90,7 +90,7 @@ M02-11 (0,U,U) ↔ (0,U,0)              M02-18 (0,U,0) ↔ (0,0,0)
 - 고친 것: `_hard_denied` 가 자기 옆 파일을 경로로 한 번만 적재 (`approval_gate_detect.py` `_BDB_MOD` + `_hard_denied` · 13줄). 옛 단독 훅 파일은 손대지 않았다(삭제 금지 · `setup/templates/settings.template.json:310` 이 아직 가리킴).
 - 역검증: 새 시험 `test_hard_denied_works_under_production_import_order` — 옛 판(`R375_7AE2_OLD_DIR` 의 approval_gate_detect.py) 실패 → 현재 판 통과. 새 시험 파일 전체: 옛 판 **4 failed · 10 passed** → 현재 판 **14 passed**.
 - 기존 계약: `test_approval_gate_p0.py` 수정 전 267 passed → 수정 후 포함 9파일(approval_gate_p0 · 0b0df31f_approval_edges · 1265565e_residual · approval_gate_mentions · approval_pipe_filter_c1080 · q01_hook_child_window_flags · r256_unverified_svn_push · r323_push_scope · m02_residual) **449 passed · 0 failed**. 나머지 8파일의 수정 전 실행은 하지 않았다 [미확인].
-- 수정 전 판: `C:\Users\ja205\AppData\Local\Temp\claude\s\572871044149\scratchpad\old_7ae2\` (approval_gate_detect.py · judgements.json · mapping-manifest.json)
+- 수정 전 판: `C:\Users\<사용자>\AppData\Local\Temp\claude\s\572871044149\scratchpad\old_7ae2\` (approval_gate_detect.py · judgements.json · mapping-manifest.json)
 
 ## 5. 지금 실행한 기존 재현 시험 (12-23 · 현재 작업본 · 일꾼 2)
 

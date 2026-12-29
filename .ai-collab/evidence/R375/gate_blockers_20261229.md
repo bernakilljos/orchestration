@@ -113,12 +113,15 @@
 - `test_high_risk_points_20261217.py::test_services_touch_only_own_autostart_names[False]`
 - `test_high_risk_points_20261217.py::test_services_touch_only_own_autostart_names[True]`
 
-## 3회차 (04:24) · 트리 `11d8fd2d` · 4건
+## 3회차 (04:24) · 트리 `11d8fd2d` · 1건
 
 - `test_b14ada78_server_db_resources_20261222.py::test_132_option_value_guard_repeat_stays_linear[mysql --execute 'mysql -h mysql' ]` — HEAD 에서도 실패
-- `test_b14ada78_server_db_resources_20261222.py::test_135_unknown_path_repeat_stays_linear[mysql -D $(cat f) ]` — HEAD 에서도 실패
-- `test_b14ada78_server_db_resources_20261222.py::test_d3_substitution_repeat_stays_linear[mysql -p$(cat f) -D mysql -h ]` — HEAD 에서도 실패
-- `test_b14ada78_server_db_resources_20261222.py::test_d3_substitution_repeat_stays_linear[mysql -p$(cat f) ]` — HEAD 에서도 실패
+
+아래 3건은 게이트를 막은 시험이 아니라, 비교하려고 돌린 HEAD 판에서만 실패한 시험이다 (처음 게시한 문서는 막은 시험 4건으로 잘못 적었다).
+
+- `test_b14ada78_server_db_resources_20261222.py::test_135_unknown_path_repeat_stays_linear[mysql -D $(cat f) ]` — HEAD 판에서만
+- `test_b14ada78_server_db_resources_20261222.py::test_d3_substitution_repeat_stays_linear[mysql -p$(cat f) -D mysql -h ]` — HEAD 판에서만
+- `test_b14ada78_server_db_resources_20261222.py::test_d3_substitution_repeat_stays_linear[mysql -p$(cat f) ]` — HEAD 판에서만
 
 ## 4회차 (05:38) · 트리 `afeadfdd` · 3건
 

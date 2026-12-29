@@ -3,7 +3,7 @@
 - 대상: `C:\pjt\orchestration_v1` (kit) · 기준 HEAD `afd6633e` + 작업본 · 조사 시각 16:40~17:10 (gate112 실행 중 — 무거운 시험 안 돌림)
 - 역할: 찾기만 (생산 코드 수정·git add/commit 없음 · 운영 상태 쓰기 없음). 재현은 임시 폴더(`%TEMP%\hunt-*`)와 읽기 전용 조회로만.
 - 표기: [확인] = 이번에 직접 실행·조회한 것 · [추정] = 근거 있는 가설 · [미재현] = 코드 근거만
-- 재현 스크립트(임시 · 저장소 밖): `C:\Users\ja205\AppData\Local\Temp\claude\s\572871044149\scratchpad\r1.py` · `r2.py` · `neg.bat` · `scan_bat.py`
+- 재현 스크립트(임시 · 저장소 밖): `C:\Users\<사용자>\AppData\Local\Temp\claude\s\572871044149\scratchpad\r1.py` · `r2.py` · `neg.bat` · `scan_bat.py`
 - 읽은 범위: `gate-isolated.py` 전체(958줄) · `conftest.py` 전체(458줄) · `pre-commit-full-check.sh` 40~223줄 · `install.sh` 대부분 ·
   `independent_verifier.py` 중 regression_gate·perf_gate·지문·예약·직접 시험 판정(약 1,400줄) · `statusline_context.py`·`web-control.py`·`merge-to-target.py`·`contract_tests.py` 는 표적 구간만 (전수 Read 아님 — 아래 «못 본 곳» 참조)
 

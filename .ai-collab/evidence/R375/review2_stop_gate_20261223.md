@@ -2,7 +2,7 @@
 
 범위: `.claude/scripts/request-ledger.py` `independent_next` · `cmd_hold_next`(기아 상한·차단 상한·유효 범주) · `dispatch-start/beat/end` · `closure-submitted`/`review_wait_keys`/`_closure_state_lines`/`dev_residual` · `gate`(`_cmd_gate_core`·`main`) + `.claude/hooks/tool-dispatch.py` stop 경로 · `stop-request-ledger-gate.sh`.
 방법: 모든 재현은 임시 ROOT(`CLAUDE_PROJECT_DIR`=scratchpad 아래 임시 폴더 · `ORCH_TEST_MODE=1`)에서 실제 실행. 운영 원장·dispatch-log·.ai-collab 은 읽기만 (운영 blame 캐시 쓰기는 monkeypatch 로 막음). 소스 수정 0.
-재현 스크립트 폴더: `C:\Users\ja205\AppData\Local\Temp\claude\s\572871044149\scratchpad\review2\` (공용 하네스 `h.py`).
+재현 스크립트 폴더: `C:\Users\<사용자>\AppData\Local\Temp\claude\s\572871044149\scratchpad\review2\` (공용 하네스 `h.py`).
 제외(오늘 이미 고친 것): `_CLOSE_REQ_RX` «인정해 주세요» · `_MUTATING` 추가 · 인자 strip · fatal rc 3.
 
 ## 확정 결함 (심각도 순)

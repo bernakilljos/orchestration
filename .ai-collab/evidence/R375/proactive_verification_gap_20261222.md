@@ -100,7 +100,7 @@
 
 ### 2-D. 계정·메모리 분리 [확인]
 
-- 현재 `CLAUDE_CONFIG_DIR=C:\Users\ja205\.claude-personal`이다. 메모리는 이 계정 22개, 메인 계정(`~/.claude/projects/…/memory`) 123개다.
+- 현재 `CLAUDE_CONFIG_DIR=C:\Users\<사용자>\.claude-personal`이다. 메모리는 이 계정 22개, 메인 계정(`~/.claude/projects/…/memory`) 123개다.
 - 메인 계정에만 있는 메모리:
   - `feedback_screen_verify_required.md` (06-10 «화면 검증·기능 검증은 너가 해, 난 최종만»)
   - `feedback_verify_before_report.md`

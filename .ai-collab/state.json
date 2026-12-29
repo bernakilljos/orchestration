@@ -282,12 +282,12 @@
       "reported_at": "2026-12-28T01:27:09+00:00",
       "reviewed": false,
       "items_sig": "1e72b2845765",
-      "report_blob": "c2273880bba6e614eb11b934b7a0a8618fb0ef6a",
+      "report_blob": "68c4e45d21daafa8843ef16d7e4590b1a9c3be45",
       "report_eps": [],
       "answered": {
         ".ai-collab/reviews/R375.md": "82fc0fc224b23e8d7d1c7909faf7d9511dd730c4"
       },
-      "report_body_updated_at": "2026-12-29T04:57:48+00:00"
+      "report_body_updated_at": "2026-12-29T06:02:25+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -2612,6 +2612,11 @@
       "rid": "R375",
       "evidence": "결정 5a380a95(조건 충족 시 CLI done) · 지시 20261229-1100·1311: git 단독 끊김 5단계 1회 PASS (a56dc4a2_git_loopback_result_20261229.json) + SVN·혼합 5단계 PASS(20261217) · 실제 외부망 단절 미실시",
       "at": "2026-12-29T04:57:40+00:00"
+    },
+    "4b7ec129facf685d": {
+      "rid": "R375",
+      "evidence": "결정 69dd8287·5a380a95(조건 충족+게이트 통과+push 시 CLI done): 게이트 15e090ca PASS · push e8e6b38d · 소유자·버전·복구 방법 test_every_asset_has_owner_version_restore · 미분류 검출 test_unclassified_asset_is_detected · 대조 4b7ec129_closure_20261229.md · 실제 대상 세션의 ACK 는 0c626a65 에 남음",
+      "at": "2026-12-29T06:01:25+00:00"
     }
   },
   "review_items_seen": {
@@ -5459,7 +5464,7 @@
   "claims": {
     "R375@e94a469fed49cb54": "2026-12-28T01:26:02+00:00",
     "R375@5b3bc151e503fb60": "2026-12-17T07:17:34+00:00",
-    "R375@8f39808fe09f628e": "2026-12-13T14:31:10+00:00",
+    "R375@8f39808fe09f628e": "2026-12-29T06:01:47+00:00",
     "R375@0c626a65ae75b2e9": "2026-12-17T09:27:29+00:00",
     "R375@fc9d6559024bb150": "2026-12-14T15:19:19+00:00",
     "R375@9243a099682ab1c7": "2026-12-27T01:46:50+00:00"
@@ -7195,6 +7200,11 @@
         "state": "pending",
         "evidence": "판정 요청(부분) · evidence/R375/8f39808f_recency_supersession_20261216.md: 재색인 뒤 같은 12문항 top1 6→11·top5 7→12·색인 누락 5→0(분리 집계) · cold/warm·RSS 원본 · 최신성 h06 = 대체 표식(superseded_by) 데이터 누락 — 격리 실험 대조군 새5/옛3 재현 · 실험군 새4/옛 상위 밖(8f39808f_supersession_20261216.json · 운영 기억 변경 없음) · 토큰 UNKNOWN(토크나이저 접근 불가 · 문자 수 대",
         "at": "2026-12-16T02:33:37+00:00"
+      },
+      "동일조건비교_독립판정": {
+        "state": "verified",
+        "evidence": "ChatGPT 독립 채점 187dfa19(저장된 비교 계산에 한하여 verified · 독립holdout·최신성·RSS토큰비용계측은 부분)",
+        "at": "2026-12-29T06:01:47+00:00"
       }
     },
     "6f0ad2d3c802cb9a": {

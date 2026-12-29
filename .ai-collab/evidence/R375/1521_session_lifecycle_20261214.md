@@ -58,7 +58,7 @@ request-ledger.py 의 Stop 게이트·세션 수명주기 격리 시험.
 
 ```bash
 ============================= test session starts =============================
-platform win32 -- Python 3.11.9, pytest-9.0.3, pluggy-1.6.0 -- C:\Users\ja205\AppData\Local\Programs\Python\Python311\python.exe
+platform win32 -- Python 3.11.9, pytest-9.0.3, pluggy-1.6.0 -- C:\Users\<사용자>\AppData\Local\Programs\Python\Python311\python.exe
 cachedir: .pytest_cache
 rootdir: C:\work\orchestration_v1\.claude\worktrees\agent-a868c87de7ecda640\.claude\scripts
 configfile: pytest.ini

@@ -111,5 +111,5 @@
 (선택 4) 자동 로딩 차단 `-p no:anyio -p no:xdist.looponfail`: 같은 작은 묶음을 직렬·`-n 4` 로 각 5회 돌려 중앙값 비교. 부하가 없는 시간에 재야 의미가 있다.
 
 ## 6. 재현 파일 (scratchpad · 저장소 밖)
-- `C:\Users\ja205\AppData\Local\Temp\claude\s\572871044149\scratchpad\xd\crash\` (o1.txt · r_loadfilemaxworkerrestart1.txt · r_load.txt · out1.jsonl · sess1.json)
+- `C:\Users\<사용자>\AppData\Local\Temp\claude\s\572871044149\scratchpad\xd\crash\` (o1.txt · r_loadfilemaxworkerrestart1.txt · r_load.txt · out1.jsonl · sess1.json)
 - `...\scratchpad\xd\crash2\` (자동 로딩 A/B) · `...\scratchpad\xd\envleak\` (환경 변수 상속·numprocesses) · `...\scratchpad\xd\repo\` (수집 시간용 복사본 · 4867건 수집 · 복사본에서 수집 오류 2건 = 일부 경로를 복사하지 않아서 [추정])

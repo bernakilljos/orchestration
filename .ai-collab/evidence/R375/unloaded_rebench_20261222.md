@@ -3,7 +3,7 @@
 - 목적: 앞선 부하 중 측정(`zlib_level_bench_20261222.md`, `mmap_read_bench_20261222.md`)을 회귀 게이트 종료 후 재측정해 결론이 유지되는지 확인.
 - 스크립트 (기존 그대로 · 수정 없음): `zlib_level_bench_20261222.py`, `mmap_read_bench_20261222.py`
 - 실행 순서: zlib → mmap → zlib → mmap → zlib → mmap (각 스크립트 내부 반복 R=7 / R=9 중앙값)
-- 원시 출력: `C:\Users\ja205\AppData\Local\Temp\claude\scratch_rebench\run{1,2,3}_{zlib,mmap}.txt` (임시 · 리포 밖)
+- 원시 출력: `C:\Users\<사용자>\AppData\Local\Temp\claude\scratch_rebench\run{1,2,3}_{zlib,mmap}.txt` (임시 · 리포 밖)
 
 ## 1. 측정 조건
 

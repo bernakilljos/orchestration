@@ -3,7 +3,7 @@
 - 범위: `.claude/settings.json` hooks 등록 전체 → `tool-dispatch.py`(pre/post/sub/stop/stop-async) → `.claude/hooks/*.sh`·`tool/*.py`·`prompt/*.py` → `request-ledger.py` gate·independent_next 경로(+ 그 경로가 부르는 `lib/contract_tests.py`)
 - 방식: 생산 코드 수정 없음 · 운영 상태 파일 쓰기 없음 · 재현은 임시 폴더(`CLAUDE_PROJECT_DIR=<임시>`)와 가짜 입력으로만 · 전체 회귀 미실행
 - 공식 입력 대조: `https://code.claude.com/docs/en/hooks` 본문을 2026-12-22 에 직접 읽음(이벤트별 입력 필드·출력·종료 코드·async·FileChanged matcher·SessionEnd 예산). 실측 입력 `.claude/state/subagent-last-payload.json`(SubagentStart: session_id·transcript_path·cwd·scratchpad_dir·prompt_id·agent_id·agent_type·hook_event_name — `background_tasks` 없음)
-- 재현 스크립트(임시 폴더): `C:\Users\ja205\AppData\Local\Temp\claude\s\572871044149\scratchpad\repro1.sh` · `...\scratchpad\repro2.py` · `...\scratchpad\repro2b.py`
+- 재현 스크립트(임시 폴더): `C:\Users\<사용자>\AppData\Local\Temp\claude\s\572871044149\scratchpad\repro1.sh` · `...\scratchpad\repro2.py` · `...\scratchpad\repro2b.py`
 - 기록 기준 구간: `tool-dispatch.log` 12-22 14:04~16:51(Stop 101회) · `stop-gate-slow.log` 12-17~12-22(82건 · 12-22 만 52건) · `prompt-dispatch.log` 12-04~
 
 ## 1. 결함 목록 (재현 또는 실제 기록으로 증명된 것 · 심각도순)
