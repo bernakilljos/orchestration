@@ -282,12 +282,12 @@
       "reported_at": "2026-12-28T01:27:09+00:00",
       "reviewed": false,
       "items_sig": "1e72b2845765",
-      "report_blob": "f7abfb29cbe61f9d20b4fa3828f02d5e6cdb919e",
+      "report_blob": "c2273880bba6e614eb11b934b7a0a8618fb0ef6a",
       "report_eps": [],
       "answered": {
         ".ai-collab/reviews/R375.md": "82fc0fc224b23e8d7d1c7909faf7d9511dd730c4"
       },
-      "report_body_updated_at": "2026-12-29T04:18:28+00:00"
+      "report_body_updated_at": "2026-12-29T04:57:48+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -2607,6 +2607,11 @@
       "rid": "R375",
       "evidence": "커밋 daee2f7a push · 격리 게이트 50c3f67c pass(새 실패 0 · 9,073+직렬 126 통과) · 조건 1 실측 2.0GB 5회 뒤 예약 1.2→2.4GB · 조건 2 대기자 시작 옛 판 30분 못 함→새 판 30초(가상 시계) · evidence a9a4cd89_wait_priority_20261228.md · 실제 부하 대기 시간은 미측정 · 사용자 결정 5a380a95·69dd8287 사전 허락에 따른 CLI 종결(ChatGPT 독립 승인 아님)",
       "at": "2026-12-28T14:46:35+00:00"
+    },
+    "a56dc4a293979aff": {
+      "rid": "R375",
+      "evidence": "결정 5a380a95(조건 충족 시 CLI done) · 지시 20261229-1100·1311: git 단독 끊김 5단계 1회 PASS (a56dc4a2_git_loopback_result_20261229.json) + SVN·혼합 5단계 PASS(20261217) · 실제 외부망 단절 미실시",
+      "at": "2026-12-29T04:57:40+00:00"
     }
   },
   "review_items_seen": {
@@ -5455,7 +5460,6 @@
     "R375@e94a469fed49cb54": "2026-12-28T01:26:02+00:00",
     "R375@5b3bc151e503fb60": "2026-12-17T07:17:34+00:00",
     "R375@8f39808fe09f628e": "2026-12-13T14:31:10+00:00",
-    "R375@a56dc4a293979aff": "2026-12-18T14:58:41+00:00",
     "R375@0c626a65ae75b2e9": "2026-12-17T09:27:29+00:00",
     "R375@fc9d6559024bb150": "2026-12-14T15:19:19+00:00",
     "R375@9243a099682ab1c7": "2026-12-27T01:46:50+00:00"
@@ -7237,9 +7241,9 @@
         "at": "2026-12-17T07:17:36+00:00"
       },
       "네트워크시험": {
-        "state": "external_blocked",
-        "evidence": "원격 판정 a752d43b 이전 9362de24 remaining-12-triage: «네트워크 시험 보류» (사용자 보류)",
-        "at": "2026-12-13T14:31:11+00:00"
+        "state": "verified",
+        "evidence": "지시 20261229-1100·1311 의 git 단독 끊김 5단계 1회 PASS (evidence/R375/a56dc4a2_git_loopback_result_20261229.json · 실행기 rc 0) · SVN·혼합 5단계는 a56dc4a2_svn_loopback_result_20261217.json · 범위 = 임시 시험 원격 127.0.0.1 · 실제 외부망 단절 미실시",
+        "at": "2026-12-29T04:57:14+00:00"
       },
       "전체E2E": {
         "state": "verified",
@@ -10415,6 +10419,17 @@
         "at": "2026-12-28T01:26:01+00:00"
       },
       "at": "2026-12-28T10:40:32+00:00"
+    },
+    {
+      "key": "a56dc4a293979aff",
+      "rid": "R375",
+      "criterion": "네트워크시험",
+      "from": {
+        "state": "external_blocked",
+        "evidence": "원격 판정 a752d43b 이전 9362de24 remaining-12-triage: «네트워크 시험 보류» (사용자 보류)",
+        "at": "2026-12-13T14:31:11+00:00"
+      },
+      "at": "2026-12-29T04:57:14+00:00"
     }
   ],
   "review_items_groups": {

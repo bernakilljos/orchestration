@@ -1,0 +1,672 @@
+{
+ "executed_at": "2026-12-29T13:55:06+09:00",
+ "scope": "임시 폴더 시험 원격 · 127.0.0.1 · 실제 외부망 단절 미실시",
+ "git": "git version 2.52.0.windows.1",
+ "python": "3.14.2",
+ "kit_head": "de991ba29589afcbaab3edad4db46c4995fc5fba",
+ "vcs_capability_blob": "db30296d3abc6af9994bc3231e344c9d9dd02502",
+ "environment": "git",
+ "phases": [
+  {
+   "phase": "P1 정상",
+   "port_state": "git",
+   "port_expected": "git",
+   "control": {
+    "cmd": "git ls-remote origin refs/heads/main",
+    "rc": 0,
+    "timed_out": false,
+    "sec": 0.46,
+    "stderr": "",
+    "stdout_tail": "8c5b21fdee712e0305bed51cd909e48463b0220d\trefs/heads/main"
+   },
+   "check": {
+    "sec": {
+     "detect": 0.14,
+     "changes": 0.55,
+     "wc_identity": 0.0,
+     "svn_modified": 0.0,
+     "request_ledger": 0.56,
+     "save_solution": 0.51,
+     "independent_verifier": 0.48,
+     "sync_plugins": 0.26,
+     "cli": 2.07
+    },
+    "detect": {
+     "kind": "git",
+     "tool_ok": {
+      "git": true
+     },
+     "reasons": [],
+     "caps_state": {
+      "git": "available"
+     }
+    },
+    "changes": {
+     "kind": "git",
+     "known": true,
+     "complete": true,
+     "files": [
+      ".claude/commands/probe.md",
+      ".claude/state/orca.db",
+      ".claude/state/request-ledger.json",
+      "calc.py"
+     ],
+     "source": [
+      "git"
+     ],
+     "reasons": []
+    },
+    "wc_identity_svn": null,
+    "svn_modified": null,
+    "request_ledger_change_list": {
+     "files": [
+      ".claude/commands/probe.md",
+      "calc.py"
+     ],
+     "known": true,
+     "complete": true,
+     "kind": "git",
+     "reasons": []
+    },
+    "save_solution_session_evidence": {
+     "subjects": [],
+     "files": [],
+     "evidence": [],
+     "uncertain": [
+      [
+       "50e5804042b5bda7c14c4b16cfee68c16dad8927",
+       "baseline"
+      ]
+     ],
+     "notes": [],
+     "kind": "git"
+    },
+    "independent_verifier_changed_paths": [
+     ".claude/commands/probe.md",
+     ".claude/state/orca.db",
+     ".claude/state/request-ledger.json",
+     "calc.py"
+    ],
+    "sync_plugins_uncommitted_paths": [
+     ".claude/commands/probe.md"
+    ],
+    "cli": {
+     "kind": "git",
+     "kind_rc": 0,
+     "changed_rc": 0,
+     "files": [
+      ".claude/commands/probe.md",
+      ".claude/state/orca.db",
+      ".claude/state/request-ledger.json",
+      "calc.py"
+     ],
+     "stderr": ""
+    },
+    "hung": false,
+    "sec_total": 5.37,
+    "rc": 0
+   },
+   "stable": "e822d58ad39bcd18",
+   "hash": {
+    "ledger": "66c75e437258fe28",
+    "orca_db": "0d37ee505c26cab5",
+    "calc.py": "7d0637977e9c43ea",
+    "probe.md": "c490595b3eacb725",
+    "git_head_status": "847321e2499cdff6"
+   },
+   "repo": {
+    "origin_main": "50e5804042b5bda7c14c4b16cfee68c16dad8927",
+    "fsck_rc": 0,
+    "locks": []
+   }
+  },
+  {
+   "phase": "P2 단절(서버 종료)",
+   "port_state": "refused",
+   "port_expected": "refused",
+   "control": {
+    "cmd": "git ls-remote origin refs/heads/main",
+    "rc": 128,
+    "timed_out": false,
+    "sec": 2.29,
+    "stderr": "fatal: unable to connect to 127.0.0.1: | 127.0.0.1[0: 127.0.0.1]: errno=Connection refused",
+    "stdout_tail": ""
+   },
+   "check": {
+    "sec": {
+     "detect": 0.13,
+     "changes": 0.42,
+     "wc_identity": 0.0,
+     "svn_modified": 0.0,
+     "request_ledger": 0.63,
+     "save_solution": 0.44,
+     "independent_verifier": 0.55,
+     "sync_plugins": 0.3,
+     "cli": 1.9
+    },
+    "detect": {
+     "kind": "git",
+     "tool_ok": {
+      "git": true
+     },
+     "reasons": [],
+     "caps_state": {
+      "git": "available"
+     }
+    },
+    "changes": {
+     "kind": "git",
+     "known": true,
+     "complete": true,
+     "files": [
+      ".claude/commands/probe.md",
+      ".claude/state/orca.db",
+      ".claude/state/request-ledger.json",
+      "calc.py"
+     ],
+     "source": [
+      "git"
+     ],
+     "reasons": []
+    },
+    "wc_identity_svn": null,
+    "svn_modified": null,
+    "request_ledger_change_list": {
+     "files": [
+      ".claude/commands/probe.md",
+      "calc.py"
+     ],
+     "known": true,
+     "complete": true,
+     "kind": "git",
+     "reasons": []
+    },
+    "save_solution_session_evidence": {
+     "subjects": [],
+     "files": [],
+     "evidence": [],
+     "uncertain": [
+      [
+       "50e5804042b5bda7c14c4b16cfee68c16dad8927",
+       "baseline"
+      ]
+     ],
+     "notes": [],
+     "kind": "git"
+    },
+    "independent_verifier_changed_paths": [
+     ".claude/commands/probe.md",
+     ".claude/state/orca.db",
+     ".claude/state/request-ledger.json",
+     "calc.py"
+    ],
+    "sync_plugins_uncommitted_paths": [
+     ".claude/commands/probe.md"
+    ],
+    "cli": {
+     "kind": "git",
+     "kind_rc": 0,
+     "changed_rc": 0,
+     "files": [
+      ".claude/commands/probe.md",
+      ".claude/state/orca.db",
+      ".claude/state/request-ledger.json",
+      "calc.py"
+     ],
+     "stderr": ""
+    },
+    "hung": false,
+    "sec_total": 5.24,
+    "rc": 0
+   },
+   "stable": "e822d58ad39bcd18",
+   "hash": {
+    "ledger": "66c75e437258fe28",
+    "orca_db": "0d37ee505c26cab5",
+    "calc.py": "7d0637977e9c43ea",
+    "probe.md": "c490595b3eacb725",
+    "git_head_status": "847321e2499cdff6"
+   },
+   "repo": {
+    "origin_main": "50e5804042b5bda7c14c4b16cfee68c16dad8927",
+    "fsck_rc": 0,
+    "locks": []
+   }
+  },
+  {
+   "phase": "P3 무응답",
+   "port_state": "silent",
+   "port_expected": "silent",
+   "control": {
+    "cmd": "git ls-remote origin refs/heads/main",
+    "rc": null,
+    "timed_out": true,
+    "sec": 12.04,
+    "stderr": "",
+    "stdout_tail": ""
+   },
+   "check": {
+    "sec": {
+     "detect": 0.14,
+     "changes": 0.43,
+     "wc_identity": 0.0,
+     "svn_modified": 0.0,
+     "request_ledger": 0.6,
+     "save_solution": 0.44,
+     "independent_verifier": 0.73,
+     "sync_plugins": 0.26,
+     "cli": 1.99
+    },
+    "detect": {
+     "kind": "git",
+     "tool_ok": {
+      "git": true
+     },
+     "reasons": [],
+     "caps_state": {
+      "git": "available"
+     }
+    },
+    "changes": {
+     "kind": "git",
+     "known": true,
+     "complete": true,
+     "files": [
+      ".claude/commands/probe.md",
+      ".claude/state/orca.db",
+      ".claude/state/request-ledger.json",
+      "calc.py"
+     ],
+     "source": [
+      "git"
+     ],
+     "reasons": []
+    },
+    "wc_identity_svn": null,
+    "svn_modified": null,
+    "request_ledger_change_list": {
+     "files": [
+      ".claude/commands/probe.md",
+      "calc.py"
+     ],
+     "known": true,
+     "complete": true,
+     "kind": "git",
+     "reasons": []
+    },
+    "save_solution_session_evidence": {
+     "subjects": [],
+     "files": [],
+     "evidence": [],
+     "uncertain": [
+      [
+       "50e5804042b5bda7c14c4b16cfee68c16dad8927",
+       "baseline"
+      ]
+     ],
+     "notes": [],
+     "kind": "git"
+    },
+    "independent_verifier_changed_paths": [
+     ".claude/commands/probe.md",
+     ".claude/state/orca.db",
+     ".claude/state/request-ledger.json",
+     "calc.py"
+    ],
+    "sync_plugins_uncommitted_paths": [
+     ".claude/commands/probe.md"
+    ],
+    "cli": {
+     "kind": "git",
+     "kind_rc": 0,
+     "changed_rc": 0,
+     "files": [
+      ".claude/commands/probe.md",
+      ".claude/state/orca.db",
+      ".claude/state/request-ledger.json",
+      "calc.py"
+     ],
+     "stderr": ""
+    },
+    "hung": false,
+    "sec_total": 5.32,
+    "rc": 0
+   },
+   "stable": "e822d58ad39bcd18",
+   "hash": {
+    "ledger": "66c75e437258fe28",
+    "orca_db": "0d37ee505c26cab5",
+    "calc.py": "7d0637977e9c43ea",
+    "probe.md": "c490595b3eacb725",
+    "git_head_status": "847321e2499cdff6"
+   },
+   "repo": {
+    "origin_main": "50e5804042b5bda7c14c4b16cfee68c16dad8927",
+    "fsck_rc": 0,
+    "locks": []
+   },
+   "endpoint_conns": 3
+  },
+  {
+   "phase": "P4 받는 중 끊김",
+   "port_state": "git",
+   "port_expected": "git",
+   "control": {
+    "cmd": "git fetch -q origin",
+    "rc": 128,
+    "timed_out": false,
+    "sec": 1.42,
+    "stderr": "fatal: read error: Invalid argument | fatal: early EOF | fatal: unpack-objects failed",
+    "stdout_tail": ""
+   },
+   "check": {
+    "sec": {
+     "detect": 0.12,
+     "changes": 0.38,
+     "wc_identity": 0.0,
+     "svn_modified": 0.0,
+     "request_ledger": 0.57,
+     "save_solution": 0.42,
+     "independent_verifier": 0.55,
+     "sync_plugins": 0.32,
+     "cli": 1.8
+    },
+    "detect": {
+     "kind": "git",
+     "tool_ok": {
+      "git": true
+     },
+     "reasons": [],
+     "caps_state": {
+      "git": "available"
+     }
+    },
+    "changes": {
+     "kind": "git",
+     "known": true,
+     "complete": true,
+     "files": [
+      ".claude/commands/probe.md",
+      ".claude/state/orca.db",
+      ".claude/state/request-ledger.json",
+      "calc.py"
+     ],
+     "source": [
+      "git"
+     ],
+     "reasons": []
+    },
+    "wc_identity_svn": null,
+    "svn_modified": null,
+    "request_ledger_change_list": {
+     "files": [
+      ".claude/commands/probe.md",
+      "calc.py"
+     ],
+     "known": true,
+     "complete": true,
+     "kind": "git",
+     "reasons": []
+    },
+    "save_solution_session_evidence": {
+     "subjects": [],
+     "files": [],
+     "evidence": [],
+     "uncertain": [
+      [
+       "50e5804042b5bda7c14c4b16cfee68c16dad8927",
+       "baseline"
+      ]
+     ],
+     "notes": [],
+     "kind": "git"
+    },
+    "independent_verifier_changed_paths": [
+     ".claude/commands/probe.md",
+     ".claude/state/orca.db",
+     ".claude/state/request-ledger.json",
+     "calc.py"
+    ],
+    "sync_plugins_uncommitted_paths": [
+     ".claude/commands/probe.md"
+    ],
+    "cli": {
+     "kind": "git",
+     "kind_rc": 0,
+     "changed_rc": 0,
+     "files": [
+      ".claude/commands/probe.md",
+      ".claude/state/orca.db",
+      ".claude/state/request-ledger.json",
+      "calc.py"
+     ],
+     "stderr": ""
+    },
+    "hung": false,
+    "sec_total": 4.93,
+    "rc": 0
+   },
+   "stable": "e822d58ad39bcd18",
+   "hash": {
+    "ledger": "66c75e437258fe28",
+    "orca_db": "0d37ee505c26cab5",
+    "calc.py": "7d0637977e9c43ea",
+    "probe.md": "c490595b3eacb725",
+    "git_head_status": "847321e2499cdff6"
+   },
+   "repo": {
+    "origin_main": "50e5804042b5bda7c14c4b16cfee68c16dad8927",
+    "fsck_rc": 0,
+    "locks": []
+   },
+   "proxy": {
+    "conns": 3,
+    "relayed_bytes": 1048870,
+    "cuts": 1
+   }
+  },
+  {
+   "phase": "P5 재연결(같은 포트)",
+   "port_state": "git",
+   "port_expected": "git",
+   "control": {
+    "cmd": "git ls-remote origin refs/heads/main",
+    "rc": 0,
+    "timed_out": false,
+    "sec": 0.51,
+    "stderr": "",
+    "stdout_tail": "8c5b21fdee712e0305bed51cd909e48463b0220d\trefs/heads/main"
+   },
+   "check": {
+    "sec": {
+     "detect": 0.13,
+     "changes": 0.53,
+     "wc_identity": 0.0,
+     "svn_modified": 0.0,
+     "request_ledger": 0.83,
+     "save_solution": 0.47,
+     "independent_verifier": 0.72,
+     "sync_plugins": 0.27,
+     "cli": 2.02
+    },
+    "detect": {
+     "kind": "git",
+     "tool_ok": {
+      "git": true
+     },
+     "reasons": [],
+     "caps_state": {
+      "git": "available"
+     }
+    },
+    "changes": {
+     "kind": "git",
+     "known": true,
+     "complete": true,
+     "files": [
+      ".claude/commands/probe.md",
+      ".claude/state/orca.db",
+      ".claude/state/request-ledger.json",
+      "calc.py"
+     ],
+     "source": [
+      "git"
+     ],
+     "reasons": []
+    },
+    "wc_identity_svn": null,
+    "svn_modified": null,
+    "request_ledger_change_list": {
+     "files": [
+      ".claude/commands/probe.md",
+      "calc.py"
+     ],
+     "known": true,
+     "complete": true,
+     "kind": "git",
+     "reasons": []
+    },
+    "save_solution_session_evidence": {
+     "subjects": [],
+     "files": [],
+     "evidence": [],
+     "uncertain": [
+      [
+       "50e5804042b5bda7c14c4b16cfee68c16dad8927",
+       "baseline"
+      ]
+     ],
+     "notes": [],
+     "kind": "git"
+    },
+    "independent_verifier_changed_paths": [
+     ".claude/commands/probe.md",
+     ".claude/state/orca.db",
+     ".claude/state/request-ledger.json",
+     "calc.py"
+    ],
+    "sync_plugins_uncommitted_paths": [
+     ".claude/commands/probe.md"
+    ],
+    "cli": {
+     "kind": "git",
+     "kind_rc": 0,
+     "changed_rc": 0,
+     "files": [
+      ".claude/commands/probe.md",
+      ".claude/state/orca.db",
+      ".claude/state/request-ledger.json",
+      "calc.py"
+     ],
+     "stderr": ""
+    },
+    "hung": false,
+    "sec_total": 5.65,
+    "rc": 0
+   },
+   "stable": "e822d58ad39bcd18",
+   "hash": {
+    "ledger": "66c75e437258fe28",
+    "orca_db": "0d37ee505c26cab5",
+    "calc.py": "7d0637977e9c43ea",
+    "probe.md": "c490595b3eacb725",
+    "git_head_status": "847321e2499cdff6"
+   },
+   "repo": {
+    "origin_main": "50e5804042b5bda7c14c4b16cfee68c16dad8927",
+    "fsck_rc": 0,
+    "locks": []
+   },
+   "resume": {
+    "fetch": {
+     "cmd": "git fetch -q origin",
+     "rc": 0,
+     "timed_out": false,
+     "sec": 3.67,
+     "stderr": "",
+     "stdout_tail": ""
+    },
+    "merge": {
+     "cmd": "git merge -q --ff-only origin/main",
+     "rc": 0,
+     "timed_out": false,
+     "sec": 0.55,
+     "stderr": "",
+     "stdout_tail": ""
+    },
+    "big_same_as_server": true,
+    "local_change_kept": true,
+    "commit_1": {
+     "cmd": "git -c user.name=a56 fixture -c user.email=a56@example.invalid commit -qm after reconnect -- calc.py .claude/commands/probe.md",
+     "rc": 0,
+     "timed_out": false,
+     "sec": 0.57,
+     "stderr": "",
+     "stdout_tail": ""
+    },
+    "push_1": {
+     "cmd": "git push -q origin HEAD:refs/heads/main",
+     "rc": 0,
+     "timed_out": false,
+     "sec": 1.25,
+     "stderr": "",
+     "stdout_tail": ""
+    },
+    "commit_2_same_request": {
+     "cmd": "git -c user.name=a56 fixture -c user.email=a56@example.invalid commit -qm after reconnect -- calc.py .claude/commands/probe.md",
+     "rc": 1,
+     "timed_out": false,
+     "sec": 0.35,
+     "stderr": "",
+     "stdout_tail": "  (use \"git add <file>...\" to include in what will be committed) | \t.claude/state/ |  | nothing added to commit but untracked files present (use \"git add\" to track)"
+    },
+    "push_2_same_request": {
+     "cmd": "git push -q origin HEAD:refs/heads/main",
+     "rc": 0,
+     "timed_out": false,
+     "sec": 0.55,
+     "stderr": "",
+     "stdout_tail": ""
+    },
+    "server_commits": {
+     "before": 2,
+     "after_first": 3,
+     "after_repeat": 3
+    },
+    "server_equals_local": true,
+    "need_left_after_commit": [],
+    "state_bytes_same_as_P1": true,
+    "repo": {
+     "origin_main": "6e35d97c0410d1a89a973817900de3ee7053345d",
+     "fsck_rc": 0,
+     "locks": []
+    }
+   }
+  }
+ ],
+ "verdict": {
+  "P1 정상": [
+   "PASS",
+   []
+  ],
+  "P2 단절(서버 종료)": [
+   "PASS",
+   []
+  ],
+  "P3 무응답": [
+   "PASS",
+   []
+  ],
+  "P4 받는 중 끊김": [
+   "PASS",
+   []
+  ],
+  "P5 재연결(같은 포트)": [
+   "PASS",
+   []
+  ]
+ },
+ "children_alive_after": [],
+ "temp_dir_removed": true,
+ "result": "PASS"
+}
