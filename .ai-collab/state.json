@@ -5467,7 +5467,7 @@
     "R375@8f39808fe09f628e": "2026-12-29T06:01:47+00:00",
     "R375@0c626a65ae75b2e9": "2026-12-17T09:27:29+00:00",
     "R375@fc9d6559024bb150": "2026-12-14T15:19:19+00:00",
-    "R375@9243a099682ab1c7": "2026-12-27T01:46:50+00:00"
+    "R375@9243a099682ab1c7": "2026-12-29T06:18:09+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -8102,14 +8102,14 @@
         "at": "2026-12-27T01:55:26+00:00"
       },
       "writer_capability_전체_전달": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-27T01:47:01+00:00"
+        "state": "verified",
+        "evidence": "push e8e6b38d · 운영 DB·요청 원장·협업 원장·보조 기록 모두 시험 문맥에서 거부 · test_9243a099_writer_capability_20261226.py · 9243a099_timeout_collab_writer_20261228.md",
+        "at": "2026-12-29T06:12:07+00:00"
       },
       "timeout_모드": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-27T01:47:02+00:00"
+        "state": "verified",
+        "evidence": "push e8e6b38d · 게이트 15e090ca PASS · test_timeout_mode_blocks_operational_write_and_stops_children · 9243a099_timeout_collab_writer_20261228.md",
+        "at": "2026-12-29T06:12:07+00:00"
       },
       "symlink_모드": {
         "state": "pending",
@@ -8117,14 +8117,14 @@
         "at": "2026-12-27T01:47:02+00:00"
       },
       "ID_수명_표적_실행": {
-        "state": "pending",
-        "evidence": "",
-        "at": "2026-12-27T01:55:27+00:00"
+        "state": "verified",
+        "evidence": "9243a099_id_lifetime_targeted_run_20261227.md 7건 PASS · 게이트 15e090ca 에서 같은 시험 PASS",
+        "at": "2026-12-29T06:12:07+00:00"
       },
       "이관_3e89fe64_게이트전후_운영기록비교": {
-        "state": "pending",
-        "evidence": "이관 기록 20261228-1510 (5a380a95d2f66be79d40c18932698907543f5454) — 게이트 전후 운영 기록 비교",
-        "at": "2026-12-28T06:18:42+00:00"
+        "state": "verified",
+        "evidence": "게이트 15e090ca leak_watch verdict=clean · 시험이 운영 DB 를 쓰기로 연 기록 0 · 다른 세션의 쓰기는 따로 구분(regression-gate 결과)",
+        "at": "2026-12-29T06:12:08+00:00"
       },
       "이관_3e89fe64_누출시_무효_게시차단": {
         "state": "pending",
@@ -8132,9 +8132,9 @@
         "at": "2026-12-28T06:18:43+00:00"
       },
       "이관_d9c3c29a_7계층_운영쓰기0": {
-        "state": "pending",
-        "evidence": "이관 기록 20261228-1510 (5a380a95d2f66be79d40c18932698907543f5454) — 7계층 쓰기 0",
-        "at": "2026-12-28T06:18:44+00:00"
+        "state": "verified",
+        "evidence": "게이트 15e090ca 7단계 모두 실행(누락 0) · 같은 구간 leak_watch clean · 시험이 운영 DB 를 쓰기로 연 기록 0 · 9243a099_seven_stage_writes_20261229.md",
+        "at": "2026-12-29T06:18:09+00:00"
       }
     },
     "595db1d2b19a4e97": {
@@ -10440,6 +10440,61 @@
         "at": "2026-12-13T14:31:11+00:00"
       },
       "at": "2026-12-29T04:57:14+00:00"
+    },
+    {
+      "key": "9243a099682ab1c7",
+      "rid": "R375",
+      "criterion": "timeout_모드",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-27T01:47:02+00:00"
+      },
+      "at": "2026-12-29T06:12:07+00:00"
+    },
+    {
+      "key": "9243a099682ab1c7",
+      "rid": "R375",
+      "criterion": "writer_capability_전체_전달",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-27T01:47:01+00:00"
+      },
+      "at": "2026-12-29T06:12:07+00:00"
+    },
+    {
+      "key": "9243a099682ab1c7",
+      "rid": "R375",
+      "criterion": "ID_수명_표적_실행",
+      "from": {
+        "state": "pending",
+        "evidence": "",
+        "at": "2026-12-27T01:55:27+00:00"
+      },
+      "at": "2026-12-29T06:12:07+00:00"
+    },
+    {
+      "key": "9243a099682ab1c7",
+      "rid": "R375",
+      "criterion": "이관_3e89fe64_게이트전후_운영기록비교",
+      "from": {
+        "state": "pending",
+        "evidence": "이관 기록 20261228-1510 (5a380a95d2f66be79d40c18932698907543f5454) — 게이트 전후 운영 기록 비교",
+        "at": "2026-12-28T06:18:42+00:00"
+      },
+      "at": "2026-12-29T06:12:08+00:00"
+    },
+    {
+      "key": "9243a099682ab1c7",
+      "rid": "R375",
+      "criterion": "이관_d9c3c29a_7계층_운영쓰기0",
+      "from": {
+        "state": "pending",
+        "evidence": "이관 기록 20261228-1510 (5a380a95d2f66be79d40c18932698907543f5454) — 7계층 쓰기 0",
+        "at": "2026-12-28T06:18:44+00:00"
+      },
+      "at": "2026-12-29T06:18:09+00:00"
     }
   ],
   "review_items_groups": {
