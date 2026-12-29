@@ -282,12 +282,12 @@
       "reported_at": "2026-12-28T01:27:09+00:00",
       "reviewed": false,
       "items_sig": "1e72b2845765",
-      "report_blob": "68c4e45d21daafa8843ef16d7e4590b1a9c3be45",
+      "report_blob": "a70604f7bb075374992fcb3029eb62a02103f8eb",
       "report_eps": [],
       "answered": {
         ".ai-collab/reviews/R375.md": "82fc0fc224b23e8d7d1c7909faf7d9511dd730c4"
       },
-      "report_body_updated_at": "2026-12-29T06:02:25+00:00"
+      "report_body_updated_at": "2026-12-29T07:49:51+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -11285,8 +11285,8 @@
       "text": "R375@d09a97564bf21ec3 (검토 N4) Skill Distillation (Q04/Q07~09/Q12): 기존 inject_experience / promote-experience / improvement_db / registry / SDK·Skill 재"
     },
     {
-      "id": "R375@4b7ec129facf685d",
-      "text": "R375@4b7ec129facf685d (검토 N1) 전파 자산 인벤토리를 기존 kit manifest/merge-to-target.py/sync-plugins.py/health-check.py/설치 및 원장 증거와 연계해 단일 정본 계약으로 확장한다. git 추적된 "
+      "id": "R375@9243a099682ab1c7",
+      "text": "R375@9243a099682ab1c7 (검토 N3) 기존 공통 경로 resolver/fixture 재사용해 명시적 실행 컨텍스트(운영/시험/게이트 제어), run_id/worker_id/test_id, test root 및 writer capability를 경계에서 "
     },
     {
       "id": "R375@4a1c8d29a3545495",
@@ -11313,20 +11313,12 @@
       "text": "R375@3fec674444664908 (검토 N4) 웹 상세: 90차 기존 관제 재사용, 지시 ID/버전/ACK/해석 요약/실행/검증/보고/독립 판정/전파/실제 완료 연결, PC별 AUTO_DEV 버전·실제 적용·자원 추세, 프로세스 수/고아·반복 오류, 품질 근거·"
     },
     {
-      "id": "R375@9243a099682ab1c7",
-      "text": "R375@9243a099682ab1c7 (검토 N3) 기존 공통 경로 resolver/fixture 재사용해 명시적 실행 컨텍스트(운영/시험/게이트 제어), run_id/worker_id/test_id, test root 및 writer capability를 경계에서 "
-    },
-    {
       "id": "R375@e580e73d23e3888b",
       "text": "R375@e580e73d23e3888b (검토 N3) **DB/RAG 학습 실제 폐루프**. 실패 이벤트→정확한 exit/오류/trace→원인·근거→격리 재현→회귀 실패/성공→기존 독립 승인→색인/검색→적용→동일 오류 방지 결과를 연결. 기존 root_cause/fix"
     },
     {
       "id": "R375@ccbeb1aae1da5681",
       "text": "R375@ccbeb1aae1da5681 (검토 N2) 52603ca445b6b8d1 — f6bd1983 3항의 ‘화면만 종결’ 등 3개 반례를 기존 Git CLI 두 소비 경로로 확인. 오수용 시 공통 함수 최소 수정. 정상 전체·정확 기준과 기존 사용자 결정 16개 "
-    },
-    {
-      "id": "R375#4",
-      "text": "R375#4 SHA별 CI 종료 결과 보고 (51760a6d 이후)"
     }
   ],
   "review_items_gen": {
