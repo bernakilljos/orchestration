@@ -334,6 +334,8 @@ def interrupted(root, home, back, want):
                 out[f"{step} · {name}"] = fingerprint(root / ".claude/state" / P["state_db"]["current" if then else "target"])[0] == want and side(root, home, then)
             if then == back:
                 switch(root, home, not back)                 # 다음 단계 시험을 위해 처음 상태로
+            for x in (root / ".claude/state").glob("*.before-rename-*"):      # 전환마다 남는 백업이 쌓이면 67MB DB 에서 4GB 를 썼다
+                x.unlink()
     return out
 
 
