@@ -23,7 +23,7 @@ scope: kit
 | **system** | `npm publish`, `docker push prod`, OS 설정·레지스트리 변경 |
 | **irreversible** | `git push --force` main/master, `terraform apply -auto-approve`, deploy prod |
 
-CLAUDE.md § 7-11 알림 5가지와 정합 (시크릿·데이터·보안·비용·시스템).
+묻는 일 4가지(`complete-output.md` 정본)와 정합.
 
 ## 흐름
 
@@ -115,7 +115,7 @@ PATTERNS = {
 | GitHub 인증: 저장소 로컬 `credential.https://github.com.username` 고정 + `credential.interactive never` (계정 선택 창 대신 즉시 실패·기록) · 다른 계정·전역 설정 변경 X |  (설정 · 2026-11-13) |
 
 CLAUDE.md § 7-11 (Zero-touch 자동화) 와 정합:
-- 알림 = 위 5가지만
+- 묻는 일 = 4가지만 (`complete-output.md` 정본)
 - 그 외 = 침묵 + 로그
 
 ## 승인 만료
@@ -137,7 +137,7 @@ CLAUDE.md § 7-11 (Zero-touch 자동화) 와 정합:
 ## 참조
 
 - `CLAUDE.md § 7-23` (절대 룰)
-- `CLAUDE.md § 7-11` 알림 5가지 (정합)
+- `complete-output.md` 묻는 일 4가지 (정합)
 - `plugins/exec_orch/skills/skill-approval-gate.md`
 - `.claude/scripts/approval-gate.py` (핸들러)
 - `.claude/scripts/migrate-approval-gate.py` (DB v2)

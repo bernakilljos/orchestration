@@ -155,6 +155,7 @@ def test_head_failure_and_stale_head_not_linked(tmp_path, monkeypatch):
         ("missed", "head_fail"), ("missed", "head_mismatch"), ("missed", "not_new_commit")]
 
 
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_unrelated_commands_pass_without_work(tmp_path, monkeypatch):
     ld = _ld(tmp_path)
     h = _hook(monkeypatch, ld)

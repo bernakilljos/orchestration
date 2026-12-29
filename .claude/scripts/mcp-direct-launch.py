@@ -131,10 +131,24 @@ def entry_file(base: Path, name: str):
     return f if f.is_file() else None
 
 
+def _kill_own_tree(pid: int):
+    """트리 종료 정본 = 훅 공용 _common.kill_own_tree · 못 읽으면 None (taskkill 로 이어짐)."""
+    try:
+        d = str(ROOT / ".claude" / "hooks" / "prompt")
+        if d not in sys.path:
+            sys.path.append(d)
+        from _common import kill_own_tree
+        return kill_own_tree(pid)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _kill_tree(p) -> None:
     """띄운 프로세스와 그 하위 전부 종료 (Windows = taskkill /T · 그 밖 = 직계 kill) — probe·_run_tree 공용."""
     try:
         if os.name == "nt":
+            if _kill_own_tree(p.pid):        # 12-28: 부하 때 taskkill 이 늦으면 손자(node)가 남던 것 → 이 프로세스 안에서 먼저 종료
+                return
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True, creationflags=NOWIN, timeout=15)
         else:
             p.kill()

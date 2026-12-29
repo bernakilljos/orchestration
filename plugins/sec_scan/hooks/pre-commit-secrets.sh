@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # sec_scan Hook — PreToolUse Bash matcher (git commit)
-# 시크릿 노출 차단 (CLAUDE.md § 7-23 알림 5가지 중 #1)
+# 시크릿 노출 차단 (complete-output.md 묻는 일 4가지 중 비밀값)
 set -e
 
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"

@@ -94,6 +94,22 @@ def test_rows_survive_duplicate_restart_and_missing_id(tmp_path, monkeypatch):
     assert st["collection_first_sec"] <= st["collection_sec"]
 
 
+def test_first_finish_never_exceeds_last_finish(tmp_path, monkeypatch):
+    """12-29 게이트: 1ms 보다 짧으면 한쪽만 3자리로 반올림돼 collection_first_sec 0.001 > collection_sec 0.000809 가 됐다."""
+    mod, status = _plugin(tmp_path, monkeypatch)
+    now = [100.0]
+    monkeypatch.setattr(mod, "time", types.SimpleNamespace(monotonic=lambda: now[0], process_time=lambda: 0.0, time=lambda: now[0]))
+    mod.pytest_sessionstart(None)
+    for at, gw in ((100.0001, "gw0"), (100.0006, "gw1"), (100.000809, "gw2")):
+        now[0] = at - 0.00005
+        mod.pytest_testnodeready(_Node(gw))
+        now[0] = at
+        mod.pytest_xdist_node_collection_finished(_Node(gw), ["a::t"])
+    st = _finish(mod, status)
+    assert (st["collection_first_sec"], st["collection_sec"]) == (0.0001, 0.000809)
+    assert [r["duration_sec"] for r in st["worker_collections"]] == [0.00005] * 3
+
+
 def test_serial_has_no_worker_rows(tmp_path, monkeypatch):
     mod, status = _plugin(tmp_path, monkeypatch)
     if not hasattr(mod, "pytest_testnodeready"):

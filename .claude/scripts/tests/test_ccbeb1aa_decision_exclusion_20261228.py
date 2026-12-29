@@ -36,6 +36,32 @@ def test_example_marked_line_is_not_a_decision(line):
     assert m._scope_closure_affirmed(m._strip_quotes(line)) is False
 
 
+_SAMPLE = ["샘플", "견본", "보기", "본보기", "예문", "예제", "템플릿", "양식", "서식", "형식", "모의", "가짜", "시험용", "참고용", "example", "Sample", "template", "dummy",
+           "처음 보는 표지", "xyz"]                       # 마지막 둘 = 낱말 목록에 없는 표지도 거부되는지 (목록이 아니라 «아는 것만 허용»)
+
+
+@pytest.mark.parametrize("w", _SAMPLE)
+def test_unknown_label_before_key_is_not_a_decision(w):
+    """ChatGPT a9ea0c67: «(샘플) <key> 결정: 종결» 처럼 예시가 아닌 다른 표지가 붙은 줄도 결정으로 받지 않는다."""
+    m = _acr()
+    forms = [f"- ({w}) {K} 결정: 종결", f"- (`{w}`) {K} 결정: 종결", f"- [{w}] `{K}` 결정: 종결", f"- **{w}** {K} 결정: 종결", f"({w}) {K} 종결"]
+    forms += [f"- {w}: {K} 결정: 종결"] if " " not in w else []
+    assert [f for f in forms if m._scope_closure_affirmed(m._strip_quotes(f))] == []
+
+
+@pytest.mark.parametrize("w", ["샘플", "견본", "템플릿", "예시", "example", "모의"])
+def test_sample_note_at_line_end_is_not_a_decision(w):
+    m = _acr()
+    assert m._scope_closure_affirmed(m._strip_quotes(f"- {K} 결정: 종결 ({w})")) is False
+
+
+@pytest.mark.parametrize("line", [f"- **{K}** 결정: 종결", f"- [x] {K} 결정: 종결", f"- (사용자 결정) {K} 결정: 종결", f"- [P1] {K} 결정: 종결",
+                                  f"- (1) {K} 결정: 종결", f"- 대표: {K} 결정: 종결", f"- {K} 결정: 종결 (샘플 20건 회귀는 별도)"])
+def test_known_label_and_free_note_still_a_decision(line):
+    m = _acr()
+    assert m._scope_closure_affirmed(m._strip_quotes(line)) is True
+
+
 @pytest.mark.parametrize("line", [f"- {K} 결정: 종결", f"- `{K}` 결정: 종결", f"1. {K} 결정: 종결 (기술 PASS 아님)",
                                   f"- S 후보 {K} 결정: 종결"])
 def test_plain_decision_line_is_a_decision(line):
@@ -48,6 +74,7 @@ def test_git_path_rejects_three_forms_and_keeps_normal(tmp_path):
     k, remote_commit, C = _setup(tmp_path)
     bad = {"excluded": f"- {k} 로그를 뺀 나머지 종결", "example": f"- (예시) {k} 결정: 종결",
            "code": f"형식은 다음과 같음\n\n    {k} 결정: 종결", "tab": f"형식\n\n\t{k} 결정: 종결",
+           "sample": f"- (샘플) {k} 결정: 종결", "sample_tail": f"- {k} 결정: 종결 (샘플)",
            "code_marker": f"형식\n\n    - {k} 결정: 종결", "code_in_list": f"- 형식\n\n      - {k} 결정: 종결"}
     got = {}
     for i, (n, body) in enumerate(bad.items()):

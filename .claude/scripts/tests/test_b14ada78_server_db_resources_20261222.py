@@ -90,6 +90,7 @@ def test_compose_with_db_service_and_non_db_service(tmp_path, monkeypatch):
     # 12-28 완료 조건(«모르면 충돌 가능»)에 맞춰 web 이 DB 아님을 compose 파일로 확인할 수 있게 둠 (파일 없는 경우는 아래 UNKNOWN 시험)
     (tmp_path / "compose.yaml").write_text("services:\n  web:\n    image: nginx:1.27\n", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(ar, "_DAG_CWD", None)          # 같은 프로세스에서 앞 시험이 돌린 run_dag 의 기준 폴더가 남아 있으면 그 폴더를 본다 (Linux CI 실패)
     monkeypatch.delenv("COMPOSE_FILE", raising=False)
     assert (_d("docker compose restart mysql").get("db-server:mysql"), _wave(LONG, "docker compose restart web")) == ("w", ["t0", "t1"])
 
@@ -210,9 +211,9 @@ def test_124_subshell_redirect_and_korean_prose(cmd):
 @pytest.mark.timing   # 반복 시간 상한 단정 — 게이트가 병렬 단계에서 빼고 직렬 격리로 실행 (independent_verifier._timing_candidates)
 def test_124_long_inputs_finish_quickly(cmd):
     import time
-    t0 = time.monotonic()
+    t0 = time.process_time()   # 12-29: 벽시계는 게이트 부하에서 0.6~1.0초짜리가 3.4~4.0초로 튐 → CPU 시간 (상한 3.0 그대로)
     _d(cmd)
-    assert time.monotonic() - t0 < 3.0
+    assert time.process_time() - t0 < 3.0
 
 
 # 126차 C1~C3: DB·호스트 이름이 mysql 이면 다음 명령으로 오인해 DB 를 놓침 (-D mysql 은 HEAD 보다 퇴행)
@@ -230,9 +231,9 @@ def test_126_db_or_host_named_mysql_kept(cmd, want):
 @pytest.mark.timing   # 반복 시간 상한 단정 — 게이트가 병렬 단계에서 빼고 직렬 격리로 실행 (independent_verifier._timing_candidates)
 def test_127_quoted_value_repeat_stays_linear():
     import time as _t
-    t0 = _t.perf_counter()
+    t0 = _t.process_time()
     _d('mysql -e "' * 4000)
-    assert _t.perf_counter() - t0 < 3.0
+    assert _t.process_time() - t0 < 3.0
 
 
 def test_127_other_command_option_before_mysql():
@@ -243,9 +244,9 @@ def test_127_other_command_option_before_mysql():
 @pytest.mark.timing   # 반복 시간 상한 단정 — 게이트가 병렬 단계에서 빼고 직렬 격리로 실행 (independent_verifier._timing_candidates)
 def test_127_db_file_regex_linear_and_same_match():
     import time as _t
-    t0 = _t.perf_counter()
+    t0 = _t.process_time()
     _d("/mysql" * 8000)
-    assert _t.perf_counter() - t0 < 3.0
+    assert _t.process_time() - t0 < 3.0
     assert [m.group(0) for m in ar._DB_RX.finditer("sqlite3 C:/a/b.db x.db.bak y.sqlite3 zdb")] == ["C:/a/b.db", "x.db", "y.sqlite3"]
 
 
@@ -295,9 +296,9 @@ def test_132_quoted_value_and_window_start_keep_db(cmd, want):
 @pytest.mark.parametrize("rep", ["mysql -D mysql -h ", "psql -d mysql -h ", "mysql --execute 'mysql -h mysql' "])
 def test_132_option_value_guard_repeat_stays_linear(rep):
     import time as _t
-    t0 = _t.perf_counter()
+    t0 = _t.process_time()
     _d(rep * 8000)
-    assert _t.perf_counter() - t0 < 3.0
+    assert _t.process_time() - t0 < 3.0
 
 
 # D3(132·134차): 낱말에 붙은 $(…)(-p$(cat f) · 중첩 세 겹)의 괄호를 명령 끝으로 보면 뒤 -D prod · DB 이름 mysql 누락
@@ -338,9 +339,9 @@ def test_133_repeated_quoted_values_keep_db(cmd, want):
 @pytest.mark.parametrize("rep", ["mysql -p$(cat f) -D mysql -h ", "mysql -e \"select 'mysql'\" ", "mysql -p$(cat f) "])
 def test_d3_substitution_repeat_stays_linear(rep):
     import time as _t
-    t0 = _t.perf_counter()
+    t0 = _t.process_time()
     _d(rep * 8000)
-    assert _t.perf_counter() - t0 < 3.0
+    assert _t.process_time() - t0 < 3.0
 
 
 # 135차 A1·A2·A3: 낱말 중간 $·${…}·백틱·-h=$H·URL 의 $H·/$DB 는 가짜 이름으로 확정하지 않고 불명(@?)
@@ -364,9 +365,9 @@ def test_135_unknown_prefix_keeps_boundary():
 @pytest.mark.timing   # 반복 시간 상한 단정 — 게이트가 병렬 단계에서 빼고 직렬 격리로 실행 (independent_verifier._timing_candidates)
 def test_135_unknown_path_repeat_stays_linear(rep):
     import time as _t
-    t0 = _t.perf_counter()
+    t0 = _t.process_time()
     _d(rep * 8000)
-    assert _t.perf_counter() - t0 < 3.0
+    assert _t.process_time() - t0 < 3.0
 
 
 # 137차: shlex 대신 쓰는 정규식 분해기는 shlex 와 낱말·오류 시점이 같아야 함 (반복 상한 3초를 부하 때 넘기던 상수 비용 제거)

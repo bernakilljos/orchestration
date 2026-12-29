@@ -38,7 +38,7 @@ python .claude/scripts/artifact-freshness-report.py
 # [WARN] docs/ssj/ai-tech-catalog-50.md — 41일 (한계 45일 · 4일 남음)
 ```
 
-## 알림 정책 (Zero-touch 크리티컬 5 외)
+## 알림 정책 (Zero-touch · 묻는 일 4가지 외)
 
 - **OVERDUE (한계 초과)**: systemMessage 첫 응답 전 노출 · 사용자 결정 유도
 - **STALE (한계 임박, 10% 이내)**: 로그만 · 사용자 안 물어보면 침묵

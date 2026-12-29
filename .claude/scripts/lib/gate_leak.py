@@ -5,7 +5,8 @@
 - 원장 2개: 저장 함수가 남긴 쓰기 기록의 «직전 해시 → 새 해시» 가 게이트 시작 해시부터 끝 해시까지 빠짐없이 이어지고
   시험 실행 표시가 하나도 없을 때만 «동시 운영 변경». 그 밖(직접 open 쓰기 · 삭제 · 끊긴 연쇄) = 누출 의심.
 - DB: 표별 내용 지문 (체크포인트로 파일 바이트만 바뀐 것은 변화 아님 · WAL 에만 있는 쓰기는 변화).
-  쓰는 곳이 많아 귀속 기록이 없으므로 바뀐 표 이름과 행 수 차이만 남긴다 = 귀속 불명.
+  귀속 = 게이트의 pytest 와 그 자식 파이썬이 운영 DB 를 쓸 수 있게 연 기록(gate_leak_site/sitecustomize.py · 실행별 파일).
+  연 기록이 있으면 누출 의심, 기록 장치가 걸렸는데 연 기록이 없으면 동시 운영 변경, 장치가 안 걸렸으면 귀속 불명.
 - 지문을 못 읽음 = unknown (정상으로 세지 않음).
 한계: 네트워크 전송은 보지 못한다."""
 from __future__ import annotations
@@ -154,6 +155,35 @@ def _read(f: Path) -> list:
     return out
 
 
+# ── 운영 DB 를 연 기록 (게이트 자식) ───────────────────────────────────────
+SITE_DIR = Path(__file__).resolve().parent / "gate_leak_site"
+
+
+def child_env(repo: Path, log: Path) -> dict:
+    """게이트 검증기에 넘길 값 — 이름은 환경 지문(gate_env_inputs)에 들어가지 않는 것만 쓴다 (실행마다 값이 다르므로)."""
+    return {"GATELEAK_DB": str(Path(repo).resolve() / DB_TARGET), "GATELEAK_LOG": str(log)}
+
+
+def pythonpath_with_site(env: dict) -> str:
+    """pytest 자식의 PYTHONPATH — GATELEAK_LOG 가 있을 때만 기록 장치 폴더를 붙인다."""
+    cur = env.get("PYTHONPATH", "")
+    return cur if not env.get("GATELEAK_LOG") else str(SITE_DIR) + (os.pathsep + cur if cur else "")
+
+
+def db_opens(log: "Path | None") -> "list | None":
+    """시험이 운영 DB 를 연 기록 [시험 이름…] · 기록 장치가 걸린 흔적이 없거나 읽지 못하면 None (확인 불가)."""
+    if log is None:
+        return None
+    try:
+        lines = Path(log).read_bytes().decode("utf-8", "replace").split("\n")
+    except OSError:
+        return None
+    rows = [ln.split("\t") for ln in lines if ln]
+    if not any(r[0] == "armed" for r in rows) or lines[-1] != "":      # 마지막 줄이 끊김 = 다 읽었다고 볼 수 없음
+        return None
+    return sorted({r[2] if len(r) > 2 else "?" for r in rows if r[0] == "open"})
+
+
 # ── 판정 ────────────────────────────────────────────────────────────────
 def _chain(rows: list, start: "str | None", end: str) -> bool:
     """시작 해시부터 끊기지 않고 이어지며 그 안에 끝 지문이 있는가 — 지문을 뜬 뒤의 정상 저장은 끝 지문 뒤에 이어 붙는다."""
@@ -184,7 +214,7 @@ def _chain_again(repo: Path, rel: str, since: float, start: "str | None", end: s
     return _chain([x for x in _read(Path(repo) / PROVENANCE) if x["at"] >= since and x.get("path") == rel], start, end)
 
 
-def compare(repo: Path, before: "dict | None", after: dict, since: float) -> dict:
+def compare(repo: Path, before: "dict | None", after: dict, since: float, open_log: "Path | None" = None) -> dict:
     """{verdict: clean|leak|unknown, leak: [...], concurrent: [...], unattributed: [...], unknown: [...]}
     leak = 시험이 쓴 기록 · 삭제 · 설명 안 되는 원장 변경 / unattributed = DB 변경(귀속 기록 없음)."""
     r = {"leak": [], "concurrent": [], "unattributed": [], "unknown": []}
@@ -209,7 +239,13 @@ def compare(repo: Path, before: "dict | None", after: dict, since: float) -> dic
         elif rel == DB_TARGET:
             bt, at = b.get("tables") or {}, a.get("tables") or {}
             diff = [f"{t}({(at.get(t) or [0])[0] - (bt.get(t) or [0])[0]:+d})" for t in sorted({*bt, *at}) if bt.get(t) != at.get(t)]
-            r["unattributed"].append(f"{rel}: " + ", ".join(diff))
+            opens = db_opens(open_log)
+            if opens is None:
+                r["unattributed"].append(f"{rel}: " + ", ".join(diff))
+            elif opens:
+                r["leak"].append(f"{rel}: 시험이 운영 DB 를 쓰기로 엶 ({', '.join(opens)[:300]}) · 바뀐 표 " + ", ".join(diff))
+            else:
+                r["concurrent"].append(f"{rel}: 다른 세션의 쓰기 (시험이 연 기록 0) · " + ", ".join(diff))
         elif _chain(mine, b.get("sha"), a["sha"]) or _chain_again(repo, rel, since, b.get("sha"), a["sha"]):
             r["concurrent"].append(f"{rel}: 운영 저장 {len(mine)}회")
         elif _is_committed(repo, rel, a["sha"]):

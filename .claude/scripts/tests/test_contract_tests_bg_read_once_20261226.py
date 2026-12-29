@@ -73,9 +73,9 @@ def test_huge_bg_output_verdict_is_fast_and_kept(tmp_path, monkeypatch):
         assert self.stat().st_size <= 1024 * 1024, f"큰 출력 파일을 통째로 읽음: {self.name}"
         return real(self, *a, **k)
     monkeypatch.setattr(Path, "read_text", no_whole)
-    t0 = time.monotonic()
+    t0 = time.process_time()      # 다른 프로세스가 CPU 를 다 쓰면 벽시계 시간은 늘어난다 (12-29 게이트 0.515초) → 이 판정이 쓴 CPU 시간만 잰다 · 기준은 그대로
     assert ct._run_ok({"bg_out": str(big)}) is True
-    assert time.monotonic() - t0 < 0.5
+    assert time.process_time() - t0 < 0.5
     tail = tmp_path / "tail.output"
     with open(tail, "w", encoding="utf-8") as f:
         for _ in range(400):

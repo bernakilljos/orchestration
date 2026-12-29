@@ -1,7 +1,7 @@
 ---
 name: skill-approval-gate
 description: |
-  Human-in-the-Loop 승인 게이트. 위험한 작업 (DROP TABLE / rm -rf / force push / 비용 $5+ / 시크릿 commit / DB migration) 감지 시 자동으로 task 를 `waiting_approval` state 로 전환하고 사용자 `/approve <id>` 입력 대기. CLAUDE.md § 7-11 의 알림 5가지 (시크릿/데이터손실/보안/비용폭증/시스템손상) 와 동일 기준.
+  Human-in-the-Loop 승인 게이트. 위험한 작업 (DROP TABLE / rm -rf / force push / 비용 $5+ / 시크릿 commit / DB migration) 감지 시 자동으로 task 를 `waiting_approval` state 로 전환하고 사용자 `/approve <id>` 입력 대기. complete-output.md 의 묻는 일 4가지 (삭제/비용/비밀값·권한/운영·다른 프로젝트) 와 동일 기준.
   
   사용자가 "DB 마이그레이션해줘"·"prod 에 배포해줘"·"git push --force" 같은 명령 시 자동 발동.
 license: MIT
@@ -152,7 +152,7 @@ def detect_risk(command: str) -> dict | None:
 
 ## 참조
 
-- CLAUDE.md § 7-11 (알림 5가지)
+- `.claude/rules/complete-output.md` (묻는 일 4가지)
 - `.claude/rules/best-practices.md` § Zero-touch 자동화
 - Anthropic "Building Effective Agents" — human-in-the-loop
 - LangGraph human-in-the-loop pattern

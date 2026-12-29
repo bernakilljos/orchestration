@@ -83,11 +83,32 @@ def _gc() -> dict:
     return _GC
 
 
+def _under_tmp(p) -> bool:
+    import tempfile
+    try:
+        return Path(p).resolve().is_relative_to(Path(tempfile.gettempdir()).resolve())
+    except (OSError, ValueError):
+        return False
+
+
+def _guard_operational(path: Path) -> None:
+    """R375 9243a099: 시험은 임시 폴더 아래 협업 기록에만 쓴다 — request-ledger._guard_operational 과 같은 판정 (종전엔 이 스크립트만 가드가 없어
+    시험이 운영 .ai-collab/state.json 을 덮어쓸 수 있었다). ① 시험 표시 변수(LEDGER_ALLOW_OPERATIONAL_WRITE=1 로만 해제) ② TEMP 아래 사본 스크립트.
+    PermissionError(OSError) = 보조 기록은 기존 실패 처리대로 건너뛰고, 원장 저장은 실패로 드러난다."""
+    env = os.environ.get
+    by_env = (env("PYTEST_CURRENT_TEST") or env("ORCH_TEST_MODE")
+              or env("ORCH_RUN_CONTEXT", "").strip().lower() == "test") and env("LEDGER_ALLOW_OPERATIONAL_WRITE") != "1"
+    if (by_env or _under_tmp(__file__)) and not _under_tmp(path):
+        raise PermissionError(f"시험 실행 중 운영 협업 기록 쓰기 차단 — CLAUDE_PROJECT_DIR 를 임시 폴더로 지정할 것: {path} "
+                              f"[run={env('ORCH_RUN_ID') or '-'} worker={env('ORCH_WORKER_ID') or '-'} test={env('ORCH_TEST_ID') or '-'}]")
+
+
 def _gc_save() -> None:
     g = _gc()
     if not g.get("dirty"):
         return
     try:
+        _guard_operational(GIT_CACHE)
         out = {k: dict(list(g[k].items())[-_GC_MAX:]) for k in ("fm", "rp", "anc")}
         GIT_CACHE.parent.mkdir(parents=True, exist_ok=True)
         tmp = GIT_CACHE.with_name(f"{GIT_CACHE.name}.{os.getpid()}.tmp")
@@ -366,6 +387,7 @@ def _leak_lib():
 
 
 def _save_state(st: dict) -> None:
+    _guard_operational(STATE)
     STATE.parent.mkdir(parents=True, exist_ok=True)   # 첫 poll 이 보고서보다 먼저 와도 (.ai-collab 없음) 실패하지 않게
     # R375 37차 검토 P0: 고정 이름 state.tmp 를 두 프로세스가 겹쳐 쓰던 경합 → 상태를 바꾸는 명령은 모두 @_locked 로 직렬화
     #   (임시 파일 이름은 그대로 — 남은 반쪽 파일을 다음 저장이 덮어 정리하는 종전 계약 유지)
@@ -1866,6 +1888,19 @@ def _ledger_item_texts() -> dict:
     return out
 
 
+# 12-28: 검토 설명의 번호 줄 «1. <이미 있는 key>: …» 이 새 항목으로 등록돼 같은 일이 두 번 생겼다 (33건 · 11건 실측)
+_KEY_LEAD_RX = re.compile(r"^[`*\s]*([0-9a-f]{8,16})[`*]*\s*(?:[:：]|[-—–]\s)")
+
+
+def _addendum_target(text: str, rid: str, seen: dict, done: dict) -> str:
+    """번호 줄이 같은 요청의 «열려 있는» 항목 하나를 정확히 가리키면 그 key · 없음·여럿·완료된 항목 = "" (종전대로 새 항목)."""
+    m = _KEY_LEAD_RX.match(text or "")
+    if not m:
+        return ""
+    hit = [k for k, v in seen.items() if k.startswith(m.group(1)) and isinstance(v, dict) and v.get("rid") == rid]
+    return hit[0] if len(hit) == 1 and hit[0] not in done else ""
+
+
 def _review_queue(st: dict, covered=None, record: bool = True) -> list:
     """R375 [F]·57차: changes_requested 검토 지시 → 자동 큐 [(rid, [항목 dict…], 주석)].
     - 요청 전체가 아니라 항목 단위로 원장과 대조 (원장 항목 글 일치 또는 «@키» = 원장 정본 · 미매핑 지시는 큐에 남김)
@@ -1909,6 +1944,14 @@ def _review_queue(st: dict, covered=None, record: bool = True) -> list:
                 notes[rid] = " · ".join(x for x in (notes.get(rid), "답한 검토 판을 확인 못 함 — 이전 절 지시 %d건은 큐에 없음 (원문 직접 확인)" % len(lost)) if x)
         for pr, t in review_items(txt, answered_text):
             k = review_item_key(rid, pr, t)
+            tgt = _addendum_target(t, rid, seen, done) if k not in seen and pr.startswith("N") else ""
+            if tgt:                                      # 추가 조건으로 원래 항목에 붙임 (원문 보존 · 새 항목 X)
+                add = seen[tgt].get("addenda") if isinstance(seen[tgt].get("addenda"), list) else []
+                if record and t not in add:
+                    seen[tgt]["addenda"] = [*add, t]
+                if _NEEDS_INDEP_RX.search(t):
+                    seen[tgt]["needs_independent"] = True
+                continue
             if k not in seen and record:
                 seen[k] = {"rid": rid, "prio": pr, "text": t, "first_at": now,
                            "owner": "external" if _external_hint(t) else "claude", "legacy": _legacy_review_key(rid, t)}
@@ -2437,6 +2480,26 @@ _EX_WORD = r"(?:(?:작성|형식|표기)\s?)?(?:e\.g\.?|예|" + _TENTATIVE_RX.pa
 _EXAMPLE_MARK_RX = re.compile(r"[(（\[【<「『]\s?" + _EX_WORD + r"\s?(?:[:：][^)）\]】>」』]{0,80})?[)）\]】>」』]|"
                               r"^\s{0,8}(?:[-*+|]|\d{1,9}[.)])?\s?(?:\[[ xX]\]\s?)?[*_]{0,3}" + _EX_WORD + r"[*_]{0,3}"
                               r"(?:\s?[:：)）|]|\s[-—–]\s|\s(?=`?[0-9a-fA-F]{8,}))", re.I)
+# 12-28 ccbeb1aa (ChatGPT a9ea0c67 «샘플 표지»): 낱말을 하나씩 더하면 샘플·견본·템플릿·example·모의… 가 계속 샌다 → key 앞 표지는 «아는 것만» 인정하고
+#   그 밖은 결정이 아닌 것으로 본다(fail-closed). 표지 = 줄 머리의 (…)·[…]·**…**·«낱말:» · 아는 것 = 결정·종결·사용자·범위·대상 등 결정 문맥 낱말·번호·우선순위·체크 표시
+_LEAD_LABEL_RX = re.compile(r"^\s{0,8}(?:(?:[-*+|]|\d{1,9}[.)])\s{1,4})?(?:\[[ xXvV✓]\]\s?)?"
+                            r"(?:[*_]{0,3}[(（\[【<「『]([^)）\]】>」』]{0,40})[)）\]】>」』][*_]{0,3}|\*\*([^*]{1,40})\*\*|([^\s:：`*|]{1,20})\s?[:：])"
+                            r"\s?[:：]?\s?(?=[`*_]{0,4}[0-9a-fA-F]{8,}\b)")
+_KNOWN_LABEL_RX = re.compile(r"^[\s`]*(?:결정|종결|확정|승인|사용자|범위|대상|기존|대표|이관|재개|key|키|항목|R\d|P\d|N\d|Q\d|(?-i:[A-Z])(?![A-Za-z])|\d|[0-9a-fA-F]{8,})", re.I)
+# 줄 끝 괄호 설명은 자유 글이라 표지 하나만 든 경우만 본다 («종결 (샘플)» · «종결 (기술 PASS 아님)» 은 설명)
+_TAIL_SAMPLE_RX = re.compile(r"[(（\[]\s?`?(?:샘플|견본|본보기|보기|예문|예제|템플릿|양식|서식|형식|모의|가짜|더미|테스트용?|시험용|연습용?|참고용|examples?|samples?|templates?|dummy|mock|test|demo|e\.g\.?)"
+                             r"(?:\s?(?:문구|문장|줄|자료|임|입니다))?`?\s?[)）\]]\s*[.。!]?\s*$", re.I)
+
+
+def _unknown_label(line: str) -> bool:
+    """key 앞에 모르는 표지가 붙었거나 줄 끝이 표본 표지인가 — 결정문이 아니라 형식 설명·표본일 수 있다."""
+    m = _LEAD_LABEL_RX.search(line)
+    check = m and re.search(r"\[[ xXvV✓]?\]", m.group(0))            # [ ]·[x] = 체크 표시 · 빈 (…) 는 백틱 안 표지가 인용으로 지워진 자리 = 모르는 표지
+    if m and not check and not _KNOWN_LABEL_RX.match(next((g for g in m.groups() if g is not None), "")):
+        return True
+    return bool(_TAIL_SAMPLE_RX.search(line))
+
+
 # 명시 결정 필드(«결정: …»)는 값 «전체» 가 긍정 결정 값과 정확히 일치해야 함 (끝만 맞으면 통과하던 것 → 정확 일치)
 _AFFIRM_FULL_RX = re.compile(r"(?:범위\s*)?" + _AFFIRM_TAIL_RX.pattern)
 
@@ -2464,6 +2527,8 @@ def _scope_closure_affirmed(line: str) -> bool:
     """1a533778: 사용자 결정 한 줄이 그 key 의 범위 종결을 긍정하는가 — ① 명시 필드 `결정: 종결`·`결정=범위 제외` (필드 값에 부정 없음)
     ② 없으면 구절(마침표·;·하되·하며·이고·이며·지만) 단위로 나눠 «종결/범위 제외» 가 든 구절 중 부정 없는 것이 하나라도 있으면 긍정 ·
     다른 구절(설명)의 부정은 무관 · 종결 구절 자체가 부정이면 거부 (fail-closed)."""
+    if _unknown_label(line):
+        return False
     m = re.search(r"결정\s*[:=]\s*([^·;|]+)", line)
     if not m:
         c = _CLOSE_RX.search(line)
@@ -3290,6 +3355,7 @@ def _log_queue_error(detail: str) -> bool:
 def _log_queue_line(text: str) -> bool:
     try:
         p = _queue_log_path()
+        _guard_operational(p)
         p.parent.mkdir(parents=True, exist_ok=True)
         with p.open("a", encoding="utf-8") as f:
             f.write(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {text}\n")
@@ -3381,6 +3447,7 @@ def _pstart(pid) -> str:
 
 
 def _atomic_json(p: Path, obj) -> None:
+    _guard_operational(p)
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_name(f"{p.name}.{os.getpid()}.tmp")
     tmp.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
@@ -3697,6 +3764,7 @@ def _wait_gap_record(tag: str) -> None:
         now = datetime.now(timezone.utc)
         gap = (now - datetime.fromisoformat(ex["at"])).total_seconds()
         gp = _wait_gaps_path()
+        _guard_operational(gp)
         gp.parent.mkdir(parents=True, exist_ok=True)
         with open(gp, "a", encoding="utf-8") as f:
             f.write(json.dumps({"exit_at": ex["at"], "exit_rc": ex.get("rc"), "restart_at": now.isoformat(timespec="seconds"),
@@ -3745,6 +3813,7 @@ def _timeline_ep(step: str, e: dict, **extra) -> None:
            "rid": Path(e.get("path") or "").stem, **extra}
     try:
         tp = _timeline_path()
+        _guard_operational(tp)
         tp.parent.mkdir(parents=True, exist_ok=True)
         with open(tp, "a", encoding="utf-8") as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -3991,6 +4060,7 @@ def _killed_gap_record(tag: str) -> None:
         try:
             gap = (now - datetime.fromisoformat(hb["beat"])).total_seconds()
             gp = _wait_gaps_path()
+            _guard_operational(gp)
             gp.parent.mkdir(parents=True, exist_ok=True)
             with open(gp, "a", encoding="utf-8") as fh:
                 fh.write(json.dumps({"exit_at": hb["beat"], "exit_rc": "killed", "restart_at": now.isoformat(timespec="seconds"),

@@ -69,7 +69,7 @@ Set s = CreateObject("WScript.Shell")
 s.Run "cmd /c """ & "$WIN_BAT" & """", 0, False
 VBS
   if command -v wscript >/dev/null 2>&1; then
-    wscript //nologo "$(echo "$PROJECT_DIR/.claude/state/_wd_relaunch.vbs" | sed 's|^/c/|C:/|; s|/|\\|g')" >> "$LOG" 2>&1 || true
+    MSYS_NO_PATHCONV=1 wscript //B //NoLogo "$(echo "$PROJECT_DIR/.claude/state/_wd_relaunch.vbs" | sed 's|^/c/|C:/|; s|/|\\|g')" >> "$LOG" 2>&1 || true
   fi
   rm -f "$PROJECT_DIR/.claude/state/_wd_relaunch.vbs" 2>/dev/null || true
 fi

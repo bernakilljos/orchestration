@@ -46,21 +46,14 @@ set "VBS_PATH=!REAL_USERPROFILE!\.claude\status-push-silent.vbs"
 set "RA_VBS=!REAL_USERPROFILE!\.claude\remote-agent-silent.vbs"
 
 echo [+] Registering status-push (auto-start)...
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "OrchestrationStatusPush" /t REG_SZ /d "wscript.exe \"!VBS_PATH!\"" /f >nul 2>&1
-if not "!errorlevel!"=="0" (echo       [WARN] Registration failed & set "SVC_FAIL=1") else (echo       Registered)
-
-start "" wscript "!VBS_PATH!" >nul 2>&1
-if not errorlevel 1 (echo       Started) else (echo       [WARN] Start failed & set "SVC_FAIL=1")
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_svc-start.ps1" -Name "OrchestrationStatusPush" -Vbs "!VBS_PATH!"
+if not "!errorlevel!"=="0" (echo [WARN] status-push failed & set "SVC_FAIL=1") else (echo       status-push OK)
 
 echo [+] Registering remote-agent (auto-start)...
 taskkill /f /fi "WINDOWTITLE eq remote-agent*" >nul 2>&1
 timeout /t 1 /nobreak >nul
-
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "OrchestrationRemoteAgent" /t REG_SZ /d "wscript.exe \"!RA_VBS!\"" /f >nul 2>&1
-if not "!errorlevel!"=="0" (echo       [WARN] Registration failed & set "SVC_FAIL=1") else (echo       Registered)
-
-start "" wscript "!RA_VBS!" >nul 2>&1
-if not errorlevel 1 (echo       Started) else (echo       [WARN] Start failed & set "SVC_FAIL=1")
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_svc-start.ps1" -Name "OrchestrationRemoteAgent" -Vbs "!RA_VBS!"
+if not "!errorlevel!"=="0" (echo [WARN] remote-agent failed & set "SVC_FAIL=1") else (echo       remote-agent OK)
 
 rem --- RDP 활성화 ---
 echo [+] Enabling Remote Desktop...
@@ -70,8 +63,8 @@ if "!errorlevel!"=="0" (echo       RDP enabled) else (echo       [WARN] RDP fail
 if "!SVC_FAIL!"=="1" (
   echo.
   echo       [X] Some services failed. Manual start:
-  echo           wscript "!VBS_PATH!"
-  echo           wscript "!RA_VBS!"
+  echo           wscript //B //NoLogo "!VBS_PATH!"
+  echo           wscript //B //NoLogo "!RA_VBS!"
 )
 
 :SKIP_SERVICES

@@ -33,7 +33,7 @@ cat <<'MSG'
 ② 톤: 한국어 default · 5살 톤 · 비유 환영 · 직진 (공손 과잉 X)
 ③ 디자인: 이모지 X · 여백=실패 · shadcn/AntD · SVG+화살표
 ④ ENFP-ADHD: spark 열어둠 · O/X 표 · 결정 강요 X · 고집 X (D8)
-⑤ Zero-touch: 알림은 크리티컬 5만 · 반복 지시 받기 X · hook 로 흡수
+⑤ Zero-touch: 묻는 일은 4가지만(되돌릴 수 없는 삭제·돈·비밀값과 권한·운영과 다른 프로젝트) · 반복 지시 받기 X · hook 로 흡수
 ⑥ 금기: 농땡이·거짓 PASS·회피·"확인해주세요"·v2 접미사·하드경로·중복함수
 ⑦ 자동 감정 대응: 답답→fast · 짜증→진단 · 반복→loop · design→command 수정
 ⑧ 검증: 수정 후 자동 PASS 확인 후 보고 · agent PASS 신뢰 X · raw 직접

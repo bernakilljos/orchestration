@@ -1,0 +1,39 @@
+{
+  "_note": "R375 4b7ec129 · kit 이 git 으로 추적하는 모든 파일의 소유자·범위·복구 방법. 전파 폴더는 여기 적지 않는다 — merge-to-target.py TREES 를 그대로 읽어 class kit-shared 로 분류한다. 새 폴더·루트 파일은 여기(또는 TREES)에 넣기 전에는 «미분류» 로 회귀 시험이 실패한다. 버전 = git 커밋 SHA + 파일 blob (python .claude/scripts/lib/asset_inventory.py 가 계산)",
+  "classes": {
+    "kit-shared": {
+      "owner": "kit",
+      "scope": "target",
+      "restore": "kit: git checkout <커밋> -- <경로> · 대상: .claude/backups/kit-merge-<시각> 또는 같은 kit 커밋으로 다시 전파"
+    },
+    "kit-merged": {
+      "owner": "target",
+      "scope": "target",
+      "restore": "kit: git checkout <커밋> -- <경로> · 대상: .claude/backups/kit-merge-<시각> (대상 고유 내용을 지키는 병합이라 통째로 덮지 않음)"
+    },
+    "installer": {
+      "owner": "kit",
+      "scope": "machine",
+      "restore": "git checkout <커밋> -- <경로> 뒤 다시 설치"
+    },
+    "kit-only": {
+      "owner": "kit",
+      "scope": "kit",
+      "restore": "git checkout <커밋> -- <경로>"
+    },
+    "kit-record": {
+      "owner": "project",
+      "scope": "kit",
+      "restore": "git checkout <커밋> -- <경로> (기록이라 되돌리면 뒤 기록이 사라짐 — 필요한 부분만 되살림)"
+    }
+  },
+  "rules": [
+    {"class": "kit-merged", "paths": ["CLAUDE.md", "guide.txt", ".mcp.json", ".claude/settings.json", "setup/templates/"], "reason": "대상에 맞춰 병합하거나 대상 파일로 새로 만드는 원본"},
+    {"class": "installer", "paths": ["install.bat", "install.sh", "install-plugins.ps1", "install_codex.bat", "install_codex.ps1", "install_gemini.bat", "install_gemini.ps1", "update-remote.bat", "setup/BUILD.md", "setup/install-from-git.bat", "setup/modules/", "setup/scripts/", "setup/setup-info.rtf", "setup/setup.bat", "setup/setup.iss", "templates/", "requirements.txt", "package.json", "pyproject.toml", ".env.example", ".claude/deploy-config.env.example"], "reason": "처음 설치할 때 쓰는 파일 · 전파(merge-to-target)로는 가지 않음"},
+    {"class": "installer", "paths": ["codex-auto.bat", "gemini-auto.bat", "dashboard.bat", "dashboard.py", "remote-agent-silent.vbs", "remote-agent.ps1", "status-push-silent.vbs", "status-push.bat", "status-push.ps1", ".claude/statusline.sh", ".claude/orca-workers-config.json"], "reason": "설치 폴더에서 직접 실행하거나 PC 마다 값이 다른 파일"},
+    {"class": "kit-only", "paths": [".codex/", ".continue/", ".cursor/", ".gemini/", ".cursorrules", ".windsurfrules", "AGENTS.md", "GEMINI.md"], "reason": "kit 저장소를 다른 도구로 열 때 쓰는 설정"},
+    {"class": "kit-only", "paths": [".github/", ".bandit.yaml", ".gitleaksignore", ".markdownlint.yaml", ".pre-commit-config.yaml", ".secrets.baseline", "pytest.ini", ".gitattributes", ".gitignore", ".dockerignore", "Dockerfile", "docker-compose.yml", ".claude/design-baseline/", ".claude/.is-kit-root"], "reason": "kit 저장소의 검사·빌드·식별 설정"},
+    {"class": "kit-only", "paths": ["README.md", "SECURITY.md", "CHANGELOG.md", "F8_IMPLEMENTATION_REPORT.md", "docs/", "context/", "examples/"], "reason": "kit 문서와 예제 · 대상은 자기 문서를 가짐"},
+    {"class": "kit-record", "paths": [".ai-collab/", ".claude/tasks/", ".claude/learning/failure-patterns.json", ".claude/learning/optimization-rules.json", ".claude/state/.gitkeep", ".claude/state/README.md", ".claude/backups/orch-codex-r375_20261223/"], "reason": "kit 자신의 작업 기록 · 대상에 섞이면 다른 솔루션 기록과 혼동"}
+  ]
+}

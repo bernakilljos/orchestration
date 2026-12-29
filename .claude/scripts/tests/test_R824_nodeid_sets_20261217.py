@@ -511,3 +511,14 @@ def test_first_collection_record_already_reports_duplicates(tmp_path, monkeypatc
     ns["_plan"](["t.py::a", "t.py::b"], "xdist_collection(실행 전)")
     got = json.loads(plan.read_text(encoding="utf-8"))
     assert got["collection_mismatch"] is False and got["collection_errors"] == []
+
+
+def test_selection_paths_are_computed_once_for_many_nodeids(tmp_path):
+    """12-29: nodeid 마다 선택 목록의 경로를 다시 계산해, 판정이 끝난 게이트가 몇 분씩 더 돌았다."""
+    bases = [tmp_path / ".claude" / "scripts", tmp_path]
+    picked = [f".claude/scripts/tests/test_{i}.py" for i in range(50)] + [".claude/scripts/tests/sub/"]
+    iv._selection_index.cache_clear()
+    got = [iv._in_selection(n, picked, tmp_path, bases) for n in
+           [f"tests/test_{i}.py::test_x" for i in range(100)] + ["tests/sub/test_y.py::test_z", "tests/subway/test_y.py::test_z"]]
+    assert got == [True] * 50 + [False] * 50 + [True, False]
+    assert iv._selection_index.cache_info().misses == 1

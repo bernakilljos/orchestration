@@ -199,3 +199,67 @@ def test_stop_contract_holds_on_installed_copy(stop_contract, tmp_path, monkeypa
     import inspect
     kw = {p: {"tmp_path": tmp_path, "monkeypatch": monkeypatch}[p] for p in inspect.signature(fn).parameters}
     fn(**kw)
+
+
+# ── R375 945b2878 ③: 설치본 한 벌에서 처음부터 끝까지 한 흐름 ─────────────────────────────
+def test_single_flow_on_installed_copy(stop_contract, installed, monkeypatch):
+    """처음 보는 번호 다음으로 지시 등록 → 게이트 대기 중 무관한 작업 착수 → 게이트 끝 = 재개 안내 정확히 1회 →
+    산출물이 없으면 완료 거부 → 만들면 완료 → 남은 일이 없으면 멈춤 허용. 설치본의 원장·훅만 실행한다."""
+    import test_r314_e2e_scenarios as r314
+    r338, t = stop_contract, installed["target"]
+    # 전파는 커밋된 판만 보내므로 이번 판의 원장 스크립트만 덧씌운다 (게시 뒤에는 같은 내용)
+    shutil.copyfile(ROOT / ".claude/scripts/request-ledger.py", t / ".claude/scripts/request-ledger.py")
+    led = t / ".claude/scripts/request-ledger.py"
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", r338.SID)
+    Path(os.environ["USAGE_RATE_CACHE"]).write_text(json.dumps({"rate_limits": {"five_hour": {"used_percentage": 10, "resets_at": time.time() + 3600}}}),
+                                                    encoding="utf-8")      # 사용량 자료가 없으면 새 배정을 막는 것이 정상 동작
+    p = t / ".claude/state/request-ledger.json"
+    p.write_text(json.dumps({"requests": [{"id": "R73519", "desc": "옛 요청", "status": "completed", "verification": "PASS",
+                                           "evidence": "시험 자료", "session_id": "old"}]}, ensure_ascii=False), encoding="utf-8")
+    r314._prompt(t, "월간 보고서 만들어줘", r338.SID)
+    got = {"등록": [r["id"] for r in r314._reqs(t)]}
+
+    r338._state(t)                                                      # 후보 2개
+    s = r338._stop(t, background_tasks=r338.GATE_BG)                    # A(게이트) 대기 중
+    got["대기 중 착수 안내"] = (s.returncode, "첫 작업" in s.stderr)
+    cid = "R9@aaaaaaaaaaaaaaaa"
+    b = r314._cli(t, led, "dispatch-start", cid, "--agent", "claude")
+    got["B 착수"] = b.returncode
+    tok = re.search(r"token (\w+)", b.stdout + b.stderr)
+    got["B 끝냄"] = r314._cli(t, led, "dispatch-end", cid, "--result", "done", "--evidence", "임시 설치본 시험 통과",
+                            "--token", tok.group(1) if tok else "").returncode
+    st = json.loads((t / ".ai-collab/state.json").read_text(encoding="utf-8"))
+    st["review_items_done"] = {"aaaaaaaaaaaaaaaa": {}, "bbbbbbbbbbbbbbbb": {}}
+    (t / ".ai-collab/state.json").write_text(json.dumps(st), encoding="utf-8")
+
+    log = t / ".claude/logs/gate-reuse.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with open(log, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"at": int(time.time()) + 1, "event": "gate-published", "tree": "abcabcabcabc", "event_id": "abcabcabcabc:e2e",
+                            "status": "pass"}) + "\n")
+    texts = [(lambda x: x.stderr + x.stdout)(r338._stop(t, background_tasks=[])) for _ in range(3)]
+    got["재개 안내"] = [x.count("[게이트 완료 이벤트] abcabcabcabc:e2e") for x in texts]
+
+    def done():
+        return r314._cli(t, led, "complete", "R73520", "--verification", "PASS", "--evidence", "outputs/monthly.md 생성").returncode
+    got["산출물 없이 완료"] = done()
+    (t / "outputs").mkdir(exist_ok=True)
+    (t / "outputs/monthly.md").write_text("보고서", encoding="utf-8")
+    got["산출물 뒤 완료"] = done()
+    end = r338._stop(t, background_tasks=[])
+    got["끝나면 멈춤"] = end.returncode
+    assert got == {"등록": ["R73519", "R73520"], "대기 중 착수 안내": (2, True), "B 착수": 0, "B 끝냄": 0, "재개 안내": [1, 0, 0],
+                   "산출물 없이 완료": 2, "산출물 뒤 완료": 0, "끝나면 멈춤": 0}, end.stderr[-1500:]
+
+
+def test_installed_workflow_chain_really_runs_once(installed):
+    """168e836f 이관분: 설치본의 workflow-run.py 가 설치본의 정의·스크립트로 체인 하나(08 learn · 외부 호출 없음)를 끝까지 돌린다."""
+    t = installed["target"]
+    ini = _run(installed, [sys.executable, "-X", "utf8", str(t / ".claude/scripts/init-state-db.py")])
+    r = _run(installed, [sys.executable, "-X", "utf8", str(t / ".claude/scripts/workflow-run.py"), "--chain", "learn",
+                         "--input", json.dumps({"goal_id": "e2e", "outcome": "success", "files_modified": "", "diff_report": ""})], timeout=300)
+    out = (r.stdout + r.stderr).decode("utf-8", "replace")
+    assert (ini.returncode, r.returncode) == (0, 0), out[-3000:]
+    steps = {x["id"]: x["status"] for x in json.loads(r.stdout.decode("utf-8"))["results"][0]["steps"]}
+    assert steps == {"save_solution": "OK", "recurrence_promote": "SKIP_WHEN", "memory_candidate": "OK",         # 재발 규칙을 안 줬으므로 SKIP 이 정상
+                     "standing_requirement_check": "OK", "close_ledger": "OK"}, out[-3000:]

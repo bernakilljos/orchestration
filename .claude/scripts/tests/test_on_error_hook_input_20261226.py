@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 import sys as _sys_be  # noqa: E402
 _sys_be.path.insert(0, str(Path(__file__).resolve().parents[2] / "hooks" / "prompt"))
+import pytest  # noqa: E402
 from _common import bash_exe  # noqa: E402  12-27 94차: 정본 재사용 (R346 후속 8 · System32 WSL bash 회피)
 from tests._nopython import tools_without_python  # noqa: E402
 
@@ -211,6 +212,7 @@ def test_broken_python_first_working_python_later_on_path_records(tmp_path):
     assert _rows(tmp_path)[1][1:] == ["src.py", "인자 메시지"]
 
 
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_slow_mask_pattern_finishes_within_hook_budget(tmp_path):
     """12-26 설계 검증 5차 D7: 가림 정규식(scheme://user:pass@)이 긴 본문에서 제곱으로 느려져 64KB 에 15초 · 1MB 는 60초+ 기록 없음."""
     import time

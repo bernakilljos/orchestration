@@ -85,6 +85,7 @@ def test_older_result_never_published_once_index_moved_on(tmp_path):
     assert t2 != t1
 
 
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_busy_lock_timeout_does_not_copy_and_keeps_canonical(tmp_path, monkeypatch):
     repo = _repo(tmp_path)
     t1 = _git(repo, "write-tree")

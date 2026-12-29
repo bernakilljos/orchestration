@@ -69,6 +69,7 @@ def test_sandbox_reuse_and_commit_before_merge(tmp_path):
     child.write_text(CHILD, encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "REPAIR_SANDBOX"))}
     env.update({"CLAUDE_PROJECT_DIR": str(repo), "ORCHESTRATION_ROOT": str(repo),
+                "REPAIR_SANDBOX_MIN_FREE_GB": "1",      # 이 PC 의 실제 디스크 여유에 결과가 좌우되지 않게 (12-29 여유 8.4GB < 10GB 로 실패 · 디스크 판정은 이 시험의 대상이 아님)
                 "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
     r = subprocess.run([sys.executable, "-X", "utf8", str(child), str(LIB), str(repo)], cwd=str(repo), env=env,
                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=540)

@@ -45,7 +45,7 @@ rem python 위치는 wrapper.bat 가 매번 동적 검색 (하드코딩 X)
 schtasks /Create ^
     /SC MINUTE /MO 1 ^
     /TN "%TASK_NAME%" ^
-    /TR "wscript.exe \"%WRAPPER_VBS%\"" ^
+    /TR "wscript.exe //B //NoLogo \"%WRAPPER_VBS%\"" ^
     /F ^
     /RU "%USERNAME%"
 

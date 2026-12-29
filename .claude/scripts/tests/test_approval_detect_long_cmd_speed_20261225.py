@@ -26,6 +26,7 @@ SHAPES = [("공백 없음", "a"), ("공백", " "), ("빈 줄", "\n"), ("주소 �
 
 
 @pytest.mark.parametrize("name,unit", SHAPES)
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_secret_write_target_fast_on_long_command(name, unit):
     c = "echo " + unit * (30_000 // len(unit)) + " ; " + RISKY
     t = time.perf_counter()
@@ -34,6 +35,7 @@ def test_secret_write_target_fast_on_long_command(name, unit):
 
 
 @pytest.mark.parametrize("name,unit", SHAPES)
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_transcript_write_target_fast_on_long_command(name, unit):
     c = "echo " + unit * (30_000 // len(unit)) + " ; " + RISKY
     t = time.perf_counter()
@@ -63,6 +65,7 @@ def test_assign_resolve_still_after_newline_and_separator():
 
 
 @pytest.mark.parametrize("name,unit", [("공백", " "), ("빈 줄", "\n")])
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_hook_end_to_end_fast_and_still_blocks(tmp_path, name, unit):
     """② 훅 전체(pre-dispatch-guard → tool-dispatch → approval_gate_detect) 판정 — 옛 판 12~26초 · HEAD·고친 판 0.5초."""
     import json

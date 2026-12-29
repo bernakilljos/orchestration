@@ -3,6 +3,7 @@ key 까지 «개발 불가» 로 묶어 후보 0 → Stop «정상 대기» 통�
 판정 대기만인 --blocked 거부 · Claude 잔여가 있으면 보류 거부·기존 보류 해제 · lanes 종류별 집계. 운영 원장·state 는 tmp 로 주입."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -311,6 +312,166 @@ def test_1521_blame_table_survives_unrelated_commit(rl, tmp_path, monkeypatch):
     real(g + ["commit", "-q", "-am", "review"], check=True)                            # 리뷰 파일 커밋 → 다시 blame
     n = sum(1 for _ in p.read_text(encoding="utf-8").splitlines())
     assert rl._git_line_time("R375")("review", n) and len(calls) == 2
+
+
+# 12-29 실측: 판정·보고 커밋마다 전체 blame → Stop 25초 초과 2회 → 지난 표 뒤의 커밋만 blame. 결과는 전체 blame 과 항상 같아야 한다.
+class _Repo:
+    def __init__(self, rl, tmp_path, monkeypatch):
+        import subprocess
+        self.rl, self.root, self.real, self.full, self.inc, self.at = rl, tmp_path, subprocess.run, 0, 0, 1_700_000_000
+        (tmp_path / ".claude" / "state").mkdir(parents=True, exist_ok=True)
+        self.p = tmp_path / ".ai-collab" / "reviews" / "R375.md"
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "core.autocrlf", "false")
+
+        def spy(cmd, *a, **k):
+            if "blame" in cmd:
+                if any(str(x).startswith("^") for x in cmd):
+                    self.inc += 1
+                else:
+                    self.full += 1
+            return self.real(cmd, *a, **k)
+        monkeypatch.setattr(subprocess, "run", spy)
+
+    def git(self, *a):
+        self.at += 100
+        when = f"{self.at} +0000"
+        env = dict(os.environ, GIT_COMMITTER_DATE=when, GIT_AUTHOR_DATE=when)
+        self.real(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, env=env, capture_output=True)
+
+    def put(self, lines, commit=True):
+        self.p.write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
+        if commit:
+            self.git("add", ".ai-collab/reviews/R375.md")
+            self.git("commit", "-q", "-m", "r")
+
+    def check(self):
+        """(전체 blame 횟수, 증분 횟수) · 줄마다 시각이 전체 blame 과 같은지 확인."""
+        self.full = self.inc = 0
+        f, n = self.rl._git_line_time("R375"), len(self.p.read_bytes().splitlines())
+        got, used = [f("review", i) for i in range(1, n + 1)], (self.full, self.inc)
+        want = self.rl._blame_parse(".ai-collab/reviews/R375.md")[0]
+        assert got == [want[i][0] if i in want else None for i in range(1, n + 1)]
+        return used, got
+
+
+@pytest.fixture
+def blame_repo(rl, tmp_path, monkeypatch):
+    r = _Repo(rl, tmp_path, monkeypatch)
+    r.put([f"줄{i}" for i in range(20)])
+    assert r.check()[0] == (1, 0)
+    return r
+
+
+@pytest.mark.parametrize("change", [
+    lambda b: b + ["새1", "새2"], lambda b: b[:5] + ["중간"] + b[5:], lambda b: b[3:], lambda b: b[:7] + ["고침"] + b[8:],
+    lambda b: b[10:] + b[:10]], ids=["append", "insert", "delete", "edit", "move"])
+def test_blame_after_commit_reads_only_new_commits(blame_repo, change):
+    base = [f"줄{i}" for i in range(20)]
+    blame_repo.put(change(base))
+    assert blame_repo.check()[0] == (0, 1)
+    blame_repo.put(change(base) + ["한 번 더"])
+    assert blame_repo.check()[0] == (0, 1)
+
+
+def test_blame_uncommitted_lines_stay_unknown_and_keep_the_last_base(blame_repo):
+    base = [f"줄{i}" for i in range(20)]
+    blame_repo.put(base[:4] + ["미커밋"] + base[4:], commit=False)
+    used, got = blame_repo.check()
+    assert (used, got[4]) == ((0, 1), None)
+    blame_repo.put(["둘째"] + base[:4] + ["미커밋"] + base[4:], commit=False)
+    assert blame_repo.check()[0] == (0, 1)
+    blame_repo.put(base[:4] + ["미커밋"] + base[4:] + ["끝"])        # 보고 작성 → Stop → 커밋 → Stop: 마지막으로 커밋과 같던 표가 기준으로 남아 있음
+    used, got = blame_repo.check()
+    assert (used, None in got) == ((0, 1), False)
+
+
+def test_blame_merge_of_older_branch_matches_full(blame_repo):
+    base = [f"줄{i}" for i in range(20)]
+    blame_repo.git("checkout", "-q", "-b", "side")
+    blame_repo.put(base + ["옆 가지"])
+    blame_repo.git("checkout", "-q", "main")
+    blame_repo.put(["앞줄"] + base)                                    # 기준 = 이 커밋 · 옆 가지는 이보다 옛 판에서 갈라짐
+    blame_repo.check()
+    blame_repo.git("merge", "-q", "--no-edit", "side")
+    blame_repo.check()
+
+
+def _drop_and_restore(repo):
+    """줄 5 를 지웠다가 되돌린다 · 끝난 판은 처음과 내용이 같지만 줄 5 의 시각은 다르다."""
+    base = [f"줄{i}" for i in range(20)]
+    repo.put(base[:5] + base[6:])
+    repo.put(base)
+    repo.check()                                                       # 기준 = 되돌린 커밋
+    return base
+
+
+def test_blame_merge_with_same_content_from_older_branch_matches_full(blame_repo):
+    """12-29 설계 검증 반례: 옛 갈래의 내용이 기준과 똑같아도 줄 시각은 다르다 → 지난 표를 쓰면 안 된다."""
+    blame_repo.git("branch", "side")
+    base = _drop_and_restore(blame_repo)
+    blame_repo.git("checkout", "-q", "side")
+    blame_repo.put(base + ["옆 가지"])
+    blame_repo.git("merge", "-q", "--no-edit", "main")
+    blame_repo.check()
+
+
+def test_blame_reset_to_same_content_matches_full(blame_repo):
+    base = _drop_and_restore(blame_repo)
+    blame_repo.git("reset", "-q", "--hard", "HEAD~2")
+    blame_repo.put(base + ["끝"])
+    blame_repo.check()
+
+
+def test_blame_other_file_renamed_into_place_matches_full(blame_repo):
+    """12-29 두 번째 설계 검증: 이름이 바뀐 다른 파일의 줄 번호를 이 파일의 지난 표에서 찾으면 안 된다."""
+    other = blame_repo.p.with_name("o.md")
+    other.write_bytes("".join(f"다른{i}\n" for i in range(20)).encode("utf-8"))
+    blame_repo.git("add", ".")
+    blame_repo.git("commit", "-q", "-m", "o")
+    blame_repo.put([f"줄{i}" for i in range(20)] + ["끝"])
+    blame_repo.check()                                                 # 기준 = 두 파일이 다 있는 커밋
+    blame_repo.git("rm", "-q", ".ai-collab/reviews/R375.md")
+    blame_repo.git("commit", "-q", "-m", "rm")
+    blame_repo.git("mv", ".ai-collab/reviews/o.md", ".ai-collab/reviews/R375.md")
+    blame_repo.git("commit", "-q", "-m", "mv")
+    blame_repo.check()
+
+
+def test_blame_first_table_on_uncommitted_file_still_leaves_a_base(blame_repo):
+    """기준 없이 시작했는데 볼 때마다 커밋 전 줄이 있어도 전체 blame 은 처음 한 번뿐이다."""
+    base = [f"줄{i}" for i in range(20)]
+    blame_repo.rl._blame_cache_file("R375", "review").unlink()
+    used = []
+    for i in range(3):
+        blame_repo.put(base + [f"미커밋{i}"], commit=False)
+        used.append(blame_repo.check()[0][0])
+        base = base + [f"커밋{i}"]
+        blame_repo.put(base)
+    assert used == [1, 0, 0]
+
+
+def test_blame_shallow_clone_leaves_no_table(blame_repo):
+    """얕은 복제의 시각은 잘린 이력의 값 → 저장하면 전체 이력을 받은 뒤에도 틀린 값이 남는다."""
+    blame_repo.rl._blame_cache_file("R375", "review").unlink()
+    (blame_repo.root / ".git" / "shallow").write_text("", encoding="utf-8")
+    blame_repo.check()
+    assert not blame_repo.rl._blame_cache_file("R375", "review").exists()
+
+
+def test_blame_after_history_rewrite_matches_full(blame_repo):
+    blame_repo.put([f"줄{i}" for i in range(20)] + ["버릴 줄"])
+    blame_repo.check()
+    blame_repo.git("reset", "-q", "--hard", "HEAD~1")
+    blame_repo.put(["다른 역사"] + [f"줄{i}" for i in range(20)])
+    blame_repo.check()
+
+
+@pytest.mark.parametrize("body", ["{깨짐", "[]", '{"key": "x", "tab": {"1": 5}}', '{"key": "x", "base": "zz", "tab": {}}'],
+                         ids=["broken", "list", "old_format", "bad_base"])
+def test_blame_unusable_cache_is_rebuilt_once(blame_repo, body):
+    blame_repo.rl._blame_cache_file("R375", "review").write_text(body, encoding="utf-8")
+    assert [blame_repo.check()[0], blame_repo.check()[0]] == [(1, 0), (0, 0)]
 
 
 # 12-22 사용자 «개발을 왜 멈춰 · 동적이라구»: 판정 대기 key 를 선택기도 동적으로 건너뜀 (review_wait_keys · 요청 ID 무관)

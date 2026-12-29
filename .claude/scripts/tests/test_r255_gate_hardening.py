@@ -376,7 +376,7 @@ def test_perf_gate_budget_over_also_compares_head(tmp_path):
     v = tmp_path / "src" / "v.txt"
     v.write_text("0.30", encoding="utf-8")
     g("add", "-A"); g("commit", "-qm", "head")
-    cmd = _PY + ["import time;time.sleep(float(open('src/v.txt').read()))"]
+    cmd = _PY + ["import time;x=open('src/v.txt').read();open('ran.log','a').write(x+' ');time.sleep(float(x))"]
     d = _perf_repo(tmp_path, [{"name": "항목", "cmd": cmd, "triggers": ["src/*"], "budget_ms": 150, "runs": 3, "warmup": 1}])
     v.write_text("0.31", encoding="utf-8")                                   # 상한 150ms 초과 · HEAD(0.30)와 같은 수준
     g("add", "-A")
@@ -384,10 +384,13 @@ def test_perf_gate_budget_over_also_compares_head(tmp_path):
     it = r["items"][0]
     assert r["status"] == "pass" and it["head_ms"] >= 280 and "상한" in it.get("note", ""), r
     assert v.read_text(encoding="utf-8") == "0.31"
+    (tmp_path / "ran.log").unlink()
     v.write_text("0.70", encoding="utf-8")                                    # HEAD 보다 확실히 느림 → 차단
     g("add", "-A")
     r = iv.perf_gate(d, ["src/v.txt"])
-    assert r["status"] == "perf_regression" and "상한" in r["items"][0]["reason"] and r["items"][0]["head_ms"] < 500
+    assert r["status"] == "perf_regression" and "상한" in r["items"][0]["reason"] and r["items"][0]["head_ms"] is not None, r
+    ran = (tmp_path / "ran.log").read_text().split()                          # 12-29: head_ms < 500 은 부하에서 548 로 튐 → 실제로 잰 판을 직접 확인
+    assert set(ran) == {"0.70", "0.30"} and ran.count("0.30") >= 3, ran        # HEAD 측정은 HEAD 내용(0.30)으로 돌았다
     assert v.read_text(encoding="utf-8") == "0.70" and not (d / ".claude/state/perf-head-swap").exists()
 
 

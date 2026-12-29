@@ -11,6 +11,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 LIB = Path(__file__).resolve().parents[1] / "lib"
 SRC = Path(os.environ.get("AR_SRC") or LIB / "agent_registry.py")
 sys.path.insert(0, str(LIB))
@@ -216,3 +218,191 @@ def test_unstarted_task_not_reported_as_rerun(tmp_path):
     _kill_when(tmp_path, code, lambda: sorted(_ran(tmp_path)) == ["a", "b"])
     o = _resume(tmp_path, code, extra="UP['task_check'] = lambda: {'stop': True, 'reason': '시험'}\n")
     assert (_ran(tmp_path), o["unc"]) == ([], [])
+
+
+# ── 12-29 945b2878 (7ef56c5b 에서 이관): 앞 실행이 살아 있는 채 다시 재개해도 각 작업은 정확히 한 번 ──
+_RES = ("\nout = ar.resume_dag(7, tasks, str(W), dispatch=disp, **UP)\n"
+        "print(json.dumps({'busy': out.get('busy', False), 'st': {k: v['status'] for k, v in out['results'].items()}}))")
+
+
+def _sub(code, body):
+    r = subprocess.run([sys.executable, "-X", "utf8", "-c", code + body], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr[-1200:]
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+def test_resume_while_previous_run_is_alive_starts_nothing(tmp_path):
+    """앞 실행이 b 를 돌리는 중 두 번 더 재개 → 시작 0 · 앞 실행의 기록 그대로 · 앞 실행이 끝나면 재개는 실행 0 으로 정상."""
+    code = _env(tmp_path, [_t("a"), _t("b"), _t("c", ["a", "b"])])
+    first = subprocess.Popen([sys.executable, "-X", "utf8", "-c", code.replace("time.sleep(120)", "[time.sleep(0.05) for _ in iter(lambda: (W / 'go').exists(), True)]")
+                              + "\nar.run_dag(tasks, str(W), dispatch=disp, goal_id=7, **UP)"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    try:
+        end = time.time() + 40
+        while time.time() < end and sorted(_ran(tmp_path)) != ["a", "b"]:
+            assert first.poll() is None, first.stderr.read().decode("utf-8", "replace")[-800:]
+            time.sleep(0.05)
+        time.sleep(0.5)
+        before = _rows(tmp_path)
+        outs = [_sub(code, _RES) for _ in range(2)]
+        during = (sorted(_ran(tmp_path)), _rows(tmp_path) == before)
+        (tmp_path / "go").touch()
+        assert first.wait(timeout=60) == 0, first.stderr.read().decode("utf-8", "replace")[-800:]
+    finally:
+        first.kill()
+        first.wait()
+        first.stderr.close()
+    after = _sub(code, _RES)
+    assert outs == [{"busy": True, "st": {"a": "skipped", "b": "skipped", "c": "skipped"}}] * 2
+    assert (during, sorted(_ran(tmp_path)), after) == ((["a", "b"], True), ["a", "b", "c"], {"busy": False, "st": {"a": "ok", "b": "ok", "c": "ok"}})
+
+
+def test_many_simultaneous_resumes_run_each_task_once(tmp_path):
+    """같은 순간 5개가 재개 — 잠금을 못 잡은 쪽은 시작 0 · 앞이 막 끝난 뒤 잡은 쪽도 옛 기록으로 다시 돌리지 않는다."""
+    code = _env(tmp_path, [_t("a"), _t("b", ["a"]), _t("c", ["b"])], hang="-")
+    wait = "\nwhile not (W / 'start').exists(): time.sleep(0.01)\n"
+    ps = [subprocess.Popen([sys.executable, "-X", "utf8", "-c", code + wait + _RES], stdout=subprocess.PIPE, stderr=subprocess.PIPE) for _ in range(5)]
+    time.sleep(3)
+    (tmp_path / "start").touch()
+    outs = []
+    for p in ps:
+        so, se = p.communicate(timeout=90)
+        assert p.returncode == 0, se.decode("utf-8", "replace")[-800:]
+        outs.append(json.loads(so.decode().strip().splitlines()[-1]))
+    assert (sorted(_ran(tmp_path)), any(not o["busy"] for o in outs)) == (["a", "b", "c"], True), outs
+
+
+def test_kill_releases_the_goal_and_other_goals_are_independent(tmp_path):
+    code = _env(tmp_path, [_t("a"), _t("b")])
+    first = subprocess.Popen([sys.executable, "-X", "utf8", "-c", code + "\nar.run_dag(tasks, str(W), dispatch=disp, goal_id=7, **UP)"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    end = time.time() + 40
+    while time.time() < end and sorted(_ran(tmp_path)) != ["a", "b"]:
+        time.sleep(0.05)
+    (tmp_path / "resume").touch()                                    # 이제부터 b 는 바로 끝남
+    other = _sub(code, _RES.replace("resume_dag(7,", "resume_dag(8,"))
+    first.kill()
+    first.wait()
+    again = _sub(code, _RES)
+    assert (other, again) == ({"busy": False, "st": {"a": "ok", "b": "ok"}},) * 2
+
+
+_SEEN = ("\nimport os\nseen = []\nreal = disp\ncheck0 = ar._git_index_identity\nbase = lambda: 'W' if ar._base_cwd() == str(W) else 'other'\n")
+
+
+def test_base_folder_is_restored_after_run(tmp_path):
+    """실행 중 = 그 폴더 · 정상으로 끝나도 예외로 끝나도 원래대로 (남으면 다음 자원 판정이 옛 폴더의 compose 파일·저장소를 본다 · Linux CI 실패)."""
+    code = _env(tmp_path, [_t("a")], hang="-")
+    o = _sub(code, _SEEN + "UP2 = {'upper_check': lambda: (seen.append(base()), {'stop': False, 'reason': ''})[1]}\n"
+                   "ar.run_dag(tasks, str(W), dispatch=disp, **UP2)\nseen = [seen[0], base()]\n"
+                   "def boom(*a, **k): raise RuntimeError('x')\nar._metrics = boom\n"
+                   "try:\n    ar.run_dag(tasks, str(W), dispatch=disp, **UP)\nexcept RuntimeError:\n    seen.append('raised')\n"
+                   "print(json.dumps(seen + [base()]))")
+    assert o == ["W", "other", "raised", "other"]
+
+
+@pytest.mark.parametrize("how", ["nested", "thread"])
+def test_overlapping_run_does_not_change_base_folder(tmp_path, how):
+    """t0 이 도는 동안 다른 폴더의 실행이 시작하고 끝나도, 같은 색인을 쓰는 t1·t2 는 여전히 차례로 돈다."""
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    (tmp_path / "x").mkdir()
+    code = _env(tmp_path, [], hang="-")
+    o = _sub(code, "\nimport threading\nrepo = W / 'repo'\n"
+                   "inner = lambda: ar.run_dag([{'id': 'i', 'needs': ['edit'], 'allow_paths': ['i.py'], 'prompt': 'i'}], str(W / 'x'), dispatch=disp, **UP)\n"
+                   "def d2(prompt, cwd, model, tools, role='', system_prompt=''):\n"
+                   "    if role.endswith(':t0'):\n"
+                   f"        if {how!r} == 'nested': inner()\n"
+                   "        else:\n            t = threading.Thread(target=inner); t.start(); t.join()\n"
+                   "    return disp(prompt, cwd, model, tools, role, system_prompt)\n"
+                   "ts = [{'id': 't0', 'needs': ['edit'], 'allow_paths': ['t0.py'], 'prompt': 't0'}] + [{'id': k, 'needs': ['edit'], 'allow_paths': [k + '.py'],"
+                   " 'prompt': k, 'depends_on': ['t0'], 'resources': {'git:index' if k == 't1' else 'git:index:' + str(repo): 'write'}} for k in ('t1', 't2')]\n"
+                   "out = ar.run_dag(ts, str(repo), dispatch=d2, **UP)\nprint(json.dumps(out['waves']))")
+    assert o == [["t0"], ["t1"], ["t2"]]
+
+
+def test_unreadable_records_start_nothing(tmp_path):
+    """기록 DB 가 잠겨 읽지 못하면 «기록 없음» 이 아니다 — 끝난 작업을 다시 돌리지 않고, 풀린 뒤에는 이어받는다."""
+    code = _env(tmp_path, [_t("a"), _t("b", ["a"])], hang="-")
+    assert _sub(code, _RES)["busy"] is False
+    (tmp_path / "ran.txt").write_text("")
+    hold = sqlite3.connect(tmp_path / "orca.db", isolation_level=None)
+    try:
+        hold.execute("BEGIN EXCLUSIVE")
+        o = _sub(code, _RES.replace("'busy': out.get('busy', False)", "'busy': out.get('lock_state')"))
+    finally:
+        hold.close()
+    assert (o, _ran(tmp_path)) == ({"busy": "unreadable", "st": {"a": "skipped", "b": "skipped"}}, [])
+    assert (_sub(code, _RES), _ran(tmp_path)) == ({"busy": False, "st": {"a": "ok", "b": "ok"}}, [])
+
+
+def test_goal_is_released_when_run_raises_and_direct_run_is_refused(tmp_path):
+    code = _env(tmp_path, [_t("a")], hang="-")
+    o = _sub(code, "\nimport proc_lock\nm0 = ar._metrics\ndef boom(*a, **k): raise RuntimeError('x')\nar._metrics = boom\nout = []\n"
+                   "try:\n    ar.resume_dag(7, tasks, str(W), dispatch=disp, **UP)\nexcept RuntimeError:\n    out.append('raised')\nar._metrics = m0\n"
+                   "st, fd = proc_lock.lock_state(W / 'dag-goal-7.lock')\nout.append(st)\n"
+                   "out.append(ar.run_dag(tasks, str(W), dispatch=disp, goal_id=7, **UP).get('busy', False))\nproc_lock.release(fd)\n"
+                   "print(json.dumps(out))")
+    assert o == ["raised", "acquired", True]
+
+
+def test_lock_and_release_by_many_processes_is_never_unknown(tmp_path):
+    """잠금 파일을 지우던 판은 지우는 순간 연 쪽이 «확인 못 함» 이 됐다 (주인이 없는데 재개 거부)."""
+    code = _env(tmp_path, [_t("a")])
+    loop = ("\nimport collections\nn = collections.Counter()\nend = time.time() + 4\nwhile time.time() < end:\n"
+            "    st, fd, *rest = ar._goal_lock(7)\n    n[st] += 1\n    if fd is not None: ar._goal_unlock(fd, *rest)\nprint(json.dumps(n))")
+    ps = [subprocess.Popen([sys.executable, "-X", "utf8", "-c", code + loop], stdout=subprocess.PIPE) for _ in range(3)]
+    got = [json.loads(p.communicate(timeout=60)[0]) for p in ps]
+    assert (sum(g.get("unknown", 0) for g in got), all(g.get("acquired") for g in got)) == (0, True), got
+
+
+_CLI = ("\nimport real_repair_chain as rc\nar._upper_stop = UP['upper_check']\nimport subprocess\n"
+        "def d3(prompt, cwd, model, tools, role='', system_prompt=''):\n"
+        "    if (W / 'child').exists(): return disp(prompt, cwd, model, tools, role, system_prompt)\n"
+        "    p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(90)'])\n"
+        "    (W / 'child.tmp').write_text(str(p.pid)); (W / 'child.tmp').rename(W / 'child'); p.wait()\n"
+        "    return {'ok': True, 'result': 'late'}\nrc.dispatch_agent = d3\n"
+        "(W / 'tasks.json').write_text(json.dumps(tasks), encoding='utf-8')\n"
+        "sys.exit(ar._cli(['agent_registry', 'resume', '7', str(W / 'tasks.json'), str(W)]))")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows 작업 객체 (다른 OS 는 알려진 한계)")
+def test_killed_resume_command_takes_its_child_down(tmp_path):
+    """재개 명령을 강제 종료 → 하위 프로세스도 끝남 (산 채로 남으면 다음 재개와 같은 작업을 겹쳐 한다) · 다음 재개는 정상 완료."""
+    sys.path.insert(0, str(LIB))
+    import proc_lock
+    code = _env(tmp_path, [_t("a")], hang="-")
+    p = subprocess.Popen([sys.executable, "-X", "utf8", "-c", code + _CLI], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        end = time.time() + 40
+        while time.time() < end and not (tmp_path / "child").exists():
+            assert p.poll() is None
+            time.sleep(0.05)
+        pid = int((tmp_path / "child").read_text())
+        was = proc_lock.pid_state(pid)
+    finally:
+        p.kill()
+        p.wait()
+    end = time.time() + 15
+    while time.time() < end and proc_lock.pid_state(pid) != proc_lock.DEAD:
+        time.sleep(0.1)
+    assert (was, proc_lock.pid_state(pid)) == (proc_lock.ALIVE, proc_lock.DEAD)
+    r = subprocess.run([sys.executable, "-X", "utf8", "-c", code + _CLI], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert (r.returncode, _ran(tmp_path)) == (0, ["a"]), r.stderr[-800:]
+
+
+def test_resume_command_exits_3_while_goal_is_held(tmp_path):
+    sys.path.insert(0, str(LIB))
+    import proc_lock
+    code = _env(tmp_path, [_t("a")], hang="-")
+    st, fd = proc_lock.lock_state(tmp_path / "dag-goal-7.lock")
+    try:
+        r = subprocess.run([sys.executable, "-X", "utf8", "-c", code + _CLI], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    finally:
+        proc_lock.release(fd)
+    assert (st, r.returncode, json.loads(r.stdout)["busy"], (tmp_path / "child").exists()) == (proc_lock.ACQUIRED, 3, True, False), r.stderr[-800:]
+
+
+def test_lock_that_cannot_be_checked_starts_nothing(tmp_path):
+    code = _env(tmp_path, [_t("a")], hang="-")
+    o = _sub(code, "\nimport proc_lock\nproc_lock.lock_state = lambda p: (proc_lock.UNKNOWN, None)" + _RES)
+    assert (o["busy"], o["st"], _ran(tmp_path)) == (True, {"a": "skipped"}, [])

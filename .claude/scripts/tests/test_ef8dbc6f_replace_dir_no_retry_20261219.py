@@ -36,6 +36,7 @@ def _dir_target(tmp_path):
     return d
 
 
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_ledger_write_dir_target_fails_fast(rl, tmp_path):
     d = _dir_target(tmp_path)
     t0 = time.monotonic()
@@ -46,6 +47,7 @@ def test_ledger_write_dir_target_fails_fast(rl, tmp_path):
 
 
 @pytest.mark.parametrize("err", [IsADirectoryError(21, "Is a directory"), OSError(28, "No space left on device")])
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_ledger_write_non_permission_error_cleans_tmp(rl, tmp_path, monkeypatch, err):
     """CI Linux 참고 단계 실측(7dc46a1d): 폴더 대상 교체가 PermissionError 가 아니라 IsADirectoryError →
     재시도 루프 밖으로 바로 나가 임시 파일이 남던 것. Windows 에서도 같은 분기를 오류 주입으로 재현."""
@@ -61,6 +63,7 @@ def test_ledger_write_non_permission_error_cleans_tmp(rl, tmp_path, monkeypatch,
     assert not target.exists()                                       # 저장하지 않음
 
 
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_baseline_write_dir_target_fails_fast(qb, tmp_path):
     d = _dir_target(tmp_path)
     t0 = time.monotonic()
@@ -70,6 +73,7 @@ def test_baseline_write_dir_target_fails_fast(qb, tmp_path):
     assert d.is_dir() and not [p for p in tmp_path.iterdir() if p.name.endswith(".tmp")]
 
 
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_circuit_save_dir_target_fails_fast(tmp_path):
     import failure_circuit as fc
     d = _dir_target(tmp_path)

@@ -16,6 +16,7 @@ from _common import bash_exe  # noqa: E402  12-22: ["bash",…] 는 Windows CI �
 BASH = bash_exe()
 
 
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_missing_file_is_not_locked_and_returns_fast(tmp_path):
     t = time.monotonic()
     assert flp.wait_unlock(tmp_path / "none.txt", max_sec=4, interval=1) is True
@@ -64,6 +65,7 @@ def test_leftover_from_earlier_crash_is_restored_first(tmp_path):
     assert (tmp_path / "x.txt").read_text(encoding="utf-8") == "data" and not left.exists()
 
 
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_non_sharing_oserror_fails_fast(tmp_path, monkeypatch):
     q = tmp_path / "x.txt"
     q.write_text("d", encoding="utf-8")

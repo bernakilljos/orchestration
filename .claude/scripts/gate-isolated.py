@@ -411,6 +411,11 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
         _leak = _leak_lib()                # 3e89fe64: 시험이 운영 원장·DB 를 건드렸는지 앞뒤 비교 (정책 gate_leak_watch)
         _leak_mode = _leak.mode(repo) if _leak else "off"
         _leak_t0, _leak_before = _t.time(), (_leak.fingerprint(repo) if _leak_mode != "off" else None)
+        _leak_log = None
+        if _leak_mode != "off":            # 시험이 운영 DB 를 연 기록 — 실행별 파일이라 앞 실행의 남은 기록과 섞이지 않는다
+            import tempfile as _tf
+            _leak_log = Path(_tf.gettempdir()) / f"gateleak-{tree[:12]}-{os.getpid()}-{int(_leak_t0)}.tsv"
+            _RUN_INFO["leak_env"] = _leak.child_env(repo, _leak_log)
         _reuse_log(repo, "run", tree)
         wt = worktree_path(repo, tree) if snap else worktree_path(repo)   # 기본 호출 형태는 종전 그대로
         _prep0 = _t.perf_counter()        # 12-20 R375 4f65157a: worktree 준비 비용(생성·트리 펼치기)을 결과에 남김 (종전 미기록)
@@ -477,7 +482,7 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
                             "nodeids": ((res.get("chunked") or {}).get("collect") or {}).get("nodeids"),
                             "policy_env_fp": res.get("env_fp"), "env": env_key()}
         if _leak_mode != "off":            # 결과를 게시하기 전에 판정한다 (게시 뒤 무효로 돌리지 않음)
-            _lk = _leak.compare(repo, _leak_before, _leak.fingerprint(repo), _leak_t0)
+            _lk = _leak.compare(repo, _leak_before, _leak.fingerprint(repo), _leak_t0, _leak_log)
             _lk["mode"] = _leak_mode
             res["leak_watch"] = _lk
             for _x in [*_lk["leak"], *_lk["unknown"], *_lk["unattributed"]]:
@@ -497,6 +502,11 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
         _raised = True
         raise
     finally:
+        _RUN_INFO.pop("leak_env", None)
+        try:
+            _leak_log.unlink()
+        except (NameError, AttributeError, OSError):
+            pass
         if snap:
             _drop_worktree(repo, worktree_path(repo, tree))
         # 12-24 상태 찌꺼기: 진행 표시(running.json · 정보용)를 끝나도 남겨 트리별 파일이 쌓이던 것 → 내 pid 가 쓴 것만 지움
@@ -1322,6 +1332,7 @@ def _default_runner(wt: Path, isolate: bool = False) -> int:
     env.pop("CLAUDE_PROJECT_DIR", None)
     if isolate:
         env.update(_isolation_env(wt))
+    env.update(_RUN_INFO.get("leak_env") or {})
     p = subprocess.Popen([sys.executable, "-X", "utf8", str(wt / ".claude" / "scripts" / "lib" / "independent_verifier.py"),
                           "regression-gate"], cwd=str(wt), env=env, stdin=subprocess.DEVNULL,
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -1345,52 +1356,16 @@ def _kill_on_close_job(pid: int):
     if os.name != "nt":
         return None
     try:
-        import ctypes
-        from ctypes import wintypes
-        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        k32.CreateJobObjectW.restype = wintypes.HANDLE
-        k32.OpenProcess.restype = wintypes.HANDLE
-
-        class _IoCounters(ctypes.Structure):
-            _fields_ = [(n, ctypes.c_ulonglong) for n in ("r", "w", "o", "rb", "wb", "ob")]
-
-        class _Basic(ctypes.Structure):
-            _fields_ = [("PerProcessUserTimeLimit", ctypes.c_longlong), ("PerJobUserTimeLimit", ctypes.c_longlong),
-                        ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
-                        ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
-                        ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD), ("SchedulingClass", wintypes.DWORD)]
-
-        class _Ext(ctypes.Structure):
-            _fields_ = [("BasicLimitInformation", _Basic), ("IoInfo", _IoCounters), ("ProcessMemoryLimit", ctypes.c_size_t),
-                        ("JobMemoryLimit", ctypes.c_size_t), ("PeakProcessMemoryUsed", ctypes.c_size_t),
-                        ("PeakJobMemoryUsed", ctypes.c_size_t)]
-
-        def _fail(stage, job=None):
+        lib = str(Path(__file__).resolve().parent / "lib")
+        if lib not in sys.path:
+            sys.path.insert(0, lib)
+        import proc_lock as _pl
+        job, err = _pl.kill_tree_on_exit(pid)
+        if err:
             # 영역3 #9: 실패를 조용히 삼키면 게이트를 멈췄을 때 자식이 남는 이유를 알 수 없다 → 단계·오류 코드를 로그에 남김
-            err = ctypes.get_last_error() or k32.GetLastError()
-            if job:
-                k32.CloseHandle(job)
-            _RUN_INFO["job_error"] = "%s:%s" % (stage, err)
-            print("[regression-gate] 자식 정리 작업 객체 실패 (%s · 오류 %s) — 게이트를 멈추면 시험 자식이 남을 수 있음" % (stage, err),
+            _RUN_INFO["job_error"] = err
+            print("[regression-gate] 자식 정리 작업 객체 실패 (%s · 오류 %s) — 게이트를 멈추면 시험 자식이 남을 수 있음" % tuple(err.split(":", 1)),
                   file=sys.stderr, flush=True)
-            return None
-
-        job = k32.CreateJobObjectW(None, None)
-        if not job:
-            return _fail("CreateJobObject")
-        info = _Ext()
-        info.BasicLimitInformation.LimitFlags = 0x2000          # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-        if not k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):   # 9 = ExtendedLimitInformation
-            return _fail("SetInformationJobObject", job)
-        h = k32.OpenProcess(0x0001 | 0x0100, False, pid)          # PROCESS_TERMINATE | PROCESS_SET_QUOTA
-        if not h:
-            return _fail("OpenProcess", job)
-        ok = k32.AssignProcessToJobObject(job, h)
-        if not ok:
-            r = _fail("AssignProcessToJobObject", job)
-            k32.CloseHandle(h)
-            return r
-        k32.CloseHandle(h)
         return job          # 닫지 않는다 — 이 프로세스가 끝날 때 OS 가 닫으며 자식 트리 종료
     except Exception as e:  # noqa: BLE001 — 실패 = 종전 동작 (게이트는 계속) · 기록은 남김
         _RUN_INFO["job_error"] = "exception:%s" % type(e).__name__

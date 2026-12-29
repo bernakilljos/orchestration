@@ -321,6 +321,10 @@ rem -----------------------------------------
 echo [STEP] status-push start %TIME% >> "!LOGFILE!"
 echo [+] Installing status-push files...
 if not exist "!REAL_USERPROFILE!\.claude" mkdir "!REAL_USERPROFILE!\.claude" >nul 2>&1
+rem status-push.ps1 이 없어 건너뛰어도 아래 remote-agent 단계가 빈 경로를 쓰지 않게 먼저 정함 (fc9d6559)
+set "VBS_PATH=!REAL_USERPROFILE!\.claude\status-push-silent.vbs"
+set "RA_VBS=!REAL_USERPROFILE!\.claude\remote-agent-silent.vbs"
+set "SVC_FAIL=0"
 if not exist "%SCRIPT_DIR%status-push.ps1" goto SP_SKIP
 
 copy /Y "%SCRIPT_DIR%status-push.ps1"         "!REAL_USERPROFILE!\.claude\status-push.ps1"         >nul 2>&1
@@ -351,24 +355,10 @@ powershell -NoProfile -Command "$f='!PROJ_CONFIG!';$lines=Get-Content $f -Encodi
 echo [LOG] cleanup done %TIME% >> "!LOGFILE!"
 
 rem --- status-push / remote-agent 등록 + 실행 ---
-set "VBS_PATH=!REAL_USERPROFILE!\.claude\status-push-silent.vbs"
-set "RA_VBS=!REAL_USERPROFILE!\.claude\remote-agent-silent.vbs"
-set "SVC_FAIL=0"
 
 echo [LOG] registry start %TIME% >> "!LOGFILE!"
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "OrchestrationStatusPush" /t REG_SZ /d "wscript.exe \"!VBS_PATH!\"" /f >nul 2>&1
-if "!errorlevel!"=="0" (echo       status-push registered) else (echo [WARN] status-push registration failed & set "SVC_FAIL=1")
-
-set "SP_OK=0"
-start "" wscript "!VBS_PATH!" >nul 2>&1
-if not errorlevel 1 set "SP_OK=1"
-if "!SP_OK!"=="0" (
-  powershell -NoProfile -Command "Start-Process wscript -ArgumentList '!VBS_PATH!' -Verb RunAs -ErrorAction SilentlyContinue" >nul 2>&1
-  timeout /t 2 /nobreak >nul
-  start "" wscript "!VBS_PATH!" >nul 2>&1
-  if not errorlevel 1 set "SP_OK=1"
-)
-if "!SP_OK!"=="1" (echo       status-push started) else (echo [WARN] status-push 실행 실패 & set "SVC_FAIL=1")
+powershell -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%setup\modules\_svc-start.ps1" -Name "OrchestrationStatusPush" -Vbs "!VBS_PATH!"
+if not "!errorlevel!"=="0" (echo [WARN] status-push failed & set "SVC_FAIL=1") else (echo       status-push OK)
 echo [LOG] sp done %TIME% >> "!LOGFILE!"
 goto SP_END
 :SP_SKIP
@@ -383,37 +373,9 @@ taskkill /f /fi "WINDOWTITLE eq remote-agent*" >nul 2>&1
 wmic process where "CommandLine like '%%remote-agent%%'" call terminate >nul 2>&1
 timeout /t 1 /nobreak >nul
 
-rem 1) Registry Run 키 등록
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "OrchestrationRemoteAgent" /t REG_SZ /d "wscript.exe \"!RA_VBS!\"" /f >nul 2>&1
-if "!errorlevel!"=="0" (
-  echo       Remote agent registered ^(Registry Run key^)
-) else (
-  echo [WARN] Remote agent registration failed
-  set "SVC_FAIL=1"
-)
-
-rem 2) 즉시 실행: 일반 → 실패 시 관리자 → 실패 시 일반 재시도
-set "RA_OK=0"
-start "" wscript "!RA_VBS!" >nul 2>&1
-if not errorlevel 1 set "RA_OK=1"
-if "!RA_OK!"=="0" (
-  echo       [retry 1/2] 관리자 모드로 재시도...
-  powershell -NoProfile -Command "Start-Process wscript -ArgumentList @('!RA_VBS!') -Verb RunAs -ErrorAction SilentlyContinue" >nul 2>&1
-  timeout /t 2 /nobreak >nul
-  start "" wscript "!RA_VBS!" >nul 2>&1
-  if not errorlevel 1 set "RA_OK=1"
-)
-if "!RA_OK!"=="0" (
-  echo       [retry 2/2] 일반 모드로 재시도...
-  wscript "!RA_VBS!" >nul 2>&1
-  if "!errorlevel!"=="0" set "RA_OK=1"
-)
-if "!RA_OK!"=="1" (
-  echo       Remote agent started
-) else (
-  echo [WARN] remote-agent 실행 실패
-  set "SVC_FAIL=1"
-)
+rem 1) 등록 + 2) 시작 — 파일이 없으면 둘 다 하지 않음 (공통 _svc-start.ps1)
+powershell -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%setup\modules\_svc-start.ps1" -Name "OrchestrationRemoteAgent" -Vbs "!RA_VBS!"
+if not "!errorlevel!"=="0" (echo [WARN] remote-agent failed & set "SVC_FAIL=1") else (echo       remote-agent OK)
 
 rem 3) 실패 시 가이드 안내
 if "!SVC_FAIL!"=="1" (
@@ -425,8 +387,8 @@ if "!SVC_FAIL!"=="1" (
   echo            !VBS_PATH!
   echo            !RA_VBS!
   echo         2. 또는 CMD ^(관리자^)에서:
-  echo            wscript "!VBS_PATH!"
-  echo            wscript "!RA_VBS!"
+  echo            wscript //B //NoLogo "!VBS_PATH!"
+  echo            wscript //B //NoLogo "!RA_VBS!"
   echo         3. Claude 첫 실행 시 CLAUDE_SETUP_GUIDE.md 에서 자동 재시도
   echo   자세한 내용: guide.txt 참고
   echo ============================================================
@@ -1163,19 +1125,15 @@ echo       Done
 rem --- 태스크 재등록 + 재시작 ---
 echo [3/3] Registering and restarting services...
 
-rem status-push 재등록 (Registry Run key)
+rem 재등록 + 시작 — 파일이 없으면 둘 다 하지 않음 (공통 _svc-start.ps1)
 set "VBS_PATH=!REAL_USERPROFILE!\.claude\status-push-silent.vbs"
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "OrchestrationStatusPush" /t REG_SZ /d "wscript.exe \"!VBS_PATH!\"" /f >nul 2>&1
-
-rem remote-agent 재등록 (Registry Run key)
 set "RA_VBS=!REAL_USERPROFILE!\.claude\remote-agent-silent.vbs"
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "OrchestrationRemoteAgent" /t REG_SZ /d "wscript.exe \"!RA_VBS!\"" /f >nul 2>&1
-
-rem 실행
-start "" wscript "!VBS_PATH!"
-echo       status-push    registered + started
-start "" wscript "!RA_VBS!"
-echo       remote-agent   started (background process)
+set "SVC_FAIL=0"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%setup\modules\_svc-start.ps1" -Name "OrchestrationStatusPush" -Vbs "!VBS_PATH!"
+if not "!errorlevel!"=="0" (echo [WARN] status-push failed & set "SVC_FAIL=1") else (echo       status-push OK)
+powershell -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%setup\modules\_svc-start.ps1" -Name "OrchestrationRemoteAgent" -Vbs "!RA_VBS!"
+if not "!errorlevel!"=="0" (echo [WARN] remote-agent failed & set "SVC_FAIL=1") else (echo       remote-agent OK)
+if "!SVC_FAIL!"=="1" echo [WARN] 일부 서비스를 시작하지 못했습니다. 위 안내를 확인하세요.
 echo.
 echo ============================================================
 echo   재시작 완료. 아무 키나 누르면 창이 닫힙니다.

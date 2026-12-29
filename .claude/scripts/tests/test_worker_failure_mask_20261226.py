@@ -94,6 +94,7 @@ def test_non_worker_untouched(tmp_path):
     assert not (tmp_path / ".claude" / "learning" / "failure-patterns.json").exists()
 
 
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_slow_mask_pattern_within_hook_budget(tmp_path):
     """12-26 설계 검증 5차 D7: 64KB 상한으로도 가림 정규식 최악 꼴이 1MB 입력에 27.9초 (훅 제한 10초) → 자를 길이 + 여유만 가린다."""
     import time
@@ -351,6 +352,7 @@ def test_fake_python_printing_ok_is_not_chosen(tmp_path, copy):
 
 
 @pytest.mark.parametrize("copy", ["plugins", "claude"])
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_no_python_large_input_finishes_within_hook_timeout(tmp_path, copy):
     """14차 결함 3: python 이 없을 때 bash 글자 단위 훑기가 입력 길이의 제곱 시간(60KB 33초 > 훅 10초) → 워커 알림 유실."""
     import time
@@ -417,6 +419,7 @@ def test_no_python_escape_and_duplicate_key_same_as_json(tmp_path, copy, raw, wa
 
 
 @pytest.mark.parametrize("copy", ["plugins", "claude"])
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_hanging_python_probe_is_time_limited(tmp_path, copy):
     """15차 결함 4: 멈추는 가짜 python 이 PATH 앞에 있으면 탐침이 그만큼 멈췄다 → 후보마다 시간 제한."""
     bash, tools = _tools_dir()
@@ -434,6 +437,7 @@ def test_hanging_python_probe_is_time_limited(tmp_path, copy):
 
 
 @pytest.mark.parametrize("copy", ["plugins", "claude"])
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_round18_many_hanging_probes_total_budget(tmp_path, copy):
     """18차 C4: 후보마다 3초 제한만 있으면 멈추는 가짜 3개 이상에서 훅 제한(10초)을 넘었다(10.3초·20.1초) → 탐침 전체 예산."""
     import time
@@ -479,6 +483,7 @@ def _hang_dir(tmp_path, name, names=("python", "python3", "py")):
 
 
 @pytest.mark.parametrize("copy", ["plugins", "claude"])
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_round20_probe_and_lock_wait_share_hook_budget(tmp_path, copy):
     """20차 #3: 탐침(멈춘 후보 3초)과 잠금 대기(6초 고정)를 따로 세어 훅 전체가 10초를 넘겼다(10.02초) → 잠금 대기는 남은 시간 안에서."""
     import time
@@ -532,6 +537,7 @@ def test_round21_last_candidate_cut_by_budget_not_reported_as_no_python(tmp_path
 
 
 @pytest.mark.parametrize("copy", ["plugins", "claude"])
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_round21_slow_python_calls_after_probe_stay_in_hook_budget(tmp_path, copy):
     """21차 #1: 탐침 뒤 python 호출 3곳(판정·추출·기록)에 시간 제한이 없어 멈춘 후보 + 시작 1.6초 python 이면 11.9초·12.9초."""
     import time
@@ -565,10 +571,10 @@ def _stage_py_dir(tmp_path, mode):
     return str(d)
 
 
-def _run_with_path(tmp_path, copy, dirs):
+def _run_with_path(tmp_path, copy, dirs, **extra):
     bash, tools = _tools_dir()
     hook = _hook_copy(tmp_path, copy)
-    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), PATH=os.pathsep.join(dirs + [str(tools)]))
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), PATH=os.pathsep.join(dirs + [str(tools)]), **extra)
     return subprocess.run([str(bash), str(hook)], input=b'{"tool_name":"Bash","tool_input":{"command":"codex-auto run"},"error":"Exit code 1\\nboom","tool_use_id":"t23"}',
                           capture_output=True, env=env, timeout=60).stdout.decode("utf-8", "replace")
 
@@ -762,17 +768,17 @@ def test_round30_live_os_lock_is_not_stolen_and_reports_save_failure(tmp_path, c
         "import os,sys,time\nf=open(sys.argv[1],'a+b')\n"
         "if os.name=='nt':\n import msvcrt;f.seek(0);msvcrt.locking(f.fileno(),msvcrt.LK_NBLCK,1)\n"
         "else:\n import fcntl;fcntl.flock(f.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)\n"
-        "print('held',flush=True);time.sleep(30)"), str(lock)], stdout=subprocess.PIPE)
+        "print('held',flush=True);time.sleep(60)"), str(lock)], stdout=subprocess.PIPE)
     try:
         assert holder.stdout.readline().strip() == b"held"
-        out = _run_with_path(tmp_path, copy, [os.path.dirname(sys.executable)])
+        out = _run_with_path(tmp_path, copy, [os.path.dirname(sys.executable)], HWF_BUDGET_SEC="20")   # 12-29: 병렬 부하에서 운영 예산 6초가 추출 단계에 다 쓰임 · 잠금 주인은 60초 유지
         assert "저장 실패" in out and "기록됨" not in out, out
     finally:
         holder.kill()
         holder.wait()
     bash, tools = _tools_dir()
     hook = tmp_path / ".claude" / "hooks" / HOOK.name if copy == "claude" else tmp_path / "plugins" / "exec_learning" / "hooks" / HOOK.name
-    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), PATH=os.pathsep.join([os.path.dirname(sys.executable), str(tools)]))
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path), PATH=os.pathsep.join([os.path.dirname(sys.executable), str(tools)]), HWF_BUDGET_SEC="60")
     out2 = subprocess.run([str(bash), str(hook)], input=b'{"tool_name":"Bash","tool_input":{"command":"codex-auto run"},"error":"Exit code 1\\nboom","tool_use_id":"t24"}',
                           capture_output=True, env=env, timeout=60).stdout.decode("utf-8", "replace")   # 주인이 죽으면 OS 가 풀어 줌
     assert "기록됨" in out2, out2
@@ -797,6 +803,7 @@ def test_round30_three_concurrent_writers_keep_all_records(tmp_path, copy):
 
 
 @pytest.mark.parametrize("copy", ["plugins", "claude"])
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_round30_judge_timeout_with_large_escaped_command_stays_in_budget(tmp_path, copy):
     """28차 D1: 판정 시간 초과 뒤 역슬래시가 많은 큰 명령(256KB)이면 bash 치환이 제곱 시간이라 훅이 10초를 넘었다."""
     import time

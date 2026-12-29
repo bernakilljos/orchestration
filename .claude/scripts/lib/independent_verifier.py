@@ -36,6 +36,7 @@ Judge agent 는 **옵션** · LLM 호출 없이도 판정 (안전 default).
 from __future__ import annotations
 import ast
 import fnmatch
+import functools
 import hashlib
 import json
 import math
@@ -2260,7 +2261,7 @@ def pytest_collection_finish(session):
 
 def _since_start():
     st0 = _TIMING.get("started")
-    return round(max(0.0, time.monotonic() - st0), 3) if isinstance(st0, (int, float)) else None
+    return round(max(0.0, time.monotonic() - st0), 6) if isinstance(st0, (int, float)) else None
 
 
 @pytest.hookimpl(optionalhook=True)
@@ -2284,13 +2285,14 @@ def pytest_xdist_node_collection_finished(node, ids):
         st0 = _TIMING.get("started")
         gw = str(getattr(getattr(node, "gateway", None), "id", None) or "?")
         if isinstance(st0, (int, float)):
-            _TIMING["worker_collection_sec"][gw] = round(max(0.0, time.monotonic() - st0), 3)
+            # 12-29: collection_sec 와 같은 시각·같은 자릿수 — 시각을 다시 읽고 3자리로 줄이면 «가장 이른 완료 > 마지막 완료» 가 나왔다
+            _TIMING["worker_collection_sec"][gw] = round(max(0.0, _TIMING["collection_finished"] - st0), 6)
         # 위 사전은 같은 id(재시작·id 없음 «?»)가 다시 보고하면 덮인다 → 보고마다 한 줄 (덮어쓰기 없음 · 준비 기록 없으면 수집 시간 미측정)
         fin = _TIMING["worker_collection_sec"].get(gw) if isinstance(st0, (int, float)) else None
         ready = _TIMING["worker_ready_open"].pop(gw, None)
         _TIMING["worker_collections"].append({
             "worker": gw, "seq": len(_TIMING["worker_collections"]) + 1, "ready_sec": ready, "finished_sec": fin,
-            "duration_sec": round(max(0.0, fin - ready), 3) if isinstance(fin, (int, float)) and isinstance(ready, (int, float)) else None,
+            "duration_sec": round(max(0.0, fin - ready), 6) if isinstance(fin, (int, float)) and isinstance(ready, (int, float)) else None,
             "finished_at": _TIMING["collection_finished_at"], "ids": len(ids) if ids is not None else None})
     _plan(ids, "xdist_collection(실행 전)")
 
@@ -4417,6 +4419,18 @@ def _gate_admit_and_reserve(cwd: Path, tests: List[str]):
     return _gate_admit_core(cwd, tests, serial=False)
 
 
+def _leak_pythonpath(env: dict) -> str:
+    """3e89fe64: 격리 게이트가 넘긴 GATELEAK_LOG 가 있으면 운영 DB 연 기록 장치 폴더를 더한 PYTHONPATH (없으면 그대로)."""
+    cur = env.get("PYTHONPATH", "")
+    if not env.get("GATELEAK_LOG"):
+        return cur
+    try:
+        import gate_leak
+        return gate_leak.pythonpath_with_site(env)
+    except Exception:  # noqa: BLE001 — 장치가 안 걸리면 게이트가 «귀속 불명» 으로 본다
+        return cur
+
+
 def _gate_admit_core(cwd: Path, tests: List[str], serial: bool = False):
     """331d576a-12 · 65deb937-12: 일꾼 수 판정 + 예약을 같은 잠금 안에서 · 직렬도 1 예약 ·
     다른 예약이 예산을 다 썼으면 잠금을 풀고 대기 후 재판정 (직렬로 끼어들어 초과 X) ·
@@ -4864,25 +4878,32 @@ def timing_sensitive_tests(cwd: Path) -> List[str]:
     return out
 
 
-def _in_selection(nodeid: str, tests: List[str], cwd: Optional[Path] = None,
-                  bases: Optional[List[Path]] = None) -> bool:
-    f = nodeid.split("::")[0]
-    selectors = [str(t).replace("\\", "/") for t in tests]
+@functools.lru_cache(maxsize=16)
+def _selection_index(tests: tuple, cwd: Optional[str], bases: tuple) -> tuple:
+    """선택 목록을 찾기 쉬운 집합으로 한 번만 바꾼다 → (선택자 전체, 선택자의 파일 부분).
+    12-29: nodeid 마다 경로를 다시 계산해 게이트가 판정을 적은 뒤에도 6분 넘게 CPU 만 썼다 (시험 5,942건 × 선택 318개 × 기준 폴더 3개)."""
+    selectors = [t.replace("\\", "/") for t in tests]
     if cwd is not None:
         for selector in list(selectors):
             path, sep, suffix = selector.partition("::")
             candidate = Path(cwd) / path
-            for base in (bases if bases is not None else _test_bases(Path(cwd))):
+            for base in bases:
                 try:
                     rel = candidate.relative_to(base).as_posix()
                 except ValueError:
                     continue
                 selectors.append(rel + (sep + suffix if sep else ""))
-    for t in selectors:
-        t = t.replace("\\", "/").rstrip("/")
-        if nodeid == t or f == t.split("::")[0] or f.startswith(t + "/"):
-            return True
-    return False
+    whole = frozenset(t.rstrip("/") for t in selectors)
+    return whole, frozenset(t.split("::")[0] for t in whole)
+
+
+def _in_selection(nodeid: str, tests: List[str], cwd: Optional[Path] = None,
+                  bases: Optional[List[Path]] = None) -> bool:
+    if cwd is not None and bases is None:
+        bases = _test_bases(Path(cwd))
+    whole, files = _selection_index(tuple(map(str, tests)), None if cwd is None else str(cwd), tuple(map(str, bases or ())) if cwd is not None else ())
+    f = nodeid.split("::")[0]
+    return nodeid in whole or f in files or any(c == "/" and f[:i] in whole for i, c in enumerate(f))      # 마지막 = 폴더로 고른 경우
 
 
 def _nodeid_path(cwd: Path, nodeid: str, bases: Optional[List[Path]] = None) -> Path:
@@ -5580,7 +5601,7 @@ def _pytest_run(cwd: Path, tests: List[str], timeout: Optional[int], nopyc: bool
     (Path(_td) / "orca_batch_outcomes.py").write_text(_BATCH_PLUGIN, encoding="utf-8")
     env.update({"ORCH_BATCH_OUTCOMES": str(Path(_td) / "outcomes.jsonl"), "ORCH_BATCH_PLANNED": str(Path(_td) / "planned.json"),
                 "ORCH_BATCH_STATUS": str(Path(_td) / "session.json"),
-                "PYTHONPATH": _td + os.pathsep + env.get("PYTHONPATH", "")})
+                "PYTHONPATH": _td + os.pathsep + _leak_pythonpath(env)})
     order_args: List[str] = []
     file_order = "count"                              # 종전: xdist 기본 (파일당 시험 수 많은 순)
     env.pop("ORCH_GATE_FILE_ORDER", None)             # gate41 실측: 바깥 게이트 값이 안쪽 실행(직렬 포함)으로 새지 않게 — 이번 실행이 정할 때만 넣는다

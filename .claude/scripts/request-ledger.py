@@ -1063,6 +1063,29 @@ def _commit_evidence(shas) -> list:
     return out
 
 
+# 12-28 R375 945b2878 ②: 근거에 적은 산출물(outputs/…)이 실제로 없거나 0바이트여도 PASS 완료가 되던 것
+_OUTPUT_PATH_RX = re.compile(r"(?<![\w./\\:~-])(?:\./)?(outputs[/\\][^\s'\"`,;|()<>*?{}\[\]$·«»]+\.[A-Za-z0-9]{1,8})(?![A-Za-z0-9_/\\])")      # 뒤에 한글 조사(«a.docx를»)가 붙어도 파일 이름
+_OUTPUT_GONE_WORD = r"(?:삭제|제거|정리|지움|지웠|지운|없음|없앰|없앴|누락|만들지\s*않|생성\s*안|미생성)"
+_OUTPUT_GONE_RX = re.compile(r"^[^,.;|·\n]{0,20}?" + _OUTPUT_GONE_WORD)
+_OUTPUT_GONE_BEFORE_RX = re.compile(_OUTPUT_GONE_WORD + r"\s*(?:파일|대상|목록)?\s*[:：]\s*[^.;|·\n]*$")      # «삭제: outputs/x»
+
+
+def _missing_outputs(evidence: str) -> list:
+    """근거가 가리키는 outputs/ 파일 중 없거나 빈 것 (프로젝트 기준 · «…삭제» 처럼 없다고 적은 것은 제외)."""
+    out = []
+    for m in _OUTPUT_PATH_RX.finditer(evidence or ""):
+        if _OUTPUT_GONE_RX.match(evidence[m.end():]) or _OUTPUT_GONE_BEFORE_RX.search(evidence[:m.start()]):
+            continue
+        rel = m.group(1).replace("\\", "/")
+        try:
+            ok = (ROOT / rel).is_file() and (ROOT / rel).stat().st_size > 0
+        except OSError:
+            ok = False
+        if not ok and rel not in out:
+            out.append(rel)
+    return out
+
+
 def cmd_item(rid: str, idx: str, state: str, evidence: str = "", commits=None) -> int:
     """하위 항목 상태 기록 · idx = 항목 번호(i) 1개 또는 쉼표·범위 (예: 1,3,5-7) · done·na 는 근거 필수.
     47차: --commit <sha> (여러 번) = 실제 커밋 확인 + 원격 도달 증거를 항목에 연결 (없는 SHA = 거부 · 기록 안 함)."""
@@ -1071,6 +1094,10 @@ def cmd_item(rid: str, idx: str, state: str, evidence: str = "", commits=None) -
         return 2
     if state in ("done", "na") and not evidence.strip():
         print(f"[ledger] ✗ {state} 는 근거(--evidence) 필수 — 해당 없음도 사유를 적는다", file=sys.stderr)
+        return 2
+    lost = _missing_outputs(evidence) if state == "done" else []
+    if lost:
+        print(f"[ledger] ✗ {rid}: 근거의 산출물이 없거나 비어 있음 — {', '.join(lost[:5])} (상태 그대로)", file=sys.stderr)
         return 2
     want = set()
     for part in str(idx).split(","):
@@ -1349,6 +1376,11 @@ def cmd_complete(rid: str, evidence: str = "", verification: str = "", user_appr
                 _trace_end(r, verification, evidence)
                 print(f"[ledger] ⚠ {rid}: verified (verification={verification} · PASS 아님)", file=sys.stderr)
                 return 1
+            lost = _missing_outputs(evidence)
+            if lost:
+                print(f"[ledger] ✗ {rid}: 근거의 산출물이 없거나 비어 있음 — {', '.join(lost[:5])} · PASS 거부 (상태 그대로) · "
+                      "만든 뒤 다시 기록하거나 --verification PARTIAL 로 사실대로", file=sys.stderr)
+                return 2
             done_n, total_n = item_counts(r)
             if done_n < total_n:   # R261: 열린 하위 요구사항이 있으면 전체 완료 불가
                 left = [f"{x['i']}:{x['text'][:30]}" for x in r.get("items") or [] if x.get("state") not in ("done", "na")]
@@ -2224,7 +2256,7 @@ def _git_line_time(rid: str):
         tab: dict = {}
         # 12-22 R1001 실측: 리뷰·보고 파일(각 1.4MB) blame 이 Stop 마다 2회 4.7초 → Stop 원장 게이트 10초 상한 TIMEOUT 3회.
         #   blame 결과는 (HEAD · 작업 파일 내용) 에만 의존 → 둘이 같으면 디스크 표 재사용 · 다르거나 손상 = 다시 blame.
-        ck = None
+        ck, d = None, {}
         try:
             import hashlib
             head = _head_once()                                # 8c1425cd: Stop 1회에 같은 rev-parse 6번 → ref 상태가 같으면 1번
@@ -2234,34 +2266,34 @@ def _git_line_time(rid: str):
                 #   의존 → «그 파일의 마지막 커밋» 으로 (조회 실패 = 종전 HEAD 열쇠 · 보수)
                 ck = (_path_commit_once(head, rel) or head) + ":" + hashlib.sha1((ROOT / rel).read_bytes()).hexdigest()
                 cf = _blame_cache_file(rid, kind)
-                d = json.loads(cf.read_text(encoding="utf-8")) if cf.is_file() else {}
+                try:
+                    d = json.loads(cf.read_text(encoding="utf-8")) if cf.is_file() else {}
+                except (OSError, ValueError):                  # 깨진 표 = 없는 것으로 보고 새로 저장 (종전: 저장을 안 해 매번 전체 blame)
+                    d = {}
                 if isinstance(d, dict) and d.get("key") == ck and isinstance(d.get("tab"), dict):
                     tab = {int(k): v for k, v in d["tab"].items()}
                     cache[kind] = tab
                     return tab
         except (OSError, ValueError, TypeError, subprocess.SubprocessError):
             ck = None
+        if (ROOT / ".git" / "shallow").exists():               # 얕은 복제 = 잘린 이력의 시각 → 저장·재사용 안 함
+            ck = None
         try:
-            r = subprocess.run(["git", "-C", str(ROOT), "blame", "--porcelain", "--", rel],
-                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
-            if r.returncode == 0:
-                times: dict = {}
-                cur = None
-                for ln in r.stdout.splitlines():
-                    m = re.match(r"^([0-9a-f]{40}) \d+ (\d+)", ln)
-                    if m:
-                        cur = (m.group(1), int(m.group(2)))
-                        continue
-                    if cur and ln.startswith("committer-time "):
-                        times[cur[0]] = int(ln.split()[1])
-                    elif cur and ln.startswith("\t"):
-                        sha, n = cur
-                        if not sha.startswith("0000000000"):
-                            tab[n] = times.get(sha)
-                        cur = None
-                if ck:
-                    _blame_cache_write(rid, kind, ck, tab)
-        except (OSError, subprocess.SubprocessError):
+            old = (d.get("base_tab") or d.get("tab")) if ck and isinstance(d, dict) else None
+            keep = (d.get("base"), old) if isinstance(old, dict) else (None, None)
+            new = _blame_since(rel, *keep) if keep[1] else None
+            if new is None:
+                at = ck.rsplit(":", 1)[0] if ck else None
+                first = _blame_parse(rel, at)[0] if at and not _blame_base(rel, at) else None   # 커밋 전 줄이 있음 → 마지막 커밋 판을 먼저 재어 기준으로
+                keep = (at, {str(n): v[0] for n, v in first.items()}) if first else (None, None)
+                new = (_blame_since(rel, *keep) if first else None) or _blame_parse(rel)[0]
+            if new is not None:
+                tab = {n: t for n, (t, _sha, _o) in new.items()}
+                if ck and hashlib.sha1((ROOT / rel).read_bytes()).hexdigest() == ck.rsplit(":", 1)[1]:   # 재는 사이 파일이 바뀌었으면 저장하지 않음
+                    base = _blame_base(rel, ck.rsplit(":", 1)[0])
+                    # 커밋 전 내용이면 기준이 못 됨 → 방금 쓴 기준과 그 표를 남긴다 (버리면 «보고 작성 → Stop → 커밋 → Stop» 마다 전체 blame)
+                    _blame_cache_write(rid, kind, ck, tab, *((base, None) if base else keep))
+        except (OSError, ValueError, TypeError, AttributeError, subprocess.SubprocessError):
             pass
         cache[kind] = tab
         return tab
@@ -2279,14 +2311,77 @@ def _blame_cache_file(rid: str, kind: str) -> Path:
     return _sp(f, f)                                       # 시험은 LEDGER 와 같은 임시 폴더로
 
 
-def _blame_cache_write(rid: str, kind: str, key: str, tab: dict) -> None:
+# 12-29 실측: 판정·보고가 커밋될 때마다 전체 blame(유휴 4초 · 부하 7초 · 파일 2개)이 Stop 안에서 다시 돌아 25초 상한 초과 2회 →
+#   지난 표 뒤의 커밋만 blame(0.4~0.7초)하고 나머지 줄은 지난 표에서 가져온다. 줄 번호가 어긋날 수 있으면 전체 blame.
+def _git_out(*args, stdin=None, timeout=60):
+    import subprocess
+    r = subprocess.run(["git", "-C", str(ROOT), *args], input=stdin, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+    return r.stdout if r.returncode == 0 else None
+
+
+def _blame_parse(rel: str, *rev):
+    """({줄: (커밋 시각, 커밋, 그 커밋에서의 줄)}, 경계 커밋 집합) · 커밋 안 된 줄은 빠짐 · git 실패 = (None, 빈 집합)."""
+    out = _git_out("blame", "--porcelain", *rev, "--", rel)
+    if out is None:
+        return None, set()
+    times, edge, rows, cur = {}, set(), [], None
+    for ln in out.splitlines():
+        m = re.match(r"^([0-9a-f]{40}) (\d+) (\d+)", ln)
+        if m:
+            cur = (m.group(1), int(m.group(2)), int(m.group(3)))
+        elif cur and ln.startswith("committer-time "):
+            times[cur[0]] = int(ln.split()[1])
+        elif cur and ln == "boundary":
+            edge.add(cur[0])
+        elif cur and ln.startswith("filename ") and ln[9:] != rel:
+            edge.add("다른 이름")                          # 이름이 바뀐 파일의 줄 번호는 이 파일의 지난 표와 맞지 않는다
+        elif cur and ln.startswith("\t"):
+            rows.append(cur)
+            cur = None
+    return {n: (times.get(sha), sha, o) for sha, o, n in rows if not sha.startswith("0000000000")}, edge
+
+
+def _blobs(rel: str, commits) -> set:
+    """커밋들에 든 그 파일 내용의 식별자 모음 (git 1회) · 하나라도 없거나 실패 = 빈 집합."""
+    ask = [f"{c}:{rel}" for c in commits]
+    out = _git_out("cat-file", "--batch-check=%(objectname) %(objecttype)", stdin="".join(a + "\n" for a in ask)) if ask else None
+    got = [ln.split() for ln in (out or "").splitlines()]
+    return {g[0] for g in got} if len(got) == len(ask) and all(len(g) == 2 and g[1] == "blob" for g in got) else set()
+
+
+def _blame_base(rel: str, commit: str):
+    """작업 파일이 그 커밋의 내용과 같을 때만 그 커밋 (다르면 줄 번호가 커밋과 어긋나 다음 증분의 기준이 못 됨 → None)."""
+    now = _git_out("hash-object", "--", rel)
+    return commit if now and _blobs(rel, [commit]) == {now.strip()} else None
+
+
+def _blame_since(rel: str, base, old: dict):
+    """base 뒤의 커밋만 blame · 경계 줄은 지난 표(old)에서 · 확실하지 않으면 None (호출부가 전체 blame)."""
+    if not (isinstance(base, str) and re.fullmatch(r"[0-9a-f]{40}", base)):
+        return None
+    new, edge = _blame_parse(rel, "^" + base)
+    if new is None:
+        return None
+    if edge - {base}:                                 # 병합·되돌리기로 다른 판에 닿음 → 내용이 base 와 같아도 줄 시각은 다를 수 있다
+        return None
+    out = {}
+    for n, (t, sha, o) in new.items():
+        if sha in edge:
+            t = old.get(str(o))
+            if not isinstance(t, int):
+                return None
+        out[n] = (t, sha, o)
+    return out
+
+
+def _blame_cache_write(rid: str, kind: str, key: str, tab: dict, base=None, base_tab=None) -> None:
     f = _blame_cache_file(rid, kind)
     try:
         if not f.parent.is_dir():
             return
         tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
         _guard_operational(tmp)
-        tmp.write_text(json.dumps({"key": key, "tab": tab}, separators=(",", ":")), encoding="utf-8")
+        tmp.write_text(json.dumps({"key": key, "base": base, "tab": tab, **({"base_tab": base_tab} if base_tab else {})}, separators=(",", ":")), encoding="utf-8")
         os.replace(tmp, f)
     except OSError:
         pass
@@ -4900,7 +4995,11 @@ def cmd_clear(all_sessions: bool = False) -> int:
         rest = {**data, "requests": [r for r in reqs if r.get("session_id") != sid]}
         tmp = LEDGER.with_suffix(".clear.tmp")
         tmp.write_text(json.dumps(rest, ensure_ascii=False, indent=2), encoding="utf-8")
+        _old, _new = LEDGER.read_bytes(), tmp.read_bytes()
         os.replace(tmp, LEDGER)
+        _gl = _leak_lib()
+        if _gl:
+            _gl.note_write(LEDGER, _old, _new)
         print(f"[ledger] cleared (이 세션 {len(mine)}건 · 다른 세션 {len(rest['requests'])}건 유지) · 보관 {dst.name}")
     return 0
 

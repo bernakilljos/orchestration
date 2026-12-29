@@ -390,6 +390,7 @@ def test_dead_lock_waiter_proceeds_after_other_reservation_holder_dies(tmp_path,
     assert str(os.getpid()) in d and d[str(os.getpid())]["workers"] == 1
 
 
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_dead_lock_reservation_lock_gives_up_in_bounded_time(tmp_path, monkeypatch):
     orig = iv._GateResvLock
     with orig():                                                                # 다른 쪽이 잠금을 쥐고 있음

@@ -1,5 +1,6 @@
 """12-27: 수동 지시 줄은 writer 계약상 고칠 수 없어 끝난 «미착수» 줄이 Stop 마다 다시 나왔다 →
 뒤 줄의 «[해결 i:<12hex>]» 가 그 id 줄을 남은 개발에서 뺀다 (다른 줄·id 없는 줄·형식 틀린 표시는 영향 없음)."""
+import pytest
 import importlib.util
 from pathlib import Path
 
@@ -120,6 +121,7 @@ def test_many_unclosed_openers_rescan_is_linear(monkeypatch):
     got2 = rl._fenced_lines(["`" * (k + 3) for k in range(n, 0, -1)])   # 120차 CX1: 길이가 줄어드는 닫히지 않는 여는 줄
     assert (got, got2, calls_same <= 3 * n, len(calls) <= 3 * n) == (set(), set(), True, True)
 
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_decreasing_unclosed_openers_finish_fast():
     """121차 A4: 울타리 검사 호출 수만 세면 검사 결과를 미리 구해 두고 다시 훑는 n² 판을 못 가림 → 시간 상한 (n=3000 · 고치기 전 판 약 4초 · 지금 0.01초 · 상한은 넉넉히 1초)"""
     import time

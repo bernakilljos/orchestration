@@ -928,6 +928,7 @@ def test_r375_38_blob_size_limit_and_strict_decoding(tmp_path, monkeypatch):
     assert mod._read_blob(big) is None and mod._read_blob(ok) == "정상 원문\n"
 
 
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_r375_38_line_diff_repeated_long_text_is_linear():
     """R375 38차 검토 P0: 반복 줄이 많은 장문에서 순서 비교 비용 → 상한 초과는 개수 기반 선형 비교 · 삭제·추가 줄은 그대로 보임."""
     import time
@@ -1101,6 +1102,7 @@ def test_r375_39_long_work_without_commit_is_redelivered_not_completed(tmp_path,
     assert ".ai-collab/reviews/R1.md" not in (_state(r).get("seen") or {})
 
 
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_r375_39_line_diff_long_reorder_with_addition_is_flagged():
     """R375 39차 검토 P0: 4000줄 넘는 가운데 구간에서 제약 위치 이동 + 추가가 함께 있으면 종전 개수 비교는 추가만 전달 →
     순서 변경 표시(_REORDER_MARK)를 맨 앞에 · 추가 줄도 그대로 · 시간 상한 유지."""

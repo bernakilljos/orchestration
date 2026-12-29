@@ -3,6 +3,7 @@
 recurrence-tracker record 가 재발을 기록할 때마다 부른다.
 반례: 기간 안(아직) · 개선(10% 이상 · 표본 5+) · 악화 · 표본 부족 · 다시 고르지 않음 · 다른 규칙 재발은 세지 않음.
 옛 판 역검증: VI_PATH 로 옛 판 파일."""
+import pytest
 import importlib.util
 import os
 import sqlite3
@@ -162,6 +163,7 @@ def test_overlapping_improvements_do_not_double_count(tmp_path, monkeypatch):
     assert pa == 0, pa
 
 
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_locked_db_gives_up_quickly(tmp_path, monkeypatch):
     """O6: 프롬프트 훅 경로에서 잠긴 DB 를 5~7초 기다렸다 → busy_timeout 인자로 짧게."""
     import time

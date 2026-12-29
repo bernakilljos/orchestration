@@ -34,7 +34,7 @@ def rl(tmp_path, monkeypatch):
 def _res(m, monkeypatch, state):
     """자원 실측 주입 — 12-22 R375: 보류 사유의 자원(CPU·메모리·사용량) 주장은 실측과 대조된다 (request-ledger._hold_measure_*).
     시험이 실제 PC 부하에 좌우되지 않게 측정을 주입 · 계약 의미(실제로 자원이 높으면 보류 유지)는 그대로."""
-    for k in ("usage", "memory", "cpu"):
+    for k in ("usage", "memory", "cpu", "disk"):   # 12-29: 디스크가 빠져 여유 10GB 근처 PC 에서 결과가 바뀜
         monkeypatch.setattr(m, f"_hold_measure_{k}", lambda k=k: {"state": state, "text": f"{k} {state} (주입)"})
 
 

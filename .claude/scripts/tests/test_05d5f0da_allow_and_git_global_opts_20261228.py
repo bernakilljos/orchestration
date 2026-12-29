@@ -57,7 +57,8 @@ def _dispatch(tmp_path, tool, tin):
         (k / "plugins").mkdir()
         (k / ".claude" / "state").mkdir()
         (k / ".claude" / "logs").mkdir()
-    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(k), "ORCHESTRATION_ROOT": str(k), "PYTHONUTF8": "1"}
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(k), "ORCHESTRATION_ROOT": str(k), "PYTHONUTF8": "1",
+           "TOOL_DISPATCH_SPAWN_MIN_SEC": "50"}      # 안내 훅(bash)은 3초를 넘기면 결과를 버린다 — 게이트 부하에서 느려진 것을 «안내 없음» 으로 읽지 않게 (12-29)
     p = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tin, "cwd": str(k), "session_id": "t-05d5", "tool_use_id": "tu"}
     return subprocess.run([sys.executable, "-X", "utf8", str(k / ".claude" / "hooks" / "tool-dispatch.py"), "pre"], input=json.dumps(p),
                           capture_output=True, text=True, encoding="utf-8", env=env, cwd=str(k), timeout=120), k

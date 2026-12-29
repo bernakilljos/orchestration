@@ -350,12 +350,11 @@ memory: [[feedback_install_order]]
 - 패키지/MCP 설치, Task Scheduler 등록, 워커 spawn, sync, 마이그레이션
 - "사용자가 .bat 한 번만 실행" 같은 안내는 SessionStart hook 으로 흡수
 
-### 알림 허용 — 크리티컬 5가지만
-1. 시크릿 노출 (PAT/키 commit·push 직전)
-2. 데이터 손실 (대량 삭제·force push 등 비가역)
-3. 보안 위협 (외부 유출, 권한 상승)
-4. 비용 폭증 (일일 budget 80% 초과 또는 단발 $10+)
-5. 시스템 손상 (OS 설정·레지스트리·계정 권한)
+### 알림 허용 — 묻는 일 4가지만 (정본 `complete-output.md`)
+1. 되돌릴 수 없는 삭제 (대량 삭제·force push·비가역 DB 작업)
+2. 돈이 나가는 일 (유료 API·대량 호출)
+3. 진짜 비밀값이 걸렸거나, 권한을 넓히거나(OS·계정 설정 포함), 보안 검사를 끄는 일
+4. 운영 서버·운영 DB·다른 프로젝트 변경
 
 위 외 모든 진행은 **로그 파일에만** (.claude/logs/, .claude/state/).
 

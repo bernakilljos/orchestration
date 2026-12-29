@@ -237,6 +237,7 @@ def test_sparse_estimate_excludes_large_assets():
 
 
 def test_reservation_and_total_cap_block_creation(monkeypatch):
+    monkeypatch.setenv("REPAIR_SANDBOX_MIN_FREE_GB", "1")      # 이 PC 의 실제 디스크 여유에 결과가 좌우되지 않게 (디스크 부족 판정 자체는 이 시험의 대상이 아님)
     sb = _sb_test()
     import shutil as _sh, os as _os
     sb.SANDBOX_ROOT.mkdir(parents=True, exist_ok=True)    # R346 후속 8: create() 와 같은 순서 — 새 러너엔 폴더가 없어 WinError 3
@@ -277,6 +278,7 @@ def test_concurrent_creates_never_overcommit():
 
 
 def test_lifecycle_protects_active_and_retained(monkeypatch):
+    monkeypatch.setenv("REPAIR_SANDBOX_MIN_FREE_GB", "1")      # 이 PC 의 실제 디스크 여유에 결과가 좌우되지 않게 (디스크 부족 판정 자체는 이 시험의 대상이 아님)
     sb = _sb_test()
     a, k, v = (f"life-{x}-{time.time_ns()}" for x in ("active", "kept", "verified"))
     for i in (a, k, v):
@@ -305,7 +307,8 @@ def test_lifecycle_protects_active_and_retained(monkeypatch):
         sb.discard(i, force=True)
 
 
-def test_dead_process_reservation_is_released():
+def test_dead_process_reservation_is_released(monkeypatch):
+    monkeypatch.setenv("REPAIR_SANDBOX_MIN_FREE_GB", "1")      # 이 PC 의 실제 디스크 여유에 결과가 좌우되지 않게 (디스크 부족 판정 자체는 이 시험의 대상이 아님)
     sb = _sb_test()
     dead = subprocess.Popen([sys.executable, "-c", "pass"]); dead.wait()
     with sb._reservation_lock():

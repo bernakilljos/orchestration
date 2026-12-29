@@ -2687,7 +2687,7 @@ def test_r375_kill_tree_reports_unverified_when_child_exited_first(monkeypatch):
 
 
 @pytest.mark.skipif(os.name != "nt", reason="taskkill 은 Windows 전용 (POSIX 는 killpg)")
-@pytest.mark.parametrize("where", ["post_write_pycheck", "tool-dispatch"])
+@pytest.mark.parametrize("where", ["post_write_pycheck", "tool-dispatch", "mcp-direct-launch"])
 def test_kill_tree_ends_grandchild_even_if_taskkill_is_late(tmp_path, monkeypatch, where):
     """12-28 게이트 3차: 부하로 taskkill 이 제한 시간 안에 못 끝나면 직계만 죽고 손자가 남았다 → taskkill 없이도 손자까지 종료."""
     import subprocess as sp
@@ -2702,9 +2702,10 @@ def test_kill_tree_ends_grandchild_even_if_taskkill_is_late(tmp_path, monkeypatc
             break
         _t.sleep(0.05)
     grand = psutil.Process(int(pidf.read_text()[:-1]))
-    if where == "tool-dispatch":
+    if where != "post_write_pycheck":
         monkeypatch.syspath_prepend(str(ROOT / ".claude" / "hooks" / "prompt"))
-        spec = importlib.util.spec_from_file_location("td_kill", ROOT / ".claude" / "hooks" / "tool-dispatch.py")
+        rel = ".claude/hooks/tool-dispatch.py" if where == "tool-dispatch" else ".claude/scripts/mcp-direct-launch.py"
+        spec = importlib.util.spec_from_file_location("td_kill", ROOT / rel)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
     else:

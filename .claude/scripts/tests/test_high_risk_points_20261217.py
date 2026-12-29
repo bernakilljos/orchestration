@@ -211,6 +211,8 @@ def _module(tmp, rel, have=(), fail=False, args=(), home=None):
         # claude·npm 은 npm 설치본과 같은 «.cmd» 모양 — call 없이 부르면 부른 쪽 배치가 거기서 끝난다
         (fb / f"{n}.cmd").write_bytes(b'@echo off\r\ncall "%FAKE_STUB%" ' + n.encode() + b" %*\r\nexit /b %errorlevel%\r\n")
     s = _need(ROOT / rel).read_bytes().decode("utf-8").replace("\r\n", "\n")
+    # 12-28 fc9d6559: 자동 시작 등록+시작 = 이 도우미 한 줄 → 대역이 받은 이름·경로를 기록
+    s = re.sub(r'(?im)^(\s*)powershell\b.*_svc-start\.ps1"(.*)$', lambda m: f'{m[1]}call "{stub}" svc-start{m[2]}', s)
     s = re.sub(r"(?im)^(\s*)powershell\b.*$", r"\1ver >nul", s)
     s = re.sub(rf"(?im)^(\s*)(?:call\s+)?({_REAL})(?=\s)", lambda m: f'{m[1]}call "{stub}" {m[2]}', s)
     s = re.sub(r"(?m)^(\s*)!PYTHON_CMD!", r"\1call !PYTHON_CMD!", s)                # 대역 python 은 .cmd (실제는 .exe)
@@ -294,12 +296,15 @@ def test_services_touch_only_own_autostart_names(tmp_path, fail):
     for n in ("status-push.ps1", "status-push-silent.vbs", "remote-agent.ps1", "remote-agent-silent.vbs"):
         (sd / n).write_text("")
     out, calls = _module(tmp_path, M05, fail=fail, args=(tmp_path / "t", str(sd) + "\\/", tmp_path / "home"))
-    regs = [c for c in calls if c.startswith("reg ")]
-    assert len(regs) == 2 and all(re.match(r'reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" /v "Orchestration(StatusPush|RemoteAgent)" ', c)
-                                  for c in regs), regs
+    d = str(tmp_path / "home" / ".claude")
+    # 도우미는 받은 이름 하나만 등록한다(test_fc9d6559_svc_start_*) → 여기서는 우리 이름 2개만 넘기고 레지스트리를 직접 바꾸지 않는지 본다
+    assert [c for c in calls if c.startswith(("svc-start", "reg "))] == [
+        f'svc-start -Name "OrchestrationStatusPush" -Vbs "{d}\\status-push-silent.vbs"',
+        f'svc-start -Name "OrchestrationRemoteAgent" -Vbs "{d}\\remote-agent-silent.vbs"'], calls
     kills = [c for c in calls if c.startswith("taskkill")]
     assert kills == ['taskkill /f /fi "WINDOWTITLE eq remote-agent*"'], kills       # 이름이 다른 창은 대상이 아님
-    assert ("Registration failed" in out) is fail and ("[X] Some services failed" in out) is fail and "CHILD_RC=0" in out, out
+    assert ("[WARN] status-push failed" in out, "[WARN] remote-agent failed" in out, "[X] Some services failed" in out) == (fail, fail, fail), out
+    assert "CHILD_RC=0" in out, out
 
 
 @windows_only

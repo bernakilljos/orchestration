@@ -64,7 +64,7 @@ def test_s1_supervisor_child_deterministic_under_high_commit(tmp_path):
     child = tmp_path / "child.py"
     child.write_text(_FORCE_BLOCKED + mod.CHILD, encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "REPAIR_SANDBOX"))}
-    env.update({"CLAUDE_PROJECT_DIR": str(repo), "ORCHESTRATION_ROOT": str(repo),
+    env.update({"CLAUDE_PROJECT_DIR": str(repo), "ORCHESTRATION_ROOT": str(repo), "REPAIR_SANDBOX_MIN_FREE_GB": "1",      # 실제 디스크 여유와 무관하게
                 "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
     r = subprocess.run([sys.executable, "-X", "utf8", str(child), str(LIB), str(repo)], cwd=str(repo), env=env,
                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=540)

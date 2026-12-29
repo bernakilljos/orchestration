@@ -144,6 +144,7 @@ def test_124_hyphenated_and_stash_read_forms(cmd, want):
 
 
 # 12-27 설계 검증 125차 C: «git -C » 수천 개 한 줄이 제곱 시간(옛 판 3000개 5~7초) · 전역 옵션 여러 개 뒤 add 는 그대로 색인 쓰기
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_125_many_git_global_options_finish_quickly_and_real_form_kept():
     import time
     t0 = time.monotonic()

@@ -12,6 +12,8 @@
 DAG: depends_on 으로 층(layer) 을 만들고 층 안 작업은 병렬. 실패한 작업의 후속만 skip, 독립 작업은 계속.
 """
 from __future__ import annotations
+import contextvars
+import functools
 import json
 import os
 import re
@@ -385,10 +387,62 @@ def _upper_stop() -> Dict[str, Any]:
         return {"stop": False, "state": "UNKNOWN", "reason": f"상위 판정 실패({type(e).__name__}) — 멈추지 않음"}
 
 
+# ── 12-29 R375 945b2878 (7ef56c5b 에서 이관): 같은 goal 을 앞 실행이 아직 돌리는데 다시 재개하면 같은 작업이 두 번 돌았다 ──
+# | 만드는 시점 | 정상 | 예외 | 강제 종료·정전 | 다음 실행이 보는 것 |
+# | 기록을 읽기 전 OS 잠금(state/dag-goal-<id>.lock · 0바이트) | 해제 · 파일은 남김 | finally 에서 해제 | OS 가 해제 | 잡히면 진행 · 남이 쥐고 있으면 시작 0 |
+# 파일을 지우지 않는 이유: 지우는 순간 다른 실행이 열면 Windows 가 거부해 «확인 못 함» 이 된다 (2개 프로세스 반복 약 3,200회 중 440~473회 실측 · 안 지우면 0).
+# 강제 종료된 실행의 하위 AI 프로세스: 재개 명령(CLI)은 Windows 작업 객체로 함께 끝낸다(proc_lock.kill_tree_on_exit). 다른 OS 는 남을 수 있다.
+def _goal_lock(goal_id: int):
+    import proc_lock as _pl
+    path = Path(DB).parent / f"dag-goal-{int(goal_id)}.lock"
+    return _pl.lock_state(path)
+
+
+def _goal_unlock(fd) -> None:
+    import proc_lock as _pl
+    _pl.release(fd)
+
+
+class PriorUnreadable(Exception):
+    """직전 실행 기록을 읽지 못함 — «기록 없음» 으로 보면 끝난 작업을 다시 돌린다 (DB 를 25초 잠근 채 재개해 재현)."""
+
+
+# 실행마다의 기준 폴더 (작업 cwd 가 없을 때 git 색인·compose 파일을 찾는 곳). 모듈 변수 하나로 두면 끝난 실행의 값이 남거나(Linux CI 실패),
+# 겹쳐 도는 다른 실행의 값을 지운다 → 실행 문맥마다 따로 두고, 정상·예외 어느 쪽으로 끝나도 되돌린다.
+_DAG_CTX: "contextvars.ContextVar[Optional[str]]" = contextvars.ContextVar("dag_cwd", default=None)
+
+
+def _base_cwd() -> str:
+    return str(_DAG_CTX.get() or _DAG_CWD or os.getcwd())
+
+
+def _with_base_cwd(fn):
+    @functools.wraps(fn)
+    def run(tasks, cwd, *a, **kw):
+        tok = _DAG_CTX.set(cwd)
+        try:
+            return fn(tasks, cwd, *a, **kw)
+        finally:
+            _DAG_CTX.reset(tok)
+    return run
+
+
+def _goal_busy(tasks: List[Dict[str, Any]], goal_id: int, state: str) -> Dict[str, Any]:
+    """작업을 하나도 시작하지 않은 결과 — 기록도 하지 않는다 (진행 중인 실행의 기록을 덮지 않게)."""
+    why = {"busy": f"같은 목표(goal {goal_id})를 다른 실행이 진행 중 — 중복 실행하지 않음 · 끝난 뒤 다시 재개",
+           "unreadable": f"목표(goal {goal_id})의 직전 실행 기록을 읽지 못함 — 끝난 작업을 다시 돌리지 않게 시작하지 않음 · 잠시 뒤 다시 재개",
+           }.get(state, f"목표(goal {goal_id})의 실행 잠금을 확인하지 못함 — 중복 실행을 피해 시작하지 않음")
+    results = {t["id"]: {"status": "skipped", "deferred": True, "reason": why} for t in tasks}
+    return {"busy": True, "lock_state": state, "reason": why, "layers": [], "waves": [], "results": results, "changed_files": [], "memory_admission": [],
+            "upper_control": [], "wave_states": [], "review_pending": [], "resumed": [], "unclaimed_changes": [], "spawned": [],
+            "metrics": _metrics(results, [], 0.0)}
+
+
+@_with_base_cwd
 def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] = None,
             dispatch=None, goal_id: Optional[int] = None, max_dynamic: int = 3,
             upper_check=None, task_check=None, review_check=None,
-            prior_results: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Any]:
+            prior_results: Optional[Dict[str, Dict[str, Any]]] = None, _goal_held: bool = False) -> Dict[str, Any]:
     """tasks: [{id, needs, skills, depends_on, prompt, allow_paths, may_spawn, spawn_allow_paths}]
     → 결과·선택·wave·지표. may_spawn 작업의 JSON 결과 {"followups":[...]} 는 새 작업으로 추가된다
     (편집 범위는 spawn_allow_paths 안으로 제한).
@@ -408,6 +462,16 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
     | 시작 직전 running | 결과로 교체 | failed 로 교체 | running 남음 | 결과 미확인 = 다시 실행 |
     | 종료 직후 결과(검토 필요 = review pending · 후속 생성 = followups 원문 포함) | 맨 끝 전체 기록 | 기록 실패는 record_errors · 실행은 계속 | 그대로 남음 | 이어받음 · 검토 재판정 · 후속 복원 |"""
     sys.path.insert(0, str(LIB))
+    if goal_id and not _goal_held:        # goal 이 있는 실행은 한 번에 하나 (945b2878) · 다른 실행이 돌면 시작 0
+        state, fd = _goal_lock(goal_id)
+        if fd is None:
+            return _goal_busy(tasks, goal_id, state)
+        try:
+            return run_dag(tasks, cwd, max_parallel=max_parallel, dispatch=dispatch, goal_id=goal_id, max_dynamic=max_dynamic,
+                           upper_check=upper_check, task_check=task_check, review_check=review_check,
+                           prior_results=prior_results, _goal_held=True)
+        finally:
+            _goal_unlock(fd)
     import repair_sandbox as _sbp
     if task_check is None and upper_check is None:
         task_check = _upper_stop
@@ -447,8 +511,6 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
         import real_repair_chain as _rc
         dispatch = _rc.dispatch_agent
     agents = load_agents()
-    global _DAG_CWD
-    _DAG_CWD = cwd          # a4ca50f0: git 색인 정체 판정 기준 (작업 cwd 없을 때)
     by_id = {t["id"]: t for t in tasks}
     results: Dict[str, Dict[str, Any]] = {}
     # R375 12-08: 같은 ID 가 둘이면 앞 작업이 조용히 사라지고 ok 로 보고됐다 → 그 ID 는 실행하지 않고 실패 · 후속만 skip · 독립 작업은 계속
@@ -1048,6 +1110,7 @@ def _proc_db_kind(name: str) -> str:
 
 _CLI_PUNCT = ";&|()<>"
 _CLI_HOST_DB_OPTS = frozenset({"-h", "--host", "-D", "-d", "--database", "--dbname"})
+_CLI_HOST_DB_TAIL = tuple(sorted(_CLI_HOST_DB_OPTS))
 # 131차 D4·D5: 종류별 호스트·DB 옵션 (mysql 에 -d 없음 · psql 에 -D 없음) — 앞 명령이 실제로 그 값을 읽었는지 판정에 씀
 _CLI_HOST_DB_OPTS_BY_KIND = {"mysql": frozenset({"-h", "--host", "-D", "--database"}),
                              "postgres": frozenset({"-h", "--host", "-d", "--dbname"})}
@@ -1060,6 +1123,8 @@ _CLI_UNKNOWN = "@?"     # 값을 실행 전에 확정 못 함 ($(…)·$VAR) →
 def _mask_cmd_subst(s: str) -> str:
     """D3: 낱말에 붙은 $(…)(-p$(cat f) · 중첩 세 겹)을 같은 길이 % 로 가림 — 괄호를 명령 끝으로 보면 뒤 -D prod 를 놓침 ·
     길이를 지켜 400자 창 위치 계산이 어긋나지 않음 · 안쪽 mysql 은 바깥 반복이 원문에서 따로 봄."""
+    if "$(" not in s:
+        return s
     for _ in range(3):
         s, n = _CMD_SUBST_RX.subn(lambda m: "%" * len(m.group(0)), s)
         if not n:
@@ -1082,8 +1147,10 @@ _CLI_LEX_DQ = re.compile(r"\\([\s\S])")
 
 
 def _cli_unquote(w: str) -> str:
-    if not any(c in w for c in "'\"\\"):
+    if "'" not in w and '"' not in w and "\\" not in w:
         return w
+    if w[0] == "'" and w.find("'", 1) == len(w) - 1:             # '…' 하나뿐인 낱말 (12-29 상수 비용)
+        return w[1:-1]
     out = []
     for p in _CLI_LEX_PIECE.finditer(w):
         a, b, c, d = p.groups()
@@ -1120,8 +1187,8 @@ def _cli_tokens(rest: str, val_opts: frozenset = frozenset()) -> list:
     def _lex(s):
         toks, skip, absorbed = [], False, 0
         for t_ in _cli_lex_iter(s):                              # 137차: shlex 대신 같은 결과의 정규식 분해기 (상수 비용 40% 감소)
-            if t_ and set(t_) <= set(_CLI_PUNCT):
-                if set(t_) <= set("<>"):
+            if t_ and not t_.strip(_CLI_PUNCT):                  # 전부 구분 문자
+                if not t_.strip("<>"):
                     skip = True                                  # 리다이렉션 다음 낱말 = 파일
                     continue
                 break
@@ -1130,7 +1197,7 @@ def _cli_tokens(rest: str, val_opts: frozenset = frozenset()) -> list:
                 continue
             if len(toks) >= 64:
                 break
-            if _CLI_SEG_RX.search(" " + t_ + " "):                # b31 재게이트: match 는 «/mysql» 꼴을 못 봐 64낱말씩 읽음
+            if (not t_.isalnum() or "sql" in t_.casefold() or "db" in t_.casefold()) and _CLI_SEG_RX.search(" " + t_ + " "):   # b31 재게이트: match 는 «/mysql» 꼴을 못 봐 64낱말씩 읽음
                 # 126차 C1~C3: DB·호스트 이름 mysql(-D mysql · -h mysql · -u root mysql)을 다음 명령으로 보고 끊어 DB 를 놓침
                 #   → 값 받는 옵션 뒤 = 값(계속) · 경로 없는 낱말 = DB 후보로 넣고 끊음(보수 = 과차단) · 경로 꼴 = 다음 명령
                 if toks and toks[-1] in val_opts and re.fullmatch(r"[\w.$-]+", t_):
@@ -1247,8 +1314,10 @@ def _cli_db_targets(text: str) -> list:
                 continue                                        # 따옴표 경로 안의 폴더 이름 («…/MySQL Server 8.0/…») · 실행 파일 아님
         # 128차: 같은 명령 조각(줄바꿈·; & | 뒤 아님) 안에 앞선 mysql·psql 이 있을 때만 옵션 값 (watch -d mysql · 앞 줄 -h 는 명령)
         _w0 = max(0, s1 - 400)
-        _raw = _mask_cmd_subst(text[_w0:s1])                    # D3: $(…) 괄호는 명령 경계 아님 (길이 같음)
-        if _w0 and not re.match(r"[\s;&|()<>`\"'/\\]", text[_w0 - 1]):
+        # 12-29: 바로 앞 낱말이 호스트·DB 옵션으로 끝날 때만 앞 400자를 분석 (아래 판정의 필요 조건 · 결과 같음 · 반복 입력 상한 3초에 여유)
+        _near = text[_w0:s1] if text[s1 - 1:s1] in (" ", "\t") else ""
+        _raw = _mask_cmd_subst(_near) if _near.rstrip().endswith(_CLI_HOST_DB_TAIL) else ""   # D3: $(…) 괄호는 명령 경계 아님 (길이 같음)
+        if _raw and _w0 and not re.match(r"[\s;&|()<>`\"'/\\]", text[_w0 - 1]):
             _raw = re.sub(r"^\S*", "", _raw)                    # 132차 결함2: 400자 창이 낱말 중간에서 시작하면 그 조각(Xmysql 의 mysql)을 명령으로 보지 않음
         _seg = re.split(r"[;&|()<>`\n]", _raw)[-1]   # 129차 결함1: _cli_tokens 끊는 문자(_CLI_PUNCT)·백틱과 같은 경계 — $(mysql a) -d mysql b 의 b 누락 방지
         _pw = _seg.split()
@@ -1329,9 +1398,9 @@ def _cli_db_targets(text: str) -> list:
         if _ci_unk or len(_hn) > 1 or _cli_unknown(h):          # 144차 D3·D4: service=·여러 host·-h 와 연결 문자열 host 불일치
             out.append((kind, _CLI_UNKNOWN, ""))               # D3: 호스트를 확정 못 함(-h$(cat h)) → 그 종류 DB 전부와 충돌
             continue
-        _bare = re.sub(r"""\\[\s\S]|'[^']*'|"(?:[^"\\]|\\[\s\S])*\"""", "", rest)   # 138차 D2: 따옴표 안 ; | ( ) 는 명령 끝이 아님 · 139차 F2: 역슬래시 이스케이프(\; \| \()도 명령 끝 아님
-        if len(toks) >= 64 or (eol < 0 and m.end() + _CLI_REST_MAX < len(text)
-                               and ("'" in _bare or '"' in _bare or not re.search(r"[;&|()]", _bare))) \
+        _cut = eol < 0 and m.end() + _CLI_REST_MAX < len(text)  # 상한에서 잘린 때만 아래 판정에 씀
+        _bare = "" if not _cut else re.sub(r"""\\[\s\S]|'[^']*'|"(?:[^"\\]|\\[\s\S])*\"""", "", rest)   # 138차 D2: 따옴표 안 ; | ( ) 는 명령 끝이 아님 · 139차 F2: 역슬래시 이스케이프(\; \| \()도 명령 끝 아님
+        if len(toks) >= 64 or (_cut and ("'" in _bare or '"' in _bare or not re.search(r"[;&|()]", _bare))) \
                 or "$(" in _mask_cmd_subst(rest):               # 138차 D3: 네 겹 이상 $(…) 는 가리지 못해 ( 에서 명령이 끊김 → 뒤 -D 를 못 읽음
             out.append((kind, _CLI_UNKNOWN, ""))               # 137차 F2: 낱말 64개·1000자 상한에서 명령이 잘림(따옴표 안에서 잘림 포함) → 뒤 -h·-D 를 못 읽고 끝 이름이 잘림(tgt → tg) · 그 종류 전부와 충돌 (보수)
         for db in dict.fromkeys(dbs):
@@ -1412,12 +1481,19 @@ def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
     도출은 보조 — 작업이 resources 로 같은 이름을 선언하면 선언이 우선 (_resource_sets)."""
     text = " ".join(str(t.get(k) or "") for k in ("prompt", "command", "args", "cmd"))
     out: Dict[str, str] = {}
-    for m in _PORT_USE_RX.finditer(text):
+    # 12-29: 정규식마다 글 전체를 훑는 비용을 줄임 — 그 정규식이 맞으려면 꼭 있어야 하는 낱말이 없으면 건너뜀 (결과 같음 · 2.4MB 입력의 상한 3초에 여유)
+    low = text.casefold().replace("\u0131", "i")              # re.I 는 ſ·K·ı 도 s·k·i 로 봄 → casefold 로 맞춤
+
+    def _find(rx, *need):
+        return rx.finditer(text) if any(w in low for w in need) else ()
+
+    for m in _find(_PORT_USE_RX, "localhost:", "127.0.0.1:", "0.0.0.0:", "[::1]:"):
         out.setdefault(f"port:{int(m.group(1))}", "r")
-    for m in _PORT_BIND_RX.finditer(text):
+    for m in _find(_PORT_BIND_RX, "port", "-p"):
         out[f"port:{int(m.group(1))}"] = "w"
-    wr = bool(_DB_WRITE_RX.search(text))
-    for m in _DB_RX.finditer(text):
+    wr = any(True for _ in _find(_DB_WRITE_RX, "insert", "update", "delete", "drop", "alter", "create", "replace", "vacuum", "migrat",
+                                  "쓰기", "수정", "삭제", "기록"))
+    for m in _find(_DB_RX, ".db", ".sqlite"):
         name = m.group(0).replace("\\", "/").rsplit("/", 1)[-1].lower()
         key = f"db:{name}"
         out[key] = "w" if wr or out.get(key) == "w" else "r"
@@ -1425,15 +1501,15 @@ def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
     #   계정 로그인·전환·설정 = account:<도구> 쓰기 · 같은 도구 일반 사용 = 읽기 · git config --global/--system = account:git 쓰기
     #   setx·[Environment]::SetEnvironmentVariable(User/Machine) = env:<이름> 쓰기 (영구 환경 변수만 · 한 프로세스 안 변수는 충돌 아님)
     #   git worktree add/remove/move <경로> = worktree:<경로> 쓰기 · 같은 저장소 색인을 바꾸는 git 명령 = git:index 쓰기 (index.lock 경쟁)
-    for m in _ACCT_R_RX.finditer(text):
+    for m in _find(_ACCT_R_RX, "gh", "az", "aws", "gcloud"):
         out.setdefault(f"account:{m.group(1).lower()}", "r")
-    for m in _ACCT_W_RX.finditer(text):
+    for m in _find(_ACCT_W_RX, "login", "logout", "auth", "config"):
         out[f"account:{m.group(1).lower()}"] = "w"
     if _GIT_GLOBAL_RX.search(text):
         out["account:git"] = "w"
-    for m in _ENV_W_RX.finditer(text):
+    for m in _find(_ENV_W_RX, "setx", "setenvironmentvariable"):
         out[f"env:{(m.group(1) or m.group(2)).lower()}"] = "w"
-    for m in _WORKTREE_RX.finditer(text):
+    for m in _find(_WORKTREE_RX, "worktree"):
         out[f"worktree:{m.group(1).strip(chr(34) + chr(39)).replace(chr(92), '/').rstrip('/').lower()}"] = "w"
     # -C <경로>·앞선 cd 가 있으면 그 저장소 색인만 (다른 저장소끼리는 충돌 아님) · 12-23: 확정 못 하면 git:index:? (UNKNOWN)
     #   필드는 줄바꿈으로 이어 붙여 본다 (명령 맨 앞 cd 를 문장 중간 낱말과 구분)
@@ -1443,7 +1519,7 @@ def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
         out["git:index" + (f":{GIT_INDEX_UNKNOWN}" if where is None else f":{where}" if where else "")] = "w"
     # 12-22 b14ada78: 서버형 DB 는 포트·앱이 달라도 같은 host·DB 이름이면 같은 자원 (db:<종류>:<host>/<db> · 접속 포트 무시 = 보수)
     #   그 DB 를 쓰는 작업은 서버(db-server:<종류>)를 읽기로 잡고 · 그 서버 서비스 재시작·중지 = db-server 쓰기 → 긴 시험과 재시작이 같은 wave 에 안 들어감
-    for m in _SRV_DB_URL_RX.finditer(text):
+    for m in _find(_SRV_DB_URL_RX, "://"):
         kind = _SRV_KIND[m.group(1).lower()]
         host = m.group(2).lower().strip("[]")
         host = "localhost" if host in _LOCAL_HOSTS or host == "::1" else host
@@ -1456,7 +1532,7 @@ def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
         key = f"db:{kind}:{host}" + (f"/{db}" if db else "")    # D3: 호스트 불명 = db:<종류>:@?
         out[key] = "w" if wr or out.get(key) == "w" else "r"
         out.setdefault(f"db-server:{kind}", "r")
-    for m in _SVC_RX.finditer(text):
+    for m in _find(_SVC_RX, "stop", "start", "reload"):
         name = (m.group(1) or m.group(2) or "").strip("\"'").lower()
         if not name:
             continue
@@ -1465,7 +1541,7 @@ def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
         if kind:
             out[f"db-server:{kind}"] = "w"
     # 12-27 b14ada78 보완: docker 컨테이너·compose 서비스 중지/재시작 · DB 프로세스 강제 종료 · DB 자체 종료 명령 = 그 서버 쓰기
-    for m in _DOCKER_RX.finditer(text):
+    for m in _find(_DOCKER_RX, "docker", "podman"):
         if m.group(1).lower() == "rm" and not re.search(r"(?:^|\s)(?:-\w*f\w*|--force)\b", m.group(2)):
             continue                                     # rm 은 강제(-f)일 때만 실행 중 컨테이너를 멈춤
         args, skip = m.group(2).split(), False
@@ -1522,30 +1598,30 @@ def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
                     lookups += 1
                     pre = gtext[:gm[i].start()] if len(gm) == len(cm) else None
                     where = None if pre is None else _cmd_where(pre, list(_CD_RX.finditer(pre)))
-                    defs = _compose_services(_compose_files(words, where, str(t.get("cwd") or _DAG_CWD or os.getcwd()), text))
+                    defs = _compose_services(_compose_files(words, where, str(t.get("cwd") or _base_cwd()), text))
                 kind = _compose_db_kind((defs or {}).get(s))
             if kind != "":
                 out[f"db-server:{kind or _CLI_UNKNOWN}"] = "w"
-    names = [m.group(1) or m.group(2) or "" for m in _PKILL_RX.finditer(text)]
-    for m in _STOPPROC_RX.finditer(text):
+    names = [m.group(1) or m.group(2) or "" for m in _find(_PKILL_RX, "kill")]
+    for m in _find(_STOPPROC_RX, "stop-process"):
         a = m.group(1)
         mn = re.search(r"-Name\s+((?:[\"']?[\w.-]+[\"']?\s*,\s*)*[\"']?[\w.-]+[\"']?)", a, re.I)
         if mn:
             names += re.split(r"\s*,\s*", mn.group(1))
         else:
             names += [w for w in a.split() if not w.startswith("-")][:1]
-    for m in _GETPROC_STOP_RX.finditer(text):
+    for m in _find(_GETPROC_STOP_RX, "get-process"):
         names += re.split(r"[\s,]+", m.group(1))
     for n in names:
         kind = _proc_db_kind(n.strip("\"' "))
         if kind:
             out[f"db-server:{kind}"] = "w"
-    for m in _DB_SHUTDOWN_RX.finditer(text):
+    for m in _find(_DB_SHUTDOWN_RX, "mysqladmin", "pg_ctl"):
         out["db-server:" + ("mysql" if m.group(1) else "postgres")] = "w"
     return out
 
 
-_DAG_CWD: Optional[str] = None   # run_dag 실행 중 작업 기준 폴더 (작업 cwd 가 없을 때 git 색인 정체 판정 기준)
+_DAG_CWD: Optional[str] = None   # run_dag 밖에서 자원을 판정할 때 지정하는 기준 폴더 (실행 중에는 _DAG_CTX 가 우선)
 
 
 def _git_index_identity(key: str, t: Dict[str, Any]) -> str:
@@ -1558,7 +1634,7 @@ def _git_index_identity(key: str, t: Dict[str, Any]) -> str:
         where = _static_dir(where)
         if where is None:
             return "git:index@" + GIT_INDEX_UNKNOWN
-    base = str(t.get("cwd") or _DAG_CWD or os.getcwd())
+    base = str(t.get("cwd") or _base_cwd())
     path = os.path.abspath(os.path.join(base, where) if where else base)
     cur = path
     while True:
@@ -1737,15 +1813,18 @@ def _record_nodes(goal_id: int, rows: List[tuple]) -> None:
 _ST_BACK = {"completed": "ok", "failed": "failed", "skipped": "skipped", "pending": "skipped"}   # pending = 감독기가 재시도로 되돌림 → 다시 실행
 
 
-def _dag_rows(goal_id: int) -> Dict[str, Dict[str, Any]]:
-    """goal 의 DAG 노드 기록(tasks 표 · _record_tasks 정본) → {node: spec+status} · 표 없음·손상 행은 건너뜀."""
+def _dag_rows(goal_id: int, strict: bool = False) -> Dict[str, Dict[str, Any]]:
+    """goal 의 DAG 노드 기록(tasks 표 · _record_tasks 정본) → {node: spec+status} · 표 없음·손상 행은 건너뜀.
+    strict = 표가 없는 것 말고 읽기에 실패하면 PriorUnreadable (재개용 · 조회용은 종전대로 빈 값)."""
     import sqlite3
     out: Dict[str, Dict[str, Any]] = {}
     try:
         with sqlite3.connect(str(DB)) as c:
             rows = c.execute("SELECT task_id, task_file, status FROM tasks WHERE task_id LIKE ?",
                              (f"g{int(goal_id)}-dag-%",)).fetchall()
-    except sqlite3.Error:
+    except sqlite3.Error as e:
+        if strict and "no such table" not in str(e):
+            raise PriorUnreadable(f"{type(e).__name__}: {e}") from e
         return out
     pre = f"g{int(goal_id)}-dag-"
     for task_id, tf, st in rows:
@@ -1761,11 +1840,11 @@ def _dag_rows(goal_id: int) -> Dict[str, Dict[str, Any]]:
     return out
 
 
-def load_prior_results(goal_id: int) -> Dict[str, Dict[str, Any]]:
+def load_prior_results(goal_id: int, strict: bool = False) -> Dict[str, Dict[str, Any]]:
     """R375 873b4541 운영 재개: 직전 실행 기록(tasks 표)을 run_dag(prior_results=) 입력으로 복원.
     ok·failed 는 이어받고 skipped(보류) 는 run_dag 가 다시 실행 · 검토 대기는 review=pending 그대로 넘겨 재판정."""
     prior: Dict[str, Dict[str, Any]] = {}
-    for node, s in _dag_rows(goal_id).items():
+    for node, s in _dag_rows(goal_id, strict).items():
         r = {"status": _ST_BACK.get(s.get("_status"), "failed"), "agent": s.get("agent"),
              "reason": s.get("reason"), "result": s.get("result") or ""}
         if s.get("_status") == "running" and s.get("finished"):      # 끝났지만 후속 등록 전에 끊김 = 이어받음
@@ -1842,7 +1921,18 @@ def resume_dag(goal_id: int, tasks: List[Dict[str, Any]], cwd: str, **kw) -> Dic
     """운영 재개 진입점: 기록 복원(load_prior_results) + 사람 결정 판정(db_review_check) → run_dag.
     이미 끝난 작업 재실행 0 · 승인된 검토 대기의 후속만 진행 · 결과는 같은 goal 로 다시 기록."""
     kw.setdefault("review_check", db_review_check(goal_id))
-    return run_dag(tasks, cwd, goal_id=int(goal_id), prior_results=load_prior_results(goal_id), **kw)
+    sys.path.insert(0, str(LIB))
+    state, fd = _goal_lock(goal_id)        # 기록을 읽기 «전» 에 잡는다 — 읽은 뒤 앞 실행이 끝나면 옛 기록으로 끝난 작업을 다시 돌리게 됨
+    if fd is None:
+        return _goal_busy(tasks, int(goal_id), state)
+    try:
+        try:
+            prior = load_prior_results(goal_id, strict=True)
+        except PriorUnreadable:
+            return _goal_busy(tasks, int(goal_id), "unreadable")
+        return run_dag(tasks, cwd, goal_id=int(goal_id), prior_results=prior, _goal_held=True, **kw)
+    finally:
+        _goal_unlock(fd)
 
 
 def _cli(argv):
@@ -1851,9 +1941,14 @@ def _cli(argv):
         return 0
     if len(argv) >= 4 and argv[1] == "resume":
         tasks = json.loads(Path(argv[3]).read_text(encoding="utf-8"))
+        sys.path.insert(0, str(LIB))
+        import proc_lock as _pl
+        _job, err = _pl.kill_tree_on_exit(os.getpid())      # 이 명령이 강제 종료되면 하위 AI 도 함께 끝남 — 산 채로 남아 다음 재개와 같은 작업을 겹쳐 하지 않게
+        if err:
+            print(f"[dag] 하위 프로세스 정리 연결 실패({err}) — 강제 종료하면 하위 AI 가 남을 수 있음", file=sys.stderr)
         out = resume_dag(int(argv[2]), tasks, argv[4] if len(argv) > 4 else str(ROOT))
-        print(json.dumps({k: out.get(k) for k in ("resumed", "review_pending", "metrics")}, ensure_ascii=False, indent=2))
-        return 0
+        print(json.dumps({k: out[k] for k in ("busy", "reason", "resumed", "review_pending", "metrics") if k in out}, ensure_ascii=False, indent=2))
+        return 3 if out.get("busy") else 0        # 3 = 시작하지 않음 (다른 실행 진행 중 · 잠금이나 기록을 확인 못 함 — 이유는 reason) · 나중에 다시 재개
     if len(argv) >= 2 and argv[1] == "list":
         print(json.dumps([{k: a[k] for k in ("name", "capabilities", "model", "file")} for a in load_agents()],
                          ensure_ascii=False, indent=2))

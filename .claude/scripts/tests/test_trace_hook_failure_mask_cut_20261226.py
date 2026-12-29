@@ -3,6 +3,7 @@
 예전 판은 오류를 1000자·입력을 300자로 먼저 자른 뒤 emit 이 가렸다 → 경계에 걸친 토큰은 20자 미만 조각만 남아
 가림 패턴(ghp_ + 20자 이상)에 안 걸리고 원문 앞부분이 기록됐다. 임시 프로젝트 폴더에만 쓴다.
 """
+import pytest
 import json
 import os
 import subprocess
@@ -41,6 +42,7 @@ def test_input_token_on_300_boundary_not_partially_left(tmp_path):
     assert "ghp_" not in body
 
 
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_huge_error_masked_within_hook_budget(tmp_path):
     """12-26 설계 검증 4차 D6: 가림을 본문 전체에 돌리면 20MB 오류에 20초 안팎(실측 5MB 4.9초) → 64KB 까지만 가린다."""
     import time
@@ -51,6 +53,7 @@ def test_huge_error_masked_within_hook_budget(tmp_path):
     assert "ghp_" not in body
 
 
+@pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
 def test_slow_mask_pattern_within_hook_budget(tmp_path):
     """12-26 설계 검증 5차 D7: 64KB 상한으로도 가림 정규식 최악 꼴(scheme://user:pass@ 반복)이 15초+ → 자를 길이 + 여유만 가린다."""
     import time

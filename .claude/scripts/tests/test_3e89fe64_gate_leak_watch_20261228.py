@@ -286,3 +286,90 @@ def test_off_mode_records_nothing(repo):
 def test_unwatched_path_writes_no_record(tmp_path, gl):
     gl.note_write(tmp_path / "ledger.json", None, b"x")
     assert os.listdir(tmp_path) == []
+
+
+# ── 운영 DB 변경의 귀속 (시험이 연 것 / 다른 세션이 쓴 것) — 실제 파이썬 자식으로 확인 ──
+def _child(repo, gl, log, code, env=None):
+    import sys
+    e = {**os.environ, **gl.child_env(repo, log), **(env or {})}
+    e["PYTHONPATH"] = gl.pythonpath_with_site(e)
+    return subprocess.run([sys.executable, "-c", code], env=e, capture_output=True, text=True, timeout=60)
+
+
+def _write_code(repo):
+    return f"import sqlite3; c = sqlite3.connect({str(repo / DB)!r}); c.execute('INSERT INTO t VALUES(1)'); c.commit()"
+
+
+def _verdict(repo, gl, log, b):
+    r = gl.compare(repo, b, gl.fingerprint(repo), 0, log)
+    return [k for k in ("leak", "concurrent", "unattributed") if any(DB in x for x in r[k])]
+
+
+def test_db_written_by_test_process_is_leak(repo, gl, tmp_path):
+    b, log = gl.fingerprint(repo), tmp_path / "l.tsv"
+    _child(repo, gl, log, _write_code(repo), {"ORCH_TEST_ID": "tests/x.py::t"})
+    assert (_verdict(repo, gl, log, b), gl.db_opens(log)) == (["leak"], ["tests/x.py::t"])
+
+
+def test_db_written_by_grandchild_is_leak(repo, gl, tmp_path):
+    b, log = gl.fingerprint(repo), tmp_path / "l.tsv"
+    _child(repo, gl, log, f"import subprocess, sys; subprocess.run([sys.executable, '-c', {_write_code(repo)!r}], check=True)")
+    assert _verdict(repo, gl, log, b) == ["leak"]
+
+
+def test_db_written_by_other_session_is_concurrent(repo, gl, tmp_path):
+    b, log = gl.fingerprint(repo), tmp_path / "l.tsv"
+    _child(repo, gl, log, "pass")                                    # 시험은 운영 DB 를 열지 않음
+    c = sqlite3.connect(repo / DB)
+    c.execute("INSERT INTO t VALUES(1)")
+    c.commit()
+    c.close()
+    assert _verdict(repo, gl, log, b) == ["concurrent"]
+
+
+@pytest.mark.parametrize("target", ["'file:' + p + '?mode=ro', uri=True", "'file:' + p + '?immutable=1', uri=True", "':memory:'"])
+def test_read_only_open_is_not_recorded(repo, gl, tmp_path, target):
+    log = tmp_path / "l.tsv"
+    _child(repo, gl, log, f"import sqlite3; p = {(repo / DB).as_posix()!r}; sqlite3.connect({target})")
+    assert gl.db_opens(log) == []
+
+
+def test_uri_and_relative_path_open_is_recorded(repo, gl, tmp_path):
+    log = tmp_path / "l.tsv"
+    _child(repo, gl, log, f"import sqlite3, os; os.chdir({str(repo)!r}); sqlite3.connect({DB!r}); sqlite3.connect('file:' + {DB!r} + '?mode=rw', uri=True)")
+    assert log.read_text(encoding="utf-8").count("open\t") == 2
+
+
+def test_attempt_blocked_by_guard_is_not_recorded(repo, gl, tmp_path):
+    """state_db 가드가 막은 시도는 쓰지 못했으므로 누출이 아니다."""
+    log = tmp_path / "l.tsv"
+    code = (f"import sys, sqlite3; sys.path.insert(0, {str(SCRIPTS / 'lib')!r}); import state_db\n"
+            f"try:\n    sqlite3.connect({str(repo / DB)!r})\nexcept PermissionError:\n    print('blocked')")
+    r = _child(repo, gl, log, code, {"ORCH_RUN_CONTEXT": "test", "ORCH_PROTECTED_STATE_DB": str(repo / DB)})
+    assert (r.stdout.strip(), gl.db_opens(log)) == ("blocked", [])
+
+
+@pytest.mark.parametrize("raw", [None, b"", b"open\t1\tx\n", b"armed\t1\t-\nope"])
+def test_missing_or_broken_log_is_unknown(repo, gl, tmp_path, raw):
+    log = tmp_path / "l.tsv"
+    if raw is not None:
+        log.write_bytes(raw)
+    assert gl.db_opens(log) is None
+
+
+def test_names_do_not_change_gate_fingerprint(repo, gl, tmp_path):
+    """실행마다 다른 값이 환경 지문에 들어가면 게시 때 «환경이 다름» 이 된다."""
+    m = _load("gei_leak28", "lib/gate_env_inputs.py")
+    assert m.gate_env_items({**gl.child_env(repo, tmp_path / "l")}) == m.gate_env_items({})
+
+
+def test_gate_run_removes_log_and_passes_env(repo, monkeypatch, tmp_path):
+    seen = {}
+    monkeypatch.setenv("TMP", str(tmp_path))
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
+
+    def during():
+        seen.update(gi._RUN_INFO.get("leak_env") or {})
+        Path(seen["GATELEAK_LOG"]).write_text("armed\t1\t-\n", encoding="utf-8")
+    gi.run(repo, _runner(during))
+    assert (Path(seen["GATELEAK_LOG"]).exists(), list(tmp_path.glob("gateleak-*")), "leak_env" in gi._RUN_INFO) == (False, [], False)

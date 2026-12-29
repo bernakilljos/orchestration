@@ -99,3 +99,114 @@ def test_child_without_pytest_vars_still_carries_test_and_worker_ids(tmp_path):
     env.update({"ORCH_RUN_CONTEXT": "test", "ORCH_PROTECTED_STATE_DB": str(db), "ORCH_WORKER_ID": "gw3"})
     r = subprocess.run([sys.executable, "-X", "utf8", "-c", code], capture_output=True, text=True, env=env, timeout=120)
     assert "test_child_without_pytest_vars_still_carries_test_and_worker_ids" in r.stdout and "worker=gw3" in r.stdout, r.stdout + r.stderr[-800:]
+
+
+_CHILD = """
+import os, sqlite3, sys, time
+sys.path.insert(0, os.environ["T_LIB"])
+import state_db
+while True:
+    try:
+        c = sqlite3.connect(os.environ["ORCH_PROTECTED_STATE_DB"]); c.execute("insert into t values (2)"); c.commit(); r = "wrote"
+    except PermissionError:
+        r = "denied"
+    with open(os.environ["T_BEAT"], "a") as f:
+        f.write(r + chr(10))
+    time.sleep(0.05)
+"""
+_HANG = """
+import os, sqlite3, subprocess, sys, time
+sys.path.insert(0, os.environ["T_LIB"])
+
+def test_hangs_while_child_keeps_trying():
+    import state_db
+    subprocess.Popen([sys.executable, "-X", "utf8", os.environ["T_CHILD"]])
+    try:
+        sqlite3.connect(os.environ["ORCH_PROTECTED_STATE_DB"]).execute("insert into t values (1)")
+        r = "wrote"
+    except PermissionError:
+        r = "denied"
+    open(os.environ["T_SELF"], "w").write(r)
+    time.sleep(600)
+"""
+
+
+def test_timeout_mode_blocks_operational_write_and_stops_children(tmp_path):
+    """timeout 모드: 게이트의 실제 실행 함수가 시간 초과로 끊는 동안 시험과 그 자식이 운영 DB 에 쓰지 못하고, 끊긴 뒤 자식이 남지 않는다."""
+    import time
+    iv = _load("_iv_9243_to", LIB / "independent_verifier.py")
+    db, beat, me, child = (tmp_path / n for n in ("op.db", "beat.txt", "self.txt", "child.py"))
+    con = sqlite3.connect(str(db))
+    con.execute("create table t (x)")
+    con.commit()
+    con.close()
+    before = db.read_bytes()
+    child.write_text(_CHILD, encoding="utf-8")
+    (tmp_path / "test_hang.py").write_text(_HANG, encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTEST_")}
+    env.update({"ORCH_RUN_CONTEXT": "test", "ORCH_PROTECTED_STATE_DB": str(db), "T_LIB": str(LIB), "T_BEAT": str(beat),
+                "T_SELF": str(me), "T_CHILD": str(child)})
+    cmd = [sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(tmp_path), str(tmp_path / "test_hang.py")]
+    with pytest.raises(subprocess.TimeoutExpired):
+        iv._run_with_peak(cmd, str(tmp_path), 20, env)
+    n1 = beat.stat().st_size
+    time.sleep(1.5)
+    tried = set(beat.read_text().split())
+    assert (me.read_text(), tried, beat.stat().st_size == n1, db.read_bytes() == before) == ("denied", {"denied"}, True, True)
+
+
+def _collab(tmp_path, monkeypatch, name="_ac_9243"):
+    ac = _load(name, ROOT / ".claude" / "scripts" / "ai-collab-report.py")
+    fake_tmp = tmp_path / "faketemp"
+    fake_tmp.mkdir(exist_ok=True)
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(fake_tmp))   # tmp_path/op 를 «TEMP 밖 = 운영» 으로
+    monkeypatch.setenv("ORCH_RUN_CONTEXT", "test")
+    for k in ("PYTEST_CURRENT_TEST", "ORCH_TEST_MODE", "LEDGER_ALLOW_OPERATIONAL_WRITE"):
+        monkeypatch.delenv(k, raising=False)
+    return ac, fake_tmp
+
+
+def test_collab_ledger_refuses_operational_write_in_test_context(tmp_path, monkeypatch):
+    """협업 원장(.ai-collab/state.json)도 요청 원장·운영 DB 와 같은 기준으로 시험의 운영 쓰기를 거부하고 원본을 그대로 둔다."""
+    ac, _ = _collab(tmp_path, monkeypatch)
+    op = tmp_path / "op" / "state.json"
+    op.parent.mkdir()
+    op.write_text('{"keep": 1}', encoding="utf-8")
+    monkeypatch.setattr(ac, "STATE", op)
+    monkeypatch.setenv("ORCH_RUN_ID", "r9243c")
+    with pytest.raises(PermissionError) as e:
+        ac._save_state({"x": 1})
+    assert ("run=r9243c" in str(e.value), op.read_text(encoding="utf-8"), [p.name for p in op.parent.iterdir()]) == (True, '{"keep": 1}', ["state.json"])
+
+
+def test_collab_side_records_refuse_operational_write(tmp_path, monkeypatch):
+    ac, _ = _collab(tmp_path, monkeypatch)
+    op = tmp_path / "op"
+    monkeypatch.setattr(ac, "GIT_CACHE", op / "cache.json")
+    monkeypatch.setattr(ac, "_queue_log_path", lambda: op / "ai-collab.log")
+    ac._gc()["dirty"] = True
+    ac._gc_save()
+    logged = ac._log_queue_line("x")
+    with pytest.raises(PermissionError):
+        ac._atomic_json(op / "wait.json", {})
+    assert (logged, op.exists()) == (False, False)
+
+
+def test_collab_ledger_still_writes_in_temp_and_in_operation(tmp_path, monkeypatch):
+    ac, fake_tmp = _collab(tmp_path, monkeypatch)
+    monkeypatch.setattr(ac, "STATE", fake_tmp / "p" / "state.json")
+    ac._save_state({"in": "temp"})
+    monkeypatch.delenv("ORCH_RUN_CONTEXT")                               # 정상 운영
+    monkeypatch.setattr(ac, "STATE", tmp_path / "op2" / "state.json")
+    ac._save_state({"in": "op"})
+    assert (json.loads((fake_tmp / "p/state.json").read_text("utf-8")), json.loads((tmp_path / "op2/state.json").read_text("utf-8"))) == ({"in": "temp"}, {"in": "op"})
+
+
+def test_temp_copy_of_collab_script_cannot_write_operational_ledger(tmp_path, monkeypatch):
+    """시험 표시 변수를 모두 지워도 TEMP 아래 사본 스크립트는 TEMP 밖 원장에 쓰지 못한다."""
+    ac, fake_tmp = _collab(tmp_path, monkeypatch)
+    monkeypatch.delenv("ORCH_RUN_CONTEXT")
+    monkeypatch.setattr(ac, "__file__", str(fake_tmp / "copy" / "ai-collab-report.py"))
+    monkeypatch.setattr(ac, "STATE", tmp_path / "op3" / "state.json")
+    with pytest.raises(PermissionError):
+        ac._save_state({})

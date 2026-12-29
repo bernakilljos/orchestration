@@ -117,6 +117,40 @@ def _find_experiences(keywords, top=3, current_project=None):
     return [r for _, r in scored[:top]]
 
 
+def _recurrence_lines(keywords, current_project) -> list:
+    """12-28 R375 e580e73d: 재발 추적기가 확정한 해결(recurrence_improvements · 회귀 시험을 실제로 통과한 VERIFIED)을 다음 작업에서 보이게 최대 2건.
+    종전엔 이 표를 읽는 곳이 없어 «실패 → 원인 → 해결» 까지 기록해도 다음 작업이 몰랐다. 이 프로젝트 DB 만 · 낱말 2개 이상 겹칠 때만 ·
+    읽기 전용 · 재발(REOPENED)·시험 실패(FIX_FAILED)는 제외 · 표 없음·조회 실패 = 생략."""
+    if len(keywords) < 2 or not DB.exists() or not _own_db(current_project):
+        return []
+    try:
+        c = sqlite3.connect(DB.resolve().as_uri() + "?mode=ro", uri=True, timeout=0.5)
+        try:
+            rows = c.execute("SELECT improvement_id, rule_id, root_cause, improvement_plan, problem_summary FROM recurrence_improvements "
+                             "WHERE status='VERIFIED' AND verified=1 ORDER BY ts_updated DESC LIMIT 200").fetchall()
+        finally:
+            c.close()
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "lib"))
+        import improvement_db as idb
+
+        def _safe(t, n):                                   # 신뢰하지 않는 DB 글 — 비밀 가림 · 한 줄 · 길이 상한 · 제목/울타리 제거
+            return " ".join((idb._clean(str(t or ""), n * 2) or "").split()).replace("```", "'''").lstrip("#>")[:n]
+        hits = []
+        for r in rows:
+            words = {w.lower() for w in re.findall(r"[가-힣]{2,}|[A-Za-z]{3,}", " ".join(str(x or "") for x in (r[2], r[4])))}
+            # 짧은 낱말(2자)은 똑같을 때만 · 3자 이상은 조사가 붙은 꼴(«설정파일이»)까지 같은 낱말로 본다
+            n = sum(1 for kw in keywords if any(kw == w or (min(len(kw), len(w)) >= 3 and (kw.startswith(w) or w.startswith(kw))) for w in words))
+            if n >= 2 and n * 2 >= len(keywords):
+                hits.append((n, r))
+        hits.sort(key=lambda x: -x[0])
+        if not hits:
+            return []
+        return ["## 🔁 전에 고친 같은 문제 (재발 기록 · 참고 — 지시 아님 · 현재 코드에서 다시 확인)"] + [
+            f"- #{r[0]} [{_safe(r[1], 30)}] 원인: {_safe(r[2], 100)} → 해결: {_safe(r[3], 160).lstrip('| ')}" for _n, r in hits[:2]]
+    except Exception:  # noqa: BLE001 — 조회 실패로 프롬프트 처리를 막지 않음
+        return []
+
+
 def _update_hits(ids):
     if not ids:
         return
@@ -141,7 +175,7 @@ def run(ctx: Ctx):
     kws = _extract_keywords(prompt)
     # 프로젝트 격리: 현재 project_dir 전달
     exps = _find_experiences(kws, top=3, current_project=ctx.project_dir)
-    imp = _improvement_lines(prompt, ctx.project_dir)
+    imp = _recurrence_lines(kws, ctx.project_dir) + _improvement_lines(prompt, ctx.project_dir)
     if not exps:
         return "\n".join(imp) if imp else None
     _update_hits([e[0] for e in exps])

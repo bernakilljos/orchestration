@@ -85,7 +85,7 @@ paths:
 | **loop 진행 중 + 세션 메모리 ≥65% (statusline)** [NEW 2026-10-12] | **codex-auto 자동 발동** (긴 작업 격리 · 메인 세션 유휴 · 메모리 회복) |
 | **loop 진행 중 + 토큰 ≥80%** [NEW 2026-10-12] | **codex-auto 또는 general-purpose subagent 자동 위임** (긴 추론 격리) |
 | **10분 주기 (기본 · Task Scheduler)** [NEW 2026-10-12] | 메모리 조회 + 추가 메모리 확보 (claude 세션 과다 감지·orca.db VACUUM·cleanup-pollution 재발동) |
-| **RAM ≥80% (nightly-optimize)** | 미사용 Claude 세션 알림 + VS Code 중복 창 알림 (크리티컬 5 중 비용) |
+| **RAM ≥80% (nightly-optimize)** | 미사용 Claude 세션 알림 + VS Code 중복 창 알림 (알림만 · 앱은 끄지 않음) |
 
 ## 강제
 
