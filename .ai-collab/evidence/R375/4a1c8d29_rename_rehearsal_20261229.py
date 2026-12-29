@@ -59,9 +59,18 @@ def mcp_home(home):
     return home / ("AppData/Local" if os.name == "nt" else ".local/share")
 
 
+def reg_files(home):
+    """MCP 등록 파일들: 기본 계정은 홈 바로 아래, 따로 쓰는 계정(.claude-*)은 그 폴더 안 — 하나만 고치면 다른 계정의 MCP 가 없는 폴더를 가리킨다."""
+    return [d / ".claude.json" for d in (home, *sorted(home.glob(".claude-*"))) if d.is_dir()]
+
+
 def mcp_check(home):
     """등록 파일을 고칠 수 있는지 옮기기 전에 확인한다 (DB 를 옮긴 뒤에 알면 반쯤 바뀐 채 멈춘다)."""
-    f = home / ".claude.json"
+    for f in reg_files(home):
+        reg_check(f)
+
+
+def reg_check(f):
     try:
         d = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
         boxes = [d, *(d.get("projects") or {}).values()]
@@ -76,8 +85,12 @@ def mcp_check(home):
 
 
 def mcp_paths(home, old, new):
-    """~/.claude.json 의 MCP 등록이 직접 가리키는 폴더 이름을 바꾼다 (다른 내용은 그대로 · 이미 바뀌었으면 쓰지 않음)."""
-    f = home / ".claude.json"
+    for f in reg_files(home):
+        reg_paths(f, old, new)
+
+
+def reg_paths(f, old, new):
+    """등록 파일의 MCP 등록이 직접 가리키는 폴더 이름을 바꾼다 (다른 내용은 그대로 · 이미 바뀌었으면 쓰지 않음)."""
     tmp = f.with_name(f.name + ".rename-tmp")
     tmp.unlink(missing_ok=True)         # 강제 종료된 지난 실행이 남긴 것 (등록 파일의 사본이라 토큰이 들어 있을 수 있다)
     if not f.is_file():
@@ -313,7 +326,7 @@ def side(root, home, back):
     c, st = root / ".claude", root / ".claude/state"
     return (all((c / P[k][have]).exists() and not (c / P[k][gone]).exists() for k in ("enabled_flag", "stopped_flag", "workers_config"))
             and (mcp_home(home) / P["mcp_dir"][have] / "keep.txt").is_file() and not (mcp_home(home) / P["mcp_dir"][gone]).exists()
-            and json.loads((home / ".claude.json").read_text(encoding="utf-8")) == mcp_config(home, have) and (q_old / "queue" / "t1.md").is_file() and is_link(q_old) != back and q_new.exists() != back
+            and [json.loads(f.read_text(encoding="utf-8")) for f in reg_files(home)] == [mcp_config(home, have)] * 2 and (q_old / "queue" / "t1.md").is_file() and is_link(q_old) != back and q_new.exists() != back
             and (not (st / P["state_db"][gone]).exists() if back else (st / P["state_db"][gone]).is_dir())
             and not list(st.glob("*.moving")) and not list(st.glob("*.tmp*")))
 
@@ -391,7 +404,9 @@ def run_all(src, work):
     for k in ("enabled_flag", "stopped_flag", "workers_config"):
         (root / ".claude" / P[k]["current"]).write_text("{}", encoding="utf-8")
     (mcp_home(home) / P["mcp_dir"]["current"]).mkdir(parents=True)
-    (home / ".claude.json").write_text(json.dumps(mcp_config(home, "current")), encoding="utf-8")
+    (home / ".claude-b").mkdir()        # 따로 쓰는 계정 하나
+    for f in reg_files(home):
+        f.write_text(json.dumps(mcp_config(home, "current")), encoding="utf-8")
     (mcp_home(home) / P["mcp_dir"]["current"] / "keep.txt").write_text("MCP 내용", encoding="utf-8")
     db_old, db_new = (root / ".claude/state" / P["state_db"][k] for k in ("current", "target"))
     ro = sqlite3.connect(f"file:{Path(src).as_posix()}?mode=ro", uri=True)
@@ -536,7 +551,7 @@ def run_all(src, work):
             res["큐를 쓰는 중"] = [refused(root, home), {"DB 안 바뀜": db_old.is_file() and not db_new.exists()}]
         t0.unlink()
     # 등록 파일을 고칠 수 없는 경우: 미리 알면 아무것도 바꾸지 않고, 확인한 뒤에 막히면 사본을 남기지 않고 다시 불러 끝낸다
-    reg = home / ".claude.json"
+    reg = reg_files(home)[0]
     reg_tmp = reg.with_name(reg.name + ".rename-tmp")
     os.chmod(reg, 0o400)
     res["등록 파일이 읽기 전용"] = [refused(root, home), {"DB 안 바뀜": db_old.is_file() and not db_new.exists()}]

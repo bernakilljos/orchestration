@@ -33,7 +33,7 @@ FILES = (".claude/settings.json", ".claude/CLAUDE.md", ".claude/CLAUDE.md.bak",
          *(f"AppData/Roaming/npm/{n}.bat" for n in ("codex-a", "codex-auto", "codex-auto-global", "gemini-a", "gemini-auto", "gemini-auto-global", "gemini-verify", "claude-auto", "haiku-auto")))      # 04-commands.bat 의 목록과 같다
 IN_TARGET = (".claude/settings.json", ".vscode/settings.json", ".vscode/settings.json.bak", ".claude/orca-stopped", "CLAUDE.md", ".gitignore", ".env")      # 설치 대상 폴더에서 설치가 고치는 설정 (03-settings.bat · 01-core.bat)
 HASH_ONLY = ".env"                  # 키가 든 파일 이름 — 바뀜만 보고 사본은 만들지 않는다
-FORMAT = 4                          # 저장 항목이 바뀌면 올린다 — 다른 판의 저장본과 섞어 비교하면 빠진 항목을 «새로 생김» 으로 읽는다
+FORMAT = 5                          # 저장 항목이 바뀌면 올린다 — 다른 판의 저장본과 섞어 비교하면 빠진 항목을 «새로 생김» 으로 읽는다
 REG = (("HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem", "LongPathsEnabled"), ("HKCU\\Environment", "CLAUDE_CODE_MAX_THINKING_TOKENS"),
        ("HKCU\\Environment", "CLAUDE_AUTOCOMPACT_THRESHOLD"), ("HKCU\\Environment", "CLAUDE_CODE_SUBAGENT_MODEL"),
        ("HKCU\\Environment", "Path"), ("HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "OrchestrationStatusPush"),
@@ -78,11 +78,16 @@ def slot(rel):
     return re.sub(r"[:\\/]+", "__", rel)
 
 
-def files_of(home, target):
-    """저장할 파일. 홈 안은 상대 경로, 밖은 절대 경로. 설치는 계정 폴더마다 settings.json 을 고친다 → 03-settings.bat 과 같은 규칙으로 찾는다."""
+def account_dirs(home):
+    """기본(~/.claude) 말고 따로 쓰는 계정 폴더들 — 03-settings.bat 과 같은 규칙."""
     dirs = [Path(os.environ["CLAUDE_CONFIG_DIR"])] if os.environ.get("CLAUDE_CONFIG_DIR") else []
     dirs += [d for d in sorted(home.glob(".claude-*")) if d.is_dir() and ((d / "settings.json").exists() or (d / ".credentials.json").exists())]
-    more = [d / "settings.json" for d in dirs] + ([Path(target).resolve() / x for x in IN_TARGET] if target else [])
+    return list(dict.fromkeys(dirs))
+
+
+def files_of(home, target):
+    """저장할 파일. 홈 안은 상대 경로, 밖은 절대 경로. 설치는 계정 폴더마다 settings.json 을 고친다."""
+    more = [d / "settings.json" for d in account_dirs(home)] + ([Path(target).resolve() / x for x in IN_TARGET] if target else [])
     return list(dict.fromkeys([*FILES, *(p.relative_to(home).as_posix() if p.is_relative_to(home) else p.as_posix() for p in more)]))
 
 
@@ -105,7 +110,11 @@ def names_of(home):
         except (OSError, ValueError, AttributeError, TypeError):
             return "읽지 못함"
     # `claude mcp add` 는 범위를 안 주면 폴더별(projects.<경로>.mcpServers)로 등록한다 (설치 단계 14·17)
-    got = {"MCP 서버": read(home / ".claude.json", lambda d: [*(d.get("mcpServers") or {}), *(f"{k} · {n}" for k, v in (d.get("projects") or {}).items() for n in v.get("mcpServers") or {})]),
+    servers = lambda d: [*(d.get("mcpServers") or {}), *(f"{k} · {n}" for k, v in (d.get("projects") or {}).items() for n in v.get("mcpServers") or {})]
+    #   등록 파일은 계정마다 따로다: 기본 계정은 홈 바로 아래, 따로 쓰는 계정은 그 폴더 안
+    mcp = {"": read(home.joinpath(".claude.json"), servers)}
+    mcp.update({d.name + " · ": read(d / ".claude.json", servers) for d in account_dirs(home)})
+    got = {"MCP 서버": "읽지 못함" if "읽지 못함" in mcp.values() else sorted(at + x for at, xs in mcp.items() for x in xs),
            "플러그인": read(home / ".claude/plugins/installed_plugins.json", lambda d: d.get("plugins") or {})}
     top = home / "AppData/Roaming/npm/node_modules"
     packs = [p for p in top.glob("*/package.json")] + [p for p in top.glob("@*/*/package.json")]
