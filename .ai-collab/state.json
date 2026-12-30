@@ -282,12 +282,12 @@
       "reported_at": "2026-12-28T01:27:09+00:00",
       "reviewed": false,
       "items_sig": "1e72b2845765",
-      "report_blob": "d0eaff860f895524addb70272bc4fc056fd33cad",
+      "report_blob": "a69665e72b2d00f8af8c0be7e2ccfa7ad89e92be",
       "report_eps": [],
       "answered": {
         ".ai-collab/reviews/R375.md": "82fc0fc224b23e8d7d1c7909faf7d9511dd730c4"
       },
-      "report_body_updated_at": "2026-12-30T22:38:31+00:00"
+      "report_body_updated_at": "2026-12-30T23:54:26+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -880,7 +880,8 @@
       "answered": {
         ".ai-collab/requests/R803.md": "4ad9c52e5e873e53dc9abd8cffa297d0157c9996"
       },
-      "report_body_updated_at": "2026-12-30T22:39:21+00:00"
+      "report_body_updated_at": "2026-12-30T22:39:21+00:00",
+      "report_pushed_at": "2026-12-30T22:40:09+00:00"
     }
   },
   "last_head": "4206028577e977ca6f43a21867facc47e88581a0",
@@ -907,7 +908,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "c7be00d042d6d92ce837733e99e9a03ac20f4c2b",
     ".ai-collab/requests/R375.md": "cfb5c1197fd85945e2a7613b53ca1402148d4e1e",
-    ".ai-collab/reviews/R375.md": "92ad62bb09b6ef8d4eca2057668e4e237bfb80d9",
+    ".ai-collab/reviews/R375.md": "5d0838ebd035090d06957b07975f445ef314588e",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -930,7 +931,7 @@
     ".ai-collab/reviews/R801.md": "e302479144c56381df557f251099a1552a9a4453",
     ".ai-collab/requests/R368.md": "b095c83f2377abfdb8b964cff8e0c9892aac9225"
   },
-  "last_poll_hit": "2026-12-30T22:11:10+00:00",
+  "last_poll_hit": "2026-12-30T23:41:13+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -1102,13 +1103,16 @@
       "sid": "711e9753c739"
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "0c12953004df8d8dd06a549e79eb51e3546bed22",
-      "at": "2026-12-30T22:11:10+00:00",
-      "n": 0,
-      "first": "2026-12-30T22:11:10+00:00",
+      "blob": "1f408c67b155a24c399ef1c3063ff1d2c71e9e5c",
+      "at": "2026-12-30T23:41:13+00:00",
+      "n": 1,
+      "first": "2026-12-30T23:18:07+00:00",
       "wh": "274cae30c5bbae2fdd152677e899b61b502f5787",
       "sid": "711e9753c739",
-      "frr": true
+      "frr": true,
+      "read_blob": "1f408c67b155a24c399ef1c3063ff1d2c71e9e5c",
+      "read_sid": "711e9753c739",
+      "read_at": "2026-12-30T23:54:22+00:00"
     }
   },
   "review_items_done": {
@@ -5231,6 +5235,15 @@
       "first_at": "2026-12-28T02:53:03+00:00",
       "owner": "claude",
       "legacy": "f3f0bb125028"
+    },
+    "bd161fb66ce20a93": {
+      "rid": "R375",
+      "prio": "N1",
+      "text": "ccbeb1aae1da5681: 추가 구현부터 하지 말고 60d867c3의 _decision_section_names → _decision_unit → _sampled_or_rejected 및 실제 Git 소비 경로의 파일 경로, blob, 정확한 nodeid, 기존 8자리 미등록 표지 거부·정상 목록 유지·번호 제목 시험의 실행 원본을 연결해 즉시 제출. 110646 비교 및 기존 게이트 재사용. 실제 반례가 발견될 때만 최소 수정. 검토자가 독립 판정한다.",
+      "first_at": "2026-12-30T22:40:16+00:00",
+      "owner": "claude",
+      "legacy": "a2de61ee6004",
+      "needs_independent": true
     }
   },
   "replan_history": [
@@ -11578,8 +11591,8 @@
       "text": "R375@8f39808fe09f628e (검토 P1) 기억: 세션→경량 TF→검증된 경험→선택적 의미/시간 관계 검색, 충분한 근거면 중단. 기존 SQLite/메모리 재사용, hybrid 기본 OFF 및 자원/시간 예산, 66차 날짜/체인/holdout 결함 해결. 독"
     },
     {
-      "id": "R375@ccbeb1aae1da5681",
-      "text": "R375@ccbeb1aae1da5681 (검토 N2) 52603ca445b6b8d1 — f6bd1983 3항의 ‘화면만 종결’ 등 3개 반례를 기존 Git CLI 두 소비 경로로 확인. 오수용 시 공통 함수 최소 수정. 정상 전체·정확 기준과 기존 사용자 결정 16개 "
+      "id": "R375@bd161fb66ce20a93",
+      "text": "R375@bd161fb66ce20a93 (검토 N1) ccbeb1aae1da5681: 추가 구현부터 하지 말고 60d867c3의 _decision_section_names → _decision_unit → _sampled_or_rejected 및 실제 Git 소비 경로"
     }
   ],
   "review_items_gen": {
@@ -11602,8 +11615,8 @@
   },
   "acked": {
     ".ai-collab/reviews/R375.md": {
-      "blob": "92ad62bb09b6ef8d4eca2057668e4e237bfb80d9",
-      "at": "2026-12-30T16:02:41+00:00"
+      "blob": "5d0838ebd035090d06957b07975f445ef314588e",
+      "at": "2026-12-30T22:41:03+00:00"
     },
     ".ai-collab/requests/R375.md": {
       "blob": "cfb5c1197fd85945e2a7613b53ca1402148d4e1e",
