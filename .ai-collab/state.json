@@ -282,12 +282,12 @@
       "reported_at": "2026-12-28T01:27:09+00:00",
       "reviewed": false,
       "items_sig": "1e72b2845765",
-      "report_blob": "52b83bc45fc149d844f6dbf3c936bfca59b5deb8",
+      "report_blob": "51a8769176d06cdd39dee9b84fa588763f7f7ef8",
       "report_eps": [],
       "answered": {
         ".ai-collab/reviews/R375.md": "82fc0fc224b23e8d7d1c7909faf7d9511dd730c4"
       },
-      "report_body_updated_at": "2026-12-30T15:19:54+00:00"
+      "report_body_updated_at": "2026-12-30T16:02:02+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -611,7 +611,8 @@
       "answered": {
         ".ai-collab/requests/R792.md": "3173a341d1c1c9677ffce05bcc8f8dd92f2af231"
       },
-      "report_body_updated_at": "2026-12-30T15:19:58+00:00"
+      "report_body_updated_at": "2026-12-30T15:19:58+00:00",
+      "report_pushed_at": "2026-12-30T15:22:30+00:00"
     },
     "R793": {
       "head_commit": "6be05163eef99f3afd80039051fdb1f2c0c51a8f",
@@ -641,7 +642,8 @@
         ".ai-collab/requests/R793.md": "a001de507bccca0146f30ae67e5c56e404b63b97",
         ".ai-collab/reviews/R793.md": "d04923635fe73c48ef81df80e5a0b582f63a8990"
       },
-      "report_body_updated_at": "2026-12-30T15:20:03+00:00"
+      "report_body_updated_at": "2026-12-30T15:20:03+00:00",
+      "report_pushed_at": "2026-12-30T15:22:30+00:00"
     },
     "R794": {
       "head_commit": "86f622e23641744f1e2e31c3dd595e4a895ae5ac",
@@ -654,7 +656,8 @@
       "items_sig": "46f28caff6fb",
       "report_blob": "9546b014cc1f7bc5e7ddb170b2d8552b22fab020",
       "report_eps": [],
-      "report_body_updated_at": "2026-12-30T15:20:06+00:00"
+      "report_body_updated_at": "2026-12-30T15:20:06+00:00",
+      "report_pushed_at": "2026-12-30T15:22:30+00:00"
     },
     "R795": {
       "head_commit": "1456bd0620438dc8040cc8d3a041fe5784aa542f",
@@ -677,7 +680,8 @@
       "answered": {
         ".ai-collab/requests/R795.md": "a779bc179e47213a93de8cb2829a164e666256ad"
       },
-      "report_body_updated_at": "2026-12-30T15:20:08+00:00"
+      "report_body_updated_at": "2026-12-30T15:20:08+00:00",
+      "report_pushed_at": "2026-12-30T15:22:30+00:00"
     },
     "R796": {
       "head_commit": "3ac3e1745d617fbd9ed634f4bfb02112a7827fa3",
@@ -756,7 +760,8 @@
       "answered": {
         ".ai-collab/requests/R798.md": "79c7a9845280ce0dd36ea0d7ec9147cd158d5ef3"
       },
-      "report_body_updated_at": "2026-12-30T15:20:13+00:00"
+      "report_body_updated_at": "2026-12-30T15:20:13+00:00",
+      "report_pushed_at": "2026-12-30T15:22:30+00:00"
     },
     "R799": {
       "head_commit": "4206028577e977ca6f43a21867facc47e88581a0",
@@ -780,7 +785,8 @@
         ".ai-collab/requests/R799.md": "0676769461fb8e34bf1a61c545966f7d1db40ed3",
         ".ai-collab/reviews/R799.md": "3ca07d0a10f0de5bc283b3b668f43a5475cd8570"
       },
-      "report_body_updated_at": "2026-12-30T15:20:15+00:00"
+      "report_body_updated_at": "2026-12-30T15:20:15+00:00",
+      "report_pushed_at": "2026-12-30T15:22:30+00:00"
     },
     "R800": {
       "head_commit": "c9221b3c471e4897c928695bd8f4fa1551935705",
@@ -803,7 +809,8 @@
       "answered": {
         ".ai-collab/requests/R800.md": "c8761b5a2293267885426c70bc8ce86561b7e0f8"
       },
-      "report_body_updated_at": "2026-12-30T15:20:20+00:00"
+      "report_body_updated_at": "2026-12-30T15:20:20+00:00",
+      "report_pushed_at": "2026-12-30T15:22:30+00:00"
     },
     "R801": {
       "head_commit": "c9221b3c471e4897c928695bd8f4fa1551935705",
@@ -826,7 +833,8 @@
       "answered": {
         ".ai-collab/requests/R801.md": "0be05fb6da5a7ec84302717a41065de0d26730cc"
       },
-      "report_body_updated_at": "2026-12-30T15:20:22+00:00"
+      "report_body_updated_at": "2026-12-30T15:20:22+00:00",
+      "report_pushed_at": "2026-12-30T15:22:30+00:00"
     },
     "R802": {
       "head_commit": "079c109ae6c078d228584139686ece31f277d521",
@@ -872,7 +880,8 @@
       "answered": {
         ".ai-collab/requests/R803.md": "4ad9c52e5e873e53dc9abd8cffa297d0157c9996"
       },
-      "report_body_updated_at": "2026-12-30T15:20:24+00:00"
+      "report_body_updated_at": "2026-12-30T15:20:24+00:00",
+      "report_pushed_at": "2026-12-30T15:22:30+00:00"
     }
   },
   "last_head": "4206028577e977ca6f43a21867facc47e88581a0",
@@ -899,7 +908,7 @@
     ".ai-collab/requests/R354.md": "ebe0383ff95063df29d6d936dc1825f71e17d656",
     ".ai-collab/reviews/R354.md": "c7be00d042d6d92ce837733e99e9a03ac20f4c2b",
     ".ai-collab/requests/R375.md": "cfb5c1197fd85945e2a7613b53ca1402148d4e1e",
-    ".ai-collab/reviews/R375.md": "645387f7da8739b04892f43c3585df3b6f5e002d",
+    ".ai-collab/reviews/R375.md": "9c95cd6637f8449ade2dd8378e1b00521ce5b4bd",
     ".ai-collab/requests/R369.md": "55db4644307af3e59a1d7c19f20792155db4c746",
     ".ai-collab/requests/R371.md": "cf6c4f46e214a966017941d88699c12ff01c1f06",
     ".ai-collab/requests/R366.md": "fe6c1303780d6f02ca226f78411025aa10ea91f3",
@@ -922,7 +931,7 @@
     ".ai-collab/reviews/R801.md": "e302479144c56381df557f251099a1552a9a4453",
     ".ai-collab/requests/R368.md": "b095c83f2377abfdb8b964cff8e0c9892aac9225"
   },
-  "last_poll_hit": "2026-12-30T14:56:11+00:00",
+  "last_poll_hit": "2026-12-30T15:49:08+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -1077,15 +1086,6 @@
       "wh": "6f9652314aabbd5cc55be1c8a6d8abcb7d993035",
       "sid": "5214cfe488e0"
     },
-    ".ai-collab/reviews/R375.md": {
-      "blob": "9c95cd6637f8449ade2dd8378e1b00521ce5b4bd",
-      "at": "2026-12-30T14:56:11+00:00",
-      "n": 2,
-      "first": "2026-12-30T13:51:06+00:00",
-      "wh": "9ebe0e77a6c45bbaa09a4411b6f2475d7feca393",
-      "sid": "711e9753c739",
-      "frr": true
-    },
     ".ai-collab/requests/R794.md": {
       "blob": "d37abb935b90c8c9639a1f157d5f83e8fc7f5f04",
       "at": "2026-12-30T10:34:49+00:00",
@@ -1101,6 +1101,18 @@
       "first": "2026-12-30T05:14:22+00:00",
       "wh": "9ebe0e77a6c45bbaa09a4411b6f2475d7feca393",
       "sid": "711e9753c739"
+    },
+    ".ai-collab/reviews/R375.md": {
+      "blob": "3d508c985a9787a3dcf94a5b7f97c8148548c0e4",
+      "at": "2026-12-30T15:49:08+00:00",
+      "n": 0,
+      "first": "2026-12-30T15:49:08+00:00",
+      "wh": "60d867c30407a5e42af27e744713bb3ed81139a5",
+      "sid": "711e9753c739",
+      "frr": true,
+      "read_blob": "3d508c985a9787a3dcf94a5b7f97c8148548c0e4",
+      "read_sid": "711e9753c739",
+      "read_at": "2026-12-30T15:54:23+00:00"
     }
   },
   "review_items_done": {
@@ -2648,6 +2660,21 @@
       "rid": "R375",
       "at": "2026-12-30T15:17:56+00:00",
       "evidence": "구조화 승인 신호 · evidence_sha 4206028577e977ca6f43a21867facc47e88581a0"
+    },
+    "5b3bc151e503fb60": {
+      "rid": "R375",
+      "evidence": "2cc5598ebc57bd7146bfc2fe67196a426a04b857 USER-DECISION-20261231 «5b3bc151e503fb60: 종결» · 기존 verified 보존 · 제외 기준은 user_accepted(미실행 UNKNOWN)",
+      "at": "2026-12-30T15:54:40+00:00"
+    },
+    "0c626a65ae75b2e9": {
+      "rid": "R375",
+      "evidence": "2cc5598ebc57bd7146bfc2fe67196a426a04b857 USER-DECISION-20261231 «0c626a65ae75b2e9: 종결» · 기존 verified 보존 · 제외 기준은 user_accepted(미실행 UNKNOWN)",
+      "at": "2026-12-30T15:54:40+00:00"
+    },
+    "fc9d6559024bb150": {
+      "rid": "R375",
+      "evidence": "2cc5598ebc57bd7146bfc2fe67196a426a04b857 USER-DECISION-20261231 «fc9d6559024bb150: 종결» · 기존 verified 보존 · 제외 기준은 user_accepted(미실행 UNKNOWN)",
+      "at": "2026-12-30T15:54:41+00:00"
     }
   },
   "review_items_seen": {
@@ -5494,10 +5521,7 @@
   },
   "claims": {
     "R375@e94a469fed49cb54": "2026-12-28T01:26:02+00:00",
-    "R375@5b3bc151e503fb60": "2026-12-17T07:17:34+00:00",
-    "R375@8f39808fe09f628e": "2026-12-29T06:01:47+00:00",
-    "R375@0c626a65ae75b2e9": "2026-12-17T09:27:29+00:00",
-    "R375@fc9d6559024bb150": "2026-12-14T15:19:19+00:00"
+    "R375@8f39808fe09f628e": "2026-12-29T06:01:47+00:00"
   },
   "review_items_required": {
     "275c8bb57eebd91c": {
@@ -7098,9 +7122,10 @@
         "at": "2026-12-13T08:40:17+00:00"
       },
       "설치롤백_격리": {
-        "state": "pending",
-        "evidence": "판정 3febc004: 등록 실패 뒤 기존 작업 변경 방지 verified(a65511ad · 지적 종결) · 관리자 실제 설치·예약 작업 XML 실측 UNKNOWN 유지 — 사용자 범위 결정 또는 승인 범위 격리 증거 필요",
-        "at": "2026-12-17T14:53:58+00:00"
+        "state": "user_accepted",
+        "evidence": "2cc5598ebc57bd7146bfc2fe67196a426a04b857 USER-DECISION-20261231 3건 범위 결정: 사용자 범위 제외(미실행 = UNKNOWN 보존 · 기술 PASS 아님) · 사용자가 12-30 세션에서 직접 «빼고 종결» 선택",
+        "at": "2026-12-30T15:54:25+00:00",
+        "decision": "2cc5598ebc57bd7146bfc2fe67196a426a04b857"
       },
       "idle장시간_큐회수상한": {
         "state": "verified",
@@ -7341,9 +7366,10 @@
         "at": "2026-12-14T08:11:05+00:00"
       },
       "다른PC적용": {
-        "state": "external_blocked",
-        "evidence": "원격 판정 a752d43b 이전 9362de24 remaining-12-triage: «다른 PC는 미확인 · 다른 PC 강제 작업 금지»",
-        "at": "2026-12-13T14:31:12+00:00"
+        "state": "user_accepted",
+        "evidence": "2cc5598ebc57bd7146bfc2fe67196a426a04b857 USER-DECISION-20261231 3건 범위 결정: 사용자 범위 제외(미실행 = UNKNOWN 보존 · 기술 PASS 아님) · 사용자가 12-30 세션에서 직접 «빼고 종결» 선택",
+        "at": "2026-12-30T15:54:27+00:00",
+        "decision": "2cc5598ebc57bd7146bfc2fe67196a426a04b857"
       },
       "원문범위_단일PC검증분리": {
         "state": "verified",
@@ -7356,14 +7382,22 @@
         "at": "2026-12-17T09:27:29+00:00"
       },
       "이관_86cf991b_다른PC확인": {
-        "state": "pending",
-        "evidence": "이관 기록 20261228-1510 (5a380a95d2f66be79d40c18932698907543f5454) — 다른 PC 확인",
-        "at": "2026-12-28T06:18:44+00:00"
+        "state": "user_accepted",
+        "evidence": "2cc5598ebc57bd7146bfc2fe67196a426a04b857 USER-DECISION-20261231 3건 범위 결정: 사용자 범위 제외(미실행 = UNKNOWN 보존 · 기술 PASS 아님) · 사용자가 12-30 세션에서 직접 «빼고 종결» 선택",
+        "at": "2026-12-30T15:54:31+00:00",
+        "decision": "2cc5598ebc57bd7146bfc2fe67196a426a04b857"
       },
       "이관_595db1d2_설치대상_실행ACK": {
-        "state": "pending",
-        "evidence": "이관 기록 20261228-1830 (69dd8287) - 설치 대상 실제 실행과 ACK",
-        "at": "2026-12-28T10:40:57+00:00"
+        "state": "user_accepted",
+        "evidence": "2cc5598ebc57bd7146bfc2fe67196a426a04b857 USER-DECISION-20261231 3건 범위 결정: 사용자 범위 제외(미실행 = UNKNOWN 보존 · 기술 PASS 아님) · 사용자가 12-30 세션에서 직접 «빼고 종결» 선택",
+        "at": "2026-12-30T15:54:32+00:00",
+        "decision": "2cc5598ebc57bd7146bfc2fe67196a426a04b857"
+      },
+      "대상버전ACK실행증거": {
+        "state": "user_accepted",
+        "evidence": "2cc5598ebc57bd7146bfc2fe67196a426a04b857 USER-DECISION-20261231 3건 범위 결정: 사용자 범위 제외(미실행 = UNKNOWN 보존 · 기술 PASS 아님) · 사용자가 12-30 세션에서 직접 «빼고 종결» 선택",
+        "at": "2026-12-30T15:54:29+00:00",
+        "decision": "2cc5598ebc57bd7146bfc2fe67196a426a04b857"
       }
     },
     "0faec58ae2ba3de9": {
@@ -7648,29 +7682,34 @@
         "at": "2026-12-14T15:19:18+00:00"
       },
       "3대PC적용": {
-        "state": "external_blocked",
-        "evidence": "원격 판정 2330 «3대 적용 차이만 검증» — 다른 PC 2대 실측 필요(이 PC 밖)",
-        "at": "2026-12-14T15:19:19+00:00"
+        "state": "user_accepted",
+        "evidence": "2cc5598ebc57bd7146bfc2fe67196a426a04b857 USER-DECISION-20261231 3건 범위 결정: 사용자 범위 제외(미실행 = UNKNOWN 보존 · 기술 PASS 아님) · 사용자가 12-30 세션에서 직접 «빼고 종결» 선택",
+        "at": "2026-12-30T15:54:36+00:00",
+        "decision": "2cc5598ebc57bd7146bfc2fe67196a426a04b857"
       },
       "창생성이벤트계측": {
-        "state": "pending",
-        "evidence": "2330: 실제 운영 이벤트/상황별 반례·전후 창수 검증 잔여",
-        "at": "2026-12-14T15:19:30+00:00"
+        "state": "user_accepted",
+        "evidence": "2cc5598ebc57bd7146bfc2fe67196a426a04b857 USER-DECISION-20261231 3건 범위 결정: 사용자 범위 제외(미실행 = UNKNOWN 보존 · 기술 PASS 아님) · 사용자가 12-30 세션에서 직접 «빼고 종결» 선택",
+        "at": "2026-12-30T15:54:34+00:00",
+        "decision": "2cc5598ebc57bd7146bfc2fe67196a426a04b857"
       },
       "상황별검증": {
-        "state": "pending",
-        "evidence": "2330: 실제 운영 이벤트/상황별 반례·전후 창수 검증 잔여",
-        "at": "2026-12-14T15:19:31+00:00"
+        "state": "user_accepted",
+        "evidence": "2cc5598ebc57bd7146bfc2fe67196a426a04b857 USER-DECISION-20261231 3건 범위 결정: 사용자 범위 제외(미실행 = UNKNOWN 보존 · 기술 PASS 아님) · 사용자가 12-30 세션에서 직접 «빼고 종결» 선택",
+        "at": "2026-12-30T15:54:35+00:00",
+        "decision": "2cc5598ebc57bd7146bfc2fe67196a426a04b857"
       },
       "동일부하전후창수": {
-        "state": "pending",
-        "evidence": "2330: 실제 운영 이벤트/상황별 반례·전후 창수 검증 잔여",
-        "at": "2026-12-14T15:19:31+00:00"
+        "state": "user_accepted",
+        "evidence": "2cc5598ebc57bd7146bfc2fe67196a426a04b857 USER-DECISION-20261231 3건 범위 결정: 사용자 범위 제외(미실행 = UNKNOWN 보존 · 기술 PASS 아님) · 사용자가 12-30 세션에서 직접 «빼고 종결» 선택",
+        "at": "2026-12-30T15:54:38+00:00",
+        "decision": "2cc5598ebc57bd7146bfc2fe67196a426a04b857"
       },
       "이관_996f622c_창표시관측": {
-        "state": "pending",
-        "evidence": "이관 기록 20261228-1510 (5a380a95d2f66be79d40c18932698907543f5454) — 창이 뜨는지 관측 · 기록이 없는 호출 경로는 UNKNOWN 으로 두고 더 조사하지 않음",
-        "at": "2026-12-28T06:18:42+00:00"
+        "state": "user_accepted",
+        "evidence": "2cc5598ebc57bd7146bfc2fe67196a426a04b857 USER-DECISION-20261231 3건 범위 결정: 사용자 범위 제외(미실행 = UNKNOWN 보존 · 기술 PASS 아님) · 사용자가 12-30 세션에서 직접 «빼고 종결» 선택",
+        "at": "2026-12-30T15:54:39+00:00",
+        "decision": "2cc5598ebc57bd7146bfc2fe67196a426a04b857"
       }
     },
     "8785569513028f8d": {
@@ -10599,6 +10638,105 @@
         "at": "2026-12-28T06:18:43+00:00"
       },
       "at": "2026-12-30T05:42:17+00:00"
+    },
+    {
+      "key": "5b3bc151e503fb60",
+      "rid": "R375",
+      "criterion": "설치롤백_격리",
+      "from": {
+        "state": "pending",
+        "evidence": "판정 3febc004: 등록 실패 뒤 기존 작업 변경 방지 verified(a65511ad · 지적 종결) · 관리자 실제 설치·예약 작업 XML 실측 UNKNOWN 유지 — 사용자 범위 결정 또는 승인 범위 격리 증거 필요",
+        "at": "2026-12-17T14:53:58+00:00"
+      },
+      "at": "2026-12-30T15:54:25+00:00"
+    },
+    {
+      "key": "0c626a65ae75b2e9",
+      "rid": "R375",
+      "criterion": "다른PC적용",
+      "from": {
+        "state": "external_blocked",
+        "evidence": "원격 판정 a752d43b 이전 9362de24 remaining-12-triage: «다른 PC는 미확인 · 다른 PC 강제 작업 금지»",
+        "at": "2026-12-13T14:31:12+00:00"
+      },
+      "at": "2026-12-30T15:54:27+00:00"
+    },
+    {
+      "key": "0c626a65ae75b2e9",
+      "rid": "R375",
+      "criterion": "이관_86cf991b_다른PC확인",
+      "from": {
+        "state": "pending",
+        "evidence": "이관 기록 20261228-1510 (5a380a95d2f66be79d40c18932698907543f5454) — 다른 PC 확인",
+        "at": "2026-12-28T06:18:44+00:00"
+      },
+      "at": "2026-12-30T15:54:31+00:00"
+    },
+    {
+      "key": "0c626a65ae75b2e9",
+      "rid": "R375",
+      "criterion": "이관_595db1d2_설치대상_실행ACK",
+      "from": {
+        "state": "pending",
+        "evidence": "이관 기록 20261228-1830 (69dd8287) - 설치 대상 실제 실행과 ACK",
+        "at": "2026-12-28T10:40:57+00:00"
+      },
+      "at": "2026-12-30T15:54:32+00:00"
+    },
+    {
+      "key": "fc9d6559024bb150",
+      "rid": "R375",
+      "criterion": "창생성이벤트계측",
+      "from": {
+        "state": "pending",
+        "evidence": "2330: 실제 운영 이벤트/상황별 반례·전후 창수 검증 잔여",
+        "at": "2026-12-14T15:19:30+00:00"
+      },
+      "at": "2026-12-30T15:54:34+00:00"
+    },
+    {
+      "key": "fc9d6559024bb150",
+      "rid": "R375",
+      "criterion": "상황별검증",
+      "from": {
+        "state": "pending",
+        "evidence": "2330: 실제 운영 이벤트/상황별 반례·전후 창수 검증 잔여",
+        "at": "2026-12-14T15:19:31+00:00"
+      },
+      "at": "2026-12-30T15:54:35+00:00"
+    },
+    {
+      "key": "fc9d6559024bb150",
+      "rid": "R375",
+      "criterion": "3대PC적용",
+      "from": {
+        "state": "external_blocked",
+        "evidence": "원격 판정 2330 «3대 적용 차이만 검증» — 다른 PC 2대 실측 필요(이 PC 밖)",
+        "at": "2026-12-14T15:19:19+00:00"
+      },
+      "at": "2026-12-30T15:54:36+00:00"
+    },
+    {
+      "key": "fc9d6559024bb150",
+      "rid": "R375",
+      "criterion": "동일부하전후창수",
+      "from": {
+        "state": "pending",
+        "evidence": "2330: 실제 운영 이벤트/상황별 반례·전후 창수 검증 잔여",
+        "at": "2026-12-14T15:19:31+00:00"
+      },
+      "at": "2026-12-30T15:54:38+00:00"
+    },
+    {
+      "key": "fc9d6559024bb150",
+      "rid": "R375",
+      "criterion": "이관_996f622c_창표시관측",
+      "from": {
+        "state": "pending",
+        "evidence": "이관 기록 20261228-1510 (5a380a95d2f66be79d40c18932698907543f5454) — 창이 뜨는지 관측 · 기록이 없는 호출 경로는 UNKNOWN 으로 두고 더 조사하지 않음",
+        "at": "2026-12-28T06:18:42+00:00"
+      },
+      "at": "2026-12-30T15:54:39+00:00"
     }
   ],
   "review_items_groups": {
@@ -11439,8 +11577,8 @@
   },
   "acked": {
     ".ai-collab/reviews/R375.md": {
-      "blob": "645387f7da8739b04892f43c3585df3b6f5e002d",
-      "at": "2026-12-28T09:13:18+00:00"
+      "blob": "9c95cd6637f8449ade2dd8378e1b00521ce5b4bd",
+      "at": "2026-12-30T15:23:37+00:00"
     },
     ".ai-collab/requests/R375.md": {
       "blob": "cfb5c1197fd85945e2a7613b53ca1402148d4e1e",

@@ -1,0 +1,336 @@
+test_ccbeb1aa_decision_exclusion_20261228.py::test_excluded_criterion_is_not_closed[\ub85c\uadf8\ub97c \ube80 \ub098\uba38\uc9c0 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_excluded_criterion_is_not_closed[\ub85c\uadf8 \uae30\uc900\uc744 \ube80 \ub098\uba38\uc9c0 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_excluded_criterion_is_not_closed[\ub85c\uadf8 \ube7c\uace0 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_excluded_criterion_is_not_closed[\ub85c\uadf8\ub294 \ube7c\uace0 \uc804\uccb4 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_excluded_criterion_is_not_closed[\ub85c\uadf8 \uc81c\uc678\ud558\uace0 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_excluded_criterion_is_not_closed[\ub85c\uadf8\ub97c \uc81c\uc678\ud55c \ub098\uba38\uc9c0 \uae30\uc900 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_excluded_criterion_is_not_closed[\ub85c\uadf8 \uc678 \ub098\uba38\uc9c0 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_excluded_criterion_is_not_closed[\ub85c\uadf8 \uc774\uc678 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_excluded_criterion_is_not_closed[\ub85c\uadf8 \ub9d0\uace0 \ub098\uba38\uc9c0 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_excluded_criterion_is_not_closed[\ub85c\uadf8\ub9cc \ub0a8\uae30\uace0 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_excluded_criterion_is_not_closed[\ub85c\uadf8\uc640 \uba85\ub839\uc744 \ube80 \ub098\uba38\uc9c0 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_excluded_criterion_is_not_closed[\ubaa8\ub974\ub294\uac83\uc744 \ube80 \ub098\uba38\uc9c0 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_other_exclusion_and_plain_decisions_kept[\uba85\ub839\uc744 \ube80 \ub098\uba38\uc9c0 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_other_exclusion_and_plain_decisions_kept[\ub85c\uadf8 \uae30\uc900 \ubc94\uc704 \uc81c\uc678] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_other_exclusion_and_plain_decisions_kept[\uacb0\uc815: \ubc94\uc704 \uc81c\uc678] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_other_exclusion_and_plain_decisions_kept[\ub098\uba38\uc9c0 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_example_marked_line_is_not_a_decision[- (\uc608\uc2dc) 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_example_marked_line_is_not_a_decision[- \uc608\uc2dc: 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_example_marked_line_is_not_a_decision[(\uc608\uc2dc) `52603ca4aaaabbbb` \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_example_marked_line_is_not_a_decision[- **\uc608\uc2dc**: 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_example_marked_line_is_not_a_decision[- [\ucd08\uc548] 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_example_marked_line_is_not_a_decision[- 52603ca4aaaabbbb (\uc608\uc2dc) \uc124\uba85 \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_example_marked_line_is_not_a_decision[- \uc608) 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[\uc0d8\ud50c] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[\uacac\ubcf8] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[\ubcf4\uae30] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[\ubcf8\ubcf4\uae30] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[\uc608\ubb38] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[\uc608\uc81c] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[\ud15c\ud50c\ub9bf] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[\uc591\uc2dd] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[\uc11c\uc2dd] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[\ud615\uc2dd] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[\ubaa8\uc758] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[\uac00\uc9dc] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[\uc2dc\ud5d8\uc6a9] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[\ucc38\uace0\uc6a9] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[example] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[Sample] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[template] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[dummy] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[\ucc98\uc74c \ubcf4\ub294 \ud45c\uc9c0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_label_before_key_is_not_a_decision[xyz] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_note_at_line_end_is_not_a_decision[\uc0d8\ud50c] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_note_at_line_end_is_not_a_decision[\uacac\ubcf8] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_note_at_line_end_is_not_a_decision[\ud15c\ud50c\ub9bf] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_note_at_line_end_is_not_a_decision[\uc608\uc2dc] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_note_at_line_end_is_not_a_decision[example] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_note_at_line_end_is_not_a_decision[\ubaa8\uc758] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_known_label_and_free_note_still_a_decision[- **52603ca4aaaabbbb** \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_known_label_and_free_note_still_a_decision[- [x] 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_known_label_and_free_note_still_a_decision[- (\uc0ac\uc6a9\uc790 \uacb0\uc815) 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_known_label_and_free_note_still_a_decision[- [P1] 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_known_label_and_free_note_still_a_decision[- (1) 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_known_label_and_free_note_still_a_decision[- \ub300\ud45c: 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_known_label_and_free_note_still_a_decision[- 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 (\uc0d8\ud50c 20\uac74 \ud68c\uadc0\ub294 \ubcc4\ub3c4)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_plain_decision_line_is_a_decision[- 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_plain_decision_line_is_a_decision[- `52603ca4aaaabbbb` \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_plain_decision_line_is_a_decision[1. 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 (\uae30\uc220 PASS \uc544\ub2d8)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_plain_decision_line_is_a_decision[- S \ud6c4\ubcf4 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[\uc0d8\ud50c] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[\uacac\ubcf8] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[\ubcf4\uae30] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[\ubcf8\ubcf4\uae30] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[\uc608\ubb38] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[\uc608\uc81c] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[\ud15c\ud50c\ub9bf] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[\uc591\uc2dd] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[\uc11c\uc2dd] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[\ud615\uc2dd] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[\ubaa8\uc758] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[\uac00\uc9dc] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[\uc2dc\ud5d8\uc6a9] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[\ucc38\uace0\uc6a9] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[example] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[Sample] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[template] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[dummy] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[\ucc98\uc74c \ubcf4\ub294 \ud45c\uc9c0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[xyz] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[\uac80\ud1a0 \uc911] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[N2 \uc0d8\ud50c] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[\uc0ac\uc6a9\uc790 \uacb0\uc815 \uacac\ubcf8] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unknown_bare_words_before_key_are_not_a_decision[\uc774 \uc904\uc740 \uacb0\uc815\ubb38\uc744 \uc801\ub294 \ubc29\ubc95\uc744 \uae38\uac8c \uc124\uba85\ud558\ub294] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_known_bare_words_before_key_still_a_decision[- N2 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_known_bare_words_before_key_still_a_decision[- \uc0ac\uc6a9\uc790 \uacb0\uc815 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_known_bare_words_before_key_still_a_decision[- \uae30\uc874 `52603ca4aaaabbbb` \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_known_bare_words_before_key_still_a_decision[- R375@52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_known_bare_words_before_key_still_a_decision[- \ud654\uba74\uc740 \ud655\uc778\ud568. 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \ud0a4\uc6cc\ub4dc\uc124\uba85 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \uacb0\uc815\ud615\uc2dd 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \ub300\uc0c1\uc544\ub2d8 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- P1\uc791\uc131\ubc95 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- P10\uc791\uc131\ubc95 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 12\ubc88\ud615\uc2dd 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \ubc94\uc704\uc678 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \uc2b9\uc778\uac70\uc808 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- N2\ud45c\ubcf8 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \uc2b9\uc778\ub418\uc9c0\uc54a\uc74c 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 (\uc0d8\ud50c \ubb38\uad6c\uc784)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \uc2b9\uc778\ubd88\uac00 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \uc0ac\uc6a9\uc790\ubbf8\uc2b9\uc778 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \ubc94\uc704\ubc16 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \uc885\uacb0\ubbf8\uc815 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 1\ucc28\uac80\ud1a0 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \uc0ac\uc6a9\uc790 \uac70\uc808. 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 (\uac70\uc808)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 (\uc0ac\uc6a9\uc790 \ubc18\ub824) (12-28)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 (\uc774\uac74 \uc0d8\ud50c)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 (\uac70\uc808 \ucc98\ub9ac)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 \xb7 \uac70\uc808\ub428] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 (\ubd88\ucc44\ud0dd)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 (rejected)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 (\uc544\uc9c1 \uc548 \uc815\ud568)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 (\uc0ac\uc6a9\uc790 \uac70\uc808\ud568, 12-29)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 52603ca4aaaabbbb \ud615\uc2dd \uc124\uba85 \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 \xb7 \ubcf4\ub958] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 52603ca4aaaabbbb \uc885\uacb0 (\ucca0\ud68c)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[| \ub0b1\ub9d0\ubaa8\ub984 | 52603ca4aaaabbbb | \uacb0\uc815: \uc885\uacb0 |] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[\ub0b1\ub9d0\ubaa8\ub984. 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[\uc544\ub798\ub294 \uc0d8\ud50c\uc774\ub2e4. 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 \xb7 \uacac\ubcf8] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[52603ca4aaaabbbb \uc740 \uacac\ubcf8\uc774\uba70 \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[| \uacac\ubcf8 \ubb38\uc11c | 52603ca4aaaabbbb | \uacb0\uc815: \uc885\uacb0 |] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[| 52603ca4aaaabbbb | \uacb0\uc815: \uc885\uacb0 | \uc0d8\ud50c |] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \uc0d8\ud50c. 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \uc0d8\ud50c \xb7 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[| \uacac\ubcf8 | 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 |] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \uac80\ud1a0 \uc911; 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 52603ca4aaaabbbb \uacac\ubcf8 \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 52603ca4aaaabbbb (\uac80\ud1a0 \uc911) \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \uacb0\uc815\uc608\uc2dc 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 1\ubc88\uc0d8\ud50c 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- A\uc548\uacac\ubcf8 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \uc0d8\ud50c 0123abcd \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \uc0d8\ud50c 52603CA4AAAABBBB \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \ub0b1\ub9d0\ubaa8\ub984 0123abcd 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \ud14c\uc2a4\ud2b8. 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[| \ubcf4\uae30 | 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 |] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- 52603ca4aaaabbbb \uc758 \uacac\ubcf8 \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_separated_or_attached_sample_words_are_not_a_decision[- \uc0d8\ud50c 12345678 \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[- \uacb0\uc815\uc0ac\ud56d 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[- \uc0ac\uc6a9\uc790 \uc9c1\uc811 \uacb0\uc815 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[- USER-DECISION 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[- \uc794\uc5ec 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[- \uc785\ub825 \uac70\ubd80. 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[- 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 (\ubc18\ub824 \uc774\ub825 \uc5c6\uc74c)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[- 1\ubc88 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[- A2\uc548 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[- N12 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[- 2026-12-29 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[- R375 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[- 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 (\uae30\uc220 PASS \uc544\ub2d8)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[| N2 | 52603ca4aaaabbbb | \uacb0\uc815: \uc885\uacb0 |] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[| 52603ca4aaaabbbb | \uacb0\uc815: \uc885\uacb0 | \uc0d8\ud50c \ud654\uba74 \uace0\uce68 |] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[- \ud654\uba74\uc740 \ud655\uc778\ud568. 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[- 52603ca4aaaabbbb \uac00\uc9dc \uc644\ub8cc \ud45c\uc2dc \ucc28\ub2e8 \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[- \uc0d8\ud50c \ud654\uba74\uc758 \ud45c\uc2dc \ubb38\uad6c\ub97c \ubaa8\ub450 \uace0\uce68. 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[- 20261229 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[- \ub354\ubbf8 \ub370\uc774\ud130 \uc81c\uac70. 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_words_inside_a_description_keep_the_decision[2. b31 \ub9c8\ubb34\ub9ac: b14ada78, a4ca50f0 \uc885\uacb0.] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_git_path_rejects_three_forms_and_keeps_normal PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_exclusion_forms_not_closed[\ub85c\uadf8\ub97c \uc81c\uc678\ud558\uba70 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_exclusion_forms_not_closed[\ub85c\uadf8\ub97c \uc81c\uc678\ud558\uc5ec \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_exclusion_forms_not_closed[\ub85c\uadf8 \uc81c\uc678, \ub098\uba38\uc9c0 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_exclusion_forms_not_closed[\ub098\uba38\uc9c0 \uc885\uacb0(\ub85c\uadf8 \uc81c\uc678)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_exclusion_forms_not_closed[\ub098\uba38\uc9c0 \uc885\uacb0 (\ub85c\uadf8\ub294 \ube7c\uace0)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_exclusion_forms_not_closed[\ub85c\uadf8\uac00 \ube60\uc9c4 \ub098\uba38\uc9c0 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_exclusion_forms_not_closed[\ub85c\uadf8 \uc544\ub2cc \ub098\uba38\uc9c0 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_exclusion_forms_not_closed[\ub85c\uadf8\ub97c \ube7c\uc11c \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_exclusion_forms_not_closed[\ub85c\uadf8 \ubbf8\ud3ec\ud568 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_exclusion_forms_not_closed[\ub85c\uadf8 \uc81c\uc678 \ud6c4 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_exclusion_forms_not_closed[\ub85c\uadf8\ub294 \uc81c\uc678\ud558\ub418 \ub098\uba38\uc9c0 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_words_containing_exclusion_letters_are_not_exclusions[\uc608\uc678 \uc5c6\uc774 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_words_containing_exclusion_letters_are_not_exclusions[\uc758\uc678\ub85c \ubb38\uc81c \uc5c6\uc5b4 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_words_containing_exclusion_letters_are_not_exclusions[\ud574\uc678 \uacb0\uc81c \uc790\ub8cc \ud655\uc778 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_words_containing_exclusion_letters_are_not_exclusions[\uad6d\uc678 \uc790\ub8cc \ud655\uc778 \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_words_containing_exclusion_letters_are_not_exclusions[\ubc94\uc704 \uc81c\uc678] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_example_forms_are_not_decisions[- (\uc608) 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_example_forms_are_not_decisions[- \uc608\uc2dc 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_example_forms_are_not_decisions[- (\uc608: \ud615\uc2dd) 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_example_forms_are_not_decisions[- (\uc791\uc131 \uc608\uc2dc) 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_example_forms_are_not_decisions[- \uc791\uc131 \uc608\uc2dc: 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_example_forms_are_not_decisions[- \uc608\uc2dc - 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_example_forms_are_not_decisions[- <\uc608\uc2dc> 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_example_forms_are_not_decisions[- e.g. 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_example_forms_are_not_decisions[- [ ] \uc608\uc2dc: 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_example_forms_are_not_decisions[| \uc608\uc2dc | 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_example_forms_are_not_decisions[- (\uc608\uc2dc\uc784) 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_example_forms_are_not_decisions[- (\uc608\uc2dc) 52603ca4aaaabbbb \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_more_example_forms_are_not_decisions[- \uc608\uc2dc: 52603ca4aaaabbbb \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_words_starting_like_example_kept[- \uc608\uc678 \uc5c6\uc74c 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_words_starting_like_example_kept[- \uc608\uc815\ub300\ub85c 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_words_starting_like_example_kept[- 52603ca4aaaabbbb \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_wrapped_paragraph_lines_are_not_code PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_long_whitespace_stays_fast PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_criterion_acceptance_uses_the_same_label_rule[- 52603ca4aaaabbbb \ub85c\uadf8 \uae30\uc900 \uc218\uc6a9-True] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_criterion_acceptance_uses_the_same_label_rule[- \uc0ac\uc6a9\uc790 \uacb0\uc815 52603ca4aaaabbbb \ub85c\uadf8 \uae30\uc900 \uc218\uc6a9-True] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_criterion_acceptance_uses_the_same_label_rule[- \uc0d8\ud50c 52603ca4aaaabbbb \ub85c\uadf8 \uae30\uc900 \uc218\uc6a9-False] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_criterion_acceptance_uses_the_same_label_rule[- \ubc94\uc704\ubc16 52603ca4aaaabbbb \ub85c\uadf8 \uae30\uc900 \uc218\uc6a9-False] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_criterion_acceptance_uses_the_same_label_rule[- 52603ca4aaaabbbb \ub85c\uadf8 \uae30\uc900 \uc218\uc6a9 (\uac70\uc808)-False] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_criterion_acceptance_uses_the_same_label_rule[- \uc0d8\ud50c. 52603ca4aaaabbbb \ub85c\uadf8 \uae30\uc900 \uc218\uc6a9-False] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_criterion_acceptance_uses_the_same_label_rule[- 52603ca4aaaabbbb \ub85c\uadf8 \uae30\uc900 \uc218\uc6a9 (\ucde8\uc18c \ubc84\ud2bc \ubb38\uad6c\ub294 \uc720\uc9c0)-True] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_long_line_with_many_ids_is_judged_quickly PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_parenthesis_glued_to_a_known_label_keeps_the_decision[\uc0ac\uc6a9\uc790 \uacb0\uc815(12-29)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_parenthesis_glued_to_a_known_label_keeps_the_decision[\uacb0\uc815(\uc0ac\uc6a9\uc790)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_parenthesis_glued_to_a_known_label_keeps_the_decision[\ucd5c\uc885 \uacb0\uc815(12-29)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_parenthesis_glued_to_a_known_label_keeps_the_decision[\uc0ac\uc6a9\uc790 \ud655\uc815(\ucc44\ud305)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_parenthesis_glued_to_a_known_label_keeps_the_decision[\uc0ac\uc6a9\uc790 \uacb0\uc815(2026-12-29):] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_note_that_only_mentions_a_reject_word_keeps_the_decision[\ud45c\ubcf8 20\uac74 \ud68c\uadc0\ub294 \ubcc4\ub3c4] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_note_that_only_mentions_a_reject_word_keeps_the_decision[\uc548\uc815\ud654 \ud655\uc778] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_note_that_only_mentions_a_reject_word_keeps_the_decision[\ucde8\uc18c \ubc84\ud2bc \ubb38\uad6c\ub294 \uc720\uc9c0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_note_that_only_mentions_a_reject_word_keeps_the_decision[\ud3d0\uae30 \ub300\uc0c1 \ud30c\uc77c \uc815\ub9ac\ub428] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_note_that_only_mentions_a_reject_word_keeps_the_decision[\ubb34\ud6a8 \ud1a0\ud070 \uc2dc\ud5d8 \ud1b5\uacfc] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_note_that_only_mentions_a_reject_word_keeps_the_decision[\uac70\uc808 \uc0ac\uc720 \uc5c6\uc74c] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_note_that_only_mentions_a_reject_word_keeps_the_decision[\uc0ac\uc6a9\uc790 \uac70\uc808 \ubc84\ud2bc \uc0c9 \ud655\uc778] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_rejection_with_a_following_reason_is_not_a_decision[(\ubc18\ub824 \u2014 \uc218\uc815 \ud6c4 \uc7ac\uc694\uccad)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_rejection_with_a_following_reason_is_not_a_decision[(\uac70\uc808, \uadfc\uac70 \uc5c6\uc74c)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_rejection_with_a_following_reason_is_not_a_decision[(\uc2b9\uc778 \uac70\uc808 \u2014 \uc218\uc815 \ud544\uc694)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_rejection_with_a_following_reason_is_not_a_decision[(\ubbf8\uc2b9\uc778, \ud574\uc81c \ub300\uae30)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_rejection_with_a_following_reason_is_not_a_decision[(NOT approved)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_rejection_with_a_following_reason_is_not_a_decision[(\uac70\uc808 \uc0ac\uc720: \uc131\ub2a5)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_rejection_with_a_following_reason_is_not_a_decision[\xb7 \uac70\uc808 (12-29)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_reject_word_in_any_sentence_form_is_not_a_decision[\uac70\uc808] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_reject_word_in_any_sentence_form_is_not_a_decision[\ubd88\ucc44\ud0dd] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_reject_word_in_any_sentence_form_is_not_a_decision[\ubc18\ub824] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_reject_word_in_any_sentence_form_is_not_a_decision[\ucde8\uc18c] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_reject_word_in_any_sentence_form_is_not_a_decision[\ucca0\ud68c] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_reject_word_in_any_sentence_form_is_not_a_decision[\ubcf4\ub958] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_reject_word_in_any_sentence_form_is_not_a_decision[\ubb34\ud6a8] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_reject_word_in_any_sentence_form_is_not_a_decision[\uae30\uac01] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_reject_word_in_any_sentence_form_is_not_a_decision[\ubbf8\uc2b9\uc778] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_reject_word_in_any_sentence_form_is_not_a_decision[\ubbf8\ud655\uc815] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_reject_word_in_any_sentence_form_is_not_a_decision[rejected] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unresolved_rejection_in_the_note_is_not_a_decision[\ubc18\ub824 \ud574\uc18c \ud544\uc694] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unresolved_rejection_in_the_note_is_not_a_decision[\uac70\uc808 \uba54\uc2dc\uc9c0 \ubc1b\uc74c] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unresolved_rejection_in_the_note_is_not_a_decision[\ubbf8\uc2b9\uc778 \uae30\ub2a5 \ud3ec\ud568] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unresolved_rejection_in_the_note_is_not_a_decision[\ubc18\ub824 \uc758\uacac \ud574\uc18c \uc804] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unresolved_rejection_in_the_note_is_not_a_decision[\uac70\uc808 \uc774\uc720 \uc0ad\uc81c \uc694\uccad] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unresolved_rejection_in_the_note_is_not_a_decision[\ubc18\ub824 \ucf54\ub4dc \uc218\uc815 \ud544\uc694] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unresolved_rejection_in_the_note_is_not_a_decision[\uac70\uc808 \ud574\uc81c \uc694\uccad] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unresolved_rejection_in_the_note_is_not_a_decision[\ud45c\ubcf8 3] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unresolved_rejection_in_the_note_is_not_a_decision[\ud45c\ubcf83 \ud615\uc2dd] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unresolved_rejection_in_the_note_is_not_a_decision[\uac70\uc808 \uc0ac\uc720 \ud574\uc18c \uc548 \ub428] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unresolved_rejection_in_the_note_is_not_a_decision[\ubc18\ub824 \ucf54\ub4dc \uc218\uc815 \ud655\uc778] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unresolved_rejection_in_the_note_is_not_a_decision[\uac70\uc808 \ud574\uc81c \ub300\uae30 \ud655\uc778] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unresolved_rejection_in_the_note_is_not_a_decision[\ucde8\uc18c \ud30c\uc77c \ubcf5\uad6c \ud544\uc694, \uc0ad\uc81c] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unresolved_rejection_in_the_note_is_not_a_decision[\ubc18\ub824 \uc774\ub825 \uc5c6\uc74c \uc544\ub2d8] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unresolved_rejection_in_the_note_is_not_a_decision[\ud45c\ubcf8 1\uac74] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_unresolved_rejection_in_the_note_is_not_a_decision[\ud45c\ubcf8 3\uac74\ub9cc \uc801\uc74c] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_missing_approval_or_distant_rejection_is_not_a_decision[\uc2b9\uc778 \uc5c6\uc74c {} \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_missing_approval_or_distant_rejection_is_not_a_decision[\uacb0\uc815 \uc5c6\uc774 {} \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_missing_approval_or_distant_rejection_is_not_a_decision[{} \uacb0\uc815: \uc885\uacb0 (\ud45c\ubcf8 1\uac74 \ubbf8\ub2ec)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_missing_approval_or_distant_rejection_is_not_a_decision[{} \uacb0\uc815: \uc885\uacb0 (\uac70\uc808 \ud30c\uc77c \ubcf5\uad6c \uc2e4\ud328 \ud655\uc778)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_missing_approval_or_distant_rejection_is_not_a_decision[{} \uc885\uacb0. \uc774 \ud56d\ubaa9\uc740 \uc55e\uc758 \uc5ec\ub7ec \uc2dc\ud5d8\uc744 \ubaa8\ub450 \uac70\uce5c \ub4a4\uc5d0 \ub2e4\uc2dc \uc0b4\ud3b4\ubcf8 \uac83\uc784 (\ubc18\ub824)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_none_word_about_something_else_keeps_the_decision[\uc608\uc678 \uc5c6\uc74c {} \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_none_word_about_something_else_keeps_the_decision[{} \uacb0\uc815: \uc885\uacb0 (\ubc18\ub824 \uc774\ub825 \uc5c6\uc74c)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_rejection_after_accept_words_blocks_the_criterion[\uc778\uc815 (\uac70\uc808)-True] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_rejection_after_accept_words_blocks_the_criterion[\ucc44\ud0dd (\ubc18\ub824)-True] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_rejection_after_accept_words_blocks_the_criterion[\uc778\uc815-False] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_rejection_after_accept_words_blocks_the_criterion[\ucc44\ud0dd-False] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_short_key_and_reworded_shortage_are_not_a_decision[\uc2b9\uc778 \uc5c6\uc74c 52603ca4 \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_short_key_and_reworded_shortage_are_not_a_decision[52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 (\ud45c\ubcf8 1\uac74 \uc544\uc9c1 \ubbf8\ub2ec)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_short_key_and_reworded_shortage_are_not_a_decision[52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 (\ud45c\ubcf8 3\uac74 \ubd88\ucda9\ubd84)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_short_key_and_reworded_shortage_are_not_a_decision[52603ca4aaaabbbb \uc885\uacb0. \uc774 \ud56d\ubaa9\uc740 \uc55e\uc758 \uc5ec\ub7ec \uc2dc\ud5d8\uc744 \ubaa8\ub450 \uac70\uce5c \ub4a4\uc5d0 \ub2e4\uc2dc \uc0b4\ud3b4\ubcf8 \uac83\uc784 (\ubc18\ub824 \u2014 \uc7ac\uc791\uc5c5)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_count_with_a_good_result_keeps_the_decision[52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 (\ud45c\ubcf8 20\uac74 \uc804\ud6c4 \ud68c\uadc0 \ubcc0\ub3d9 \uc5c6\uc74c)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_count_with_a_good_result_keeps_the_decision[52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 (\ud45c\ubcf8 20\uac74 \uc624\ub958 \uc5c6\uc74c)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_count_with_a_good_result_keeps_the_decision[52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0 (\ud45c\ubcf8 3\uac74 \ubbf8\ub2ec \ud574\uc18c)] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_sample_count_with_a_good_result_keeps_the_decision[\uc9c0\uc2dc \uc5c6\uc774 \uc9c4\ud589\ud55c e8e6b38d \ud655\uc778. 52603ca4aaaabbbb \uacb0\uc815: \uc885\uacb0] PASSED
+test_ccbeb1aa_decision_exclusion_20261228.py::test_missing_approval_is_seen_behind_a_commit_number PASSED
+test_52603ca4_decision_subject_20261223.py::test_whole_branch_other_subject_rejected_matrix PASSED
+test_52603ca4_decision_subject_20261223.py::test_whole_branch_legit_decisions_keep_scope PASSED
+test_52603ca4_decision_subject_20261223.py::test_criterion_branch_other_subject_rejected_matrix PASSED
+test_52603ca4_decision_subject_20261223.py::test_other_subject_rejected_git_path PASSED
+test_52603ca4_decision_subject_20261223.py::test_qualified_criterion_name_not_requested PASSED
+test_52603ca4_decision_unit_20261214.py::test_decision_counterexamples_rejected PASSED
+test_52603ca4_decision_unit_20261214.py::test_legit_affirmative_decision_still_accepted PASSED
+test_52603ca4_decision_unit_20261214.py::test_54dc_open_fence_from_earlier_commit_rejected PASSED
+test_52603ca4_decision_unit_20261214.py::test_54dc_substring_name_and_quote_rejected PASSED
+test_52603ca4_decision_unit_20261214.py::test_54dc_particle_after_name_still_accepted PASSED
+test_52603ca4_decision_unit_20261214.py::test_8701_quote_with_key_outside_and_prefix_word_rejected PASSED
+test_52603ca4_decision_unit_20261214.py::test_42bf_full_key_closure_quoted_rejected_and_plain_accepted PASSED
+test_52603ca4_decision_unit_20261214.py::test_72fb_full_key_closure_needs_same_clause_single_key PASSED
+test_52603ca4_decision_unit_20261214.py::test_6a0d_decision_for_another_criterion_does_not_spread PASSED
+test_52603ca4_decision_unit_20261214.py::test_0f0b7422_question_request_condition_not_decision PASSED
+test_52603ca4_decision_unit_20261214.py::test_dafedea4_affirmative_value_matrix PASSED
+test_52603ca4_decision_unit_20261214.py::test_dafedea4_git_fixture_tentative_decision_rejected PASSED
+test_52603ca4_decision_unit_20261214.py::test_5260_tentative_label_before_decision_field_rejected PASSED
+test_52603ca4_decision_unit_20261214.py::test_cbd4e280_tentative_prefix_and_exact_field_value_rejected PASSED
+test_52603ca4_decision_unit_20261214.py::test_6f8a_cross_clause_scope_does_not_spread PASSED
+test_52603ca4_decision_unit_20261214.py::test_6f8a_whole_and_exact_criterion_decisions_still_accepted PASSED
+test_52603ca4_decision_unit_20261214.py::test_6f8a_blocks_kept_for_whole_decision PASSED
+test_52603ca4_decision_unit_20261214.py::test_6f8a_decision_unit_scope_matrix PASSED
+test_52603ca4_decision_unit_20261214.py::test_f6bd1983_only_particle_scope_rejected_both_paths PASSED
+test_52603ca4_decision_unit_20261214.py::test_f6bd1983_only_particle_unit_matrix PASSED
+test_52603ca4_decision_unit_20261214.py::test_18b6beed_bare_other_scope_unit_matrix PASSED
+test_52603ca4_decision_unit_20261214.py::test_18b6beed_bare_other_scope_rejected_both_paths PASSED
+test_52603ca4_work_unit_scope_20261222.py::test_work_unit_after_other_scope_rejected_matrix PASSED
+test_52603ca4_work_unit_scope_20261222.py::test_legit_decisions_keep_scope PASSED
+test_52603ca4_work_unit_scope_20261222.py::test_work_unit_other_rejected_git_path PASSED
+test_design_checks_20261230.py::test_unknown_word_before_short_key_is_refused[\ubaa8\ub974\ub294\ub9d0-8] PASSED
+test_design_checks_20261230.py::test_unknown_word_before_short_key_is_refused[\ubaa8\ub974\ub294\ub9d0-12] PASSED
+test_design_checks_20261230.py::test_unknown_word_before_short_key_is_refused[\ubaa8\ub974\ub294\ub9d0-16] PASSED
+test_design_checks_20261230.py::test_unknown_word_before_short_key_is_refused[\ucd08\ubc8c-8] PASSED
+test_design_checks_20261230.py::test_unknown_word_before_short_key_is_refused[\ucd08\ubc8c-12] PASSED
+test_design_checks_20261230.py::test_unknown_word_before_short_key_is_refused[\ucd08\ubc8c-16] PASSED
+test_design_checks_20261230.py::test_unknown_word_before_short_key_is_refused[\ub0ad\uc124-8] PASSED
+test_design_checks_20261230.py::test_unknown_word_before_short_key_is_refused[\ub0ad\uc124-12] PASSED
+test_design_checks_20261230.py::test_unknown_word_before_short_key_is_refused[\ub0ad\uc124-16] PASSED
+test_design_checks_20261230.py::test_unknown_word_before_short_key_is_refused[\ud68c\ub78c-8] PASSED
+test_design_checks_20261230.py::test_unknown_word_before_short_key_is_refused[\ud68c\ub78c-12] PASSED
+test_design_checks_20261230.py::test_unknown_word_before_short_key_is_refused[\ud68c\ub78c-16] PASSED
+test_design_checks_20261230.py::test_unknown_word_before_short_key_is_refused[\uac00\uc9dc\ub274\uc2a4-8] PASSED
+test_design_checks_20261230.py::test_unknown_word_before_short_key_is_refused[\uac00\uc9dc\ub274\uc2a4-12] PASSED
+test_design_checks_20261230.py::test_unknown_word_before_short_key_is_refused[\uac00\uc9dc\ub274\uc2a4-16] PASSED
+test_design_checks_20261230.py::test_plain_decision_on_short_key_is_kept[-8] PASSED
+test_design_checks_20261230.py::test_plain_decision_on_short_key_is_kept[-12] PASSED
+test_design_checks_20261230.py::test_plain_decision_on_short_key_is_kept[-16] PASSED
+test_design_checks_20261230.py::test_plain_decision_on_short_key_is_kept[\uc0ac\uc6a9\uc790 \uacb0\uc815 -8] PASSED
+test_design_checks_20261230.py::test_plain_decision_on_short_key_is_kept[\uc0ac\uc6a9\uc790 \uacb0\uc815 -12] PASSED
+test_design_checks_20261230.py::test_plain_decision_on_short_key_is_kept[\uc0ac\uc6a9\uc790 \uacb0\uc815 -16] PASSED
+test_design_checks_20261230.py::test_plain_decision_on_short_key_is_kept[[x] -8] PASSED
+test_design_checks_20261230.py::test_plain_decision_on_short_key_is_kept[[x] -12] PASSED
+test_design_checks_20261230.py::test_plain_decision_on_short_key_is_kept[[x] -16] PASSED
+test_design_checks_20261230.py::test_numbered_section_title_is_a_known_lead[USER-DECISION-R9502-True-8] PASSED
+test_design_checks_20261230.py::test_numbered_section_title_is_a_known_lead[USER-DECISION-R9502-True-12] PASSED
+test_design_checks_20261230.py::test_numbered_section_title_is_a_known_lead[USER-DECISION-R9502-True-16] PASSED
+test_design_checks_20261230.py::test_numbered_section_title_is_a_known_lead[USER-DECISION-R375-2-True-8] PASSED
+test_design_checks_20261230.py::test_numbered_section_title_is_a_known_lead[USER-DECISION-R375-2-True-12] PASSED
+test_design_checks_20261230.py::test_numbered_section_title_is_a_known_lead[USER-DECISION-R375-2-True-16] PASSED
+test_design_checks_20261230.py::test_numbered_section_title_is_a_known_lead[USER-DECISION-SAMPLE-False-8] PASSED
+test_design_checks_20261230.py::test_numbered_section_title_is_a_known_lead[USER-DECISION-SAMPLE-False-12] PASSED
+test_design_checks_20261230.py::test_numbered_section_title_is_a_known_lead[USER-DECISION-SAMPLE-False-16] PASSED
+test_design_checks_20261230.py::test_numbered_section_title_is_a_known_lead[USER-DECISION-\ucd08\uc548-False-8] PASSED
+test_design_checks_20261230.py::test_numbered_section_title_is_a_known_lead[USER-DECISION-\ucd08\uc548-False-12] PASSED
+test_design_checks_20261230.py::test_numbered_section_title_is_a_known_lead[USER-DECISION-\ucd08\uc548-False-16] PASSED
