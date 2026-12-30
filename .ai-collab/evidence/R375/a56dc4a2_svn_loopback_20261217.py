@@ -315,7 +315,7 @@ def _check(root: Path) -> dict:
     def sync():
         sp = _load("a56n_sync_plugins", SCRIPTS / "sync-plugins.py")
         sp.REPO_ROOT = root
-        return sorted(sp._uncommitted_paths())
+        return sorted({f.relative_to(root).as_posix() for d in ("commands", "skills", "agents") for f in (root / ".claude" / d).glob("*.md")} - (sp._committed_paths() or set()))      # 덮지 않고 보호할 것 = 커밋된 그대로라고 확인되지 않은 것
     out["sync_plugins_uncommitted_paths"] = timed("sync_plugins", sync)
 
     def cli():

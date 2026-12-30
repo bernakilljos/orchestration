@@ -46,7 +46,10 @@ def _gate():
 
 def dirty(root) -> Dict[str, str]:
     """미커밋 경로 → 내용 해시 (삭제는 '<deleted>')."""
-    out = _git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all").stdout
+    r = _git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+    if r.returncode != 0:      # 빈 목록으로 읽으면 «변경 없음» 이 되고, 원래 있던 사용자의 미커밋 파일이 이 작업 소유로 커밋된다
+        raise RuntimeError(f"git status rc={r.returncode}: {(r.stderr or '').strip()[-200:]}")
+    out = r.stdout
     items, parts, i = {}, out.split("\0"), 0
     while i < len(parts):
         entry = parts[i]
@@ -62,6 +65,7 @@ def dirty(root) -> Dict[str, str]:
 
 
 def snapshot(root, out_file) -> Dict[str, Any]:
+    Path(out_file).unlink(missing_ok=True)      # 조회가 실패했을 때 같은 작업의 옛 기록이 이번 것으로 쓰이지 않게
     snap = {"taken_at": int(time.time()), "dirty": dirty(root)}
     Path(out_file).parent.mkdir(parents=True, exist_ok=True)
     Path(out_file).write_text(json.dumps(snap, ensure_ascii=False), encoding="utf-8")
@@ -78,7 +82,10 @@ def _upstream(root) -> Optional[Dict[str, str]]:
 
 def commit_owned(root, task_id: str, message: str, before: Dict[str, str]) -> Dict[str, Any]:
     """워커 실행 중 새로 바뀐 경로만 커밋하고 push 는 승인 대기로 등록한다."""
-    after = dirty(root)
+    try:
+        after = dirty(root)
+    except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+        return {"task_id": task_id, "owned": None, "committed": False, "push": "not_requested", "reason": f"변경 목록 조회 실패 — 커밋 안 함 ({e})"}
     owned = [p for p in after if p not in before]
     mixed = [p for p in after if p in before and after[p] != before[p]]
     sensitive = [p for p in owned if any(s in Path(p).name.lower() for s in SENSITIVE)]
@@ -116,6 +123,18 @@ def _mark(push_id: str, state: str, note: str) -> None:
                    push_id))
 
 
+def _tip_has(root, url: str, branch: str, tip: str, sha: str) -> bool:
+    """원격 끝(tip)이 sha 이거나 그 뒤에 다른 push 가 더 올라온 것인가 — 확인 못 하면 False."""
+    if tip == sha:
+        return True
+    if not tip or _git(root, "fetch", "-q", "--no-write-fetch-head", url, f"refs/heads/{branch}").returncode != 0:
+        return False
+    try:
+        return _git(root, "merge-base", "--is-ancestor", sha, tip).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def push_approved(root) -> List[Dict[str, Any]]:
     """승인(approved)된 push-* 만 실행. 등록한 커밋이 HEAD 조상이고 원격 브랜치가 그 커밋의 조상일 때만 (강제 없음)."""
     gate = _gate()
@@ -146,6 +165,15 @@ def push_approved(root) -> List[Dict[str, Any]]:
             continue
         p = _git(root, "push", remote, f"{sha}:refs/heads/{branch}")
         ok = p.returncode == 0
+        if not ok:      # 12-29 a56dc4a2: 올라갔는데 응답만 끊기면 실패로 적혀 승인을 다시 받아야 했다 → 원격 끝을 직접 물어 같은 커밋이면 성공
+            #   ls-remote <이름> 은 받는 주소(url)를 보므로 올리는 주소(pushurl · 여러 개면 전부)에 물어야 거부된 push 를 성공으로 적지 않는다
+            try:
+                urls = _git(root, "remote", "get-url", "--push", "--all", remote).stdout.split("\n")
+            except (OSError, subprocess.SubprocessError):      # 주소를 못 물으면 성공으로 볼 근거가 없다 (예외가 나가면 행이 approved 로 남아 다시 올린다)
+                urls = []
+            tips = [_git(root, "ls-remote", u, f"refs/heads/{branch}") for u in urls if u.strip()]
+            ok = bool(tips) and all(x.returncode == 0 and _tip_has(root, u, branch, (x.stdout.split() or [""])[0], sha)
+                                    for u, x in zip([u for u in urls if u.strip()], tips))
         _mark(push_id, "executed" if ok else "failed", (p.stderr or p.stdout).strip()[-300:])
         done.append({"task_id": push_id, "pushed": ok, "commit": sha, "remote": remote, "branch": branch})
     return done
@@ -180,7 +208,7 @@ def _main(argv) -> int:
             return 1
         r = commit_owned(argv[2], argv[3], argv[4], before)
         print(json.dumps(r, ensure_ascii=False))
-        return 0 if r["committed"] else (3 if not r["owned"] else 1)    # 3 = 바뀐 파일 없음 (커밋 안 함)
+        return 0 if r["committed"] else (3 if r["owned"] == [] else 1)    # 3 = 바뀐 파일 없음 (커밋 안 함)
     if len(argv) >= 3 and argv[1] == "push-approved":
         print(json.dumps(push_approved(argv[2]), ensure_ascii=False))
         return 0

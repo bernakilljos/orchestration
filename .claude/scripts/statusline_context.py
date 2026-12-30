@@ -25,6 +25,65 @@ except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib
             return _P(root) / ".claude" / "state" / _orch_names.state_db_filename()
 
 
+def _deploy_troubled(cwd, span=16384):
+    """등록된 전파 대상 가운데 마지막 결과가 실패·보류이거나 결과를 알 수 없는 것이 있는지 (기록 끝부분만 읽음).
+    같은 커밋이 이미 적용돼 건너뛴 것(rc 0)은 정상이다. 실행 기록이 아직 없는 설치는 판정하지 않는다."""
+    try:
+        with open(os.path.join(cwd, ".claude", "logs", "merge-to-target-runs.jsonl"), "rb") as f:
+            size = f.seek(0, 2)
+            f.seek(max(0, size - span))
+            rows = f.read().decode("utf-8", "replace").splitlines()
+    except FileNotFoundError:
+        return False
+    except OSError:                           # 있는데 못 읽음 = 결과를 알 수 없다 (정상으로 보이지 않게)
+        return True
+    if size > span:
+        rows = rows[1:]                       # 앞이 잘린 줄
+    from paths import canon
+    last, applied, broken = {}, {}, -1
+    for i, ln in enumerate(rows):
+        try:
+            r = json.loads(ln)
+            k = canon(r["target"])
+            last[k] = (i, r)
+            if r.get("status") == "ok":
+                applied[k] = r.get("head")
+        except (ValueError, KeyError, TypeError, AttributeError):
+            broken = i if ln.strip() else broken
+    try:
+        import glob
+        #   지금 전파하는 목록만 본다 (이름을 바꿔 보류해 둔 목록은 웹 화면에만 보임). 전부 보류한 설치는 그 목록들을 합쳐 본다
+        st = os.path.join(cwd, ".claude", "state", "merge-targets")
+        want = []
+        for fp in [st + ".txt"] if os.path.exists(st + ".txt") else sorted(glob.glob(glob.escape(st) + "*.txt")) or [st + ".txt"]:
+            with open(fp, encoding="utf-8-sig", errors="replace") as f:
+                want += [canon(x.strip()) for x in f if x.strip() and not x.strip().startswith("#")]
+    except FileNotFoundError:                 # 목록을 두지 않은 설치
+        want = list(last)
+    except OSError:
+        return True
+    if size > span and span < 1 << 20 and any(t not in last for t in want):      # 한 대상만 자주 전파하면 다른 대상의 결과가 끝부분 밖으로 밀린다
+        return _deploy_troubled(cwd, 1 << 20)
+    for t in want:
+        i, r = last.get(t) or (-1, None)
+        if r is None or i < broken:           # 끊긴 줄이 이 대상의 더 새로운 결과였을 수 있다
+            return True
+        done = r.get("held") and r.get("head") and applied.get(t) == r["head"]      # 미뤘지만 그 커밋은 이미 적용됨
+        if not (done or r.get("status") == "ok" or (r.get("status") == "skipped" and not r.get("held") and r.get("rc") == 0 and r.get("reason") != "경로 없음")):
+            return True
+    return False
+
+
+def _drop_tmp(*paths):
+    """교체에 실패한 임시 파일 지우기 (12-29: band-lines 3개·req-progress 1개가 남음 · 이미 교체됐으면 없음)."""
+    for p in paths:
+        try:
+            if p:
+                os.unlink(p)
+        except OSError:
+            pass
+
+
 def _bash_exe() -> str:
     """R346 후속 8: 정본 hooks/prompt/_common.bash_exe (["bash",…] 는 Windows 에서 WSL 실행기가 먼저) · 실패 시 종전 "bash"."""
     try:
@@ -724,7 +783,7 @@ def _req_progress(cwd: str):
                     tmp.write_text(json.dumps(c, ensure_ascii=False), encoding="utf-8")
                     os.replace(tmp, cp)
                 except OSError:
-                    pass
+                    _drop_tmp(tmp)
             st = c
         done, start_ts, stage_ts = set(st["done"]), st["start_ts"], st["stage_ts"]
         # kit 자체 작업은 전파·대상검증까지가 한 세트라 6단계 유지 · 대상 폴더에서만 전파 없는 요청의 분모에서 뺀다
@@ -1693,7 +1752,7 @@ def _ahead_count(cwd: str) -> int:
                         json.dump({"local": local, "up": up, "n": n}, f2)
                     os.replace(tmp, memo)
                 except OSError:
-                    pass
+                    _drop_tmp(tmp)
                 return n
             return 0   # 브랜치가 아님(detached HEAD · 게이트 worktree 등) = 올릴 대상 브랜치 없음
     except Exception:  # noqa: BLE001
@@ -1751,9 +1810,13 @@ def _band_hw(cwd: str) -> str:
         except Exception:  # noqa: BLE001 — 첫 렌더·파일 깨짐 = 이번엔 «측정 중»
             pass
         tmp = "%s.%d.tmp" % (st, os.getpid())
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"tot": tot, "busy": busy}, f)
-        os.replace(tmp, st)
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"tot": tot, "busy": busy}, f)
+            os.replace(tmp, st)
+        except OSError:
+            _drop_tmp(tmp)
+            raise
         vm = psutil.virtual_memory()
         ram = float(vm.percent)
         threads = psutil.cpu_count() or 0
@@ -2073,6 +2136,9 @@ def _compute_readiness(cwd, crits, errs, warns, hc_total, logs_unmeasured=False)
             deploy_icon = "✅"
         elif age_h <= 168:
             deploy_icon = "⚠"
+    #   로그는 보류·실패에도 새로 쓰인다 → 등록된 대상마다 마지막 결과를 본다 (표시 자리·모양은 그대로)
+    if deploy_icon == "✅" and _deploy_troubled(cwd):
+        deploy_icon = "⚠"
 
     # 색상
     if final >= 80:
@@ -3725,6 +3791,7 @@ def main() -> None:
     # 2026-12-03 R421 사용자 지시: 서브 줄도 입력창 위 띠(mod token-band)로 옮김 — 띠가 있으면 상태줄에선 숨기고
     #   같은 내용(색 코드 그대로)을 band-lines.json 으로 넘긴다 (계산 정본은 여기 1곳 · mod 는 읽어서 그리기만).
     if _band_mod:  # 띠 자료는 mod 가 있으면 늘 남긴다 (띠가 처음 그려질 때부터 서브·fast 를 쓰게)
+        _stmp = _tmp = None
         try:
             import time
             _sub = [x for x in _agent_lines if x] or ["\x1b[90m실행 중 없음\x1b[0m"]
@@ -3744,7 +3811,7 @@ def main() -> None:
                 json.dump(_pay, _f, ensure_ascii=False)
             os.replace(_tmp, _bl)
         except Exception:  # noqa: BLE001 — 띠 자료 쓰기 실패 = 띠가 «집계 대기» 로 보임 (상태줄 출력은 그대로)
-            pass
+            _drop_tmp(_stmp, _tmp)
     if _band:
         pass
     elif _agent_lines and _agent_lines[0]:

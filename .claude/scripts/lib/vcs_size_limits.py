@@ -275,10 +275,12 @@ def _remote_tips(root: Path, target: Optional[str]) -> Optional[List[str]]:
     if not target:
         return None
     try:
-        r = subprocess.run(["git", "-C", str(root), "ls-remote", "--", target], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", timeout=int(os.environ.get("ORCH_VCS_LSREMOTE_TIMEOUT", "30")),
-                           env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
-    except (OSError, subprocess.SubprocessError, ValueError):
+        if str(Path(__file__).resolve().parent) not in sys.path:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from runner import run_tree      # 응답 없는 원격이면 손자(git-remote-http)가 출력 통로를 쥐어 시간 제한이 듣지 않는다 → 나무째 종료하는 공용 헬퍼 (12-29 a56dc4a2)
+        r = run_tree(["git", "-C", str(root), "ls-remote", "--", target], int(os.environ.get("ORCH_VCS_LSREMOTE_TIMEOUT", "30")),
+                     env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except (OSError, subprocess.SubprocessError, ValueError, ImportError):
         return None
     if r.returncode != 0:
         return None

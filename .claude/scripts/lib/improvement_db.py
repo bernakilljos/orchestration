@@ -1053,11 +1053,12 @@ def ack_outbox(outbox: Path, repo: Path, tid: str = "", remote: str = "origin", 
     def _git(*a, timeout=60):
         return subprocess.run(["git", "-C", str(repo), *a], capture_output=True, timeout=timeout, creationflags=nowin)
     try:
-        if _git("fetch", "--quiet", remote, branch, timeout=120).returncode != 0:
+        from runner import run_tree      # 응답 없는 원격이면 손자(git-remote-http)가 출력 통로를 쥐어 시간 제한이 듣지 않는다 → 나무째 종료하는 공용 헬퍼 (12-29 a56dc4a2)
+        if run_tree(["git", "-C", str(repo), "fetch", "--quiet", remote, branch], timeout=120).returncode != 0:
             return _wait("원격 받기 실패(오프라인 등) — 대기")
         local = _git("rev-parse", f"{remote}/{branch}").stdout.decode().strip()
-        ls = _git("ls-remote", remote, f"refs/heads/{branch}").stdout.decode().split()
-    except (OSError, subprocess.SubprocessError):
+        ls = run_tree(["git", "-C", str(repo), "ls-remote", remote, f"refs/heads/{branch}"], timeout=60).stdout.split()
+    except (OSError, subprocess.SubprocessError, ImportError):
         return _wait("원격 확인 실패 — 대기")
     if not local or not ls or ls[0] != local:
         return _wait("원격 브랜치 SHA 와 받은 기준 불일치 — 대기")

@@ -1008,8 +1008,11 @@ def _commit_evidence(shas) -> list:
             if left <= 0:
                 return None
             try:
+                if a[0] == "ls-remote":      # 응답 없는 원격이면 손자(git-remote-http)가 출력 통로를 쥐어 시간 제한이 듣지 않는다 → 나무째 종료하는 공용 헬퍼 (12-29 a56dc4a2)
+                    from runner import run_tree
+                    return run_tree(["git", "-C", str(ROOT), *a], min(t, left))
                 return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=min(t, left))
-            except (OSError, subprocess.SubprocessError):
+            except (OSError, subprocess.SubprocessError, ImportError):
                 return None
         # 50차 P1: HEAD·가지·upstream 을 따로 여러 번 조회하면 그 사이 바뀔 수 있었다 → HEAD 를 SHA 하나로 확정하고 모든 판정이 그 SHA 기준
         hd = _g("rev-parse", "--verify", "-q", "HEAD^{commit}")
@@ -1464,11 +1467,14 @@ def _git_context(req: dict) -> dict:
         except (OSError, subprocess.SubprocessError):
             return None
     rid = req.get("id") or ""
-    log = g("log", f"--since={req.get('ts') or '1970-01-01'}", "--format=%h %s") or ""
+    log = g("log", f"--since={req.get('ts') or '1970-01-01'}", "--format=%h %s")      # None = 조회 실패 (요청 ID 커밋 없음과 구분)
+    if log is None and g("symbolic-ref", "-q", "HEAD") and g("rev-parse", "-q", "--verify", "HEAD") is None and g("for-each-ref", "--count=1") == "":
+        log = ""                                 # 커밋이 하나도 없는 저장소
+    st = g("-c", "core.quotepath=off", "status", "--porcelain=v1")       # None = 조회 실패 (미커밋 0 과 구분)
     return {"head": (g("rev-parse", "--short", "HEAD") or "").strip() or None,
             "branch": (g("symbolic-ref", "-q", "--short", "HEAD") or "").strip() or None,
-            "dirty": [ln[3:] for ln in (g("-c", "core.quotepath=off", "status", "--porcelain=v1") or "").splitlines() if len(ln) > 3],
-            "commits": [ln for ln in log.splitlines() if re.search(r"(?<![A-Za-z0-9])" + re.escape(rid) + r"(?![0-9])", ln)][:20]}
+            "dirty": None if st is None else [ln[3:] for ln in st.splitlines() if len(ln) > 3],
+            "commits": None if log is None else [ln for ln in log.splitlines() if re.search(r"(?<![A-Za-z0-9])" + re.escape(rid) + r"(?![0-9])", ln)][:20]}
 
 
 def resume_text(req: dict, git: dict) -> str:
@@ -1490,8 +1496,10 @@ def resume_text(req: dict, git: dict) -> str:
         out.append("요청 근거: " + str(req["evidence"])[:200])
     appr = req.get("status") == "approval_required" or bool(req.get("approval_required"))
     out.append("승인: " + ("사용자 승인 필요 — 승인 전 실행 X" if appr else "승인 대기 없음"))
-    out.append(f"git: HEAD {git.get('head') or '확인 불가'} · 가지 {git.get('branch') or '분리/확인 불가'} · 미커밋 {len(git.get('dirty') or [])}개"
+    out.append(f"git: HEAD {git.get('head') or '확인 불가'} · 가지 {git.get('branch') or '분리/확인 불가'} · 미커밋 {'확인 못 함' if git.get('dirty') is None else str(len(git['dirty'])) + '개'}"
                + (" (다른 세션 변경 포함 가능)" if git.get("dirty") else ""))
+    if git.get("commits") is None and "commits" in git:
+        out.append("요청 ID 가 든 커밋: 확인 못 함")
     if git.get("commits"):
         out.append("요청 ID 가 든 커밋: " + " | ".join(git["commits"][:8]))
     out.append("주의: push·삭제·운영 변경·승인 필요 작업은 이 요약만으로 다시 실행하지 않음 (상태 재확인 후)")
@@ -1512,7 +1520,9 @@ def _change_list(req: dict) -> dict:
     vc = _vcs()
     det = vc.detect(ROOT)
     if det["kind"] == "git" and det["tool_ok"].get("git"):
-        return {"files": _changed_since(req), "known": True, "complete": True, "kind": "git", "reasons": []}
+        got = _changed_since(req)
+        return {"files": got or [], "known": got is not None, "complete": got is not None, "kind": "git",
+                "reasons": [] if got is not None else ["git 조회 실패"]}
     since = ""
     try:                                            # 원장 시각 = 현지 시각 · 편집 기록 = UTC
         since = datetime.fromisoformat(req.get("ts") or "").astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
@@ -1521,7 +1531,11 @@ def _change_list(req: dict) -> dict:
     r = vc.changes(ROOT, since=since)
     files = set(r["files"]) | set(vc.audited_files(ROOT, since) or [])
     if "git" in det["kind"] and det["tool_ok"].get("git"):
-        files |= set(_changed_since(req))
+        got = _changed_since(req)
+        if got is None:
+            r["known"] = r["complete"] = False
+            r["reasons"].append("git 조회 실패")
+        files |= set(got or [])
     if "svn" in det["kind"]:
         r["complete"] = False
         r["reasons"].append("요청 뒤 이미 올린 SVN 커밋은 원격 조회가 필요해 빠짐")
@@ -1529,17 +1543,27 @@ def _change_list(req: dict) -> dict:
             "files": sorted(f for f in files if not f.startswith((".claude/state/", ".claude/logs/")))}
 
 
-def _changed_since(req: dict) -> list:
-    """요청 시각 이후 커밋된 바뀐 파일 + 지금 작업 트리 변경(다른 세션 변경이 섞일 수 있음 · 그 사실은 basis 에)."""
+def _changed_since(req: dict) -> list | None:
+    """git 이 실패하면 None (변경 0건과 구분). 요청 시각 이후 커밋된 바뀐 파일 + 지금 작업 트리 변경(다른 세션 변경이 섞일 수 있음 · 그 사실은 basis 에)."""
     import subprocess
     ts = req.get("ts") or ""
     files = set()
-    if ts:
-        r = subprocess.run(["git", "-C", str(ROOT), "log", f"--since={ts}", "--name-only", "--format="],
-                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
-        files |= {x.strip() for x in r.stdout.splitlines() if x.strip()}
-    r = subprocess.run(["git", "-C", str(ROOT), "-c", "core.quotepath=off", "status", "--porcelain=v1"],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+
+    def g(*a):
+        return subprocess.run(["git", "-C", str(ROOT), "-c", "core.quotepath=off", *a],
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+    try:
+        # 커밋이 하나도 없는 저장소의 log 는 128 로 끝난다 — 실패가 아니라 «커밋 0» (가지 이름은 있는데 가리키는 커밋이 없음)
+        if ts and (g("rev-parse", "--verify", "-q", "HEAD").returncode == 0 or g("symbolic-ref", "-q", "HEAD").returncode != 0):
+            r = g("log", f"--since={ts}", "--name-only", "--format=")
+            if r.returncode:
+                return None
+            files |= {x.strip() for x in r.stdout.splitlines() if x.strip()}
+        r = g("status", "--porcelain=v1")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode:
+        return None
     files |= {ln[3:].split(" -> ")[-1].strip().strip('"') for ln in r.stdout.splitlines() if len(ln) > 3}
     return sorted(f for f in files if not f.startswith((".claude/state/", ".claude/logs/")))
 
@@ -4985,7 +5009,11 @@ def cmd_clear(all_sessions: bool = False) -> int:
             return 0
         dst = LEDGER.with_name(f"request-ledger.cleared-{datetime.now():%Y%m%d-%H%M%S}.json")
         if all_sessions or not sid:
+            _old = LEDGER.read_bytes()
             os.replace(LEDGER, dst)
+            _gl = _leak_lib()
+            if _gl:
+                _gl.note_write(LEDGER, _old, None)
             print(f"[ledger] cleared (전체) · 보관 {dst.name}")
             return 0
         data = json.loads(LEDGER.read_text(encoding="utf-8"))

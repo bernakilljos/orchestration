@@ -667,6 +667,42 @@ def prune_kit_rules(kit, target) -> list:
     return gone
 
 
+def prune_kit_hooks(kit, target) -> int:
+    """R1149 항목 5: 설치가 settings.json 을 통째로 복사해 키트 전용 시작 훅도 대상에 들어갔다 →
+    대상 설정이 키트 판과 바이트가 같을 때(방금 복사한 것)만 목록의 훅을 뺀다. 고친 설정은 전파 병합이 처리한다. 뺀 수를 돌려준다."""
+    k, t = Path(kit), Path(target)
+    src, dst = k / ".claude" / "settings.json", t / ".claude" / "settings.json"
+    try:
+        if _paths_real(str(k)) == _paths_real(str(t)) or is_kit_repo(t) or os.path.samefile(src, dst):
+            return 0
+        raw = src.read_bytes()
+        if dst.read_bytes() != raw:
+            return 0
+        names = json.loads((k / ".claude" / "scripts" / "kit-only-hooks.json").read_text(encoding="utf-8"))
+        data = json.loads(raw.decode("utf-8-sig"))
+        n = 0
+        for ev, want in names.items():
+            if ev.startswith("_") or not isinstance(want, list):
+                continue
+            left = []
+            for m in data.get("hooks", {}).get(ev) or []:
+                hs = [h for h in m.get("hooks", []) if not any("/" + w in h.get("command", "") for w in want)]
+                n += len(m.get("hooks", [])) - len(hs)
+                if hs:
+                    left.append({**m, "hooks": hs})
+            data.get("hooks", {})[ev] = left
+        if n:
+            tmp = dst.with_name("settings.json.%d.tmp" % os.getpid())
+            try:
+                tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+                os.replace(tmp, dst)
+            finally:
+                tmp.unlink(missing_ok=True)
+        return n
+    except Exception:  # noqa: BLE001 — 못 읽으면 그대로 둔다 (다음 전파가 뺀다)
+        return 0
+
+
 def kit_owned(root, path):
     """True = 키트 파일(수정 거부) · False = 프로젝트 파일(또는 대상 밖·키트 저장소) · None = 확인 못 함."""
     v, _why = decide(root, path)
@@ -779,6 +815,7 @@ def main(argv) -> int:
     if cmd == "prune-kit-rules" and len(argv) > 2:
         gone = prune_kit_rules(argv[1], argv[2])
         print("키트 전용 규칙 사본 정리 %d개%s" % (len(gone), (" (" + ", ".join(gone[:5]) + (" …" if len(gone) > 5 else "") + ")") if gone else ""))
+        print("키트 전용 시작 훅 정리 %d개" % prune_kit_hooks(argv[1], argv[2]))
         return 0
     if cmd == "check" and len(argv) > 1:
         v = kit_owned(argv[2] if len(argv) > 2 else None, argv[1])

@@ -93,6 +93,8 @@ PATTERNS = {
 }
 ```
 
+**우회 목록 (12-29 R1109)**: `node -e` 폴더 삭제 · `shred` · 직접 친 `: > 파일` · `dd … of=` · `git filter-branch`·`filter-repo` · `git update-ref -d` = data_loss, base64 를 풀어 셸로 넘김 = security. 되돌릴 수 있는 `commit --amend`·`rebase`, 파일 하나 지우기, 스크립트 본문의 `: > 표식` 은 묻지 않는다. 시험 = `test_r1109_bypass_list_20261229.py`.
+
 ## 5 카테고리 외 — 일반 안내 룰
 
 | 상황 | 안내? |

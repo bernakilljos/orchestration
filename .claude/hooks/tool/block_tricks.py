@@ -10,7 +10,7 @@ from _common import Result
 TAG = "block-tricks"
 
 KR = re.compile(r"[" + chr(0xAC00) + "-" + chr(0xD7A3) + "]")
-SECRET_RE = re.compile(r"(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{30,})")
+SECRET_RE = re.compile(r"(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,}|A[KS]IA[0-9A-Z]{16}|xapp-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9]{30,})")
 PLACEHOLDER_HINTS = ["YOUR_TOKEN_HERE", "YOUR_API_KEY", "REPLACE_WITH", "YOUR_GOOGLE_API_KEY"]
 
 

@@ -61,11 +61,24 @@ class Stop(Exception):
         self.rc, self.status, self.reason, self.extra = rc, status, reason, extra
 
 
+SCAN_SEC = 60      # 비밀값 훅 시간 제한
+
+
+def _run_tree():
+    lib = str(Path(__file__).resolve().parent / "lib")
+    if lib not in sys.path:
+        sys.path.insert(0, lib)
+    from runner import run_tree
+    return run_tree
+
+
 def _run(repo: Path, *args: str, index: str | None = None, timeout: int = 120) -> subprocess.CompletedProcess:
     """stderr 가 필요한 호출용 — 환경은 G._clean_env (부모의 GIT_INDEX_FILE 무시) + 임시 인덱스는 이 자식에만."""
     env = G._clean_env()
     if index:
         env["GIT_INDEX_FILE"] = index
+    if args and args[0] == "fetch":      # 응답 없는 원격이면 손자(git-remote-http)가 출력 통로를 쥐어 시간 제한이 듣지 않는다 → 나무째 종료하는 공용 헬퍼 (12-29 a56dc4a2)
+        return _run_tree()(["git", "-c", "core.quotepath=off", *args], timeout, cwd=str(repo), env=env)
     return subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=str(repo), capture_output=True, text=True,
                           encoding="utf-8", errors="replace", timeout=timeout, stdin=subprocess.DEVNULL, env=env,
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -112,7 +125,7 @@ def _norm_arg(repo: Path, a: str) -> str:
 # ── 메시지 ────────────────────────────────────────────────────────────────
 def normalize_message(msg: str) -> str:
     m = msg.replace("\r\n", "\n").replace("\r", "\n").strip("\n")
-    if TRAILER not in m.split("\n"):
+    if not any(ln.startswith("Co-Authored-By: Claude ") for ln in m.split("\n")):      # 다른 모델 이름의 서명이 이미 있으면 더하지 않는다
         m = m + "\n\n" + TRAILER
     return m + "\n"
 
@@ -126,8 +139,10 @@ def approval_hashes(kit_root: Path) -> set[str]:
         m = re.search(r'^_DEFAULT_WORD_SHA256\s*=\s*"([0-9a-f]{64})"', ua.read_text(encoding="utf-8"), re.M)
         if m:
             out.add(m.group(1))
-    except OSError:
+    except FileNotFoundError:
         pass
+    except (OSError, UnicodeDecodeError) as e:
+        raise Stop(3, "BLOCKED", f"승인어 기준 파일을 읽지 못해 유출 검사를 할 수 없음 ({type(e).__name__})") from None
     v = (os.environ.get("ORCH_APPROVAL_WORD_SHA256") or "").strip().lower()
     if _HEX64.fullmatch(v):
         out.add(v)
@@ -135,8 +150,10 @@ def approval_hashes(kit_root: Path) -> set[str]:
         v = (kit_root / ".claude" / "state" / "approval-word.sha256").read_text(encoding="utf-8").strip().lower()
         if _HEX64.fullmatch(v):
             out.add(v)
-    except OSError:
+    except FileNotFoundError:           # 파일 없음 = 이 PC 에 승인어 없음 (user_approval.py 와 같은 뜻)
         pass
+    except (OSError, UnicodeDecodeError) as e:      # 있는데 못 읽음 = 검사를 못 한 것 → 통과로 보지 않는다
+        raise Stop(3, "BLOCKED", f"승인어 해시 파일을 읽지 못해 유출 검사를 할 수 없음 ({type(e).__name__})") from None
     return out
 
 
@@ -162,10 +179,55 @@ def _added_text(repo: Path, base: str, path: str, index: str) -> str:
     """임시 인덱스 판에서 원격 판에 없던 줄만 (큰 state.json 도 바뀐 줄만 검사)."""
     new = _run(repo, "show", ":" + path, index=index)
     if new.returncode != 0:
+        if _g(repo, "ls-files", "-s", "--", ":(literal)" + path, index=index) != "":      # 지운 파일이면 볼 글이 없다 · 그 밖은 검사를 못 한 것
+            raise Stop(3, "BLOCKED", f"게시할 내용을 읽지 못해 검사할 수 없음: {path}")
         return ""
     old = _run(repo, "show", f"{base}:{path}")
     old_lines = set(old.stdout.split("\n")) if old.returncode == 0 else set()
     return "\n".join(x for x in new.stdout.split("\n") if x not in old_lines)
+
+
+# ── 비밀값 검사 ─────────────────────────────────────────────────────────────
+def secret_check(repo: Path, paths: list[str], tmpdir: str, message: str, source: str | None = None) -> None:
+    """commit-tree·update-ref 로 게시하면 커밋 훅이 돌지 않고, 뒤이은 push 의 훅은 기본 인덱스만 본다 (12-29 설계 검증).
+    → 커밋과 같은 훅(secret-scan.sh)을 따로 만든 인덱스(HEAD + 게시할 파일)로 부른다 — 훅은 HEAD 와 다른 것을 전부 보므로,
+      원격 기준 인덱스를 그대로 쓰면 원격이 앞섰을 때 남이 이미 올린 파일까지 검사해 막는다. 메시지는 같은 훅의 패턴 목록으로 본다. 검사를 못 하면 게시하지 않는다.
+    source = 게시할 인덱스. 파일을 다시 읽으면 그 사이 바뀐 내용을 검사하게 되므로 게시할 내용 그대로를 옮겨 담는다."""
+    scan = HERE.parent / "hooks" / "secret-scan.sh"
+    try:
+        sys.path.insert(0, str(HERE.parent / "hooks" / "prompt"))
+        from _common import bash_exe
+        body = scan.read_text(encoding="utf-8").split("SECRET_PATTERNS=(", 1)[1].split("\n)", 1)[0]
+        pats = re.findall(r"^\s+'([^']+)'", body, re.M)
+        if not pats:
+            raise ValueError("패턴 목록이 비어 있음")
+        index = str(Path(tmpdir) / "scan-index")
+        if _g(repo, "read-tree", "HEAD", index=index) is None:
+            raise ValueError("검사용 인덱스를 만들지 못함")
+        if source:                               # 경로를 명령줄에 늘어놓으면 수백 개에서 길이 제한에 걸린다 → 입력으로 넘긴다
+            row = {x.split("\t", 1)[1]: x.split("\t", 1)[0] for x in (_run(repo, "ls-files", "-s", "-z", index=source).stdout or "").split("\0") if "\t" in x}
+            if not row:
+                raise ValueError("게시할 인덱스를 읽지 못함")
+            q = _run_tree()(["git", "update-index", "-z", "--index-info"], SCAN_SEC, cwd=str(repo), env={**G._clean_env(), "GIT_INDEX_FILE": index},
+                            stdin_text="".join(f"{row.get(p, '0 ' + '0' * 40)}\t{p}\0" for p in paths))
+            if q.returncode != 0:
+                raise ValueError("검사용 인덱스를 만들지 못함")
+        if not source and _run(repo, "add", "-A", "--", *paths, index=index).returncode != 0:
+            raise ValueError("검사용 인덱스를 만들지 못함")
+        env = G._clean_env()
+        env.update(GIT_INDEX_FILE=index, CLAUDE_PROJECT_DIR=repo.as_posix())
+        # 훅이 띄운 git 이 출력 통로를 쥔 채 남으면 subprocess.run 은 시간 제한 뒤에도 끝나지 않는다 → 나무째 종료하는 공용 헬퍼
+        r = _run_tree()([bash_exe(), scan.as_posix()], SCAN_SEC, cwd=str(repo), env=env,
+                        stdin_text=json.dumps({"tool_name": "Bash", "tool_input": {"command": "git commit"}, "cwd": repo.as_posix()}))
+        if r.returncode != 0:
+            raise ValueError(f"훅 rc {r.returncode}")
+        out = (json.loads(r.stdout) if r.stdout.strip() else {}).get("hookSpecificOutput") or {}
+    except (OSError, ImportError, IndexError, ValueError, AttributeError, subprocess.SubprocessError) as e:
+        raise Stop(3, "BLOCKED", f"비밀값 검사를 하지 못함 ({type(e).__name__}: {str(e)[:120]})") from None
+    if out.get("permissionDecision") == "deny":
+        raise Stop(2, "REJECTED", "비밀값 훅이 막음 — " + str(out.get("permissionDecisionReason") or "사유 없음"))
+    if re.search("|".join(pats), message):
+        raise Stop(2, "REJECTED", "커밋 메시지에 비밀값 꼴이 있음 (값은 출력하지 않음)")
 
 
 # ── 본체 ──────────────────────────────────────────────────────────────────
@@ -252,6 +314,9 @@ def publish(repo: Path, paths: list[str], message: str, dry_run: bool) -> dict:
         leaked = [p for p in changed if text_leaks(_added_text(repo, remote, p, idx), hashes)]
         if leaked:
             raise Stop(2, "REJECTED", "승인어 원문이 든 파일 (낱말은 출력하지 않음): " + " · ".join(leaked))
+        if text_leaks(message, hashes):
+            raise Stop(2, "REJECTED", "커밋 메시지에 승인어 원문이 있음 (낱말은 출력하지 않음)")
+        secret_check(repo, changed, tmpdir, message, idx)
 
         tree = _g(repo, "write-tree", index=idx)
         if not tree:

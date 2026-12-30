@@ -259,16 +259,19 @@ def test_resume_while_previous_run_is_alive_starts_nothing(tmp_path):
 def test_many_simultaneous_resumes_run_each_task_once(tmp_path):
     """같은 순간 5개가 재개 — 잠금을 못 잡은 쪽은 시작 0 · 앞이 막 끝난 뒤 잡은 쪽도 옛 기록으로 다시 돌리지 않는다."""
     code = _env(tmp_path, [_t("a"), _t("b", ["a"]), _t("c", ["b"])], hang="-")
-    wait = "\nwhile not (W / 'start').exists(): time.sleep(0.01)\n"
+    wait = "\nimport os\n(W / ('ready-%d' % os.getpid())).touch()\nwhile not (W / 'start').exists(): time.sleep(0.01)\n"
     ps = [subprocess.Popen([sys.executable, "-X", "utf8", "-c", code + wait + _RES], stdout=subprocess.PIPE, stderr=subprocess.PIPE) for _ in range(5)]
-    time.sleep(3)
+    end = time.time() + 60
+    while time.time() < end and len(list(tmp_path.glob("ready-*"))) < 5:      # 다섯이 모두 출발선에 선 뒤 시작 (고정 대기는 부하 때 하나씩 돌아 겹치지 않는다)
+        time.sleep(0.05)
+    ready = len(list(tmp_path.glob("ready-*")))
     (tmp_path / "start").touch()
     outs = []
     for p in ps:
         so, se = p.communicate(timeout=90)
         assert p.returncode == 0, se.decode("utf-8", "replace")[-800:]
         outs.append(json.loads(so.decode().strip().splitlines()[-1]))
-    assert (sorted(_ran(tmp_path)), any(not o["busy"] for o in outs)) == (["a", "b", "c"], True), outs
+    assert (ready, sorted(_ran(tmp_path)), any(not o["busy"] for o in outs)) == (5, ["a", "b", "c"], True), outs
 
 
 def test_kill_releases_the_goal_and_other_goals_are_independent(tmp_path):
@@ -406,3 +409,56 @@ def test_lock_that_cannot_be_checked_starts_nothing(tmp_path):
     code = _env(tmp_path, [_t("a")], hang="-")
     o = _sub(code, "\nimport proc_lock\nproc_lock.lock_state = lambda p: (proc_lock.UNKNOWN, None)" + _RES)
     assert (o["busy"], o["st"], _ran(tmp_path)) == (True, {"a": "skipped"}, [])
+
+
+# ── 12-29 독립 설계 검증의 반례: 정상·예외 종료 때의 작업 객체 ──
+_JOB = """
+import os, subprocess, sys, time
+sys.path.insert(0, %r)
+import agent_registry as ar, proc_lock
+kid = [sys.executable, '-c', 'import time; time.sleep(120)']
+def fake(goal, tasks, cwd, **kw):
+    p = subprocess.Popen(kid, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=%s)
+    open(%r, 'w').write(str(p.pid))
+    if %r == 'raise':
+        raise RuntimeError('x')
+    if %r == 'hang':
+        time.sleep(120)
+    return {'metrics': {}}
+ar.resume_dag = fake
+sys.exit(ar._cli(['x', 'resume', '7', %r, %r]))
+"""
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows 작업 객체")
+@pytest.mark.parametrize("end,flags,alive", [
+    ("ok", "0x08000000", True),                      # 정상 종료 = 뒷작업 유지
+    ("raise", "0x08000000", False),                  # 예외 종료 = 하위 AI 가 남지 않음
+    ("hang", "0x08000000", False),                   # 강제 종료 = 하위 AI 가 남지 않음
+    ("hang", "0x08000000 | 0x01000000", True),       # 분리(BREAKAWAY)를 명시한 뒷작업은 거부되지 않고 남음
+])
+def test_child_after_resume_command_ends(tmp_path, end, flags, alive):
+    import signal
+    sys.path.insert(0, str(LIB))
+    import proc_lock
+    (tmp_path / "t.json").write_text("[]", encoding="utf-8")
+    pidf = tmp_path / "kid"
+    code = _JOB % (str(LIB), flags, str(pidf), end, end, str(tmp_path / "t.json"), str(tmp_path))
+    p = subprocess.Popen([sys.executable, "-X", "utf8", "-c", code], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08000000)
+    pid = 0
+    try:
+        limit = time.time() + 60
+        while time.time() < limit and not (pidf.exists() and pidf.read_text()):
+            time.sleep(0.05)
+        pid = int(pidf.read_text())
+        if end == "hang":
+            p.kill()
+        p.wait(60)
+        limit = time.time() + (3 if alive else 15)
+        while time.time() < limit and proc_lock.pid_state(pid) != proc_lock.DEAD:
+            time.sleep(0.1)
+        assert (proc_lock.pid_state(pid) == proc_lock.ALIVE) is alive
+    finally:
+        p.kill()
+        if pid and proc_lock.pid_state(pid) == proc_lock.ALIVE:
+            os.kill(pid, signal.SIGTERM)                 # 이 시험이 띄운 자식만

@@ -102,15 +102,18 @@ def run(ctx):
             prev = int(f.read().strip() or -1)
     except (OSError, ValueError):
         prev = -1
-    if band != prev:
+    if band == prev and band:
+        return None
+
+    def _seen():                       # 구간 기록은 안내를 다 만든 뒤에 — 판정이 훅 제한 시간에 잘리면 다음 프롬프트가 다시 안내한다
+        if band == prev or getattr(ctx, "dropped", False):      # 디스패처가 시간 초과로 결과를 버린 뒤면 안내가 나가지 않았다
+            return
         try:
             os.makedirs(os.path.dirname(bfile), exist_ok=True)
             with open(bfile, "w", encoding="utf-8") as f:
                 f.write(str(band))
         except OSError:
             pass
-    elif band:
-        return None
 
     RED = "\033[1;31m"
     YEL = "\033[1;33m"
@@ -118,6 +121,7 @@ def run(ctx):
 
     if pct >= 75:
         ok, why = _safe_to_clear(cwd)
+        _seen()
         if ok is True:
             verdict = f"지금 /clear 해도 안전 ({why}) - 0초에 비워지고 새 세션이 최근 24h 작업 자동 복구."
         elif ok is False:
@@ -127,6 +131,7 @@ def run(ctx):
         if pct >= 90:
             return f"{RED}[!!] 토큰 {pct:.0f}% ({tokens:,}/{limit:,}) - ★남은 작업이 있으면 사용자에게 compact·/clear 를 요청하지 말고 그대로 계속한다 (97% 자동 compact 는 작업을 이어 가지만, 사용자가 직접 compact·clear 하면 다음 메시지까지 멈춘다). 작업이 다 끝났을 때만 안내: {verdict}{RST}\n"
         return f"{YEL}[!] 토큰 {pct:.0f}% ({tokens:,}/{limit:,}) - ★남은 작업이 있으면 사용자에게 compact·/clear 를 요청하지 말고 그대로 계속한다 (97% 자동 compact 는 작업을 이어 가지만, 사용자가 직접 compact·clear 하면 다음 메시지까지 멈춘다). 작업이 다 끝났을 때만 안내: {verdict}{RST}\n"
+    _seen()
     if pct >= 60:
         return f"[i] 토큰 {pct:.0f}% - 큰 파일 read 자제. 남은 작업은 그대로 계속 (compact 를 사용자에게 미루지 않는다).\n"
     return None
@@ -155,45 +160,98 @@ def _safe_to_clear(root):
     return (ok, why)
 
 
-def _safe_to_clear_git(root):
-    """/clear 안전 판정 — 추적 중 파일의 미커밋 수정(M/A/D/R) 이 있으면 보류. 75%+ 일 때만 호출 (git 사용)."""
+def _budget_run(end):
+    """vcs_capability._run 과 같은 계약(성공 = 출력 · 실패 = None) · 남은 시간까지만."""
     import subprocess
+    import time
 
-    # R375 환경 묶음: git 이 아닌 폴더를 «미커밋 0 · 안전» 으로 단정했다 → SVN·없음은 공통 변경 목록으로
-    if not any(os.path.exists(os.path.join(b, ".git")) for b in
-               [root] + [os.path.join(root, d) for d in os.listdir(root) if os.path.isdir(os.path.join(root, d))]):
-        import importlib.util as ilu
-        lib = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts", "lib", "vcs_capability.py")
+    def run(args, cwd, timeout=None, meta=None):
+        left = end - time.monotonic()
+        if left <= 0:
+            return None
         try:
-            spec = ilu.spec_from_file_location("_icr_vcs", lib)
-            vc = ilu.module_from_spec(spec)
-            spec.loader.exec_module(vc)
-            kind = vc.detect(root)["kind"]
-            if kind == "svn":
-                mod = vc.svn_modified(vc.detect(root))
-                if mod is None:
-                    return (None, "svn 확인 실패")
-                return (False, "SVN 미커밋 %d건(%s)" % (len(mod), ", ".join(mod[:3]))) if mod else (True, "SVN 미커밋 0")
-            if kind in ("none", "unknown"):
-                return (None, "형상관리 없음 — 커밋 여부로 판정할 수 없음" if kind == "none" else "형상관리 확인 실패")
-        except Exception as e:  # noqa: BLE001 — 안내 문구용 판정 · 모르면 모른다고
-            return (None, "형상관리 확인 실패 (%s)" % type(e).__name__)
-    repos = [root] if os.path.isdir(os.path.join(root, ".git")) else [
-        os.path.join(root, d) for d in sorted(os.listdir(root))
-        if os.path.isdir(os.path.join(root, d, ".git"))]
-    reasons = []
-    for repo in repos[:6]:
+            r = subprocess.run(args, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=left,
+                               stdin=subprocess.DEVNULL, creationflags=_child_creationflags())
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return r.stdout if r.returncode == 0 else None
+    return run
+
+
+def _safe_to_clear_git(root, budget=4.0):
+    """/clear 안전 판정 — 추적 중 파일의 미커밋 변경이 하나라도 있으면 보류(False) · 못 본 곳이 있으면 모름(None) · 전부 보고 없을 때만 안전(True).
+    75%+ 일 때만 호출 (git·svn 사용) · 시간 예산은 훅 1개 제한(prompt-dispatch HOOK_TIMEOUT_SEC 6초)보다 짧게 · 형상관리 조회도 예산 안에서."""
+    import importlib.util as ilu
+    import subprocess
+    import time
+
+    end = time.monotonic() + budget
+    reasons, unknown, seen = [], [], []
+    det, vc = {}, None
+    try:
+        lib = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts", "lib", "vcs_capability.py")
+        spec = ilu.spec_from_file_location("_icr_vcs", lib)
+        vc = ilu.module_from_spec(spec)
+        spec.loader.exec_module(vc)
+        vc._run = _budget_run(end)     # 원래 실행은 시간 초과 때 3배로 한 번 더 기다린다 → 여기서는 남은 예산만
+        det = vc.detect(root)
+        if det["kind"] == "unknown" or det.get("unobserved"):
+            unknown.append("형상관리 확인 실패")
+    except Exception as e:  # noqa: BLE001 — 안내 문구용 판정 · 모르면 모른다고
+        unknown.append("형상관리 확인 실패 (%s)" % type(e).__name__)
+    roots = det.get("roots") or {}
+
+    #   worktree·하위 모듈의 .git 은 폴더가 아니라 파일이다 — 폴더만 찾으면 저장소 0개 = «미커밋 0» 이 됐다
+    #   바로 아래의 별도 저장소는 바깥 저장소의 상태에 «?? 폴더/» 로만 나와 그 안의 수정이 보이지 않는다 → 바깥이 git 이어도 함께 본다
+    repos = [root] if os.path.exists(os.path.join(root, ".git")) or roots.get("git") else []
+    try:
+        repos += [os.path.join(root, d) for d in sorted(os.listdir(root)) if os.path.exists(os.path.join(root, d, ".git"))]
+    except OSError:
+        unknown.append("폴더 목록 확인 실패")
+    for n, repo in enumerate(repos):
+        left = end - time.monotonic()
+        if left <= 0:                  # 개수로 자르면 뒤쪽 저장소의 수정이 조용히 빠졌다 → 시간으로 자르고 못 본 수를 알린다
+            unknown.append("저장소 %d개 시간 안에 확인 못 함" % (len(repos) - n))
+            break
         try:
             r = subprocess.run(["git", "--no-optional-locks", "-C", repo, "status", "--porcelain"],
-                               capture_output=True, text=True, timeout=8, encoding="utf-8", errors="replace",
+                               capture_output=True, text=True, timeout=min(8, max(left, 0.5)), encoding="utf-8", errors="replace",
                                creationflags=_child_creationflags())
-        except Exception:
-            return (None, "git 확인 실패")
+        except Exception:  # noqa: BLE001
+            r = None
+        if r is None or r.returncode:  # 저장소 손상·소유자 불일치 등: 빈 출력은 «미커밋 0» 이 아니라 모름 (나머지 저장소는 계속 본다)
+            unknown.append("git 확인 실패 (%s)" % os.path.basename(repo))
+            continue
+        seen.append("미커밋 0")
         lost = [x[3:].strip().strip('"') for x in (r.stdout or "").splitlines() if len(x) > 3 and x[:2] != "??"]
         lost = [q for q in lost if not q.startswith(("docs/deploy-history/",))]  # hook 자동 기록은 제외
         if lost:
             head = ", ".join(lost[:3]) + (f" 외 {len(lost) - 3}" if len(lost) > 3 else "")
             reasons.append(f"{os.path.basename(repo)} 미커밋 {len(lost)}건({head})")
+
+    #   SVN: 아래 폴더에 git 저장소가 있어도 바깥 작업본을 본다 · 이 폴더가 git 저장소 안이고 SVN 이 그보다 위면 남의 작업본이라 뺀다
+    wcs = [(root, det)] if roots.get("svn") and not (roots.get("git") and len(roots["svn"]) < len(roots["git"])) else []
+    if vc is not None:                 # 바로 아래 폴더의 별도 SVN 작업본 (바깥도 SVN 이어도 따로 받은 작업본은 바깥 상태에 나오지 않는다)
+        try:
+            wcs += [(os.path.join(root, d), None) for d in sorted(os.listdir(root)) if os.path.exists(os.path.join(root, d, ".svn"))]
+        except OSError:
+            unknown.append("폴더 목록 확인 실패")
+    for wc, d in wcs:
+        try:
+            mod = vc.svn_modified(d or vc.detect(wc), uncommitted=True)   # 삭제·충돌만 있어도 «미커밋 0» 이 아니다
+        except Exception:  # noqa: BLE001
+            mod = None
+        name = "" if d else " " + os.path.basename(wc)
+        if mod is None:
+            unknown.append("svn 확인 실패" + name)
+        else:
+            seen.append("SVN 미커밋 0")
+            if mod:
+                reasons.append("SVN%s 미커밋 %d건(%s)" % (name, len(mod), ", ".join(mod[:3])))
     if reasons:
         return (False, " · ".join(reasons))
-    return (True, "미커밋 0")
+    if unknown:
+        return (None, " · ".join(unknown[:3]))
+    if not seen:
+        return (None, "형상관리 없음 — 커밋 여부로 판정할 수 없음")
+    return (True, " · ".join(dict.fromkeys(seen)))

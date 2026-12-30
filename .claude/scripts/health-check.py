@@ -75,6 +75,13 @@ def _run_py(script: str, args: list) -> tuple[int, str]:
 
 def check_drift() -> dict:
     """drift-detect.py scan 결과 요약."""
+    try:                                # 없거나 비었거나 깨졌으면 scan 이 지금 상태를 기준으로 저장하고 0 을 낸다
+        with open(os.path.join(STATE_DIR, "release-manifest.json"), encoding="utf-8") as fp:
+            base = json.load(fp)
+    except (OSError, ValueError):
+        base = None
+    if not isinstance(base, dict) or not base:
+        return {"ok": False, "value": "미측정", "detail": "비교 기준(release-manifest.json) 이 없거나 읽지 못함"}
     rc, out = _run_py("drift-detect.py", ["scan"])
     if rc != 0 or not out:
         return {"ok": False, "value": "?", "detail": "scan failed"}
@@ -96,25 +103,31 @@ def check_golden() -> dict:
     # golden-test.py 존재만 확인 (실행 비용 들수 있음)
     gt = os.path.join(ROOT, ".claude", "scripts", "golden-test.py")
     if not os.path.exists(gt):
-        return {"ok": False, "value": "N/A", "detail": "golden-test.py missing"}
+        return {"ok": False, "value": "미측정", "detail": "golden-test.py 없음"}
     # 결과 텍스트에서 "N/N PASS" 패턴 찾기
     import re
     m = re.search(r"(\d+)/(\d+)\s*(?:PASS|OK|✓)", out, re.IGNORECASE)
     if m:
         passed, total = int(m.group(1)), int(m.group(2))
+        if not total:
+            return {"ok": False, "value": "미측정", "detail": f"돌린 시험 0건 (종료 코드 {rc})"}
+        if rc and passed == total:            # 숫자는 다 맞는데 비정상 종료 = 정상으로 세지 않는다
+            return {"ok": False, "value": f"{passed}/{total}", "detail": f"종료 코드 {rc}"}
         return {"ok": passed == total, "value": f"{passed}/{total}"}
-    return {"ok": rc == 0, "value": "existed"}
+    return {"ok": False, "value": "미측정", "detail": f"결과 줄을 찾지 못함 (종료 코드 {rc})"}
 
 
 def check_request_ledger() -> dict:
     """request-ledger.json 완료율."""
     f = os.path.join(STATE_DIR, "request-ledger.json")
     if not os.path.exists(f):
-        return {"ok": True, "value": "0/0", "detail": "no requests"}
+        return {"ok": False, "value": "미측정", "detail": "요청 원장 파일 없음"}
     try:
         with open(f, "r", encoding="utf-8") as fp:
             d = json.load(fp)
-        reqs = d.get("requests", [])
+        reqs = d.get("requests") if isinstance(d, dict) else None
+        if not isinstance(reqs, list) or not reqs:
+            return {"ok": False, "value": "미측정", "detail": "요청 원장에 요청 목록이 없거나 0건"}
         # §80 정본 집계 (request-ledger.summarize) — 완료 = completed 만 · ok = Stop 을 막는 미완료 0
         import importlib.util as _ilu
         _sp = _ilu.spec_from_file_location("_hc_request_ledger",
@@ -131,10 +144,14 @@ def check_request_ledger() -> dict:
 def check_standing() -> dict:
     """standing-requirements gate exit code."""
     rc, out = _run_py("standing-requirements.py", ["stats"])
+    if rc != 0 or not out:
+        return {"ok": False, "value": "미측정", "detail": f"상시 요구 점검을 실행하지 못함 (종료 코드 {rc})"}
     try:
         d = json.loads(out) if out else {}
         ok = int(d.get("ok", 0))
         active = int(d.get("active", 0))
+        if not active:
+            return {"ok": False, "value": "미측정", "detail": "활성 상시 요구가 0건"}
         # §81 stats 가 결과별로 센다 — 사람 판단 기준(human)은 실패가 아님 · 실패·검증 패턴 없음이 0 이어야 통과
         failed, unknown, human = int(d.get("failed", 0)), int(d.get("unknown", 0)), int(d.get("human", 0))
         return {"ok": active > 0 and failed == 0 and unknown == 0, "value": f"{ok}/{active}",
@@ -162,14 +179,19 @@ def check_duplicates() -> dict:
     import collections
     import hashlib
     groups = collections.defaultdict(list)
+    unread = 0
     for pat in (os.path.join(ROOT, ".claude", "rules", "*.md"), os.path.join(ROOT, ".claude", "hooks", "*.sh")):
         for f in glob.glob(pat):
             try:
                 with open(f, "rb") as fh:
                     groups[hashlib.sha256(fh.read()).hexdigest()].append(os.path.relpath(f, ROOT).replace("\\", "/"))
             except OSError:
-                continue
+                unread += 1
+    if not groups:
+        return {"ok": False, "value": "미측정", "detail": "규칙·훅 파일을 하나도 읽지 못함"}
     dup = [sorted(v) for v in groups.values() if len(v) > 1]
+    if unread and not dup:              # 읽은 것 안에서만 중복이 없다
+        return {"ok": False, "value": "미측정", "detail": f"규칙·훅 파일 {unread}개를 읽지 못함"}
     return {"ok": not dup, "value": len(dup), "detail": dup[:5]}
 
 
@@ -177,13 +199,17 @@ def check_recurrence() -> dict:
     """재발률 (rule-adherence.json)."""
     f = os.path.join(STATE_DIR, "rule-adherence.json")
     if not os.path.exists(f):
-        return {"ok": True, "value": "0%", "detail": "no data"}
+        return {"ok": False, "value": "미측정", "detail": "재발 기록 파일 없음"}
     try:
         with open(f, "r", encoding="utf-8") as fp:
             d = json.load(fp)
         rec = d.get("recurrence", {}).get("by_category", {})
-        rates = [rec.get(c, {}).get("recur_rate_pct", 0) for c in ("design", "dev")]
-        avg = sum(rates) / len(rates) if rates else 0
+        rates = [(rec.get(c) or {}).get("recur_rate_pct") for c in ("design", "dev")]
+        if None in rates:
+            return {"ok": False, "value": "미측정", "detail": "재발률 값이 기록에 없음" + (f" ({d['recurrence_error']})" if d.get("recurrence_error") else "")}
+        if any(rec[c].get("n") == 0 for c in ("design", "dev")):
+            return {"ok": False, "value": "미측정", "detail": "재발률을 셀 규칙이 0건인 분류가 있음"}
+        avg = sum(rates) / len(rates)
         return {"ok": avg < 40, "value": f"{avg:.0f}%"}
     except Exception:
         return {"ok": False, "value": "?"}
@@ -214,7 +240,7 @@ def check_codex() -> dict:
     """codex-auto 상태 (orca.db · tasks 테이블)."""
     db = os.path.join(STATE_DIR, _orch_names.state_db_filename())
     if not os.path.exists(db):
-        return {"ok": True, "value": "N/A", "detail": "no db"}
+        return {"ok": False, "value": "미측정", "detail": "상태 DB 없음"}
     try:
         import sqlite3
         with sqlite3.connect(db) as c:
@@ -223,8 +249,8 @@ def check_codex() -> dict:
                           "AND created_at >= datetime('now','-1 day')").fetchone()
             fail = r[0] if r else 0
         return {"ok": fail < 3, "value": f"{fail} fail/24h"}
-    except Exception:
-        return {"ok": True, "value": "?"}
+    except Exception as e:  # noqa: BLE001 — 읽지 못한 것을 정상으로 세지 않는다
+        return {"ok": False, "value": "미측정", "detail": f"상태 DB 를 읽지 못함: {type(e).__name__}"}
 
 
 def _vscode_profiles() -> list:
@@ -453,15 +479,16 @@ def gen_report(scan_result: dict) -> str:
     date = datetime.now().strftime("%Y-%m-%d")
     path = os.path.join(ROOT, "docs", f"ORCHESTRATION_HEALTH_{date}.md")
     score = scan_result["score"]
-    verdict = "HEALTHY" if score >= 90 else ("ATTENTION" if score >= 70 else "CRITICAL")
-    action = "NO CHANGE" if score >= 90 else "CHANGE CANDIDATE"
-    lines = [f"# Orchestration Health — {date}", "",
-             f"**점수**: {score}/100 · **판정**: {verdict} · **조치**: {action}", ""]
+    verdict = "정상" if score >= 90 else ("주의" if score >= 70 else "위험")
+    action = "변경 없음" if score >= 90 else "개선 후보 검토"
+    blind = sum(1 for r in scan_result["checks"].values() if not r.get("ok") and r.get("value") in ("?", "미측정"))      # 점수는 못 잰 축도 0점으로 센다 → 결함과 구분해 적는다
+    lines = [f"# 오케스트레이션 상태 점검 — {date}", "",
+             f"**점수**: {score}/100 · **판정**: {verdict} · **조치**: {action}" + (f" · **미측정**: {blind}개 (점수에서 빠진 {blind * 100 // len(scan_result['checks'])}점은 결함이 아니라 재지 못한 것)" if blind else ""), ""]
     for name, result in scan_result["checks"].items():
-        icon = "✅" if result.get("ok") else "⚠"
-        lines.append(f"- {name}: {result.get('value', '?')} {icon}")
+        mark = "정상" if result.get("ok") else ("미측정" if result.get("value") in ("?", "미측정") else "확인 필요")
+        lines.append(f"- {name}: {result.get('value', '?')} ({mark})")
     if score < 90:
-        lines.extend(["", "## CHANGE CANDIDATE (자동 수정 X · 사용자 승인 후만)", ""])
+        lines.extend(["", "## 개선 후보 (자동으로 고치지 않음)", ""])
         for name, result in scan_result["checks"].items():
             if not result.get("ok"):
                 lines.append(f"- {name}: {result.get('detail', '점검 필요')}")

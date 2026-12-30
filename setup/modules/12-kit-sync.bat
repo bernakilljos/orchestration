@@ -8,7 +8,8 @@ rem Module 12: Orchestration Kit 플러그인 sync + 검증
 rem Usage: 12-kit-sync.bat [TARGET]
 rem 종료 코드 (2026-12-18 R375 7fae0f83 A · setup.bat 이 그대로 집계):
 rem   0 = sync 성공 (스키마 검증은 Python·검증 스크립트가 없으면 [SKIP] 로 표시하고 0)
-rem   1 = 실패 (sync-plugins.sh 또는 validate-plugin-schema.py 가 0 이 아닌 코드)
+rem       sync 가 2 로 끝나도 요약이 있으면 경고 후 계속 (직접 고친 파일을 남겼거나 원본 없는 파일이 있음)
+rem   1 = 실패 (sync-plugins.sh 또는 validate-plugin-schema.py 가 그 밖의 0 이 아닌 코드)
 rem   2 = 필수 누락 (대상 폴더 · bash · sync-plugins.sh 없음)
 rem 종전: 결과를 파이프(findstr)로 넘겨 종료 코드를 버리고 항상 «Kit sync OK» + exit 0 ·
 rem       전역 ~/.claude/orca 큐·설정(codex 4·gemini 2)을 새로 만들었다 → 더 이상 만들지 않음 (있으면 그대로 둠).
@@ -69,6 +70,14 @@ echo       plugins/ to .claude/ 동기화...
 set "SYNC_RC=!errorlevel!"
 rem 출력 파일이 안 생겼으면(임시 폴더 없음·쓰기 불가) 명령이 실행되지 않은 것 — 종료 코드가 0 으로 남을 수 있어 따로 본다
 if not exist "%SYNC_LOG%" set "SYNC_RC=no-output"
+if "!SYNC_RC!"=="2" (
+  findstr /C:"=== Summary ===" "%SYNC_LOG%" >nul 2>&1
+  if not errorlevel 1 (
+    type "%SYNC_LOG%"
+    echo       [WARN] sync 확인할 것 있음 - 위 목록의 파일은 덮어쓰지 않음
+    set "SYNC_RC=0"
+  )
+)
 if not "!SYNC_RC!"=="0" (
   echo       [ERR] sync-plugins.sh 실패 rc=!SYNC_RC!
   if exist "%SYNC_LOG%" type "%SYNC_LOG%"

@@ -122,6 +122,14 @@ def ensure_schema() -> None:
             c.execute("ALTER TABLE recurrence_events ADD COLUMN improvement_id INTEGER")
     except Exception:
         pass
+    try:   # 12-29 e580e73d: 전후 재발 수를 적는 열이 없는 옛 표
+        im_cols = [r[1] for r in c.execute("PRAGMA table_info(recurrence_improvements)").fetchall()]
+        for col, typ in (("pre_metric", "REAL"), ("post_metric", "REAL"), ("pre_sample_size", "INTEGER"), ("post_sample_size", "INTEGER"),
+                         ("pre_measured_at", "TEXT"), ("post_measured_at", "TEXT")):
+            if col not in im_cols:
+                c.execute(f"ALTER TABLE recurrence_improvements ADD COLUMN {col} {typ}")
+    except sqlite3.Error:
+        pass
     c.commit()
     c.close()
 
@@ -241,10 +249,10 @@ def _check_promotion(c: sqlite3.Connection, rule_id: str, total: int) -> int:
     return new_lvl
 
 
-def record(rule_id: str, category: str = "misc", snippet: str = "", session_id: str = "") -> dict:
-    ensure_schema()
-    c = sqlite3.connect(DB)
+def _record_row(c, rule_id: str, category: str, snippet: str, session_id: str) -> tuple:
+    """재발 1건을 쓴다 — 커밋·닫기는 부르는 쪽."""
     now = datetime.now().isoformat(timespec="seconds")
+    c.execute("BEGIN IMMEDIATE")                           # 12-29 e580e73d: 읽고 쓰는 사이 다른 세션이 끼면 횟수를 잃음 → 쓰기 잠금부터
 
     row = c.execute(
         "SELECT total_occurrences, promoted_level FROM recurrence_rules WHERE rule_id=?",
@@ -274,9 +282,17 @@ def record(rule_id: str, category: str = "misc", snippet: str = "", session_id: 
     new_lvl = _check_promotion(c, rule_id, total)
     if new_lvl:
         c.execute("UPDATE recurrence_rules SET promoted_level=? WHERE rule_id=?", (new_lvl, rule_id))
+    return event_id, new_lvl, old_promoted, total
 
-    c.commit()
-    c.close()
+
+def record(rule_id: str, category: str = "misc", snippet: str = "", session_id: str = "") -> dict:
+    ensure_schema()
+    c = sqlite3.connect(DB)
+    try:
+        event_id, new_lvl, old_promoted, total = _record_row(c, rule_id, category, snippet, session_id)
+        c.commit()
+    finally:
+        c.close()                                          # 예외여도 잠금을 남기지 않음 (커밋 전이면 되돌림)
 
     # 12-25 R802#1: 관찰 기간이 지난 개선(OBSERVING)을 실제 재발 기록으로 판정 — finish 를 부르는 곳이 없어 영영 OBSERVING 이던 것
     #   (재발이 기록될 때마다 확인 · 판정은 같은 DB 의 SQL 몇 줄 · 실패해도 기록 자체는 성공)
@@ -310,6 +326,29 @@ def _latest_event(c, rule_id):
     return row[0] if row else None
 
 
+def _masked(text: str) -> str:
+    """근거에 붙여 넣은 명령·로그의 비밀값을 가린다 (줄 끝까지 가리는 규칙이 있어 한 줄로 합치기 전에)."""
+    from redact import mask
+    return mask(text or "")
+
+
+def _flat(text: str) -> str:
+    """이력 구분자(« | passed: »·« · 근거:»)와 겹치는 글자를 바꿔 저장 — 근거 문장이 이력을 끊거나 가리지 않게."""
+    return " ".join((text or "").replace("|", "/").split()).replace(" · 근거:", " - 근거:")
+
+
+def _same_cause(cause: str, saved: str) -> bool:
+    """저장된 원인과 같은 원인인가 — 띄어쓰기·대소문자·끝 마침표만 무시하고 문장이 같을 때만.
+    12-29 e580e73d: «앞 40자 포함»·낱말 70% 겹침·낱말 집합 비교 모두 방향·숫자·부정이 다른 원인을 같다고 봐 확정된 해결을 풀었다
+    («개발 DB에서 운영 DB로 복사» 와 그 반대). 같은 원인을 다르게 적으면 새 원인으로 남고, 기존 해결 목록을 결과(same_rule_fixes)로 알린다."""
+    import re as _re
+    old = _re.sub(r"^\[(?:확인|추정)\]\s*", "", saved.split(" · 근거:", 1)[0])
+    a, b = (" ".join(t.split()).rstrip(" .").casefold() for t in (cause, old))
+    if not _re.search(r"\w", a.replace("[masked]", "")):      # 문장이 통째로 가려지면 다른 원인도 같은 글자가 된다
+        return False
+    return a == b
+
+
 def set_root_cause(target: str, cause: str, evidence: str, status: str, fix: str = "") -> dict:
     """target = 이벤트 번호 또는 rule_id(그 규칙의 최신 이벤트). confirmed 는 증거 필수 (코드 파일:줄·로그·실행 출력)."""
     if status not in CAUSE_STATUS:
@@ -321,27 +360,33 @@ def set_root_cause(target: str, cause: str, evidence: str, status: str, fix: str
     ensure_schema()
     c = sqlite3.connect(DB)
     try:
+        c.execute("BEGIN IMMEDIATE")                       # 12-29 e580e73d: 같은 원인 동시 기록이 개선 행을 중복으로 만들던 것
         eid = int(target) if target.isdigit() else _latest_event(c, target)
-        row = c.execute("SELECT rule_id FROM recurrence_events WHERE id=?", (eid,)).fetchone() if eid else None
+        row = c.execute("SELECT rule_id, auto_fix_status, improvement_id FROM recurrence_events WHERE id=?", (eid,)).fetchone() if eid else None
         if not row:
             raise ValueError(f"이벤트 없음: {target}")
+        if row[1] == "verified" and row[2] is not None:    # 원인 없이 시험만 통과한 이벤트는 지금 원인을 받는다 · 연결된 해결을 바꾸면 확정된 해결에서 증상이 떨어져 나가 다음 작업이 못 찾는다
+            raise ValueError(f"이벤트 {eid} 는 해결이 확인됨 — 원인을 덮지 않음 (다시 났거나 다른 원인이면 record 로 새 이벤트)")
         rule_id = row[0]
+        cause, evidence, fix = (_flat(_masked(x)) for x in (cause, evidence, fix))
         tag = "[확인]" if status == "confirmed" else "[추정]"
         text = f"{tag} {cause.strip()} · 근거: {evidence.strip() or '없음'}"
         # 같은 규칙에서 같은 원인으로 이미 확정된 기록이 있으면 그 개선 기록을 재사용 (새로 만들지 않음)
-        reused = c.execute(
-            "SELECT improvement_id FROM recurrence_improvements WHERE rule_id=? AND root_cause LIKE ? "
-            "ORDER BY improvement_id DESC LIMIT 1", (rule_id, f"%{cause.strip()[:40]}%")).fetchone()
+        reused = next((r for r in c.execute(
+            "SELECT improvement_id, root_cause FROM recurrence_improvements WHERE rule_id=? "
+            "ORDER BY improvement_id DESC", (rule_id,)).fetchall() if _same_cause(cause, r[1] or "")), None)
         imp_id = reused[0] if reused else None
         prior = None
         if reused:
             # R312: 같은 원인이 다시 발생 = 기존 해결책이 재발을 못 막았다 → 검증 표시를 풀고 재검증 대상으로 (원인 분석부터 다시)
             prior = c.execute("SELECT status, verified, improvement_plan FROM recurrence_improvements WHERE improvement_id=?",
                               (imp_id,)).fetchone()
-            if prior and prior[0] == "VERIFIED":
+            if prior and prior[0] == "VERIFIED" and status == "confirmed":   # 추정만으로 확정된 해결을 풀지 않음
                 c.execute("UPDATE recurrence_improvements SET verified=0, status='REOPENED', ts_updated=datetime('now'), "
                           "improvement_plan=COALESCE(improvement_plan,'') || ? WHERE improvement_id=?",
                           (f" | reopened: event {eid} 같은 원인 재발", imp_id))
+            if prior and prior[0] == "VERIFIED" and status == "suspected":
+                imp_id = None                              # 확정된 해결에 추정 이벤트를 연결하면 supervisor 가 시험 없이 해결로 판정함
         if imp_id is None and status == "confirmed":
             imp_id = c.execute(
                 "INSERT INTO recurrence_improvements(rule_id, problem_summary, root_cause, improvement_plan, status) "
@@ -350,6 +395,12 @@ def set_root_cause(target: str, cause: str, evidence: str, status: str, fix: str
                   (text, "open" if status == "confirmed" else "suspected", imp_id, eid))
         c.commit()
         out = {"event_id": eid, "rule_id": rule_id, "root_cause": text, "improvement_id": imp_id, "reused": bool(reused)}
+        if not reused:
+            known = c.execute("SELECT improvement_id, root_cause FROM recurrence_improvements WHERE rule_id=? AND status='VERIFIED' AND "
+                              "improvement_plan LIKE '% | passed%' ORDER BY improvement_id DESC LIMIT 3", (rule_id,)).fetchall()
+            if known:
+                out["same_rule_fixes"] = {"list": [f"{i}: {(r or '')[:120]}" for i, r in known],
+                                          "next": "같은 원인이면 그 원인 문장 그대로 root-cause 를 다시 기록 — 그래야 해결이 재발로 풀린다"}
         if prior:
             out["prior_fix"] = {"status": prior[0], "plan": (prior[2] or "")[-300:],
                                 "next": "기존 해결책을 그대로 쓰지 말고 이번 재현으로 다시 검증 — fix-result <id> passed --test 파일.py::시험"}
@@ -370,6 +421,19 @@ def _run_regression_test(nodeid: str) -> tuple:
     return rc == 0 and not fails, f"rc={rc} {summary}"[:200]
 
 
+def _linked_plan(target: str, c=None):
+    """이 이벤트에 연결된 (이벤트, 개선, 이력 글) — 시험 전후로 비교해 그 사이의 변경을 찾는다."""
+    own = c is None
+    c = c or sqlite3.connect(DB)
+    try:
+        eid = int(target) if target.isdigit() else _latest_event(c, target)
+        return c.execute("SELECT e.id, i.improvement_id, i.status, i.improvement_plan FROM recurrence_events e "
+                         "LEFT JOIN recurrence_improvements i ON i.improvement_id=e.improvement_id WHERE e.id=?", (eid,)).fetchone()
+    finally:
+        if own:
+            c.close()
+
+
 def set_fix_result(target: str, result: str, evidence: str, test: str = "") -> dict:
     """해결책 검증 결과 — passed 는 증거 필수 · failed 는 연결된 개선 기록을 FIX_FAILED 로 되돌림 (검증 안 된 채 남지 않게).
     R312: passed 는 회귀 시험(--test) 필수 · 지금 실행해 실패하면 passed 가 아니라 failed 로 기록 (자기 보고 PASS 차단)."""
@@ -378,6 +442,14 @@ def set_fix_result(target: str, result: str, evidence: str, test: str = "") -> d
     if result == "passed" and len(evidence.strip()) < 10:
         raise ValueError("passed 는 증거 필수 (회귀 시험 이름·실행 출력)")
     test_run = None
+    ensure_schema()
+    evidence = _flat(_masked(evidence))
+    before = _linked_plan(target)
+    if not before:
+        raise ValueError(f"이벤트 없음: {target}")
+    eid = before[0]                                        # 시험 전에 이벤트를 확정 — 시험 중 같은 규칙이 또 기록돼도 다른 이벤트에 적지 않음
+    with sqlite3.connect(DB) as c0:                        # 시험을 시작한 때의 마지막 번호 — 시험이 도는 동안 난 재발도 «그 뒤 재발» 로 셈
+        last = c0.execute("SELECT COALESCE(MAX(id), 0) FROM recurrence_events").fetchone()[0]
     if result == "passed":
         if not test.strip():
             raise ValueError("passed 는 --test 파일.py::시험 필수 — 지금 실행해 통과해야 VERIFIED")
@@ -388,19 +460,31 @@ def set_fix_result(target: str, result: str, evidence: str, test: str = "") -> d
             result = "failed"
     c = sqlite3.connect(DB)
     try:
-        eid = int(target) if target.isdigit() else _latest_event(c, target)
-        row = c.execute("SELECT improvement_id FROM recurrence_events WHERE id=?", (eid,)).fetchone() if eid else None
-        if not row:
-            raise ValueError(f"이벤트 없음: {target}")
+        c.execute("BEGIN IMMEDIATE")
+        if _linked_plan(str(eid), c) != before:              # 시험이 도는 동안(최대 600초) 재발·다른 결과가 기록됨 → 그 기록을 덮지 않음
+            raise ValueError("시험하는 동안 이 문제의 기록이 바뀜 — 상태를 확인하고 다시 실행")
+        row = (before[1],)
         c.execute("UPDATE recurrence_events SET auto_fix_status=? WHERE id=?",
                   ("verified" if result == "passed" else "fix_failed", eid))
         if row[0]:
             c.execute("UPDATE recurrence_improvements SET verified=?, status=?, ts_updated=datetime('now'), "
                       "improvement_plan=COALESCE(improvement_plan,'') || ? WHERE improvement_id=?",
                       (1 if result == "passed" else 0, "VERIFIED" if result == "passed" else "FIX_FAILED",
-                       f" | {result}: {evidence.strip()}", row[0]))
+                       f" | {result}@{last}: {evidence.strip()}", row[0]))
+            if result == "passed":     # 해결한 세션 — 그 세션이 다시 쓴 것은 «다른 세션 재사용» 으로 세지 않는다
+                old = c.execute("SELECT problem_summary FROM recurrence_improvements WHERE improvement_id=?", (row[0],)).fetchone()[0] or ""
+                keep = [p for p in old.split("|") if not p.startswith("solver=")]
+                c.execute("UPDATE recurrence_improvements SET problem_summary=? WHERE improvement_id=?",
+                          ("|".join(keep + ["solver=" + _flat(os.environ.get("CLAUDE_CODE_SESSION_ID", ""))]), row[0]))
+            if result == "passed":     # 전후 재발 수를 잴 기준 시각 (verify-improvement.observe · 로컬 시각 = start 와 같은 꼴) · 다시 통과하면 새로 잼
+                c.execute("UPDATE recurrence_improvements SET pre_measured_at=?, pre_metric=NULL, pre_sample_size=NULL, "
+                          "post_metric=NULL, post_sample_size=NULL, post_measured_at=NULL WHERE improvement_id=?",
+                          (datetime.now().isoformat(timespec="seconds"), row[0]))
         c.commit()
-        return {"event_id": eid, "result": result, "improvement_id": row[0], "test_run": test_run}
+        out = {"event_id": eid, "result": result, "improvement_id": row[0], "test_run": test_run}
+        if not row[0]:
+            out["note"] = "확인된 원인이 없어 해결 기록에 남지 않음 — root-cause --status confirmed 를 먼저 적고 다시 실행해야 다음 작업에 보임"
+        return out
     finally:
         c.close()
 

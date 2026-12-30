@@ -16,7 +16,11 @@ if [ -f ".claude/scripts/install.sh" ]; then
   bash .claude/scripts/install.sh
 else
   echo "[!] .claude/scripts/install.sh 없음 — sync-plugins.sh 만 실행"
-  bash .claude/scripts/sync-plugins.sh
+  SYNC_RC=0
+  SYNC_OUT=$(bash .claude/scripts/sync-plugins.sh 2>&1) || SYNC_RC=$?
+  printf '%s\n' "$SYNC_OUT"
+  # 2 + 요약 = 끝까지 돌았고 확인할 것만 있음 (install.sh 와 같은 기준)
+  case "$SYNC_RC:$SYNC_OUT" in 0:*|2:*"=== Summary ==="*) ;; *) echo "[!] 동기화 실패 (종료 코드 $SYNC_RC)" >&2; exit 1 ;; esac
 fi
 
 # 2) SQLite 초기화

@@ -37,7 +37,7 @@ Gamma 1회 최대 10장 → 10장씩 파트 분할 후 순차 생성
 | 3 Orchestration | exec_orch · route.py (quota·budget·fallback) · codex-auto / gemini-auto / haiku-auto 병렬 |
 | 4 Automation | 72+ hooks · SessionStart/PostToolUse/Stop/UserPromptSubmit · Task Scheduler cron |
 | **5 Autonomous ★** | **자가발전 계층** — orca.db 지속 기억 (conversations·session_summary·problem_solutions·activations·decisions) · learn-user-patterns.py (반복 패턴 자동 학습) · suggest-learned-patterns.py (자동 매핑 제안) · resume-last-24h.py (재부팅 자동 복구) · aggregate-rule-adherence.py (디자인·개발 룰 위반 지수) · detect-user-emotion (40+ 자동 매핑) · verify-after-edit-mandatory (증명 체인) |
-| 6 Platform | multi-project kit (install-to IFRS·RMS·ICM·calc) · marketplace plugins · setup/modules install 자동화 · claude-mem·headroom MCP 통합 |
+| 6 Platform | multi-project kit (install-to IFRS·RMS·ICM·calc) · marketplace plugins · setup/modules install 자동화 |
 
 ★ 사용자 강조: "성능향상 기억 자가발전 계층" = 우리 5단계 이미 상당 구현. slide 에 꼭 반영.
 

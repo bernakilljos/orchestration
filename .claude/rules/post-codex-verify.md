@@ -39,12 +39,13 @@ paths:
 **매 codex/gemini 작업 완료 → 자동 git commit. empty commit (변경 0) = hallucination 즉시 검출.**
 
 ### 흐름
-1. codex 호출 직전: `git rev-parse HEAD` → `pre_sha` 저장
+1. codex 호출 직전: `post-codex-verify.sh pre <slug>` → 작업 폴더 상태 저장 (추적 안 된 파일 포함)
 2. codex 실행
-3. codex 완료 직후: `git add -A && git diff --cached --stat`
+3. codex 완료 직후: `post-codex-verify.sh post <slug>` → 그 사이 바뀐 파일만 골라 커밋 (`git add -A` 금지 — 다른 작업의 파일이 섞임)
 4. 변경 0 라인 → **hallucination 확정** + 보고에 표시
-5. 변경 있음 → `git commit -m "codex: <task-slug> [auto-verify] <changes_summary>"`
-6. `git log --stat pre_sha..HEAD` 로 diff 출력 → 사용자 보고
+5. 변경 있음 → 3번이 «codex: <task-slug> [auto-verify]» 로 커밋까지 한다 (다시 커밋하지 않음)
+6. 결과는 `.claude/state/codex-verify/<slug>.status`: ok · halluc · unclear · commit-failed · no-pre — 뒤의 세 개는 종료 코드 1 이며 완료로 보고하지 않는다
+7. 폴더 전체를 비교하므로 pre 와 post 사이에 다른 작업이 바꾼 파일은 구분하지 못한다 — 같은 폴더에서 다른 작업과 동시에 쓰지 않는다. 병합·리베이스 도중에는 커밋하지 않는다
 
 ### Commit message 표준
 ```text
@@ -60,7 +61,7 @@ Actual changes (실측):
 ```
 
 ### Empty commit 정책
-- 변경 0 → `git commit --allow-empty -m "codex: <task-slug> [HALLUCINATION] no changes"`
+- 변경 0 → (다른 작업이 스테이징한 파일이 없을 때만) `git commit --allow-empty -m "codex: <task-slug> [HALLUCINATION] no changes"`
 - 사용자 git log 보면 즉시 "거짓 보고" 보임
 - 같은 task 3회 hallucination → codex 잠시 disable
 
@@ -69,7 +70,7 @@ Actual changes (실측):
 ## 완료 검증 (필수)
 작업 끝나면 다음 명령 자동 실행:
 1. `git status` 확인
-2. `git add -A`
+2. 자기가 바꾼 파일만 `git add <파일>`
 3. `git diff --cached --stat` 출력
 4. 변경 0 라인이면 보고에 "[HALLUCINATION SUSPECTED]" 표시
 5. report.md 에 git diff 첨부
@@ -91,5 +92,5 @@ Actual changes (실측):
 
 ## 참조
 - skill: `plugins/exec_orch/skills/post-codex-verify.md`
-- hook: `.claude/hooks/post-codex-verify.sh`
+- 스크립트: `plugins/exec_orch/hooks/post-codex-verify.sh` (시험 `test_post_codex_verify_20261229.py`)
 - memory: `feedback_codex_report_unreliable.md`

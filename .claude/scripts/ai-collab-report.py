@@ -2446,7 +2446,7 @@ def _decision_section_names(sec: list, key: str, names: set, known=None) -> bool
             ids = re.findall(r"(?<![0-9a-fA-F])[0-9a-f]{8,16}(?![0-9a-fA-F])", part)
             if not ids or any(not key.startswith(x) for x in ids):
                 continue
-            if any(_name_token_in(part, n) for n in names) and _ACCEPT_RX.search(part) and not _not_affirmed(part):
+            if any(_name_token_in(part, n) for n in names) and _ACCEPT_RX.search(part) and not _not_affirmed(part) and not _sampled_or_rejected(ln, part):
                 # 6f8a3447 독립 검토: 이름이 구절에 «있기만» 한 것은 근거 아님 — 그 구절의 결정이 요청 기준을 가리켜야 한다
                 #   («로그 참고하여 명령 기준 종결 인정» = 명령 결정) · key 전체 종결 분기와 같은 결정 단위
                 u = _decision_unit(ln, i, key, names, known)
@@ -2485,19 +2485,79 @@ _EXAMPLE_MARK_RX = re.compile(r"[(（\[【<「『]\s?" + _EX_WORD + r"\s?(?:[:�
 _LEAD_LABEL_RX = re.compile(r"^\s{0,8}(?:(?:[-*+|]|\d{1,9}[.)])\s{1,4})?(?:\[[ xXvV✓]\]\s?)?"
                             r"(?:[*_]{0,3}[(（\[【<「『]([^)）\]】>」』]{0,40})[)）\]】>」』][*_]{0,3}|\*\*([^*]{1,40})\*\*|([^\s:：`*|]{1,20})\s?[:：])"
                             r"\s?[:：]?\s?(?=[`*_]{0,4}[0-9a-fA-F]{8,}\b)")
-_KNOWN_LABEL_RX = re.compile(r"^[\s`]*(?:결정|종결|확정|승인|사용자|범위|대상|기존|대표|이관|재개|key|키|항목|R\d|P\d|N\d|Q\d|(?-i:[A-Z])(?![A-Za-z])|\d|[0-9a-fA-F]{8,})", re.I)
+# 12-29 설계 검증 4회차: 아는 낱말로 «시작» 만 하면 인정하던 것(«승인불가»·«사용자미승인»·«범위밖») → 낱말 전체가 아는 것이어야 한다 (붙는 말도 정해진 것만)
+_KNOWN_WORD = (r"(?:(?:결정|종결|확정|승인|사용자|범위|대상|기존|대표|이관|재개|항목|직접|지시|명시|판정|key|키)+(?:사항|된|한|할|자)?|[RPNQ]\d+(?:@[0-9a-fA-F]+)?|(?-i:[A-Z])\d*|\d+(?:[-.:/~]\d+)*|[0-9a-fA-F]{8,})"
+               r"(?:안|건|번째|번|급|차|호|항|개|월|일)?(?:의|은|는|이|가|을|를|에|으로|로|에서|만|도|과|와)?")
+_KNOWN_LABEL_RX = re.compile(_KNOWN_WORD + r"$", re.I)
+_REJECT_WORD = r"(?:거절|불채택|미채택|반대|가안|rejected|denied|declined|안\s정|안정(?![화적성]|\s?(?:버전|판|동작))|not\s(?:approved|accepted)|반려|취소|철회|폐기|보류|거부|무효|기각|부결|불가|불허|미승인|미결정|미확정|미정|안\s?(?:함|됨)|않(?:음|는다|았음)|표본(?!\s?\d+\s?(?:건|개|줄|종|행|%)\s(?!없|[^()（）\[\]]{0,30}(?:미달|부족|불충분|미만|미확보)(?!\s?(?:해소|없|아님|아니)))[가-힣]))"
+# 12-29 ccbeb1aa: 괄호·콜론 없이 붙은 말(«샘플 <key> 결정: 종결»·«검토 중 <key> …»)도 표지다 → key 와 같은 구절에서 key 앞의 낱말이 모두 아는 것이어야 한다
+#   (결정 필드가 없고 key 가 긴 설명문 가운데 언급된 줄은 표지가 붙은 것이 아니므로 보지 않는다)
+_KNOWN_LEAD_RX = re.compile(_KNOWN_LABEL_RX.pattern + r"|(?:USER-DECISION|USER|DECISION|최신|잔여|남은|해당|위의?|이|그|후보|예외|없음|없이|예정대로|이번|최종|즉시|및|와|과|두|전체|정합화|원장|요구|원문이?|등록된|채팅|대화|\S*[0-9a-f]{8,}에)(?:$|[,:：])", re.I)
+_LEAD_KEY_RX = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{16}(?![0-9a-fA-F])")
+_ANY_KEY_RX = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{8,16}(?![0-9a-fA-F])")
+# 12-29 설계 검증: 표지가 마침표·|·· 로 떨어져 있거나(«샘플. <key> …»·«| 견본 | <key> …») key 뒤에 붙거나 아는 낱말로 시작해도(«결정예시»·«1번샘플») 표본이다
+#   조각이 표본 낱말로 끝날 때만 — «더미 데이터 제거. <key> 결정: 종결» 의 더미는 작업 설명이다
+_SAMPLE_WORD = r"샘플|견본|본보기|예시|예문|예제|템플릿|모의|가짜|더미|검토\s?중|(?<![A-Za-z])(?:examples?|samples?|templates?|dummy|mock)(?![A-Za-z])"
+_SAMPLE_END = r"(?:\s?(?:문구|문장|문서|줄|자료|용|임|입니다|이다|이며|이고))?"
+_REJECT_END = r"\s?(?:처리|표시|의견)?\s?(?:됨|함|된|한|한다|했다|했음|하였음|되었음|됐음|임|(?:합|입|됩|했습|됐습|되었습|하였습)니다)?"
+# 거부 낱말은 작업 설명에도 흔하다(«입력 거부. <key> 결정: 종결») → 혼자 있거나 누가·무엇을 거부했는지가 함께 있을 때만
+_REJECT_PART = r"^\W*(?:(?:사용자|검토자?|독립|결정|종결|승인|최종)[은는이가을를]?\s?){0,3}(?:" + _REJECT_WORD + r")" + _REJECT_END
+_SAMPLE_PART_RX = re.compile(r"(?:(?:" + _SAMPLE_WORD + r")" + _SAMPLE_END + "|" + _REJECT_PART + r"|^\W*(?:보기|양식|서식|형식|테스트용?|시험용|연습용?|참고용|(?:demo|test)(?!_)))[^0-9A-Za-z가-힣]*$", re.I)
+_SAMPLE_AFTER_KEY_RX = re.compile(r"[^0-9A-Za-z가-힣]{0,8}(?:[은는의]\s)?(?:" + _SAMPLE_WORD + "|(?:작성|표기)?\\s?(?:형식|양식|서식)(?:\\s?(?:설명|안내))?|" + _REJECT_WORD + _REJECT_END + r")" + _SAMPLE_END + r"[^0-9A-Za-z가-힣]{0,8}(?:사용자\s*)?(?:결정|(?:범위\s*)?(?:종결|제외)|수용)", re.I)
 # 줄 끝 괄호 설명은 자유 글이라 표지 하나만 든 경우만 본다 («종결 (샘플)» · «종결 (기술 PASS 아님)» 은 설명)
 _TAIL_SAMPLE_RX = re.compile(r"[(（\[]\s?`?(?:샘플|견본|본보기|보기|예문|예제|템플릿|양식|서식|형식|모의|가짜|더미|테스트용?|시험용|연습용?|참고용|examples?|samples?|templates?|dummy|mock|test|demo|e\.g\.?)"
-                             r"(?:\s?(?:문구|문장|줄|자료|임|입니다))?`?\s?[)）\]]\s*[.。!]?\s*$", re.I)
+                             r"(?:\s?(?:문구|문장|문서|줄|자료|용|임|입니다)){0,2}`?\s?[)）\]]\s*[.。!]?\s*$", re.I)
+# 앞 글이 길어도 줄 끝 괄호가 거부 낱말뿐이면 결정이 아니다 («종결. <긴 설명> (반려)») · 결정·승인이 «없다» 는 말이 key 앞에 있으면 결정이 아니다
+_TAIL_REJECT_ONLY_RX = re.compile(r"[(（\[]\s?(?:사용자\s?)?(?:" + _REJECT_WORD + ")" + _REJECT_END + r"\s?(?:[—–:：,-][^()（）\[\]]{0,60})?[)）\]]\s*[.。!]?\s*$", re.I)
+_LEAD_NONE_RX = re.compile(r"(?:결정|승인|확정|판정|지시|동의)\S{0,3}\s?(?:없음|없이)[^.;。·|]{0,20}$")
+_TAIL_PART_RX = re.compile(r"(?:종결|제외|수용|인정|채택)[^.;。·|]{0,20}[·|,;—–-]\s?(?:사용자\s?)?(?:" + _SAMPLE_WORD + "|" + _REJECT_WORD + _REJECT_END + r")" + _SAMPLE_END + r"(?:\s?[(（\[][^()（）\[\]]{0,60}[)）\]])?[\s.。!|]*$", re.I)      # «결정: 종결 · 견본» · «종결 · 거절 (12-29)»
+# 결정 뒤 괄호에 거부 낱말이 있으면 결정이 아니다 — 예외는 그 낱말이 화면·파일 같은 물건을 꾸미거나(«(취소 버튼 문구는 유지)») 바로 뒤에서 부정되고(«(반려 이력 없음)») 괄호 끝이 끝난 일일 때만 («(반려 해소 필요)»·«(거절 이유 삭제 요청)» 은 미결)
+_REJECT_AS_NOUN = (r"(?=[^()（）\[\]]{0,60}(?:유지|정리|통과|확인|없음|없다|아님|완료|해제|해소|삭제|제거|차단)(?:됨|함|했음|됐음|완료)?\s?[.。]?\s?[)）\]])(?![^()（）\[\]]{0,60}(?:미해|미완|실패|못|않|안\s|[가-힣]\s전\s|대기|필요|요청|예정|\s중\s|없음\s?아님))(?:"
+                   r"\s?(?:버튼|화면|문구|파일|토큰|목록|함수|규칙|시험|대상\s?(?:파일|항목|폴더|목록|코드|문서))|"
+                   r"\s?(?:된|한)?\s?(?:사유|이력|기록|이유|건|것|의견|표시)?[은는이가도]?\s?(?:없|아님|아니|해제|해소|삭제|제거|차단))")
+_TAIL_REJECT_RX = re.compile(r"(?:종결|제외|수용|인정|채택)[^(（\[]{0,20}(?:[(（\[][^()（）\[\]]{0,80}[)）\]]\s?){0,3}[(（\[][^()（）\[\]]{0,60}(?:(?:" + _SAMPLE_WORD + r")(?:\s?(?:문구|문장|문서|줄|자료|용|임|입니다|이다)){0,2}\s?[.。!]?\s?[)）\]]|" + _REJECT_WORD
+                             + "(?!" + _REJECT_AS_NOUN + "))", re.I)
+
+
+def _sampled_or_rejected(line: str, part: str) -> bool:
+    """기준별 수용 구절에 표본·거부 표지가 붙었는가 — key 전체 종결과 같은 표지 규칙."""
+    at = max(line.find(part), 0)
+    if any(len(p) <= 200 and len(p.split()) <= 3 and _SAMPLE_PART_RX.search(p) for p in re.split(r"[.;。·|]", line[:at])):      # «샘플. <key> 로그 기준 수용» — 구절만 보면 앞의 표지가 사라진다
+        return True
+    return _unknown_label(part) or bool(_TAIL_REJECT_RX.search(line[at:]) or _TAIL_PART_RX.search(line[at:]))
 
 
 def _unknown_label(line: str) -> bool:
     """key 앞에 모르는 표지가 붙었거나 줄 끝이 표본 표지인가 — 결정문이 아니라 형식 설명·표본일 수 있다."""
     m = _LEAD_LABEL_RX.search(line)
     check = m and re.search(r"\[[ xXvV✓]?\]", m.group(0))            # [ ]·[x] = 체크 표시 · 빈 (…) 는 백틱 안 표지가 인용으로 지워진 자리 = 모르는 표지
-    if m and not check and not _KNOWN_LABEL_RX.match(next((g for g in m.groups() if g is not None), "")):
+    if m and not check and not all(_KNOWN_LEAD_RX.match(w) for w in re.split(r"[\s·,/+&`*_()（）]+", next((g for g in m.groups() if g is not None), "").strip("`*_ ()") or "?") if w):
         return True
-    return bool(_TAIL_SAMPLE_RX.search(line))
+    head = re.match(r"\s*(?:(?:[-*+|>]|#{1,6}|\d{1,9}[.)])\s+)?(?:\[[ xXvV✓]\]\s?)?", line).end()
+    cuts = [head, *(m.end() for m in re.finditer(r"[.;。·|]", line[head:]) )]
+    cuts = [head, *(head + c for c in cuts[1:])]
+    marked = lambda p: len(p) <= 200 and len(p.split()) <= 3 and bool(_SAMPLE_PART_RX.search(p))  # noqa: E731
+    bad = next((b for a, b in zip(cuts, cuts[1:]) if marked(line[a:b - 1])), len(line) + 1)          # 표본 조각이 처음 끝나는 자리 (key 마다 다시 자르면 긴 줄에서 제곱으로 느려진다)
+    at = 0
+    for k in _ANY_KEY_RX.finditer(line):      # 짧은 해시는 커밋·파일 표시로도 쓰인다 («b31 마무리: b14ada78 … 종결») → 표본 낱말만 본다
+        while at + 1 < len(cuts) and cuts[at + 1] <= k.start():
+            at += 1
+        if bad <= k.start() or marked(line[cuts[at]:k.start()]) or _SAMPLE_AFTER_KEY_RX.match(line, k.end()):
+            return True
+    k = _LEAD_KEY_RX.search(line)
+    if k:
+        parts = [p for p in re.split(r"[.;。·|]", line[head:k.start()] if k.start() > head else "")]
+        lead = parts[-1]
+        if not lead.strip("`*_ ") and len(parts) > 1 and len(parts[-2].split()) <= (2 if line.lstrip().startswith("|") else 1):      # «| 모르는말 | <key> |»·«모르는말. <key>» — 짧은 앞 조각은 표지다 («화면은 확인함. <key>» 는 문장)
+            lead = parts[-2]
+        words = [w for w in (x.strip("`*_()（）[]【】<>「」『』«»\"',:：=@—–-") for x in lead.split()) if w]
+        label = len(words) <= 3 and not re.match(r"[`*_]{0,3}[가-힣]", line[k.end():]) or re.match(r"[^.;。]*결정\s*[:=]", line[k.end():]) or re.match(r"[`*_\s:：—–-]{0,6}(?:[은는을를]\s*)?(?:범위\s*)?(?:종결|제외|수용)", line[k.end():])
+        if label and any(not _KNOWN_LEAD_RX.match(w) for x in words for w in re.split(r"[()（）]", x) if w):      # «사용자 결정(12-29) <key>»
+            return True
+    k = k or _ANY_KEY_RX.search(line)      # 16자리 key 가 있으면 앞의 짧은 커밋 번호가 아니라 그 key 앞을 본다
+    if k and _LEAD_NONE_RX.search(line[max(0, k.start() - 60):k.start()]):
+        return True
+    return bool(_TAIL_SAMPLE_RX.search(line) or _TAIL_REJECT_ONLY_RX.search(line) or _TAIL_PART_RX.search(line) or _TAIL_REJECT_RX.search(line))
 
 
 # 명시 결정 필드(«결정: …»)는 값 «전체» 가 긍정 결정 값과 정확히 일치해야 함 (끝만 맞으면 통과하던 것 → 정확 일치)

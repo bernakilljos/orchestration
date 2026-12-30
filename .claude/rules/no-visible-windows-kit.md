@@ -22,7 +22,7 @@ scope: kit
 
 ## 강제 (예방 — 띄우기 전에 막는다)
 
-`.claude/hooks/block-visible-windows.sh` (PreToolUse Bash):
+`.claude/hooks/block-visible-windows.sh` (PreToolUse Bash · PowerShell · 12-29 부터 PowerShell 도구도 검사):
 - 명령 자체의 `start`(/b·/min 없이) · `cmd /k` · `Start-Process`(Hidden·NoNewWindow 없이) → 차단 · bash 명령줄의 bare `start … /b|/min`(MSYS_NO_PATHCONV 없음 · `//b` 아님 · 따옴표 밖) 도 차단 (11-29)
 - 명령이 실행하는 `.bat`/`.cmd`/`.ps1` **파일 안** 을 읽어 같은 줄이 있으면 → 차단 + `파일:줄` 안내
 - 무관 명령은 프로세스 0개로 즉시 통과 · 시험 12/12 (ICM start_all.bat:108 차단 · /b·Hidden·echo 통과 · 우회 통과)

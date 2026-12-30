@@ -104,13 +104,16 @@ def test_dry_run_creates_no_backup_dirs(env, capsys):
     assert (tgt / REL).read_text(encoding="utf-8") == "대상 수정본 1\n"
 
 
-def test_all_ignores_cli_force(env, monkeypatch, tmp_path):
+def test_all_ignores_cli_force(env, monkeypatch, tmp_path, capsys):
     m, kit, tgt, run = env
     st = kit / ".claude" / "state"
     st.mkdir(parents=True)
     (st / "merge-targets.txt").write_text(str(tgt) + "\n", encoding="utf-8")
     monkeypatch.setattr(sys, "argv", ["merge-to-target.py", "--all", "--only", REL, "--apply", "--force"])
-    m.main()
+    # 12-29 결함 점검: 메모리가 부족하면 600초 뒤 대상을 건너뛰는데 결과를 안 봐서 아무것도 검사하지 않고 통과했다
+    monkeypatch.setattr(m, "_admission_slots", lambda prior=None: (1, "normal", "시험"))
+    assert m.main() == 1                                                                   # 대상 고유본을 둔 부분 결과 (건너뜀은 2)
+    assert "(시도 1 " in capsys.readouterr().out                                           # 대상을 실제로 처리했다
     assert (tgt / REL).read_text(encoding="utf-8") == "대상 수정본 1\n"   # --all 은 대상별 목록 없이는 강제 안 함
 
 

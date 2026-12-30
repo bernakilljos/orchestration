@@ -95,14 +95,14 @@ def _hr(title: str = ""):
 
 def stats_db():
     """DB 용량-테이블별 rows - statusline 스타일 bar."""
-    _hr("[STAT] DB (orca.db)")
+    _hr(f"[STAT] DB ({DB.name})")
     if not DB.exists():
         print("  DB 없음")
         return
     size = DB.stat().st_size
     # 상한 100MB 기준 (사용자 설정 가능)
     DB_LIMIT = 100 * 1024**2
-    print(_bar_line("orca.db 용량", size, DB_LIMIT, _fmt_bytes(size), _fmt_bytes(DB_LIMIT)))
+    print(_bar_line(f"{DB.name} 용량", size, DB_LIMIT, _fmt_bytes(size), _fmt_bytes(DB_LIMIT)))
     tables = _q("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
     rows = []
     for (t,) in tables:
@@ -113,7 +113,7 @@ def stats_db():
     max_r = rows[0][1] if rows and rows[0][1] > 0 else 1
     for t, n in rows[:10]:
         print(_bar_line(t, n, max_r, str(n), _fmt(max_r)))
-    baks = list(DB.parent.glob("orca.db.bak.*"))
+    baks = list(DB.parent.glob(DB.name + ".bak.*"))
     if baks:
         total_bak = sum(p.stat().st_size for p in baks)
         print(f"\n  백업: {len(baks)}개 - {_fmt_bytes(total_bak)}")

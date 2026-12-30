@@ -49,7 +49,7 @@ def copy_db(src, dst):
 
 def guard(root, home):
     tmp = Path(tempfile.gettempdir()).resolve()
-    for p in (root, home):
+    for p in (root, home, *reg_files(home)):      # 계정 폴더가 다른 곳을 가리키는 연결이거나 CLAUDE_CONFIG_DIR 이 밖이면 실제 등록 파일을 고치게 된다
         if not Path(p).resolve().is_relative_to(tmp):
             sys.exit(f"거부: 임시 폴더 밖 {p} — 실제 전환은 사용자 마지막 확인 뒤에만")
 
@@ -60,8 +60,9 @@ def mcp_home(home):
 
 
 def reg_files(home):
-    """MCP 등록 파일들: 기본 계정은 홈 바로 아래, 따로 쓰는 계정(.claude-*)은 그 폴더 안 — 하나만 고치면 다른 계정의 MCP 가 없는 폴더를 가리킨다."""
-    return [d / ".claude.json" for d in (home, *sorted(home.glob(".claude-*"))) if d.is_dir()]
+    """MCP 등록 파일들: 기본 계정은 홈 바로 아래, 따로 쓰는 계정(.claude-* · CLAUDE_CONFIG_DIR)은 그 폴더 안 — 하나만 고치면 다른 계정의 MCP 가 없는 폴더를 가리킨다."""
+    env = os.environ.get("CLAUDE_CONFIG_DIR", "").strip()
+    return [d / ".claude.json" for d in dict.fromkeys([home, home / ".claude", *sorted(home.glob(".claude-*")), *([Path(env)] if env else [])]) if d.is_dir()]
 
 
 def mcp_check(home):
@@ -326,7 +327,7 @@ def side(root, home, back):
     c, st = root / ".claude", root / ".claude/state"
     return (all((c / P[k][have]).exists() and not (c / P[k][gone]).exists() for k in ("enabled_flag", "stopped_flag", "workers_config"))
             and (mcp_home(home) / P["mcp_dir"][have] / "keep.txt").is_file() and not (mcp_home(home) / P["mcp_dir"][gone]).exists()
-            and [json.loads(f.read_text(encoding="utf-8")) for f in reg_files(home)] == [mcp_config(home, have)] * 2 and (q_old / "queue" / "t1.md").is_file() and is_link(q_old) != back and q_new.exists() != back
+            and [json.loads(f.read_text(encoding="utf-8")) for f in reg_files(home)] == [mcp_config(home, have)] * 4 and (q_old / "queue" / "t1.md").is_file() and is_link(q_old) != back and q_new.exists() != back
             and (not (st / P["state_db"][gone]).exists() if back else (st / P["state_db"][gone]).is_dir())
             and not list(st.glob("*.moving")) and not list(st.glob("*.tmp*")))
 
@@ -373,6 +374,7 @@ def cut_at(root, home, step, back=False):
 
 def rehearse(src, work):
     work = Path(work).resolve()
+    os.environ["CLAUDE_CONFIG_DIR"] = str(Path(work) / "home/acct-work")      # 예행은 이 PC 의 계정 설정을 보지 않는다
     guard(work, work)
     if work.exists():                   # 있던 폴더면 아래 정리가 남의 파일을 지운다
         sys.exit(f"거부: {work} 가 이미 있음 — 없는 폴더 이름을 줘야 한다")
@@ -404,7 +406,8 @@ def run_all(src, work):
     for k in ("enabled_flag", "stopped_flag", "workers_config"):
         (root / ".claude" / P[k]["current"]).write_text("{}", encoding="utf-8")
     (mcp_home(home) / P["mcp_dir"]["current"]).mkdir(parents=True)
-    (home / ".claude-b").mkdir()        # 따로 쓰는 계정 하나
+    for d in (".claude-b", "acct-work"):        # 따로 쓰는 계정: 이름 규칙대로인 것과 CLAUDE_CONFIG_DIR 로만 가리키는 것
+        (home / d).mkdir()
     for f in reg_files(home):
         f.write_text(json.dumps(mcp_config(home, "current")), encoding="utf-8")
     (mcp_home(home) / P["mcp_dir"]["current"] / "keep.txt").write_text("MCP 내용", encoding="utf-8")

@@ -82,6 +82,24 @@ def test_git_repo_counts_index_not_working_tree(tmp_path):
     assert rc == 0 and _stats(root).endswith("scripts 3"), _stats(root)
 
 
+def test_experimental_plugins_are_counted_apart_from_the_index(tmp_path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    _layout(root)
+    init_repo(root, user=None)
+    _g(root, "config", "user.email", "t@t")
+    _g(root, "config", "user.name", "t")
+    name = sorted(p.name for p in (root / "plugins").iterdir() if p.is_dir() and p.name != "_template")[0]
+    (root / "plugins" / name / "plugin.json").write_text('{"status": "experimental"}', encoding="utf-8")
+    _g(root, "add", "-A")
+    _g(root, "commit", "-qm", "base")
+    new = root / "plugins" / "later"
+    new.mkdir()
+    (new / "plugin.json").write_text('{"status": "experimental"}', encoding="utf-8")      # 커밋 안 됨 = 세지 않음
+    rc, out = _run(root)
+    assert rc == 0 and "plugins 1 stable + 1 experimental - " in _stats(root), (out, _stats(root))
+
+
 def test_git_ls_files_failure_exits_nonzero_and_keeps_claude_md(tmp_path):
     """R375 리뷰(2d347bf2): `git ls-files | wc -l` 은 git 실패가 wc 성공에 가려져 0 으로 집계될 수 있었다 → 실패 = 종료 2 · CLAUDE.md 그대로."""
     root = tmp_path / "repo"

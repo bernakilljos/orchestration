@@ -97,34 +97,35 @@ def _run_git_in(cwd: Path, args: list, timeout: int = 10) -> Optional[str]:
     return None
 
 
-def _other_changes(cwd: Path) -> Optional[Dict[str, Any]]:
-    """git 작업본이 아니면 공통 변경 목록(vcs_capability.changes · SVN·없음·도구 없음 구분) · git 이면 None (아래 git 경로 그대로).
+def change_snapshot(cwd: Path) -> Dict[str, Any]:
+    """커밋 안 된 변경을 한 번만 조회해 목록(files = 추적 파일 변경 · untracked = 새 파일)과 확인 여부(known·complete)를 함께 돌려준다.
+    따로 두 번 조회하면 한쪽만 실패했을 때 «변경 0 · 확인됨» 이 된다. git 작업본이 아니면 공통 변경 목록(SVN·없음·도구 없음 구분).
     R375 환경 묶음: git 이 없는 대상에서 «변경 0» 으로 읽혀 범위 검사·영향 시험 0건이 통과로 판정됐다."""
     if (_run_git_in(cwd, ["rev-parse", "--is-inside-work-tree"]) or "").strip() == "true":
-        return None
+        #   HEAD 와 비교 = 스테이징만 한 변경도 포함 (커밋이 없는 저장소는 색인 전체) · -z = 한글 이름을 숫자 코드로 바꾸지 않음
+        born = _run_git_in(cwd, ["rev-parse", "--verify", "-q", "HEAD"])
+        got = [_run_git_in(cwd, a) for a in (["diff", "--name-only", "--no-renames", "-z", "HEAD"] if born else ["ls-files", "-z"],
+                                             ["ls-files", "--others", "--exclude-standard", "-z"])]
+        ok = None not in got and bool(born or _run_git_in(cwd, ["symbolic-ref", "-q", "HEAD"]))      # 색인·HEAD 손상, 시간 초과: 빈 목록이 아니라 모름
+        rows = [[p for p in (x or "").split("\0") if p.strip()] for x in got]
+        return {"kind": "git", "known": ok, "complete": ok, "files": rows[0], "untracked": rows[1], "source": ["git"] if ok else [],
+                "reasons": [] if ok else ["git 변경 조회 실패"]}
     import importlib.util as ilu
     spec = ilu.spec_from_file_location("_iv_vcs", str(Path(__file__).resolve().with_name("vcs_capability.py")))
     mod = ilu.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    return mod.changes(cwd)
+    return {**mod.changes(cwd), "untracked": []}
 
 
 def _collect_diff_paths(cwd: Path) -> List[str]:
     """커밋 안 된 변경 파일 목록 (git diff --name-only · git 이 아니면 공통 변경 목록)."""
-    other = _other_changes(cwd)
-    if other is not None:
-        return other["files"]
-    out = _run_git_in(cwd, ["diff", "--name-only"])
-    if not out:
-        return []
-    paths = [p.strip() for p in out.splitlines() if p.strip()]
-    return paths
+    return change_snapshot(cwd)["files"]
 
 
 def changed_paths(cwd: Path) -> List[str]:
     """추적 파일 변경 + 새 파일 (ignore 제외)."""
-    untracked = _run_git_in(cwd, ["ls-files", "--others", "--exclude-standard"]) or ""
-    return _collect_diff_paths(cwd) + [p.strip() for p in untracked.splitlines() if p.strip()]
+    s = change_snapshot(cwd)
+    return s["files"] + s["untracked"]
 
 
 def same_pattern_candidates(cwd: Path, limit: int = 20) -> List[Dict[str, Any]]:
@@ -2095,6 +2096,8 @@ def _pytest_collect(cwd: Path, tests: List[str], timeout: float):
     출력 형식 고정 `--verbosity=-1` — ini 의 addopts=-v 와 -q 가 상쇄되면 트리 형식이 나와 0건으로 읽던 결함(66차 전 실측: 1732건 수집
     인데 0건 판독). nodeid 파일 부분은 rootdir 기준이라 실제로 있는 폴더를 찾아 루트 기준으로 바꾼다 (없으면 그대로 → 실행 대조에서 걸림)."""
     env = _strip_gate_scope({**os.environ, "PYTHONUTF8": "1"})
+    if env.get("GATELEAK_LOG"):
+        env["PYTHONPATH"] = _leak_pythonpath(env)      # 수집만 해도 시험 파일은 불러들여 실행된다
     env.pop("CLAUDE_PROJECT_DIR", None)
     run_cmd, argf = _pytest_argfile([sys.executable, "-X", "utf8", "-m", "pytest", "--collect-only", "--verbosity=-1",
                                      "-p", "no:cacheprovider", "--color=no", *tests])   # 12-21: 긴 목록 = 인자 파일 (WinError 206)
@@ -2442,7 +2445,7 @@ def _pytest_batch(cwd: Path, args: List[str], timeout: float):
         env = {**os.environ, "PYTHONUTF8": "1", "ORCH_BATCH_OUTCOMES": str(outp),
                "ORCH_BATCH_PLANNED": str(Path(td) / "planned.json"),   # 바깥 실행의 계획 파일에 이 묶음 nodeid 가 섞이지 않게
                "ORCH_BATCH_STATUS": str(Path(td) / "session.json"),
-               "PYTHONPATH": td + os.pathsep + os.environ.get("PYTHONPATH", "")}
+               "PYTHONPATH": td + os.pathsep + _leak_pythonpath(dict(os.environ))}   # 메모리가 모자라 나눠 돌 때도 운영 DB 기록 장치를 건다
         env.pop("CLAUDE_PROJECT_DIR", None)
         _strip_gate_scope(env)
         run_cmd, argf = _pytest_argfile([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no",
@@ -3422,19 +3425,20 @@ def _svn_changed(cwd: Path, timeout: int = 60) -> Optional[List[str]]:
     if not svn or not (cwd / ".svn").is_dir():
         return None
     try:
-        r = subprocess.run([svn, "status", "-q", "--non-interactive"], cwd=str(cwd), capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", timeout=timeout)
+        r = subprocess.run([svn, "status", "-q", "--xml", "--non-interactive"], cwd=str(cwd), capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=timeout)   # XML = UTF-8 (일반 출력은 콘솔 코드페이지라 한글 이름이 깨져 검사에서 빠졌다)
     except (OSError, subprocess.TimeoutExpired):
         return None
     if r.returncode != 0:
         return None
-    out = []
-    for line in r.stdout.splitlines():
-        if len(line) > 8 and line[0] in "MAR":
-            rel = line[8:].strip().replace("\\", "/")
-            if (cwd / rel).is_file():
-                out.append(rel)
-    return out
+    import xml.etree.ElementTree as ET             # 이 파일만 복사해 쓰는 곳이 있어 vcs_capability 를 부르지 않는다
+    try:
+        entries = list(ET.fromstring(r.stdout).iter("entry"))
+    except ET.ParseError:
+        return None
+    rels = [e.get("path", "").replace("\\", "/") for e in entries
+            if any(s.get("item") in ("modified", "added", "replaced") for s in e.findall("wc-status"))]
+    return [rel for rel in rels if (cwd / rel).is_file()]
 
 
 def file_hashes(cwd: Path, rels: List[str]) -> Dict[str, str]:
@@ -4424,6 +4428,14 @@ def _leak_pythonpath(env: dict) -> str:
     cur = env.get("PYTHONPATH", "")
     if not env.get("GATELEAK_LOG"):
         return cur
+    import time
+    for _ in range(3):              # «시험을 띄움» 표시 — 이것도 없으면 게이트가 «시험을 띄우지 않은 실행» 으로 본다
+        try:
+            with open(env["GATELEAK_LOG"], "ab") as fh:
+                fh.write(b"spawn\n")
+            break
+        except OSError:
+            time.sleep(0.2)
     try:
         import gate_leak
         return gate_leak.pythonpath_with_site(env)
@@ -5098,7 +5110,7 @@ def _pytest_failures(cwd: Path, tests: List[str], timeout: int, nopyc: bool = Fa
         runs_nodes.append(None)
         iso = {"valid": "UNKNOWN", "why": "단계 미실행"}
     else:
-        iso0 = _isolation_probe()
+        iso0 = _wait_quiet(cwd, deadline)
         # 12-15 (ChatGPT 병목 ③): 직렬 단계에 전체 범위(tests)를 다시 넘겨 179파일 재수집 → 시간 민감 후보가 든 파일만 (마커 -m 그대로)
         tfiles = sorted({t.split("::")[0] for t in timing if (Path(cwd) / t.split("::")[0]).is_file()})
         f2, s2, rc2 = _pytest_run(cwd, tfiles or tests, None, nopyc, mark=TIMING_MARK, extra_env=extra, serial=True, deadline=deadline)
@@ -5538,6 +5550,26 @@ def _isolation_probe() -> Dict[str, Any]:
     return out
 
 
+def _wait_quiet(cwd: Path, deadline: float) -> Dict[str, Any]:
+    """직렬 단계 시작 전 표본 — 다른 게이트가 돌거나 CPU 가 정책 상한을 넘으면 조용해질 때까지(연속 2회) 정해진 시간만 기다린다.
+    12-29 일곱 번째 게이트: 병렬 단계 직후 CPU 96.5% 에서 바로 시작해 0.3초 대기 시험이 633ms(기준 500ms)로 실패 · 단독 3회는 통과.
+    시험의 기준은 그대로다. 끝까지 조용해지지 않거나 부하를 못 재면 종전처럼 시작하고 유효성 no·UNKNOWN 으로 남는다."""
+    import time as _t
+    quiet, limit = _gate_pol_int(cwd, "gate_timing_quiet_cpu_pct", 50), _gate_pol_int(cwd, "gate_timing_quiet_wait_sec", 0)
+    t0, calm = _t.monotonic(), 0
+    end = min(t0 + limit, deadline - 600)         # 직렬 단계가 쓸 10분은 남긴다
+    while True:
+        p = _isolation_probe()
+        if p.get("cpu_pct") is None:
+            break
+        calm = 0 if p.get("others") or p["cpu_pct"] > quiet else calm + 1
+        if calm >= 2 or _t.monotonic() >= end:
+            break
+        _t.sleep(3)
+    p["waited_sec"] = round(_t.monotonic() - t0, 1)
+    return p
+
+
 def _isolation_verdict(cwd: Path, a: Dict[str, Any], b: Dict[str, Any]) -> Dict[str, Any]:
     """격리 유효성 yes / no / UNKNOWN — 다른 게이트 예약 0 이고 CPU 가 정책 상한(gate_timing_quiet_cpu_pct · 기본 50) 이하일 때만 yes.
     직렬(workers=0) 은 내 일꾼만 줄일 뿐 다른 게이트·Agent 부하를 막지 않는다 — 판정만 기록하고 개발을 멈추지 않는다 (결과는 그대로)."""
@@ -5870,21 +5902,29 @@ def gate_split(cwd: Path, paths: Optional[List[str]] = None) -> dict:
     """R997 (12-22 사용자 «회귀 필요한 개발과 없이 되는 개발 구분»): 바뀐 파일을 커밋 훅과 같은 기준(_gate_input)으로 나눈다.
     gate = 전체 회귀 게이트 pass 뒤에만 커밋 (코드·시험 정책·의존성) · no_gate = 게이트 없이 바로 커밋·push 가능 (문서·보고·증거).
     paths 없으면 HEAD 대비 바뀐 추적 파일 (스테이징+작업 트리) · 추적 안 된 파일은 untracked 로 따로 (자동 분류 X — 잔여물 섞임 방지).
-    staged_gate = 지금 인덱스에 올라간 게이트 대상 (게이트 실행 중이면 그 묶음 · 건드리지 않음)."""
+    staged_gate = 지금 인덱스에 올라간 게이트 대상 (게이트 실행 중이면 그 묶음 · 건드리지 않음).
+    unknown = git 조회에 실패한 항목 — 있으면 그 수는 0 이 아니라 모르는 것이다 (12-29)."""
+    unknown = []
+
+    def ask(what, *a):
+        out = _run_git_in(cwd, ["-c", "core.quotepath=off", *a])
+        if out is None:
+            unknown.append(what)
+        return out or ""
     if paths is None:
-        out = _run_git_in(cwd, ["-c", "core.quotepath=off", "diff", "--name-only", "HEAD"]) or ""
+        out = ask("바뀐 파일", "diff", "--name-only", "HEAD")
         paths = [x for x in out.splitlines() if x.strip()]
-        unt = _run_git_in(cwd, ["-c", "core.quotepath=off", "ls-files", "--others", "--exclude-standard"]) or ""
+        unt = ask("추적 안 된 파일", "ls-files", "--others", "--exclude-standard")
         untracked = sorted(x for x in unt.splitlines() if x.strip())
     else:
         untracked = []
-    st = _run_git_in(cwd, ["-c", "core.quotepath=off", "diff", "--cached", "--name-only"]) or ""
+    st = ask("인덱스", "diff", "--cached", "--name-only")
     gate = sorted({x for x in paths if _gate_input(x)})
     no_gate = sorted({x for x in paths if not _gate_input(x)})
     staged_gate = sorted(x for x in st.splitlines() if x.strip() and _gate_input(x))
     return {"gate": gate, "no_gate": no_gate, "staged_gate": staged_gate,
-            "untracked": untracked[:50], "untracked_total": len(untracked),
-            "summary": f"게이트 없이 바로 커밋 {len(no_gate)} · 게이트 묶음 필요 {len(gate)} (인덱스 게이트 묶음 {len(staged_gate)})"}
+            "untracked": untracked[:50], "untracked_total": len(untracked), "unknown": unknown,
+            "summary": (f"판정 불가 — git 조회 실패: {' · '.join(unknown)} · " if unknown else "") + f"게이트 없이 바로 커밋 {len(no_gate)} · 게이트 묶음 필요 {len(gate)} (인덱스 게이트 묶음 {len(staged_gate)})"}
 
 
 def code_fingerprint(cwd: Path) -> str:
@@ -5939,13 +5979,17 @@ def _perf_measure(cwd: Path, item: Dict[str, Any], deadline: Optional[float] = N
     shell = isinstance(item["cmd"], str)
     # R357: 항목별 환경 변수 (예: 상태줄 STATUSLINE_CACHE_SEC=0 — 같은 입력 반복 측정이 재사용 출력을 재서 124ms 로 낮게 나왔다)
     env = {**os.environ, **{str(k): str(v) for k, v in (item.get("env") or {}).items()}} if item.get("env") else None
+    warm_env = env
+    if os.environ.get("GATELEAK_LOG"):       # 이 명령이 운영 DB 를 쓰면 기록되게 — 없으면 «다른 세션의 쓰기» 로 보였다
+        warm_env = dict(env or os.environ)   # 준비 실행에만 건다: 파이썬을 띄울 때마다 약 33ms 가 더 들어 잰 값이 달라진다
+        warm_env["PYTHONPATH"] = _leak_pythonpath(warm_env)
     times = []
     for _ in range(max(1, int(item.get("warmup", 1)))):
         left = float(item.get("timeout_s", 30)) if deadline is None else min(float(item.get("timeout_s", 30)), deadline - _t.monotonic())
         if left <= 0:
             return None
         try:
-            subprocess.run(item["cmd"], cwd=str(cwd), shell=shell, input=item.get("stdin", ""), capture_output=True, env=env,
+            subprocess.run(item["cmd"], cwd=str(cwd), shell=shell, input=item.get("stdin", ""), capture_output=True, env=warm_env,
                            text=True, encoding="utf-8", errors="replace", timeout=left)
         except (OSError, subprocess.SubprocessError):
             return None
@@ -6205,7 +6249,8 @@ def staging_preflight(cwd: Path, preflight: bool = True) -> Optional[List[str]]:
     """R350: 시험 전에 커밋 훅(pre-commit-full-check.sh)을 미리보기로 돌려 동반 파일 누락을 한 번에 받는다.
 
     종전: 회귀 게이트(수 분) → 커밋 → 훅이 그제야 marketplace·guide 누락 발견 → stage → 지문 바뀜 → 게이트 재실행 (세션 실측 3회).
-    정본은 훅 하나 (같은 규칙을 여기 다시 쓰지 않음) · None = 훅 없음/bash 없음/실행 실패 (판정 안 함 · 커밋 때 훅이 그대로 검사).
+    정본은 훅 하나 (같은 규칙을 여기 다시 쓰지 않음) · None = 훅 없음/bash 없음 (판정 안 함 · 커밋 때 훅이 그대로 검사) · 게시 때는 실행 실패도 None.
+    시험 앞(preflight)에서 훅이 돌다 죽으면 «돌지 못함» 으로 막는다 — 종전에는 None 이라 게이트가 그대로 시작됐다.
     preflight=False (12-14 스냅샷 게시): 실제 커밋과 같은 모드(회귀 게이트 기록 대조 포함)로 — gate-isolated --publish 가 커밋 훅을 우회하지 않게."""
     import shutil
     hook = Path(cwd) / ".claude" / "hooks" / "pre-commit-full-check.sh"
@@ -6222,9 +6267,9 @@ def staging_preflight(cwd: Path, preflight: bool = True) -> Optional[List[str]]:
                            input=json.dumps({"tool_input": {"command": "git commit"}, "cwd": Path(cwd).as_posix()}),
                            capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, cwd=str(cwd), timeout=60)
     except (OSError, subprocess.SubprocessError):
-        return None
+        return ["커밋 훅이 돌지 못함 — 다시 실행"] if preflight else None
     if r.returncode not in (0, 2):
-        return None
+        return [f"커밋 훅이 돌지 못함 (종료 코드 {r.returncode}) — 다시 실행"] if preflight else None
     miss = [ln.strip()[2:] for ln in (r.stderr or "").splitlines() if ln.strip().startswith("- ")] if r.returncode == 2 else []
     if r.returncode == 2 and not miss:      # 12-14: 목록 없이 차단(별도 인덱스 형식 등)도 차단으로 — 빈 목록 = 통과로 읽히지 않게
         miss = [((r.stderr or "").strip().splitlines() or ["커밋 훅 차단 (사유 없음)"])[-1].strip()]
@@ -6234,14 +6279,65 @@ def staging_preflight(cwd: Path, preflight: bool = True) -> Optional[List[str]]:
     if scan.is_file():
         try:
             q = subprocess.run([bash, scan.as_posix()],
-                               input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "git commit -m x"}, "cwd": Path(cwd).as_posix()}),
+                               input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "git commit"}, "cwd": Path(cwd).as_posix()}),
                                capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, cwd=str(cwd), timeout=60)
             out = (json.loads(q.stdout) if (q.stdout or "").strip() else {}).get("hookSpecificOutput") or {}
             if out.get("permissionDecision") == "deny":
                 miss.append("비밀값 훅이 커밋을 막음 — " + str(out.get("permissionDecisionReason") or "사유 없음"))
+            scanned = q.returncode == 0         # 훅은 막을 때도 0 으로 끝난다 → 그 밖의 값 = 도중에 죽음
         except (OSError, subprocess.SubprocessError, ValueError, AttributeError):
-            pass
-    return miss
+            scanned = False
+        if not scanned and preflight:           # 검사기가 돌지 못한 것은 «통과» 가 아니다 (긴 게이트 뒤 커밋에서야 알게 된다)
+            miss.append("비밀값 훅이 돌지 못함 — 다시 실행")
+        # 12-29: 게시(preflight=False)는 update-ref 라 커밋 훅이 다시 돌지 않는다 → 검사를 못 했으면 «막을 것 없음» 이 아니라 판정 불가(None = 게시 안 함)
+        if not scanned and not preflight and not miss:
+            return None
+    hits = _leak_form_hits(Path(cwd), bash, env, last=not preflight)
+    if hits is None and not preflight and not miss:      # 게시는 이 뒤에 다시 검사할 곳이 없다 (push 앞 훅은 스테이징된 것만 본다)
+        return None
+    return miss + (["비밀값 검사(gitleaks)가 돌지 못함 — 다시 실행"] if hits is None else hits)
+
+
+def _mixed_missing(missing: List[str]) -> bool:
+    """동반 파일 누락과 비밀값·검사기 문제가 섞였는지 — 한 가지만 적으면 그것만 고치고 또 막힌다."""
+    kinds = {"검사기" if "돌지 못함" in str(x) else "비밀값" if str(x).startswith("비밀값") else "파일" for x in missing}
+    return len(kinds) > 1
+
+
+def _gitleaks_path(cwd: Path) -> Optional[str]:
+    """gitleaks 가 있는 폴더 ("" = PATH 에 있음 · None = 없음). 격리 worktree 에는 도구 폴더가 없어 원래 저장소의 것도 본다."""
+    import shutil
+    if shutil.which("gitleaks"):
+        return ""
+    common = (_run_git_in(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"]) or "").strip()
+    for base in [cwd] + ([Path(common).parent] if common else []):
+        d = base / ".claude" / "state" / "tools"
+        if (d / "gitleaks.exe").is_file() or (d / "gitleaks").is_file():
+            return str(d)
+    return None
+
+
+def _leak_form_hits(cwd: Path, bash: str, env: dict, last: bool = False) -> Optional[List[str]]:
+    """커밋·push 를 막는 두 번째 비밀값 훅(gitleaks)을 시험 전에 부른다 — 12-29: 시험용 가짜 값 7곳을 게이트 뒤 push 에서야 알게 될 뻔했다.
+    도구가 아직 없으면 시험 앞에서는 부르지 않고(커밋 때 훅이 내려받아 검사), 뒤에 검사할 곳이 없는 게시(last)에서는 훅의 자체 형식 검사를 돌린다. 여기서는 설치를 시작하지 않는다. 값은 적지 않고 자리만 돌려준다 · None = 훅이 돌지 못함."""
+    hook = cwd / "plugins" / "sec_scan" / "hooks" / "pre-commit-secrets.sh"
+    tools = _gitleaks_path(cwd) if hook.is_file() else None
+    if tools is None and not (last and hook.is_file()):
+        return []
+    env = {**env, "SEC_TOOLS_NO_INSTALL": "1", **({"PATH": tools + os.pathsep + env.get("PATH", "")} if tools else {})}
+    try:
+        r = subprocess.run([bash, hook.as_posix()], input=json.dumps({"tool_input": {"command": "git commit"}}), capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", env=env, cwd=str(cwd), timeout=60)
+        if r.returncode != 2:
+            return [] if r.returncode == 0 and "gitleaks 실행 실패" not in (r.stderr or "") else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+    try:
+        rows = json.loads((cwd / ".claude" / "state" / "gitleaks-staged.json").read_text(encoding="utf-8"))
+        at = sorted({f"{x['File']}:{x['StartLine']}" for x in rows})
+    except (OSError, ValueError, KeyError, TypeError):
+        at = []                              # 막힌 것은 맞고 자리만 모른다
+    return ["비밀값 검사(gitleaks)가 커밋을 막음 — " + (", ".join(at[:10]) + (f" 외 {len(at) - 10}" if len(at) > 10 else "") or "자리를 읽지 못함")]
 
 
 def preflight_state(cwd: Path, collect: bool = False) -> Dict[str, Any]:
@@ -6258,8 +6354,11 @@ def preflight_state(cwd: Path, collect: bool = False) -> Dict[str, Any]:
         checks.append({"name": name, "state": state, "why": why})
 
     miss = staging_preflight(cwd)
-    add("동반파일·비밀값", "UNKNOWN" if miss is None else "BLOCKED" if miss else "READY",
+    dead = bool(miss) and all("돌지 못함" in str(x) for x in miss)      # 검사를 못 한 것 = 거절이 아니라 판정 못 함
+    add("동반파일·비밀값", "UNKNOWN" if miss is None or dead else "BLOCKED" if miss else "READY",
         "훅·bash 없음 — 커밋 때 훅이 검사" if miss is None else " · ".join(miss)[:300] if miss else "통과")
+    if (Path(cwd) / "plugins" / "sec_scan" / "hooks" / "pre-commit-secrets.sh").is_file() and _gitleaks_path(Path(cwd)) is None:
+        add("gitleaks", "DEGRADED", "도구 없음 — 이 형식 검사는 아직 하지 않음 (커밋·게시 때 훅이 검사)")
     add("pytest", "READY" if _u.find_spec("pytest") else "BLOCKED", "설치됨" if _u.find_spec("pytest") else "pytest 미설치 — 시험 실행 불가")
     add("xdist", "READY" if _u.find_spec("xdist") else "DEGRADED",
         "설치됨" if _u.find_spec("xdist") else "pytest-xdist 미설치 → 게이트 직렬 (auto-install-deps 가 설치)")
@@ -6353,13 +6452,13 @@ def regression_stages(cwd: Path, res: Dict[str, Any]) -> List[Dict[str, Any]]:
         files += sorted(q.rglob("test_*.py")) if q.is_dir() else ([q] if q.suffix == ".py" else [])
     rules = _stage_rules()
     nodeid_bases = _test_bases(Path(cwd))
-    stage_cache: Dict[Path, str] = {}
+    stage_cache: Dict[str, str] = {}         # 시험 파일마다 한 번만 (같은 파일의 nodeid 가 수백 개일 수 있다)
 
     def classify_nodeid(nodeid: str) -> str:
-        path = _nodeid_path(Path(cwd), nodeid, nodeid_bases)
-        if path not in stage_cache:
-            stage_cache[path] = classify_test_stage(path, rules)
-        return stage_cache[path]
+        name = nodeid.split("::", 1)[0]
+        if name not in stage_cache:
+            stage_cache[name] = classify_test_stage(_nodeid_path(Path(cwd), name, nodeid_bases), rules)
+        return stage_cache[name]
     by: Dict[str, List[str]] = {"core": [], "extension": [], "integration": [], "": []}
     for f in files:
         by.setdefault(classify_test_stage(f, rules), []).append(f.as_posix())
@@ -6784,7 +6883,10 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         # R350: 동반 파일이 빠진 스테이징으로 시험을 돌리면, 채워 넣는 순간 지문이 바뀌어 같은 시험을 또 돌린다 → 시험 전에 한 번에 알림
         res["status"] = "incomplete_staging"
         res["missing"] = missing
-        res["reason"] = "커밋 동반 파일 누락 — 모두 stage 한 뒤 게이트를 한 번만 실행: " + " · ".join(missing)
+        res["reason"] = ("막힌 이유가 여러 가지 — 아래를 모두 해결한 뒤 다시 실행: " if _mixed_missing(missing) else
+                         "사전 검사기가 돌지 못함 — 그대로 다시 실행: " if all("돌지 못함" in str(x) for x in missing) else
+                         "비밀값 검사가 막음 — 그 자리를 고친 뒤 다시 stage: " if all(str(x).startswith("비밀값") for x in missing) else
+                         "커밋 동반 파일 누락 — 모두 stage 한 뒤 게이트를 한 번만 실행: ") + " · ".join(missing)
     else:
         # 12-22 결함 찾기 #4: 조회 실패(None)를 «수정 없음» 으로 읽어 시험 대상 ≠ 커밋 내용인 채 진행 · .split() 은 공백 이름을 쪼갬
         #   → -z(NUL 구분) · 조회 실패면 코드 변경이 있을 때 차단 (확인 불가 = 통과 아님)
@@ -6878,6 +6980,7 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
         elif mvn_mods and not mem_block:
             # R396: Maven 저장소 — 모듈 전체 시험 (기준선 비교 없이 실패 = 차단 · 보수적)
             res["tests"] = ["maven:" + m for m in mvn_mods]
+            _leak_pythonpath(dict(os.environ))      # «시험을 띄움» 표시 (Java 시험의 DB 쓰기는 기록 장치가 못 본다 → 귀속 불명)
             try:
                 fails, summary, rc = _maven_failures(cwd, mvn_mods, timeout, deadline=gate_deadline, only=mvn_only or None)
             except subprocess.TimeoutExpired:
@@ -6906,6 +7009,7 @@ def regression_gate(cwd: Path, timeout: Optional[int] = None, force_full: bool =
                 res["tests_none"] = True
                 res["reason"] = "시험 없음 — 관련 시험이 없는 코드 (문법 검사 통과 · 대상 가벼운 게이트 · 전체 시험은 하루 1번·출시 전)"
         else:
+            _leak_pythonpath(dict(os.environ))      # 어느 실행 경로든 시험을 띄운다는 표시를 먼저 남긴다
             watch = _CommitWatch()
             try:
                 with watch:
@@ -7248,13 +7352,11 @@ def collect_evidence(goal_id: int,
     evidence["diff_source"] = "sandbox" if sandbox_cwd and diff_cwd != ROOT else "root"
     diff_stat = _run_git_in(diff_cwd, ["diff", "--stat"])
     evidence["git_diff_stat"] = (diff_stat or "").strip()[:500] if diff_stat else None
-    diff_paths = _collect_diff_paths(diff_cwd)
-    evidence["git_diff_paths"] = diff_paths
-    evidence["git_diff_file_count"] = len(diff_paths)
-    other = _other_changes(diff_cwd)
-    evidence["change_list"] = ({"kind": "git", "known": True, "complete": True, "reasons": []} if other is None
-                               else {k: other[k] for k in ("kind", "known", "complete", "reasons")})
-    evidence["changed_paths"] = changed_paths(diff_cwd)
+    snap = change_snapshot(diff_cwd)
+    evidence["git_diff_paths"] = snap["files"]
+    evidence["git_diff_file_count"] = len(snap["files"])
+    evidence["change_list"] = {k: snap[k] for k in ("kind", "known", "complete", "reasons")}
+    evidence["changed_paths"] = snap["files"] + snap["untracked"]
     evidence["external_dependencies"] = external_dependencies(diff_cwd)
     evidence["same_pattern_candidates"] = same_pattern_candidates(diff_cwd)
     evidence["verified_output"] = _verified_output([t["task_id"] for t in task_specs])
@@ -7263,7 +7365,7 @@ def collect_evidence(goal_id: int,
                                           if Path(t).name not in evidence["verified_output"]]
 
     # scope 검사
-    evidence["scope"] = _check_scope(diff_paths, allow_paths)
+    evidence["scope"] = _check_scope(snap["files"], allow_paths)
 
     return evidence
 
@@ -7725,8 +7827,8 @@ def codex_check(cwd: Path, report: Optional[Path] = None, timeout: int = 300) ->
     스크립트형(`__main__`) 시험은 운영 상태에 쓸 수 있어 자동 실행하지 않고 미실행으로 남긴다.
     FAIL = 회귀 실패 또는 보고서가 FAIL · PARTIAL = 보고서 없음·판정 없음·PASS 주장인데 실행 증거/미실행 시험 · PASS = 그 외."""
     cwd = Path(cwd)
-    other = _other_changes(cwd)
-    changed = changed_paths(cwd)
+    other = change_snapshot(cwd)
+    changed = other["files"] + other["untracked"]
     sel = impact_selection(cwd, changed)
     tests = [t for t in sel["tests"] if t.endswith(".py") and (cwd / t).is_file()]
     results, not_run = [], []
@@ -7758,7 +7860,7 @@ def codex_check(cwd: Path, report: Optional[Path] = None, timeout: int = 300) ->
         return {**out, "status": "PARTIAL", "reason": "implementation report missing"}
     if claimed is None:
         return {**out, "status": "PARTIAL", "reason": "report has no final verdict (PASS/PARTIAL/BLOCKED/FAIL)"}
-    if claimed == "PASS" and other is not None and (not other["known"] or not (other["complete"] or changed)):
+    if claimed == "PASS" and (not other["known"] or not (other["complete"] or changed)):
         return {**out, "status": "PARTIAL", "reason": "변경 목록 확인 불가 (%s) — 영향 시험을 고를 수 없음: %s"
                 % (other["kind"], " · ".join(other["reasons"]))}
     if claimed == "PASS" and sel["full"] and not results:      # R375: «전체 시험 필요» 결론을 버리고 시험 0개로 통과시켰다
@@ -7781,8 +7883,11 @@ def _cli_main(argv):
         print("       independent_verifier.py same-cause  (R348 · 같은 원인 후보 파일: 줄·리터럴·짝 파일·호출)")
         return 2
     if argv[1] == "affected-tests":
-        changed = (_run_git_in(ROOT, ["diff", "--name-only", "HEAD"]) or "").split()
-        print("\n".join(affected_tests(ROOT, changed)))
+        snap = change_snapshot(ROOT)
+        if not snap["known"]:              # 빈 출력으로 끝내면 «돌릴 시험 없음» 으로 읽힌다
+            print("변경 목록 확인 불가 — 영향 시험을 고르지 못함: " + " · ".join(snap["reasons"]), file=sys.stderr)
+            return 3
+        print("\n".join(affected_tests(ROOT, snap["files"] + snap["untracked"])))
         return 0
     if argv[1] == "same-pattern":
         print(json.dumps(same_pattern_candidates(ROOT), ensure_ascii=False, indent=2))
@@ -7799,7 +7904,7 @@ def _cli_main(argv):
     if argv[1] == "preflight":           # 2026-12-11: stage 한 직후(인계 전) 몇 초 — 게이트가 시험 전에 거절할 이유를 미리 (0 통과 · 1 누락 · 3 판정 못 함)
         miss = staging_preflight(ROOT)
         print("판정 못 함 (훅·bash 없음)" if miss is None else "통과" if not miss else "거절: " + " · ".join(miss))
-        return 3 if miss is None else 1 if miss else 0
+        return 3 if miss is None or miss and all("돌지 못함" in str(x) for x in miss) else 1 if miss else 0
     if argv[1] == "regression-gate":     # 커밋 전: exit 0 = pass·preexisting·skip · 2 = regression · 1 = blocked
         res = regression_gate(ROOT, force_full=("--full" in argv[2:] or os.environ.get("REGRESSION_GATE_FULL") == "1"))
         brief = {k: res.get(k) for k in ("status", "reason", "risk_tier", "full", "summary", "tests", "new_failures",
@@ -7833,8 +7938,9 @@ def _cli_main(argv):
         print(json.dumps(r, ensure_ascii=False))
         return 2 if r["status"] == "FAIL" else (0 if r["status"] == "PASS" else 1)
     if argv[1] == "gate-split":          # R997: 게이트 필요/불필요 변경 구분 · 읽기 전용
-        print(json.dumps(gate_split(ROOT, argv[2:] or None), ensure_ascii=False, indent=1))
-        return 0
+        split = gate_split(ROOT, argv[2:] or None)
+        print(json.dumps(split, ensure_ascii=False, indent=1))
+        return 1 if split["unknown"] else 0
     if argv[1] == "predict-error":       # R375 a9a4cd89: 게이트 파일별 예측(이전 실측 중앙값) vs 최신 실적 오차 · 읽기 전용
         print(json.dumps(gate_prediction_error(), ensure_ascii=False, indent=1))
         return 0

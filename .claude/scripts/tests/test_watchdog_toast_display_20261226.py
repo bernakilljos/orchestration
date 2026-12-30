@@ -5,6 +5,8 @@ import re
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 SCRIPTS = Path(__file__).resolve().parents[1]
 
 
@@ -66,10 +68,34 @@ def test_hang_toast_body_is_korean(monkeypatch, tmp_path):
     """12-26 설계 검증 4차 D7: 멈춤 의심 알림 본문은 한글 (옛 «VSCode hang suspected» 영문 X)."""
     mod = _load()
     sent = []
-    monkeypatch.setattr(mod, "find_process", lambda n: True)
+    monkeypatch.setattr(mod, "find_process", lambda n, errors=None: True)
     monkeypatch.setattr(mod, "heartbeat_age_sec", lambda r: mod.STALE_THRESHOLD_SEC + 7)
     monkeypatch.setattr(mod, "windows_toast", lambda t, m: sent.append(m))
     monkeypatch.setenv("WATCHDOG_NOTIFY", "1")
     monkeypatch.delenv("WATCHDOG_AUTO_RESTART", raising=False)
     assert mod.run_once(tmp_path) == 2
     assert sent == ["VS Code 멈춤 의심 (작동 신호 %d초 없음)" % (mod.STALE_THRESHOLD_SEC + 7)]
+
+
+def test_failed_process_lookup_is_unknown_not_dead(monkeypatch, tmp_path):
+    """12-29 영역 2: tasklist 시간 초과를 «프로세스 없음» 으로 읽어 살아 있는 Claude 를 DEAD 로 적던 것."""
+    import subprocess
+    mod = _load()
+
+    def slow(*a, **k):
+        raise subprocess.TimeoutExpired("tasklist", 5)
+    monkeypatch.setattr(mod.subprocess, "check_output", slow)
+    monkeypatch.setattr(mod.subprocess, "run", slow)
+    monkeypatch.setattr(mod, "restart_vscode", lambda root: pytest.fail("모르는데 재시작"))
+    monkeypatch.setenv("WATCHDOG_AUTO_RESTART", "1")
+    rc = mod.run_once(tmp_path)
+    log = (tmp_path / mod.LOG_FILE).read_text(encoding="utf-8")
+    assert (rc, "claude=UNKNOWN" in log, "DEAD" in log, "TimeoutExpired" in log) == (3, True, False, True)
+
+
+def test_one_failed_lookup_is_not_ok(monkeypatch, tmp_path):
+    """VS Code 는 보이고 Claude 조회만 실패하면 «정상 0» 으로 끝나던 것."""
+    mod = _load()
+    monkeypatch.setattr(mod, "find_process", lambda name, errors=None: True if name == "Code.exe" else None)
+    rc = mod.run_once(tmp_path)
+    assert (rc, "OK —" in (tmp_path / mod.LOG_FILE).read_text(encoding="utf-8")) == (3, False)

@@ -90,7 +90,7 @@ def test_compose_with_db_service_and_non_db_service(tmp_path, monkeypatch):
     # 12-28 완료 조건(«모르면 충돌 가능»)에 맞춰 web 이 DB 아님을 compose 파일로 확인할 수 있게 둠 (파일 없는 경우는 아래 UNKNOWN 시험)
     (tmp_path / "compose.yaml").write_text("services:\n  web:\n    image: nginx:1.27\n", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(ar, "_DAG_CWD", None)          # 같은 프로세스에서 앞 시험이 돌린 run_dag 의 기준 폴더가 남아 있으면 그 폴더를 본다 (Linux CI 실패)
+    monkeypatch.setattr(ar, "_DAG_CWD", None)          # 같은 프로세스에서 앞 시험이 돌린 run_dag 의 기준 폴더가 남아 있으면 그 폴더를 본다 (12-28 필수 Windows CI 실패)
     monkeypatch.delenv("COMPOSE_FILE", raising=False)
     assert (_d("docker compose restart mysql").get("db-server:mysql"), _wave(LONG, "docker compose restart web")) == ("w", ["t0", "t1"])
 
@@ -682,3 +682,87 @@ def test_compose_many_commands_stay_linear_and_unknown_after_limit(proj):
 
 def test_compose_commands_within_limit_are_all_checked(proj):
     assert _srv(proj, "docker compose restart web ; " * 19 + "docker compose restart store") == ["mysql"]
+
+
+# 12-29: 정규식(re.I)은 ſ·ı 를 s·i 로 보는데 종류 표는 lower() 로 찾아 KeyError → 자원 판정 전체가 죽음
+@pytest.mark.parametrize("cmd", ["my\u017fql -D icm", "mar\u0131adb -D icm", "my\u017fql://u@localhost/icm"])
+def test_case_folded_client_name_does_not_crash(cmd):
+    assert "db:mysql:localhost/icm" in _d(cmd)
+
+
+@pytest.mark.parametrize("cmd, key, mode", [("\u0130NSERT into a.db", "db:a.db", "w"), ("sqlite3 a.SQL\u0130TE3", "db:a.sqli\u0307te3", "r"),
+                                            ("gcloud conf\u0130g set x", "account:gcloud", "w"), ("mysqladm\u0130n shutdown", "db-server:mysql", "w")])
+def test_dotted_capital_i_is_not_skipped(cmd, key, mode):
+    """건너뛰는 조건은 정규식(re.I)과 글자 기준이 같아야 한다 — İ 는 casefold 로 두 글자가 돼 자원을 놓쳤다."""
+    assert _d(cmd).get(key) == mode
+
+
+def test_changed_files_is_unknown_when_git_fails(tmp_path):
+    """git 이 실패하면 빈 목록이 아니라 None — 빈 목록이면 원래 있던 수정이 모두 그 작업이 바꾼 것으로 적혔다."""
+    import subprocess
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    ok = ar._changed_files(str(tmp_path))
+    (tmp_path / ".git" / "index").write_bytes(b"broken")
+    assert (ok, ar._changed_files(str(tmp_path))) == ([], None)
+
+
+def test_changed_files_names_and_second_edit(tmp_path):
+    """새 폴더를 폴더 이름 하나로, 한글 이름을 숫자 코드로 적던 것 · 이미 고쳐진 파일을 또 고치면 내용 지문이 달라진다."""
+    import subprocess
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "새 폴더").mkdir()
+    f = tmp_path / "새 폴더" / "가.txt"
+    f.write_text("1", encoding="utf-8")
+    names = ar._changed_files(str(tmp_path))
+    old = ar._file_marks(str(tmp_path), names)
+    f.write_text("2", encoding="utf-8")
+    assert (names, old == ar._file_marks(str(tmp_path), names)) == (["새 폴더/가.txt"], False)
+
+
+@pytest.mark.parametrize("head_read, want", [(True, (True, ["a.txt", "b.txt", "c.txt"])), (False, (False, []))])
+def test_run_dag_reports_files_it_changed_again_or_committed(tmp_path, monkeypatch, head_read, want):
+    """run_dag 결과: 이미 고쳐져 있던 파일을 또 고친 것과, 고치고 커밋한 것도 바뀐 파일이다."""
+    import subprocess
+
+    def g(*a):
+        subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *a], cwd=tmp_path, check=True, capture_output=True)
+    g("init", "-q")
+    for n in ("a.txt", "b.txt"):
+        (tmp_path / n).write_text("1", encoding="utf-8")
+    g("add", "-A")
+    g("commit", "-qm", "i")
+    (tmp_path / "a.txt").write_text("2", encoding="utf-8")
+    (tmp_path / "keep.txt").write_text("원래 있던 새 파일", encoding="utf-8")
+
+    def disp(prompt, cwd, model, tools, role="", system_prompt=""):
+        (tmp_path / "a.txt").write_text("3", encoding="utf-8")
+        g("mv", "b.txt", "c.txt")
+        g("commit", "-qm", "b", "b.txt", "c.txt")
+        return {"ok": True, "result": "x"}
+    import repair_sandbox as sb
+    ag = {"name": "a", "tools": ["Read"], "model": "m", "body": "", "selection": "t"}
+    monkeypatch.setattr(sb, "admission_now", lambda *a, **k: {"max_parallel": 1, "level": "normal"})
+    monkeypatch.setenv("ORCH_DAG_MEM_WAIT_SEC", "0")
+    monkeypatch.setattr(ar, "load_agents", lambda: [ag])
+    monkeypatch.setattr(ar, "select_agent", lambda *a, **k: ag)
+    if not head_read:              # 시작 HEAD 조회만 실패 = 커밋한 파일을 알 수 없다 («변경 없음» 이 아니다)
+        real, n = ar._head_sha, []
+        monkeypatch.setattr(ar, "_head_sha", lambda cwd: real(cwd) if n else n.append(1))
+    r = ar.run_dag([{"id": "t", "needs": ["read"], "prompt": "t"}], str(tmp_path), dispatch=disp, upper_check=lambda: {"stop": False, "reason": ""})
+    assert (r["changed_files_known"], r["changed_files"]) == want
+
+
+def test_base_folder_is_restored_after_a_run_ends_or_fails():
+    """R375#4: 끝난 실행의 기준 폴더가 남아 다음 판정이 그 폴더의 compose 파일을 보던 것."""
+    seen = []
+
+    def ok(tasks, cwd):
+        seen.append(ar._base_cwd())
+
+    def boom(tasks, cwd):
+        raise RuntimeError("x")
+    was = ar._base_cwd()
+    ar._with_base_cwd(ok)([], "C:/other")
+    with pytest.raises(RuntimeError):
+        ar._with_base_cwd(boom)([], "C:/other")
+    assert (seen, ar._base_cwd()) == (["C:/other"], was)

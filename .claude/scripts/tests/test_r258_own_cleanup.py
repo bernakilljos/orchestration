@@ -8,7 +8,9 @@ from __future__ import annotations
 import importlib.util
 import os
 import re
+import shutil
 import sqlite3
+import subprocess
 import tempfile
 import time
 from pathlib import Path
@@ -1450,3 +1452,53 @@ def test_gate_baseline_with_test_leftovers_removed_other_worktree_kept(env):
         _mk(w / ".claude" / "logs", ("run.log",))
     assert oc._repo_reason(str(gate)) is None
     assert "무시된 파일" in oc._repo_reason(str(other))
+
+
+@pytest.mark.parametrize("extra, gone", [((), True), ((".claude/state/request-ledger.json",), False), (("work/a.txt",), False), ((".git/hooks/pre-commit",), False), ((".git/hooks/a.sample",), True)])
+@pytest.mark.parametrize("name, sub", [("r256-kit-empty", ""), ("r325-tpl-empty", "작업 폴더/")])
+def test_headless_husk_with_empty_folders_removed_but_files_kept(env, name, sub, extra, gone):
+    """지우다 끊긴 시험 저장소가 빈 .claude 폴더와 함께 남아 하나도 정리되지 않던 것 · 파일이 하나라도 있으면 보존."""
+    temp, _ = env
+    d = _mk(temp / name, tuple(sub + x for x in (".git/objects/aa/bb", ".git/info/exclude", *extra)), readonly=True)
+    for x in (".git/refs/heads", ".claude/state"):
+        (d / (sub + x)).mkdir(parents=True, exist_ok=True)
+    assert oc._is_husk(d) is gone
+
+
+def test_headless_husk_with_leftover_git_folders_removed(env):
+    """12-29: HEAD 가 없고 hooks·info·logs·refs 가 남은 시험 저장소 = 껍데기 · refs 나 logs 에 기록이 있거나 HEAD·작업 파일이 있으면 보존."""
+    temp, _ = env
+    husk = _mk(temp / "r256-kit-husk", (".git/objects/aa/bb", ".git/hooks/x.sample", ".git/info/exclude"), readonly=True)
+    (husk / ".git" / "refs" / "heads").mkdir(parents=True)
+    keep = [_mk(temp / "r256-kit-ref", (".git/objects/aa/bb", ".git/refs/heads/main")), _mk(temp / "r256-kit-log", (".git/objects/aa/bb", ".git/logs/refs/heads/main")),
+            _mk(temp / "r256-kit-head", (".git/objects/aa/bb", ".git/HEAD")), _mk(temp / "r256-kit-work", (".git/objects/aa/bb", ".git/info/exclude", "a.txt"))]
+    for d in (husk, *keep):
+        _old(d, 7200)
+    oc.run(session=SID)
+    assert [husk.exists()] + [d.exists() for d in keep] == [False, True, True, True, True]
+
+
+@pytest.mark.skipif(not shutil.which("bash"), reason="bash 없음")
+@pytest.mark.parametrize("given, want", [(None, "60"), ("30", "30")])
+def test_stop_hook_does_not_wait_for_cleanup(tmp_path, given, want):
+    """12-29: 정리를 훅 안에서 기다려 훅 제한 10초를 넘겼다. 정리는 «go» 가 생겨야 끝나므로, 훅이 먼저 돌아오면 기다리지 않은 것이다."""
+    k = tmp_path / "kit"
+    for d in ("plugins", ".claude/scripts", ".claude/state"):
+        (k / d).mkdir(parents=True)
+    (k / ".claude/state/cleanup-pollution.stamp").write_text("", encoding="ascii")
+    (k / ".claude/scripts/auto-save-next-actions.py").write_text("", encoding="ascii")
+    (k / ".claude/scripts/own-cleanup.py").write_text(
+        "import os, sys, time\ngot = sys.stdin.read()\nend = time.time() + 60\n"
+        "while not os.path.exists('go') and time.time() < end:\n    time.sleep(0.1)\n"
+        "open('t.tmp', 'w').write(os.environ['OWN_CLEANUP_BUDGET_SEC'] + '|' + got)\nos.replace('t.tmp', 'done.txt')\n", encoding="ascii")
+    hook = Path(__file__).resolve().parents[2] / "hooks" / "auto-save-next-actions.sh"
+    env = {x: v for x, v in os.environ.items() if x != "OWN_CLEANUP_BUDGET_SEC"}
+    env.update({"CLAUDE_PROJECT_DIR": str(k).replace("\\", "/")}, **({"OWN_CLEANUP_BUDGET_SEC": given} if given else {}))
+    msg = '{"hook_event_name":"Stop"}'
+    r = subprocess.run([shutil.which("bash"), str(hook).replace("\\", "/")], input=msg, text=True, cwd=str(k), timeout=50, env=env, capture_output=True)
+    waited = (k / "done.txt").exists()
+    (k / "go").write_text("", encoding="ascii")
+    end = time.time() + 60
+    while not (k / "done.txt").exists() and time.time() < end:
+        time.sleep(0.1)
+    assert (r.returncode, waited, (k / "done.txt").read_text()) == (0, False, want + "|" + msg), r.stderr[-300:]

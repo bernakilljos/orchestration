@@ -9,6 +9,7 @@
   python approval-gate.py list --read-only       # 만료 정리(UPDATE) 없이 읽기 전용 조회 (쓰기 금지 점검용)
   python approval-gate.py status <task_id>
 """
+import ast
 import json
 import os
 import re
@@ -32,6 +33,10 @@ _UPLOAD = (r"[^\n;&|]*?(?:(?:\s-d|\s--data[\w-]*|\s-F|\s--form[\w-]*|\s-Body)[=\
 
 # 다음 «git reset» 을 만나면 멈춤 — 그 자리에서 다시 검사하므로 빠지는 것 없이 반복 입력에도 선형
 _GIT_RESET_HARD = r"\bgit\s+reset\b(?:(?!\bgit\s+reset\b)[^;&|\n])*\s--hard\b"
+_EMPTY_FILE = ": > 파일 — 내용 비우기"
+_B64_RUN = "base64 를 풀어 바로 실행 — 내용을 알 수 없는 코드"
+# PowerShell 인코딩 명령 (고정 차단 훅 block_dangerous_bash 의 식과 같은 옵션 이름)
+_PS_ENC = re.compile(r"(?<![\w-])[-/]e(?:c|n[a-z]*)?(?:\s+|:)[\"']?([A-Za-z0-9+/]{16,}={0,2})(?![\w+/=])", re.I)
 RISK_PATTERNS = {
     "data_loss": [
         (r"\bDROP\s+TABLE\b", "DROP TABLE — 영구 데이터 삭제"),
@@ -63,11 +68,21 @@ RISK_PATTERNS = {
          "변수·명령 치환으로 만든 명령 -rf — 폴더 삭제"),
         (r"\bfind\b[^;&|\n]*\s-delete\b", "find -delete — 일괄 삭제"),
         (r"\brmtree\s*\(", "shutil.rmtree — 폴더 삭제"),
+        # 12-29 R1109 우회 목록: 아래 꼴이 승인도 차단도 없이 통과하던 것 (되돌릴 수 있는 commit --amend·rebase 는 넣지 않음)
+        #   파일 하나 지우기는 rm 과 같이 묻지 않는다 → node 도 폴더 삭제만. 조건은 맨 앞에서 한 번씩만 찾는다 (이어 붙이면 긴 입력에서 훅 시간을 넘김)
+        #   node 는 바로 뒤 옵션으로 코드를 받을 때만 (node server.js -p 3000 제외) · 별칭으로 부른 rm(f.rm·fsPromises.rm)은 같은 호출에 recursive 가 있을 때 (cache.rm(key) 제외)
+        (r"(?s)\A(?=.*?(?:\bnode(?:js|\.exe)?(?:(?:[ \t]+-[^\s;&|]{1,200}(?:[ \t]+[^\s;&|-][^\s;&|]{0,200})?){0,6}?[ \t]+(?:-e|-p|-pe|--eval|--print)\b"
+         r"|[ \t]+-(?=[ \t<]|$)|[ \t]*<<)|\|[ \t]*node(?:js|\.exe)?(?:[ \t]+-[^\s;&|]{1,60}){0,6}[ \t]*(?:[;&|)\n]|\Z)))"
+         r"(?:(?=.*?(?:\brmdirSync\b|(?<!\w)(?:fs|fsp|promises|require\([^)\n]{0,40}\))\.rmdir\s*\())"
+         r"|(?:(?=.*?(?:\brmSync\b|(?<![\w.])rm\s*\(|(?<!\w)(?:fs|fsp|promises|require\([^)\n]{0,40}\))\.rm\s*\())(?=.*?\brecursive\b)|(?=.*?\.rm(?:dir)?\s*\([^;\n]{0,300}?\brecursive\b)))",
+         "node -e 로 폴더 삭제"),
         (r"\bRemove-Item\b[^;\n]*-Recurse\b", "Remove-Item -Recurse — 폴더 삭제"),
         (r"\bgit\s+push\s+--force\b", "force push — 원격 history 덮어쓰기"),
         (r"\bgit\s+reset\s+--hard\b", "git reset --hard — 로컬 변경 손실"),
         (_GIT_RESET_HARD, "git reset … --hard — 로컬 변경 손실"),   # 12-28: 사이에 -q·HEAD~1 이 끼어도 (위 규칙을 대신하지 않음 — \s 가 줄바꿈을 넘는 꼴)
         (r"\bgit\s+clean\s+-[a-zA-Z]*f", "git clean -f — 추적 안 된 파일 삭제"),
+        (r"\bgit\s+clean\s+(?:-\S+\s+)*--f(?:o(?:r(?:c(?:e)?)?)?)?\b", "git clean --force — 추적 안 된 파일 삭제"),
+        (r"\bgit(?:\.exe)?[ \t]+(?:-[Cc][ \t]+(?:\"[^\"\n]{0,300}\"|'[^'\n]{0,300}'|[^\s;&|]{1,300})[ \t]+){0,4}clean[ \t]+(?:[^\s;&|]{1,300}[ \t]+){0,12}?(?:-[a-zA-Z]*f|--f(?:o(?:r(?:c(?:e)?)?)?)?\b)", "git clean … -f — 추적 안 된 파일 삭제"),   # 12-29: -d -f 처럼 나눠 쓰거나 -C 가 끼어도
         (r"\bgit\s+checkout\s+--\s+\.(?=\s|$|[\"'])", "git checkout -- . — 작업 중 변경 폐기"),
         (r"\bgit\s+restore\s+(?:--\S+\s+)*\.(?=\s|$|[\"'])", "git restore . — 작업 중 변경 폐기"),
         (r"\bgit\s+stash\s+(drop|clear)\b", "git stash drop/clear — 보관 변경 삭제"),
@@ -86,6 +101,8 @@ RISK_PATTERNS = {
         #   같은 파이프라인 안에서, 셸로 넘기거나 python 이 stdin 을 **프로그램으로** 읽을 때만 잡는다.
         (r"\b(curl|wget)\s+[^|;&\n]*\|\s*(sudo\s+)?(bash|sh|zsh|pwsh|powershell)\b", "curl | bash — 외부 신뢰 못 한 코드 실행"),
         (r"\b(curl|wget)\s+[^|;&\n]*\|\s*(sudo\s+)?python3?(\s+-)?\s*($|[;&|)\n])", "curl | python — 내려받은 코드를 python 으로 실행"),
+        (r"(?:(?<![\w-])(?:ba|da|z|k)?sh(?:(?:[ \t]+-[\w-]+){0,8}[ \t]+-[a-z]*c|[ \t]*<<<)|(?<![\w-])eval|(?<![\w.-])source|(?:^|[;&|(])[ \t]*\.)[ \t]*[\"']?(?:\$\(|`|<\()"
+         r"[^\n)`]{0,200}?\bbase64\b[^\n;)`]{0,200}?\s(?:-[a-z]*d[a-z]*|--decode)(?![\w-])", _B64_RUN),
         (r"\brunas\s+/user", "runas — 권한 상승"),
         (r"\bchmod\s+\+s\b", "chmod +s — setuid 부여"),
         # 12-25 규칙 문서(approval-gate-rules.md «자동 매칭 패턴») 정합: 문서에 있는데 코드에 없던 2꼴
@@ -263,12 +280,625 @@ _GIT_TOO_MANY_OPTS = re.compile(_git_opts(r"[^\s\"']\S*") + r"{%d}" % (_GIT_OPT_
 _LINE_JOIN = re.compile(r"[\\`^]\r?\n")        # bash \ · PowerShell ` · cmd ^ 줄 이음
 
 
-def detect_risk(command: str) -> dict | None:
+# ── 실제로 실행되는 명령 찾기 (12-29) ──
+# «명령이 시작되는 자리» 를 정규식으로 흉내 내면 감싸는 명령·옵션 값·따옴표마다 놓침과 오탐이 번갈아 나오고 긴 입력에서 느려졌다
+#   → 글을 셸처럼 한 번 훑어 낱말로 나누고, 감싸는 명령을 벗긴 뒤 남는 명령만 본다 (글 속 낱말·검색어·작은따옴표 안 글은 명령이 아님)
+_KEYWORDS = {"then", "do", "else", "if", "elif", "while", "until", "!", "function", "&", "."}
+_WRAPPERS = {        # 감싸는 명령 → 값을 받는 한 글자 옵션 (sudo -E 와 xargs -E 처럼 뜻이 다르다)
+    "sudo": "ugphCTDRUrt", "doas": "uC", "env": "uCS", "xargs": "InPLadEs", "parallel": "jaInNLPSd", "timeout": "ks", "nohup": "", "command": "", "exec": "a",
+    "nice": "n", "ionice": "cnp", "stdbuf": "ioe", "setsid": "", "busybox": "", "winpty": "", "strace": "eopaEPsSuUX", "watch": "n", "sshpass": "pfdP", "builtin": "",
+    "coproc": "", "time": "fo", "wsl": "du", "taskset": "", "chroot": ""}
+_ONE_ARG = {"timeout", "taskset", "chroot"}      # 옵션 뒤에 자기 인자 하나를 받고 나서 명령이 온다
+_LONG_VALUE = {"--user", "--group", "--unset", "--chdir", "--signal", "--kill-after", "--adjustment", "--class", "--classdata", "--interval", "--output", "--trace",
+               "--arg-file", "--delimiter", "--max-args", "--max-procs", "--max-lines", "--max-chars", "--jobs", "--tmpdir", "--joblog", "--results", "--workdir",
+               "--git-dir", "--work-tree", "--namespace", "--sshlogin", "--delay", "--timeout", "--colsep", "--prompt", "--host", "--rcfile", "--init-file"}
+_SHELLS = {"bash", "sh", "dash", "zsh", "ksh", "ash", "$shell", "${shell}"}
+_PS = {"powershell", "pwsh"}
+_ASSIGN = re.compile(r"[A-Za-z_]\w*\+?=")
+_HEREDOC = re.compile(r"<<-?[ \t]*(\\?)(['\"]?)([\w.-]+)\2")
+_REDIR = re.compile(r"\d*(?:>[>&|]*|<|<<<)$")
+_RECURSE = re.compile(r"-r(?:e(?:c(?:u(?:r(?:s(?:e)?)?)?)?)?)?(?::.*)?", re.I)
+_WORK_MAX = 3_000_000             # 한 번의 판정에서 훑는 글자 수 상한 — 넘으면 «판정할 수 없음» 으로 묻는다 (겹친 글로 시간을 끌지 못하게)
+
+
+def _close(text: str, i: int) -> int:
+    """text[i] 바로 앞이 여는 괄호일 때 짝이 되는 닫는 괄호 자리 · 없으면 -1."""
+    depth, n = 1, len(text)
+    while i < n:
+        c = text[i]
+        if c == "\\":
+            i += 1
+        elif c == "'":
+            j = text.find("'", i + 1)
+            i = j if j > 0 else i
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if not depth:
+                return i
+        i += 1
+    return -1
+
+
+def _split(text: str, esc: str = "\\") -> tuple[list, list]:
+    """셸 글 → ([[파이프라인 번호, 낱말 목록, 표준 입력으로 받는 heredoc 본문]], [따로 실행되는 글: 명령 치환]). 한 번만 훑는다.
+    esc = 이스케이프 글자 (PowerShell 은 경로의 \\ 가 그냥 글자라 따로 한 번 더 본다)."""
+    cmds, subs, words, word, docs, pipe = [], [], [], None, [], 0
+    dead = set()                          # 짝이 없는 따옴표·괄호는 다시 찾지 않는다 (긴 입력에서 제곱 시간)
+    i, n = 0, len(text)
+
+    def end_word():
+        nonlocal word
+        if word is not None:
+            words.append(word)
+            word = None
+            if words[-1] in ("{", "}") and (len(words) == 1 or words[-1] == "}" or not words[-2].startswith("-exec")):
+                words.pop()               # 묶음 기호 앞뒤는 다른 명령 (bash { …; } · PowerShell % { … } · try { … })
+                end_cmd()
+
+    def end_cmd():
+        nonlocal words
+        if word is not None:
+            end_word()
+        if words:
+            cmds.append([pipe, words, []])
+        words = []
+
+    def inner(s):                         # 큰따옴표 안의 명령 치환
+        k = 0
+        while k < len(s):
+            if s[k] == "\\":
+                k += 2
+            elif s.startswith("$(", k) and "x" not in dead:
+                e = _close(s, k + 2)
+                if e < 0:
+                    dead.add("x")
+                    k += 1
+                else:
+                    subs.append(s[k + 2:e])
+                    k = e + 1
+            elif s[k] == "`" and "y" not in dead:
+                e = s.find("`", k + 1)
+                if e < 0:
+                    dead.add("y")
+                    k += 1
+                else:
+                    subs.append(s[k + 1:e])
+                    k = e + 1
+            else:
+                k += 1
+    while i < n:
+        c = text[i]
+        if c == esc and i + 1 < n:
+            if text[i + 1] not in "\r\n":
+                word = (word or "") + text[i + 1]
+            i += 3 if text[i + 1:i + 3] == "\r\n" else 2
+        elif c in "'\"" and c not in dead:
+            j = i + 1
+            while (j := text.find(c, j)) > 0 and c == '"' and esc == "\\" and text[j - 1] == "\\" and text[j - 2] != "\\":
+                j += 1
+            if j < 0:
+                dead.add(c)
+                continue
+            body = text[i + 1:j]
+            if c == '"':
+                inner(body)
+                body = body.replace('\\"', '"')
+            word = (word or "") + body
+            i = j + 1
+        elif text.startswith("((", i) and "((" not in dead and (word is None or word == "$"):      # 산술식 (안의 << 는 heredoc 이 아님)
+            j = text.find("))", i + 2)
+            if j < 0:
+                dead.add("((")
+                continue
+            word = (word or "") + "0"
+            i = j + 2
+        elif c in "$<>" and text.startswith("(", i + 1) and not text.startswith("((", i + 1) and "(" not in dead:
+            j = _close(text, i + 2)
+            if j < 0:
+                dead.add("(")
+                continue
+            subs.append(text[i + 2:j])
+            word = (word or "") + " "
+            i = j + 1
+        elif c == "`" and "`" not in dead:
+            j = text.find("`", i + 1)
+            if j < 0:
+                dead.add("`")
+                continue
+            if j > i + 1:
+                subs.append(text[i + 1:j])
+                word = word or ""
+            i = j + 1
+        elif c == "<" and text.startswith("<<", i) and not text.startswith("<<<", i) and (m := _HEREDOC.match(text, i)):
+            end_word()
+            docs.append((m[3], bool(m[1] or m[2]), len(cmds)))
+            i = m.end()
+        elif c == "<":
+            end_word()
+            i += 3 if text.startswith("<<<", i) else 1
+            words.append("<<<" if text.startswith("<<<", i - 3) and i >= 3 else "<")
+        elif c == "#" and word is None:
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+        elif c == ">":
+            if word is not None and not word.isdigit():
+                end_word()
+            k = i + 1
+            while k < n and text[k] in ">&|":
+                k += 1
+            words.append((word or "") + text[i:k])
+            word = None
+            i = k
+        elif c == "&" and text.startswith(">", i + 1):
+            end_word()
+            i += 1
+        elif c in ";&|()\n":
+            end_cmd()
+            #   (…) | bash 와 … | (bash) 의 괄호는 같은 파이프라인이다
+            if not (c == "|" and not text.startswith("||", i)) and c != "(" and not (c == ")" and re.compile(r"\)[ \t]*\|(?!\|)").match(text, i)):
+                pipe += 1
+            if (text.startswith(c * 2, i) and c in "&|;") or text.startswith("|&", i):
+                i += 1
+            if c == "\n" and docs:        # 이 줄에 걸린 heredoc 본문
+                for mark, quoted, at in docs:
+                    if ("<<", mark) in dead or len(dead) > 200:      # 여기서 없던 끝 표식은 뒤에서도 없다
+                        continue
+                    m = re.compile(r"^[ \t]*" + re.escape(mark) + r"[ \t]*\r?$", re.M).search(text, i + 1)
+                    if not m:             # 끝 표식이 없으면 heredoc 이 아니다 → 뒤의 줄을 삼키지 않는다
+                        dead.add(("<<", mark))
+                        continue
+                    body = text[i + 1:m.start()]
+                    to = [cmd for cmd in cmds[at:] if cmds[at:] and cmd[0] == cmds[at][0]]      # 그 명령과, 파이프로 이어받는 명령
+                    for cmd in to:
+                        cmd[2].append(body)
+                    if not quoted:
+                        inner(body)
+                    i = m.end() - 1
+                docs = []
+            i += 1
+        elif c in " \t\r":
+            end_word()
+            i += 1
+        else:
+            word = (word or "") + c
+            i += 1
+    end_cmd()
+    return cmds, subs
+
+
+def _name(w: str) -> str:
+    return re.sub(r"[\^`]", "", w).replace("\\", "/").rsplit("/", 1)[-1].lower().removesuffix(".exe")
+
+
+def _skip_opts(w: list, value: str, k: int = 0) -> int:
+    """k 자리부터 옵션을 값까지 지나친 자리 (목록을 잘라 내며 돌면 긴 입력에서 제곱 시간)."""
+    while k < len(w) and w[k].startswith("-") and len(w[k]) > 1:
+        o = w[k]
+        k += 1
+        if o == "--":
+            break
+        if o.startswith("--"):
+            k += o in _LONG_VALUE
+            continue
+        at = next((p for p, ch in enumerate(o[1:], 1) if ch in value), 0)
+        k += bool(at) and at == len(o) - 1          # 값이 붙어 있으면(-n1) 다음 낱말은 값이 아니다
+    return k
+
+
+def _after_c(a: list, rx: str) -> int:
+    return next((k + 1 for k, x in enumerate(a) if re.fullmatch(rx, x)), 0)
+
+
+def _reads_stdin(h: str, a: list) -> bool:
+    """셸·해석기가 표준 입력을 프로그램으로 읽는지 (스크립트·-c 가 없을 때)."""
+    if h in _SHELLS:
+        k = _skip_opts(a, "oO")
+        return not _after_c(a[:k], r"-[a-zA-Z]*c") and (k >= len(a) or a[k] in ("/dev/stdin", "-") or any(re.fullmatch(r"-[a-zA-Z]*s", x) for x in a[:k]))
+    if h in _PS:
+        return not [x for x in a if not x.startswith("-")] or a[-1:] == ["-"]
+    if not re.fullmatch(r"python[\d.]*|py|node(?:js)?|ruby|perl", h) or {"-c", "-m", "-e", "-p"} & set(a):
+        return False
+    k = _skip_opts(a, "XWr" if h.startswith("py") else "r" if h.startswith("node") else "")      # python -X utf8 의 utf8 은 스크립트가 아니다
+    return k >= len(a) or a[k] in ("-", "/dev/stdin")
+
+
+def _unwrap(words: list, docs: list) -> tuple[list, list, bool, list]:
+    """감싸는 명령을 벗긴 (명령 낱말, 리다이렉트 낱말, 대상을 입력으로 받는지, 안에서 다시 읽히는 것 = 셸 글 또는 낱말 목록)."""
+    w, red, k = [], [], 0
+    while k < len(words):                 # 리다이렉트는 인자가 아니다 (명령 앞에도 올 수 있다)
+        if _REDIR.fullmatch(words[k]):
+            red += words[k:k + 2]
+            if words[k] == "<<<":         # bash <<< "명령"
+                docs = [*docs, *words[k + 1:k + 2]]
+            k += 2
+        else:
+            w.append(words[k])
+            k += 1
+    k, fed, shown = 0, False, False
+    while k < len(w):
+        x = w[k]
+        h = _name(x)
+        if (h in _KEYWORDS and x != "." and not (h == "function" and k + 2 >= len(w))) or _ASSIGN.match(x):
+            k += 1 + (h == "function")
+        elif x.startswith("$") and w[k + 1:k + 2] == ["="]:      # PowerShell 대입
+            k += 2
+        elif len(x) > 1 and x[0] == "{" and "}" not in x:        # PowerShell {rd a -r}
+            w[k], w[-1] = x.lstrip("{"), w[-1].rstrip("}") if k < len(w) - 1 else x.lstrip("{")
+            k += not w[k]
+        elif h in _WRAPPERS:
+            if h == "command" and re.match(r"-[a-zA-Z]*[vV]", w[k + 1] if k + 1 < len(w) else ""):
+                return [], red, fed, []
+            fed = fed or h in ("xargs", "parallel")
+            shown = shown or h == "watch"
+            if h == "env":                # env -S "명령 전체"
+                for p in range(k + 1, _skip_opts(w, "uC", k + 1)):
+                    m = re.fullmatch(r"(?:-[a-zA-Z0]*S|--split-string=?)(.*)", w[p], re.S)
+                    if m:
+                        return w[k:], red, fed, [" ".join([m[1], *w[p + 1:]])]
+            k = _skip_opts(w, _WRAPPERS[h], k + 1) + (h in _ONE_ARG)
+        else:
+            break
+    w = w[k:]
+    if not w:
+        return [], red, fed, []
+    h, a = _name(w[0]), w[1:]
+    if shown and " " in w[0].strip():     # watch 'a b' = 셸이 한 줄로 읽는다
+        return w, red, fed, [" ".join(w)]
+    if h == "trap" and a and not a[0].startswith("-"):
+        return w, red, fed, [a[0]]
+    if h in ("docker", "podman", "kubectl") and "exec" in a[:4]:      # docker exec [옵션] <컨테이너> 명령
+        c = _skip_opts(a, "euwnc", a.index("exec") + 1) + 1
+        return w, red, fed, [a[c + (a[c:c + 1] == ["--"]):]]
+    if h in _SHELLS or h in ("su", "flock", "script"):
+        c = _after_c(a, r"-[a-zA-Z]*c|--command")
+        if h == "flock" and not c:        # flock [옵션] <잠금 파일> 명령
+            return w, red, fed, [a[_skip_opts(a, "wE") + 1:]]
+        c = _skip_opts(a, "oO", c) if c else 0      # -c 뒤에 옵션이 더 올 수 있다 (bash -c -e "…" · bash -c -- "…")
+        return w, red, fed, ([a[c]] if 0 < c < len(a) else []) + (docs if _reads_stdin(h, a) else [])
+    if h == "cmd":
+        c = _after_c([x.lower() for x in a], r"//?[ck]")
+        return w, red, fed, [a[c:]] if c else []
+    if h in _PS:
+        c = _after_c([x.lower() for x in a], r"-(?:c|com[a-z]*)")
+        if not c:                         # -Command 없이 바로 적은 명령
+            c = _skip_opts([x if not re.fullmatch(r"-(?:ex[a-z]*|ep|ve[a-z]*|win?[a-z]*|w|inp[a-z]*|outp[a-z]*|wo[a-z]*|psc[a-z]*)", x.lower()) else "-V" for x in a], "V") or len(a) * bool(a and a[0].startswith("-"))
+        return w, red, fed, ([" ".join(a[c:])] if a[c:] else []) + (docs if _reads_stdin(h, a) else [])
+    if h in ("invoke-command", "icm"):
+        c = _after_c([x.lower() for x in a], r"-s(?:c[a-z]*)?")
+        return w, red, fed, [" ".join(a[c:]).strip("{} ")]
+    if h in ("eval", "iex", "invoke-expression"):
+        return w, red, fed, [" ".join(a)]
+    if h == "ssh":
+        far = a[_skip_opts(a, "BbcDEeFIiJLlmOopQRSWw") + 1:]
+        return w, red, fed, [" ".join(far)] if far else docs
+    if h == "find":
+        out = []                          # -exec 마다 그 뒤부터 다음 -exec 앞까지만 · 낱말 그대로 넘긴다 (다시 글로 만들면 따옴표가 사라진다)
+        for x in a:
+            if x in ("-exec", "-execdir", "-ok", "-okdir"):
+                out.append([])
+            elif out:
+                out[-1].append(x)
+        return w, red, fed, [s for s in out if s]
+    for p, x in enumerate(a):             # docker exec c sh -c '…' · wsl bash -c "…" 처럼 모르는 프로그램 뒤의 셸
+        if _name(x) in _SHELLS | _PS and _after_c([y.lower() for y in a[p + 1:p + 9]], r"-[a-z]*c|-command"):
+            return w, red, fed, [a[p:]]
+    return w, red, fed, []
+
+
+_GIT_LOSS = re.compile(r"\bgit(?:\.exe)?\s(?:[^;&|\n]{0,200}?\s)?(?:filter-(?:branch|repo)\b|update-ref\b[^;&|\n]{0,500}?\s-d\b|symbolic-ref\b[^;&|\n]{0,200}?\s(?:-d|--delete)\b"
+                       r"|reflog\s(?![^;&|\n]{0,300}?\s?(?:-n|--dry-run)\b)(?:[^;&|\n]{0,200}?\s)?(?:delete|drop)\b|reflog\s(?![^;&|\n]{0,300}?\s(?:-n|--dry-run)\b)[^;&|\n]{0,200}?--expire(?:-unreachable)?[= ](?!never\b|[1-9]\d*[. ]?(?:day|week|month|year))"
+                       r"|gc\b[^;&|\n]{0,200}?--prune[= ](?:now|all)\b|worktree\s+remove\s(?:[^;&|\n]{0,300}?\s)?(?:-f+|--force)\b)", re.I)
+_EXEC_NAME = r"(?:system|popen|run|call|check_call|check_output|getoutput|getstatusoutput|startfile|eval|create_subprocess_(?:exec|shell)|(?:exec|spawn)(?:l|le|lp|lpe|v|ve|vp|vpe|sync|file|filesync)?)"
+_EXEC_CALL = re.compile(r"\b" + _EXEC_NAME + r"\s*\(", re.I)
+_CODE_RUNS_RAW = re.compile(r"(?:\b(?:system|exec|spawn|popen\w*|capture\w*|pipeline\w*)\b\s*[(\"'\[%$@\w]|%x|`|\bqx\b)", re.I)      # ruby·perl 은 괄호 없이도, 변수나 백틱으로도 실행한다
+_flat = lambda parts: re.sub(r"['\",\[\]\s]+", " ", " ".join(parts))
+
+
+_PY_TALK = {"commit", "log", "grep", "show", "diff", "tag", "notes"}      # 뒤의 글이 메시지·검색어인 git 명령
+_PY_SAYS = {"print", "write", "write_text", "writelines", "compile", "search", "match", "fullmatch", "findall", "finditer", "startswith", "endswith", "count", "index", "find", "log", "info",
+            "debug", "warning", "error", "critical", "exception", "add_argument", "exit", "quit"}
+
+
+def _py_runs_loss(code: str, depth: int = 0, work: list | None = None) -> tuple | bool | None:
+    """파이썬 글이 되돌릴 수 없는 git 명령을 실행하는지. 실행 함수에 통째로 적힌 글·목록은 셸 판정에 그대로 넘기고,
+    그 밖의 문자열은 «말하는 자리»(출력·검색·비교·예외·설명글, 거기에만 쓰는 변수)를 뺀 나머지를 모아 본다 — 반복문·append·속성·dict·입력으로 건너가는 값을 따라가지 않아도 놓치지 않는다.
+    마디마다 많아야 세 번(말함·그 밖·실행) 읽는다. 판정하지 못하면 None (호출부가 글자로 판정)."""
+    if len(code) > 200_000:
+        return None
+    try:
+        return _py_scan(ast.parse(code), depth, work)
+    except Exception:  # noqa: BLE001 — 파이썬 글이 아니거나 예상 못 한 꼴: 통과가 아니라 글자 판정으로
+        return None
+
+
+def _py_scan(tree, depth: int, work: list | None) -> tuple | bool:
+    runs = re.compile(_EXEC_NAME, re.I)
+    pool, drop, level, held, told = [], set(), {}, {}, set()      # 문자열 · 이미 판정한 마디 · 이름이 닿는 정도(1 그 밖 · 2 실행) · 이름마다 미뤄 둔 값 · 말하는 자리에서만 읽힌 이름
+    todo, every = [], []
+
+    def name(c):
+        return getattr(c.func, "attr", None) or getattr(c.func, "id", "")
+
+    def reach(who, how):
+        if not how:
+            told.add(who)
+        elif how > level.get(who, 0):
+            level[who] = how
+            todo.extend((vals, how) for vals in held.get(who, ()))
+
+    def hold(names, vals):
+        every.append((names, vals))
+        for x in names:
+            held.setdefault(x, []).append(vals)
+            if level.get(x):
+                todo.append((vals, level[x]))
+
+    def see(n, how):                             # how: 0 말하는 자리 · 1 그 밖 · 2 실행 함수의 인자
+        if id(n) in drop:
+            return
+        if isinstance(n, ast.Constant):
+            if how and isinstance(n.value, (str, bytes)):
+                pool.append((n.lineno, n.col_offset, how, n.value if isinstance(n.value, str) else n.value.decode("utf-8", "replace")))
+            return
+        if isinstance(n, ast.Name):
+            if isinstance(n.ctx, ast.Load):
+                reach(n.id, how)
+            return
+        if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Load):
+            reach(n.attr, how)                   # class C: cmd = '…' 뒤의 C.cmd · @property
+            reach("return " + n.attr, how)
+        if isinstance(n, ast.Call):
+            who = name(n)
+            if runs.fullmatch(who) or who in local:
+                see(n.func, 1)
+                for x in [*n.args, *n.keywords]:
+                    see(x, 0 if isinstance(x, ast.keyword) and x.arg in ("env", "cwd", "encoding", "errors", "timeout") else 2)
+                return
+            if isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name) and who in ("append", "extend", "insert", "add"):
+                hold({n.func.value.id}, n.args)
+                return
+            if isinstance(n.func, ast.Name):
+                reach("return " + who, how)
+            if who in ("replace", "sub") and n.args and how != 2:      # 찾을 글은 말하는 자리 · 바꿔 넣을 글은 값
+                see(n.func, how)
+                see(n.args[0], 0)
+                for x in [*n.args[1:], *n.keywords]:
+                    see(x, how)
+                return
+            if who in _PY_SAYS and getattr(getattr(n.func, "value", None), "attr", "") != "stdin":
+                see(n.func, how)
+                for x in [*n.args, *n.keywords]:
+                    see(x, 2 if how == 2 else 0)
+                return
+        elif isinstance(n, (ast.Compare, ast.Raise)) or (isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)):
+            how = 0
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for x in ast.walk(n):
+                if isinstance(x, ast.Return) and x.value is not None:
+                    back[id(x)] = n.name
+        elif isinstance(n, ast.Return) and n.value is not None and id(n) in back:
+            hold({"return " + back[id(n)]}, [n.value])
+            return
+        elif isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.NamedExpr, ast.For, ast.AsyncFor, ast.comprehension)):
+            val = n.iter if isinstance(n, (ast.For, ast.AsyncFor, ast.comprehension)) else n.value
+            to = n.targets if isinstance(n, ast.Assign) else [n.target]
+            if val is not None and all(isinstance(x, (ast.Name, ast.Tuple, ast.List, ast.Starred, ast.expr_context)) for t in to for x in ast.walk(t)) and not (how == 2 and isinstance(n, ast.NamedExpr)):
+                hold({x.id for t in to for x in ast.walk(t) if isinstance(x, ast.Name)}, [val])
+                for x in ast.iter_child_nodes(n):
+                    if x is not val and x not in to:
+                        see(x, how)
+                return
+        for x in ast.iter_child_nodes(n):
+            see(x, how)
+    nodes, back = list(ast.walk(tree)), {}
+    calls = [c for c in nodes if isinstance(c, ast.Call) and runs.fullmatch(name(c))]
+    if not calls:
+        return False
+    local = set()                                # 안에서 실행 함수를 부르는 함수 · g('filter-branch') 의 인자도 실행된다
+    for n in nodes:
+        who, body = ((n.name, n) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and (n.args.args or n.args.vararg or n.args.kwonlyargs or n.args.posonlyargs) else
+                     (n.targets[0].id, n.value) if isinstance(n, ast.Assign) and isinstance(n.value, ast.Lambda) and isinstance(n.targets[0], ast.Name) else ("", None))
+        if who and any(isinstance(c, ast.Call) and runs.fullmatch(name(c)) for c in ast.walk(body)):
+            local.add(who)
+    for c in calls:
+        first = c.args[0] if c.args else next((k.value for k in c.keywords if k.arg in ("args", "cmd", "command")), None)
+        text = None
+        if isinstance(first, ast.Constant) and isinstance(first.value, str) and " " in first.value and name(c) not in ("eval", "exec"):
+            text = first.value
+        elif isinstance(first, (ast.List, ast.Tuple)) and first.elts:
+            w = [x.value if isinstance(x, ast.Constant) and isinstance(x.value, str) else None for x in first.elts]
+            if None not in w:
+                text = w
+            k = 1
+            while k < len(w) and w[k] in ("-C", "-c"):
+                k += 2
+            if re.fullmatch(r"(?:.*[/\\])?git(?:\.exe)?", w[0] or "", re.I) and w[k:k + 1] and w[k] in _PY_TALK and not (w[k] == "tag" and {"-d", "--delete"} & set(w)):
+                drop.add(id(c))                  # 메시지가 변수나 입력으로 와도 실행되는 글이 아니다
+        if text:
+            hit = _run_risk(text, False, depth + 1, work=work)
+            if hit:
+                return hit
+            drop.add(id(first))
+    see(tree, 1)
+    done: dict = {}                              # 미뤄 둔 값마다 이미 읽은 정도
+    k = 0
+    while todo or k < len(every):                # 닿는 이름의 값부터 · 다 읽으면 닿지 않은 값(말하는 자리에서만 읽혔으면 0, 어디서도 안 읽혔으면 1 — 어떻게 불리는지 못 본 것)
+        if todo:
+            vals, how = todo.pop()
+        else:
+            names, vals = every[k]
+            k += 1
+            how = 0 if names <= told or not any(x.startswith("return ") for x in names) else 1
+            if id(vals) in done:
+                continue
+        if done.get(id(vals), -1) < how:
+            done[id(vals)] = how
+            for v in vals:
+                see(v, how)
+    pool.sort(key=lambda x: x[:2])
+    if any(_GIT_LOSS.search(_flat([x[3]])) for x in pool):
+        return True
+    rows = [[re.sub(r"[;&|\n]", " ", x[3]) for x in pool if x[2] in want] for want in ((1, 2), (2,), (1,))]      # 서로 다른 글의 «;» 이 앞뒤를 끊지 않게
+    return any(_GIT_LOSS.search(_flat(w)) or _GIT_LOSS.search("".join(w)) for w in (rows[0], rows[1] * 2 + rows[2]))      # 도우미 함수의 'git' 이 부르는 쪽 글보다 뒤에 적혀 있어도 이어지게 두 번
+
+
+def _git_inner(a: list) -> list:
+    """git 이 다시 실행하는 명령 (rebase --exec · submodule foreach · bisect run)."""
+    sub, rest = a[:1], a[1:]
+    if sub == ["rebase"]:
+        hits = [(p, re.fullmatch(r"(?:-[a-wyz]*x|--exec=?)(.*)", x, re.S)) for p, x in enumerate(rest)]      # -x '…' · -x'…' · -ix '…' · --exec=…
+        return [m[1] or (rest[p + 1] if p + 1 < len(rest) else "") for p, m in hits if m]
+    if sub == ["submodule"] and "foreach" in rest:
+        w = rest[rest.index("foreach") + 1:]
+        return [" ".join(w[_skip_opts(w, ""):])]
+    return [rest[1:]] if sub == ["bisect"] and rest[:1] == ["run"] else []
+
+
+def _decodes(h: str, a: list) -> bool:
+    """base64 를 푸는 명령인지."""
+    return ((h == "base64" and any(re.fullmatch(r"-[a-zA-Z]*[dD][a-zA-Z]*|--decode", x) for x in a))
+            or (h == "openssl" and a[:1] in (["base64"], ["enc"]) and "-d" in a and (a[0] == "base64" or bool({"-base64", "-a"} & set(a)))))
+
+
+def _run_risk(text, in_script: bool = False, depth: int = 0, esc: str = "\\", work: list | None = None) -> tuple | None:
+    """실행되는 명령 가운데 되돌릴 수 없는 삭제·덮어쓰기·내용을 알 수 없는 실행 → (범주, 설명). text = 셸 글 또는 낱말 목록."""
+    work = work if work is not None else [0]
+    work[0] += len(text) if isinstance(text, str) else sum(map(len, text))
+    if depth > 6 or work[0] > _WORK_MAX:
+        return "security", "너무 깊거나 길게 겹친 명령 — 안의 내용을 판정할 수 없음"
+    cmds, subs = _split(text, esc) if isinstance(text, str) else ([[0, text, []]], [])
+    decoded, said, before = set(), {}, None      # base64 를 푼 파이프라인 · echo 로 내보낸 글(들) · 앞 명령의 파이프라인
+    for pipe, words, docs in cmds:
+        w, red, fed, again = _unwrap(words, docs)
+        piped, before = pipe == before, pipe
+        if w:
+            h, a = _name(w[0]), w[1:]
+            real = [x for x in a if not x.startswith("-")]
+            if h == "shred" and "--help" not in a and "--version" not in a and (real or fed):
+                return "data_loss", "shred — 덮어써서 복구할 수 없는 삭제"
+            if h == "dd" and any(x.startswith("of=") and x != "of=/dev/null" for x in a):
+                return "data_loss", "dd of= — 대상 덮어쓰기"
+            if h == ":" and not in_script and any(re.fullmatch(r"\d*>\|?", x) and red[k + 1:k + 2] not in ([], ["/dev/null"]) for k, x in enumerate(red)):
+                return "data_loss", _EMPTY_FILE
+            if h in _SHELLS | _PS and pipe in said and _reads_stdin(h, a):      # echo '명령' | bash
+                again = [*again, *said[pipe]]
+            if h in ("echo", "printf", "write-output"):       # echo -n '…' · printf '%s\\n' '…' (형식 문자열 뒤가 명령)
+                p = next((p for p, x in enumerate(a) if not re.fullmatch(r"-[neE]+|--", x)), len(a))
+                said[pipe] = [" ".join(a[p:])]
+                if h == "printf" and len(a) > p:
+                    vals = iter(a[p + 1:])
+                    said[pipe] += [" ".join(a[p + 1:]), re.sub(r"%[sbq]", lambda _m: next(vals, ""), a[p]).replace("\\n", "\n")]
+            if re.fullmatch(r"python[\d.]*|py|node(?:js)?|ruby|perl", h):       # 해석기에 넘긴 글이 명령을 실행하면서 그 안에 있을 때만 (print 는 언급)
+                for code in [*a, *(docs if _reads_stdin(h, a) else [])]:
+                    hit = _py_runs_loss(code, depth, work) if h.startswith("py") and _EXEC_CALL.search(code) else None
+                    if hit is None:
+                        hit = (_EXEC_CALL.search(code) and _GIT_LOSS.search(_flat([code]))) or (h in ("ruby", "perl") and _CODE_RUNS_RAW.search(code) and _GIT_LOSS.search(_flat([code])))
+                    if hit:
+                        return hit if isinstance(hit, tuple) else ("data_loss", "git 이력 재작성·참조 삭제 (해석기 안)")
+            if h in ("git-filter-repo", "git-filter-branch") or (re.fullmatch(r"python[\d.]*|py", h) and "git_filter_repo" in a[:6]):
+                return "data_loss", "git 이력 재작성"
+            if h in ("start-process", "saps"):   # Start-Process git -ArgumentList 'reflog','expire',…
+                k = [x for x in re.split(r"[,\s]+", " ".join(a)) if x and not re.fullmatch(r"-(?:FilePath|Arg[a-z]*|NoNew[a-z]*|Wait|PassThru|Wi[a-z]*)", x, re.I)]
+                again = [*again, k]
+            if h in ("uv", "poetry", "pipenv", "pdm", "hatch", "rye") and "run" in a[:5] and all(x[:1] == "-" or (p and a[p - 1][:1] == "-") for p, x in enumerate(a[:a.index("run")])):
+                k = a.index("run") + 1      # uv --directory x run …
+                while k < len(a) and a[k].startswith("-"):      # uv run --with rich git …
+                    k += 1 + (a[k] in ("-p", "--with", "--python", "--extra", "--group", "--project", "--directory", "--env-file", "--package", "--index-url"))
+                again = [*again, a[k:]]
+            #   $GIT … · "$(which git)" … · 따옴표 없는 C:\\…\\git.exe 도 git 으로 본다
+            if h == "git" or h[:1] == "$" or not h.strip() or re.fullmatch(r"[a-z]:.*git", h):
+                k = _skip_opts(a, "cC")
+                again = [*again, *_git_inner(a[k:]), *(m[1] for x in a[:k] if (m := re.match(r"alias\.[^=]+=!(.*)", x, re.S)))]
+                if a[k:k + 1] == ["tag"] and any(re.fullmatch(r"-[a-zA-Z]*d[a-zA-Z]*|--d[elt]*", x) and a[k + 1 + p - 1] not in ("-m", "-F", "-u") for p, x in enumerate(a[k + 1:])):
+                    return "data_loss", "git tag -d — 태그 삭제 (되돌릴 기록 없음)"
+                if a[k:k + 2] == ["worktree", "remove"] and any(re.fullmatch(r"-f+|--f[orce]*", x) for x in a[k + 2:]):
+                    return "data_loss", "git worktree remove --force — 저장 안 한 변경까지 폴더 삭제"
+                if a[k:k + 1] == ["reflog"] and a[k + 1:k + 2] in (["delete"], ["drop"]) and not {"-n", "--dry-run"} & set(a[k:]):
+                    return "data_loss", "git reflog delete — 되돌릴 기록 삭제"
+                if a[k:k + 1] == ["symbolic-ref"] and {"-d", "--delete"} & set(a[k:]):
+                    return "data_loss", "git symbolic-ref -d — 참조 삭제"
+                if a[k:k + 1] == ["reflog"] and "expire" in a[k:] and not {"-n", "--dry-run"} & set(a[k:]) and re.search(r"--expire(?:-unreachable)?[= ](?!never\b|[1-9]\d*[. ]?(?:day|week|month|year))", " ".join(a)):
+                    return "data_loss", "git reflog expire — 되돌릴 기록 삭제"
+                if (a[k:k + 1] == ["gc"] and (re.search(r"--prune[= ](?:now|all)", " ".join(a[k:])) or re.search(r"gc\.\w*(?:expire|prune)\w*=(?:now|all|0)", " ".join(a[:k]), re.I))
+                        or a[k:k + 1] == ["prune"] and not re.search(r"npm|yarn|docker|podman|composer|pip|conda|compose|kubectl", h, re.I) and not {"-n", "--dry-run"} & set(a[k:])):
+                    return "data_loss", "git gc --prune — 되돌릴 객체 삭제"
+                if a[k:k + 1] in (["filter-repo"], ["filter-branch"]):
+                    return "data_loss", "git 이력 재작성"
+                if a[k:k + 1] == ["update-ref"] and ({"-d", "--delete", "--stdin"} & set(a[k:]) or (lambda v: len(v) > 1 and re.fullmatch(r"0{40}|0{64}", v[1]))([x for x in a[_skip_opts(a, "m", k + 1):] if not x.startswith("-")])):
+                    return "data_loss", "git update-ref -d — 브랜치·참조 삭제"
+            if h in ("rd", "rmdir", "remove-item", "ri", "rm", "del", "erase") and (real or fed or piped) and any(_RECURSE.fullmatch(x) for x in a):
+                return "data_loss", "Remove-Item -r (줄인 옵션·별칭) — 폴더 삭제"
+            if _decodes(h, a):
+                decoded.add(pipe)
+            elif pipe in decoded and (_reads_stdin(h, a) or (h in (".", "source") and "/dev/stdin" in a) or (fed and h in _SHELLS | _PS)):
+                return "security", _B64_RUN
+        for s in again:
+            hit = _run_risk(s, in_script, depth + 1, esc, work)
+            if hit:
+                return hit
+    runs = any(w and (_name(w[0]) in _SHELLS or w[0] in (".", "source")) and " " in w[1:] for w in (_unwrap(c[1], [])[0] for c in cmds)) if subs else False
+    for s in subs:
+        if runs and any(w and _decodes(_name(w[0]), w[1:]) for w in (_unwrap(c[1], [])[0] for c in _split(s, esc)[0])):
+            return "security", _B64_RUN       # bash <(… | base64 -d)
+        hit = _run_risk(s, in_script, depth + 1, esc, work)
+        if hit:
+            return hit
+    return None
+
+
+_NODES = {"node", "nodejs"}
+
+
+def _calls(text, names: set, depth: int = 0, work: list | None = None) -> list | None:
+    """names 의 프로그램을 낱말로 부르는 파이프라인들의 글 (안에서 다시 읽히는 글까지). 나누지 못하거나 너무 깊으면 None = 글 전체로 판정."""
+    work = work if work is not None else [0]
+    work[0] += len(text) if isinstance(text, str) else sum(map(len, text))
+    if depth > 6 or work[0] > _WORK_MAX:
+        return None
+    try:
+        cmds, subs = _split(text) if isinstance(text, str) else ([[0, text, []]], [])
+        out, pipes = [], {}
+        for pipe, words, docs in cmds:
+            pipes.setdefault(pipe, []).append([*words, *docs])
+            for s in [*_unwrap(words, docs)[3]]:
+                hit = _calls(s, names, depth + 1, work)
+                if hit is None:
+                    return None
+                out += hit
+        for s in subs:
+            hit = _calls(s, names, depth + 1, work)
+            if hit is None:
+                return None
+            out += hit
+        for rows in pipes.values():
+            if any(_name(w) in names or w[:1] == "$" for r in rows for w in r):
+                out.append(" | ".join(" ".join(r) for r in rows))
+        return out
+    except Exception:  # noqa: BLE001 — 나누지 못한 글은 통과가 아니라 글 전체로 판정
+        return None
+
+
+_NODE_HARMLESS = re.compile(r"\b(?:console\.\w{1,20}|mkdir(?:Sync)?)\s*\([^()]{0,2000}\)")      # 출력 문구 · 폴더 만들기의 recursive (안에 다른 호출이 있으면 해당 없음)
+
+
+def detect_risk(command: str, in_script: bool = False, _depth: int = 0) -> dict | None:
     """명령 문자열 -> 매치된 위험 dict 반환 (또는 None).
     2026-11-09: 셸은 따옴표·이스케이프를 지운 뒤 실행한다 ("gi"t · g\\it · gi''t · ^git → git) →
     따옴표·이스케이프 문자를 뺀 형태도 같이 검사 (원문에서 패턴이 끊겨 통과하던 우회)."""
     if is_plain_push(command):
         return None   # 2026-11-13 R250 사용자 위임 (위 _PLAIN_PUSH_RE 설명)
+    if _depth < 3:
+        for m in _PS_ENC.finditer(command):
+            import base64
+            try:
+                inner = base64.b64decode(m.group(1), validate=True).decode("utf-16-le")
+            except ValueError:
+                continue        # 풀 수 없는 인코딩 명령은 고정 차단 훅이 막는다
+            hit = detect_risk(inner, in_script, _depth + 1)
+            if hit:
+                return {**hit, "command": command[:500], "description": "인코딩 명령 안: " + hit["description"]}
     variants = [command]
     if _LINE_JOIN.search(command):
         variants.append(_LINE_JOIN.sub(" ", command))      # 12-28 설계 검증 결함 1·3: 줄을 이은 명령은 셸처럼 한 줄로도 본다
@@ -280,13 +910,30 @@ def detect_risk(command: str) -> dict | None:
                  if v not in variants]
     for category, patterns in RISK_PATTERNS.items():
         for pattern, desc in patterns:
-            if any(re.search(pattern, v, re.IGNORECASE | re.MULTILINE) for v in variants):
+            if in_script and desc is _EMPTY_FILE:
+                continue        # 스크립트 안의 «: > 표식» 은 표식·로그를 만드는 흔한 꼴이다 (직접 친 명령만 묻는다)
+            seen = variants
+            if desc.startswith("node -e") or desc is _B64_RUN:      # 메시지·검색어 속 언급이 아니라 그 프로그램을 부르는 명령만 본다
+                if not any(re.search(pattern, v, re.IGNORECASE | re.MULTILINE) for v in variants):
+                    continue
+                own = _calls(command, _NODES if desc is not _B64_RUN else _SHELLS | {"eval", "source", "."})
+                if own is not None:
+                    if not own:
+                        continue
+                    if desc is not _B64_RUN:
+                        seen = [_NODE_HARMLESS.sub(" ", v) for x in own for v in (x, re.sub(r"[\"'\\^`]", "", x))]
+            if any(re.search(pattern, v, re.IGNORECASE | re.MULTILINE) for v in seen):
                 return {
                     "category": category,
                     "pattern": pattern,
                     "description": desc,
                     "command": command[:500],
                 }
+    hit = _run_risk(command, in_script)
+    if not hit and re.search(r"(?<![\w-])(?:rd|ri|rmdir|remove-item)(?![\w-])|[A-Za-z]:\\[^\s;&|]*\\(?=[\s;&|])", command, re.I):      # PowerShell: 경로의 \ 는 글자, 줄 이음은 백틱
+        hit = _run_risk(re.sub(r"[`^]\r?\n", " ", command), in_script, esc="")
+    if hit:
+        return {"category": hit[0], "pattern": "run:" + hit[1].split(" ")[0], "description": hit[1], "command": command[:500]}
     return None
 
 
@@ -294,6 +941,9 @@ def detect_risk(command: str) -> dict | None:
 # 요청 번호를 명령+폴더 지문으로만 정하면, 범위(HEAD·스크립트 내용)가 달라져도 같은 행을 덮어쓰고
 # 실행 완료·만료 기록도 다시 요청할 때 덮였다. → 범위 지문(scope)을 저장하고, 범위가 다르거나
 # 이전 요청이 끝났으면 항상 새 번호로 새 행을 만든다. 기존 행은 상태 전이(승인·소비·결과·만료) 외에 고치지 않는다.
+detect_risk.in_script = lambda command: detect_risk(command, in_script=True)   # 훅이 실행할 스크립트 본문을 볼 때 쓴다
+
+
 def scope_key(base: str, artifacts: dict | None) -> str:
     """명령·폴더 지문(base) + 실행 대상(스크립트 해시·push HEAD·ref·브랜치·원격) → 범위 지문."""
     import hashlib as _h

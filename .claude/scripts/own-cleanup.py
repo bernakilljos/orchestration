@@ -588,6 +588,9 @@ def _regenerable(rel: str, repo: str = "") -> bool:
 def _git(repo: str, *args, inp: str | None = None, timeout: float = 5):
     import subprocess
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never", GIT_ASKPASS="", SSH_ASKPASS="")
+    if args and args[0] == "ls-remote":      # 응답 없는 원격이면 손자(git-remote-http)가 출력 통로를 쥐어 시간 제한이 듣지 않는다 → 나무째 종료하는 공용 헬퍼 (12-29 a56dc4a2)
+        from runner import run_tree
+        return run_tree(["git", "--no-optional-locks", "-C", repo, *args], timeout, env=env)
     # --no-optional-locks: status 가 .git/index 를 고쳐 쓰면 삭제 직전 재확인이 «최근 변경» 으로 오판 (CI 실측)
     return subprocess.run(["git", "--no-optional-locks", "-C", repo, *args], input=inp, capture_output=True, text=True,
                           timeout=timeout, encoding="utf-8", errors="replace", env=env)
@@ -1145,7 +1148,20 @@ def _is_husk(p: Path) -> bool:
     2026-12-11: 79개가 «git 확인 실패 (종료 128)» 로 영구 보존되며 매 실행의 예산을 먹었다. kit 이 만드는 이름에만 적용."""
     def _bare(q: Path) -> bool:
         # 12-25: 지우다 끊겨 빈 .git 만 남은 꼴도 껍데기 (종전: git 확인 실패 → 영구 보존)
-        return os.listdir(q) == [".git"] and set(os.listdir(q / ".git")) <= {"objects"}
+        #   12-29: hooks·info·logs·refs 까지 남은 꼴(HEAD 없음)이 400여 개 쌓임 — refs·logs 에 파일이 없을 때만 (있으면 어느 커밋을 가리켰는지 알 수 있어 보존)
+        def unread(e):
+            raise e                            # 읽지 못한 폴더에 ref 가 있을 수 있다 → 바깥 except 에서 보존
+
+        def empty(d):                          # 파일도 링크도 없는 폴더 나무 (Windows junction 은 is_dir 라 따로 확인)
+            return not _is_link(str(d)) and d.is_dir() and not any(
+                fs or any(_is_link(os.path.join(b, x)) for x in ds) for b, ds, fs in os.walk(d, onerror=unread))
+        #   12-29 실측: 위 꼴이 실제로는 빈 .claude 폴더와 함께 남아 176개 가운데 하나도 안 걸렸다 → 나머지가 모두 빈 폴더면 같은 껍데기
+        g = q / ".git"
+        rest = set(os.listdir(q)) - {".git"}
+        return (g.is_dir() and not _is_link(str(g)) and all(empty(q / x) for x in rest) and set(os.listdir(g)) <= {"objects", "hooks", "info", "logs", "refs"}
+                and all(x.endswith(".sample") for x in (os.listdir(g / "hooks") if os.path.lexists(g / "hooks") else []))      # 직접 쓴 훅이 있으면 보존
+                and set(os.listdir(g / "info") if os.path.lexists(g / "info") else []) <= {"exclude"}
+                and not any(files for d in ("refs", "logs") if os.path.lexists(g / d) for _, _, files in os.walk(g / d, onerror=unread)))
     try:
         if not p.name.startswith(KIT_TEMP_PREFIXES):
             return False

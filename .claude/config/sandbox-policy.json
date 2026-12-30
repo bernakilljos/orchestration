@@ -5,8 +5,9 @@
     "변경 방법": "이 파일만 수정 · 코드 수정 X"
   },
   "gate_leak_watch": {
-    "mode": "record",
-    "_note": "회귀 게이트 앞뒤 운영 원장·DB 비교 (R375 3e89fe64). record = 기록만 · block = 누출·확인 불가면 결과 무효 · off = 끔. 처음 5회는 record 로 오탐을 센 뒤 block 전환 판단"
+    "mode": "block",
+    "target_mode": "record",
+    "_note": "회귀 게이트 앞뒤 운영 원장·DB 비교 (R375 3e89fe64). record = 기록만 · block = 누출·확인 불가면 결과 무효 · off = 끔 · target_mode = 전파 대상(킷이 아닌 저장소)의 방식. 12-29 게이트 13회 연속 clean · 오탐 0 을 보고 block 으로 전환 (9243a099)"
   },
   "sparse_exclude": [
     "docs/screens/"
@@ -19,6 +20,8 @@
   "gate_timing_learn_window_runs": 30,
   "_gate_timing_learn_window_note": "R824 12-14 독립 판정 보완: 학습 근거는 최근 이 회차 수 안의 게이트만 (오래된 근거 만료 → 병렬 단계로 돌아가 재관측 · 재발하면 재학습) · 근거 뒤 시험 파일이 바뀌면 학습 해제",
   "gate_timing_quiet_cpu_pct": 50,
+  "gate_timing_quiet_wait_sec": 180,
+  "_gate_timing_quiet_wait_note": "12-29: 직렬 격리 단계를 시작하기 전에 CPU 가 위 % 이하로 내려가기를 기다리는 최대 시간(초) · 넘으면 그대로 시작하고 유효성 no",
   "_gate_timing_quiet_note": "R824 12-14: 직렬 격리 단계 앞뒤 표본에서 다른 게이트 예약 0 이고 전체 CPU 가 이 % 이하일 때만 격리 유효성 yes (초과 no · 측정 불가 UNKNOWN · 결과 판정은 바꾸지 않음)",
   "_gate_timing_learn_note": "R824 2단계: 한 게이트 회차의 «전체 실행에서만 실패» 가 이 수 이하일 때만 시간 민감 시험으로 학습 (넘으면 환경 붕괴로 보고 학습 X · 12-11 1회 170건 실측) · 학습 시험은 병렬 단계에서 빠져 직렬 격리 실행 (판정 기준 동일)",
   "starvation_hold_max": 2,

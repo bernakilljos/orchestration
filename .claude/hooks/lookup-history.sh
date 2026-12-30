@@ -31,7 +31,13 @@ prompt = '''$PROMPT'''
 kws = [w for w in re.findall(r'\w{3,}', prompt) if not w.isdigit()][:8]
 if not kws:
     sys.exit(0)
-db = os.path.join(os.environ.get('CLAUDE_PROJECT_DIR', '.'), '.claude', 'state', 'orca.db')
+root = os.environ.get('CLAUDE_PROJECT_DIR', '.')
+sys.path.insert(0, os.path.join(root, '.claude', 'scripts', 'lib'))
+try:
+    from orch_names import state_db_path   # DB 이름은 한 곳에서만 정한다 (4a1c8d29)
+    db = str(state_db_path(root))
+except ImportError:
+    sys.exit(0)          # 정본이 없는 곳(일부만 복사된 설치) — 이름을 여기 다시 적지 않고 조회만 쉰다
 if not os.path.exists(db):
     sys.exit(0)
 try:

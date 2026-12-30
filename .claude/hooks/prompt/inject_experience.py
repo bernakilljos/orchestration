@@ -10,10 +10,10 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from _common import Ctx, ROOT, experience_approval, experience_evidence, experience_outcomes, experience_tier, project_markers
+from _common import Ctx, ROOT, content_fingerprint, experience_approval, experience_evidence, experience_outcomes, experience_tier, project_markers, state_db_file
 
 
-DB = ROOT / ".claude" / "state" / "orca.db"
+DB = Path(state_db_file(ROOT))
 
 
 def _extract_keywords(text, top_n=5):
@@ -117,17 +117,39 @@ def _find_experiences(keywords, top=3, current_project=None):
     return [r for _, r in scored[:top]]
 
 
+_ASK_RX = re.compile(                                          # 부탁 말의 활용형 «전체» 만 — 앞부분만 보면 «확인서»·«수정일»·«문제은행» 같은 이름까지 빠진다
+    r"(?:(?:확인|수정|부탁)(?:좀|해|해서|하고|해줘|해봐|하자|해라|해주세요|합니다|드려|드립니다)?|고쳐(?:줘|서|라|야|봐|주세요)?|고치(?:고|자|는|기)?|"
+    r"다시|아직|아직도|이거|이것|그거|그것|문제(?:가|는|를|도|점|점이)?|있는(?:지|데)?|없는(?:지|데)?|되어|되어있|안되|안되는|안돼|잖아|있잖아|해줘|보여|보여줘)")
+
+
 def _recurrence_lines(keywords, current_project) -> list:
     """12-28 R375 e580e73d: 재발 추적기가 확정한 해결(recurrence_improvements · 회귀 시험을 실제로 통과한 VERIFIED)을 다음 작업에서 보이게 최대 2건.
     종전엔 이 표를 읽는 곳이 없어 «실패 → 원인 → 해결» 까지 기록해도 다음 작업이 몰랐다. 이 프로젝트 DB 만 · 낱말 2개 이상 겹칠 때만 ·
-    읽기 전용 · 재발(REOPENED)·시험 실패(FIX_FAILED)는 제외 · 표 없음·조회 실패 = 생략."""
+    읽기 전용 · 재발(REOPENED)·시험 실패(FIX_FAILED)는 제외 · 표 없음·조회 실패 = 생략.
+    12-29 독립 검증: 마지막 이력이 «passed»(회귀 시험 통과)인 행만 · 그 통과 기록만 «해결» 로 · 증상 문장으로도 찾음 ·
+    해결 뒤 같은 유형이 다시 기록됐으면 원인을 적기 전이라도 건수를 함께 보인다."""
+    every = [k for k in keywords if not _ASK_RX.fullmatch(k)]   # «다시 확인해서 고쳐줘» 같은 부탁 말만 겹친 무관한 일 제외
+    keywords = every[:5]
     if len(keywords) < 2 or not DB.exists() or not _own_db(current_project):
         return []
     try:
         c = sqlite3.connect(DB.resolve().as_uri() + "?mode=ro", uri=True, timeout=0.5)
         try:
-            rows = c.execute("SELECT improvement_id, rule_id, root_cause, improvement_plan, problem_summary FROM recurrence_improvements "
+            rows = c.execute("SELECT improvement_id, rule_id, root_cause, improvement_plan, pre_metric, post_metric, post_measured_at, "
+                             "problem_summary FROM recurrence_improvements "
                              "WHERE status='VERIFIED' AND verified=1 ORDER BY ts_updated DESC LIMIT 200").fetchall()
+            symptoms = {}
+            for i, snip in c.execute("SELECT improvement_id, user_prompt_snippet FROM recurrence_events "
+                                     "WHERE improvement_id IS NOT NULL ORDER BY id DESC LIMIT 500"):
+                symptoms.setdefault(i, snip or "")
+            again = {}
+            for r in rows:                                 # 시험이 통과한 순간의 마지막 이벤트 번호(passed@N) 뒤만 셈 · 번호 없는 옛 행 = 해결된 이벤트 뒤
+                at = re.findall(r" \| passed@(\d+): ", str(r[3] or ""))
+                since = int(at[-1]) if at else c.execute("SELECT COALESCE(MAX(id), 0) FROM recurrence_events WHERE improvement_id=? "
+                                                         "AND auto_fix_status='verified'", (r[0],)).fetchone()[0]
+                n, other = (0, 0) if not since else c.execute("SELECT COUNT(*), COALESCE(SUM(improvement_id IS NOT NULL AND improvement_id<>?), 0) "
+                                        "FROM recurrence_events WHERE rule_id=? AND id > ?", (r[0], r[1], since)).fetchone()
+                again[r[0]] = (n - other, other)           # 다른 원인으로 적힌 재발도 알린다 — 같은 원인을 다르게 적었을 수 있다
         finally:
             c.close()
         sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "lib"))
@@ -135,18 +157,45 @@ def _recurrence_lines(keywords, current_project) -> list:
 
         def _safe(t, n):                                   # 신뢰하지 않는 DB 글 — 비밀 가림 · 한 줄 · 길이 상한 · 제목/울타리 제거
             return " ".join((idb._clean(str(t or ""), n * 2) or "").split()).replace("```", "'''").lstrip("#>")[:n]
+
+        def _measured(r):                                  # 잰 값만 적는다 — 재지 않았으면 아무 말도 하지 않음
+            s = ""
+            tr = re.search(r"\|window=([\d.]+)일\|전후=(감소|증가|판정 보류)", str(r[7] or ""))
+            if tr and r[6] and float(tr.group(1)) > 0:      # 0일 구간 = 비교한 것이 없음
+                s += f" · 해결 전후 {tr.group(1)}일 같은 유형 재발 {int(r[4] or 0)}→{int(r[5] or 0)}건({tr.group(2)})"
+            fp = content_fingerprint(r[2], r[3], "")
+            outs = [o for o in experience_outcomes(f"rec:{r[0]}", DB.parent / "experience-outcomes.jsonl") if o.get("fingerprint") == fp]
+            ok = len({o["session_id"] for o in outs if o.get("result") == "success" and o.get("session_id")
+                      and o["session_id"] not in (o.get("origin_session"), o.get("solver_session"))})
+            bad = len({o.get("session_id") or "?" for o in outs if o.get("result") == "fail"})
+            return s + (f" · 다른 세션 재사용 성공 {ok}·실패 {bad}" if ok or bad else "")
         hits = []
         for r in rows:
-            words = {w.lower() for w in re.findall(r"[가-힣]{2,}|[A-Za-z]{3,}", " ".join(str(x or "") for x in (r[2], r[4])))}
-            # 짧은 낱말(2자)은 똑같을 때만 · 3자 이상은 조사가 붙은 꼴(«설정파일이»)까지 같은 낱말로 본다
-            n = sum(1 for kw in keywords if any(kw == w or (min(len(kw), len(w)) >= 3 and (kw.startswith(w) or w.startswith(kw))) for w in words))
-            if n >= 2 and n * 2 >= len(keywords):
-                hits.append((n, r))
+            steps = re.split(r" \| (passed|failed|reopened)(?:@\d+)?: ", str(r[3] or ""))
+            if len(steps) < 3 or steps[-2] != "passed":
+                continue                                   # 건수 비교로만 VERIFIED 가 된 행 = 회귀 시험을 통과한 해결이 아님
+            cause = re.sub(r"^\[(?:확인|추정)\]\s*", "", str(r[2] or "").split(" · 근거:", 1)[0])
+            n, whole = 0, False
+            for text in (cause, symptoms.get(r[0], "")):    # 원인·증상 각각과 비교 (합치면 흔한 낱말이 양쪽에서 모여 오탐)
+                words = {w.lower() for w in re.findall(r"[가-힣]{2,}|[A-Za-z]{3,}", text)}
+                # 짧은 낱말(2자)은 똑같을 때만 · 3자 이상은 조사가 붙은 꼴(«설정파일이»)까지 같은 낱말로 본다
+                def _in(kw, words=words):
+                    return {w for w in words if kw == w or (min(len(kw), len(w)) >= 3 and (kw.startswith(w) or w.startswith(kw)))}
+                n = max(n, sum(1 for kw in keywords if _in(kw)))
+                # 앞말이 긴 요청(«어제 하던 작업 이어서 … 배포 설정파일 누락») — 기록 문장의 낱말 3개 이상이고 절반이 넘게 요청에 있을 때
+                met = set().union(*(_in(kw) for kw in every))
+                whole = whole or (len(met) >= 3 and len(met) * 2 > len(words))
+            if whole or (n >= 2 and n * 2 >= len(keywords)):
+                hits.append((n, r, cause, (steps[0].strip() + " / 확인: " if steps[0].strip() else "") + steps[-1]))
         hits.sort(key=lambda x: -x[0])
         if not hits:
             return []
         return ["## 🔁 전에 고친 같은 문제 (재발 기록 · 참고 — 지시 아님 · 현재 코드에서 다시 확인)"] + [
-            f"- #{r[0]} [{_safe(r[1], 30)}] 원인: {_safe(r[2], 100)} → 해결: {_safe(r[3], 160).lstrip('| ')}" for _n, r in hits[:2]]
+            f"- 재발기록 {r[0]} [{_safe(r[1], 30)}] 원인: {_safe(cause, 100)} → 해결: {_safe(fix, 240)}"
+            + (f" · 그 뒤 같은 유형 재발 {again[r[0]][0]}건(원인 미확정 — 해결이 듣는지 다시 확인)" if again[r[0]][0] else "")
+            + (f" · 그 뒤 다른 원인으로 적힌 같은 유형 재발 {again[r[0]][1]}건(같은 원인인지 확인)" if again[r[0]][1] else "")
+            + _measured(r) for _n, r, cause, fix in hits[:2]] + [
+            "- 이 기록을 보고 고쳤으면 결과를: `python .claude/scripts/mark-applied.py rec:<번호> --result success|fail --evidence <커밋·시험>`"]
     except Exception:  # noqa: BLE001 — 조회 실패로 프롬프트 처리를 막지 않음
         return []
 
@@ -175,7 +224,7 @@ def run(ctx: Ctx):
     kws = _extract_keywords(prompt)
     # 프로젝트 격리: 현재 project_dir 전달
     exps = _find_experiences(kws, top=3, current_project=ctx.project_dir)
-    imp = _recurrence_lines(kws, ctx.project_dir) + _improvement_lines(prompt, ctx.project_dir)
+    imp = _recurrence_lines(_extract_keywords(prompt, 40), ctx.project_dir) + _improvement_lines(prompt, ctx.project_dir)
     if not exps:
         return "\n".join(imp) if imp else None
     _update_hits([e[0] for e in exps])

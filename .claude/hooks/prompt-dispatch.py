@@ -249,12 +249,17 @@ def main(argv) -> int:
                 continue
         box: dict = {}
         t0 = time.perf_counter()
-        th = threading.Thread(target=_run_one, args=(_hook_ctx(ctx, name), name, modname, box), daemon=True)
+        hctx = _hook_ctx(ctx, name)
+        th = threading.Thread(target=_run_one, args=(hctx, name, modname, box), daemon=True)
         th.start()
         th.join(wait)
         ms = (time.perf_counter() - t0) * 1000
         timings.append((name, ms))
         if th.is_alive():
+            try:                       # 스레드는 계속 돈다 → «이미 안내함» 같은 기록을 남기지 않게 알린다
+                hctx.dropped = True
+            except AttributeError:
+                pass
             problems.append(f"TIMEOUT {name}: {wait:.1f}s 초과 (결과 버림)")
             results[name] = None
             if required:

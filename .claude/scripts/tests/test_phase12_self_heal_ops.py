@@ -257,24 +257,31 @@ def test_reservation_and_total_cap_block_creation(monkeypatch):
     assert r["ok"] is False and r["retryable"] and "상한" in r["reason"]
 
 
-def test_concurrent_creates_never_overcommit():
+def test_concurrent_creates_never_overcommit(tmp_path):
+    """1개만 들어갈 여유에서 3개를 동시에 만들면 정확히 1개만 성공한다.
+    12-29: 실제 디스크 여유로 예산을 만들어 시험 중 다른 파일이 지워지면 2개가 들어갈 수 있었고, 0개여도 통과했다 →
+    여유 = 고정값 - 이미 만들어진 폴더 수 x 예상 크기. 메모리·총량 상한·운영 예약 파일에도 좌우되지 않게 한다."""
     sb = _sb_test()
-    import shutil as _sh, os as _os
-    est = sb._estimate_bytes("HEAD", sb._policy().get("sparse_exclude") or []) * 1.2
+    import os as _os
     sb.SANDBOX_ROOT.mkdir(parents=True, exist_ok=True)    # R346 후속 8: create() 와 같은 순서 — 새 러너엔 폴더가 없어 WinError 3
-    free = _sh.disk_usage(str(sb.SANDBOX_ROOT)).free
-    min_free_gb = (free - 1.5 * est) / 1024 ** 3          # 1개만 들어갈 예산
-    code = ("import sys,json;sys.path.insert(0,r'%s');import repair_sandbox as sb;sb.use_test_root();"
-            "print(json.dumps(sb.create(sys.argv[1])))") % (ROOT / ".claude" / "scripts" / "lib")
-    env = {**_os.environ, "REPAIR_SANDBOX_MIN_FREE_GB": str(min_free_gb)}
-    ids = [f"conc-{time.time_ns()}-{i}" for i in range(3)]
-    procs = [subprocess.Popen([sys.executable, "-X", "utf8", "-c", code, i], env=env, stdout=subprocess.PIPE,
-                              text=True, encoding="utf-8") for i in ids]
+    est = int(sb._estimate_bytes("HEAD", sb._policy().get("sparse_exclude") or []) * float(sb._policy().get("estimate_margin", 1.2)))
+    run = f"conc-{time.time_ns()}"
+    code = ("import sys,json,collections;from pathlib import Path;sys.path.insert(0,sys.argv[1]);import repair_sandbox as sb;sb.use_test_root();"
+            "est,run=int(sys.argv[2]),sys.argv[3];U=collections.namedtuple('U','total used free');"
+            "sb.RESERVATION_FILE=Path(sys.argv[4]);sb.memory_gate=lambda *a,**k:None;"
+            "left=lambda p:int(1024**3+1.5*est-est*len(list(sb.SANDBOX_ROOT.glob(run+'-*'))));"
+            "sb.shutil.disk_usage=lambda p:U(1024**4,1024**4-left(p),left(p));"
+            "print(json.dumps(sb.create(sys.argv[5])))")
+    env = {**_os.environ, "REPAIR_SANDBOX_MIN_FREE_GB": "1", "REPAIR_SANDBOX_MAX_TOTAL_GB": "9999"}
+    ids = [f"{run}-{i}" for i in range(3)]
+    procs = [subprocess.Popen([sys.executable, "-X", "utf8", "-c", code, str(ROOT / ".claude/scripts/lib"), str(est), run,
+                               str(tmp_path / "reservations.json"), i], env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8") for i in ids]
     outs = [json.loads(p.communicate(timeout=600)[0].strip().splitlines()[-1]) for p in procs]
     ok = [i for i, o in zip(ids, outs) if o["ok"]]
-    assert len(ok) <= 1 and all(o.get("retryable") for o in outs if not o["ok"])
     for i in ok:
         sb.discard(i, force=True)
+    assert len(ok) == 1, outs
+    assert all(o["retryable"] and "디스크 부족" in o["reason"] for o in outs if not o["ok"]), outs
 
 
 def test_lifecycle_protects_active_and_retained(monkeypatch):

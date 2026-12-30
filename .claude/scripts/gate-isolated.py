@@ -12,7 +12,7 @@ R375 P0 «회귀 시험 대기 중 독립 개발 계속» (2026-12-04 리뷰 4bd
      메인 인덱스가 아직 같은 트리일 때만 정본 state/regression-gate.json 으로 복사 (바뀌었으면 «다시 스테이징됨» 으로 알리고 복사 안 함)
   5. 같은 트리·같은 코드 지문으로 이미 통과한 결과가 있으면 다시 돌리지 않음 (중복 시험 방지)
 잠금: state/gate-isolated.lock — 정본 proc_lock 커널 잠금 (주인이 죽으면 OS 가 해제 · 파일은 지우지 않음 · 다른 격리 게이트가 돌면 기다리지 않고 종료 코드 3 · 상태 확인 불가 = 1)
-종료 코드 = regression-gate 와 같음 (0 통과 · 2 회귀 · 1 차단·미검증) + 3 잠금 · 4 정본 복사 안 함(인덱스 바뀜)
+종료 코드 = regression-gate 와 같음 (0 통과 · 2 회귀 · 1 차단·미검증) + 3 잠금 · 4 정본 복사 안 함(인덱스 바뀜) · 5 시험 중 운영 상태 변화로 무효
 """
 from __future__ import annotations
 
@@ -174,15 +174,36 @@ ENV_AFFECTING_PREFIX = tuple(getattr(_GEI, "AFFECTING_PREFIXES", ("REGRESSION_GA
 ENV_IGNORED = ("ORCH_GATE_WORKTREE", "ORCH_GATE_HISTORY_DIR")   # 격리 폴더 위치는 시험 결과와 무관
 
 
-def reusable(result: dict | None, tree: str, head: str = "") -> bool:
+def reusable(result: dict | None, tree: str, head: str = "", watched: bool = False) -> bool:
     """같은 트리 · 같은 HEAD(기준선) · 같은 실행 환경 · 통과 · 이 도구가 만든 기록일 때만 재사용."""
     iso = (result or {}).get("isolated") or {}
     # R375 0489578f 잔여: NO_REUSE·사용자 명시 전체(--full·REGRESSION_GATE_FULL)는 일반 검증기와 같이 재사용 판정 «앞» 에서 끈다
     #   (종전: 격리 게이트는 NO_REUSE 를 지문 값으로만 봐 같은 스위치로 두 번 돌리면 두 번째가 재사용) · 판정 함수 못 읽으면 재사용 X
     if reuse_disabled is None or reuse_disabled():
         return False
+    if watched and not (result or {}).get("leak_watch"):      # 막기로 한 저장소의 커밋 훅은 감시를 거친 결과만 받는다
+        return False
+    if _watched_bad(result):               # 감시 결과가 깨끗하지 않은 통과는 다시 시험한다 (기록만 하던 때의 결과 포함)
+        return False
     return (bool(result) and result.get("tree") == tree and result.get("status") == "pass"
             and iso.get("head") == head and iso.get("env") is not None and iso.get("env") == env_key())
+
+
+def _watch_mode(repo: Path, tree: str, lk) -> str:
+    """작업 폴더와 시험하는 트리의 정책 중 엄한 쪽 (커밋 안 한 수정으로 꺼지지 않게)."""
+    m, pol = lk.mode(repo), _git(repo, "show", f"{tree}:.claude/config/sandbox-policy.json")
+    return lk.stricter(m, lk.mode_of(pol, lk.is_kit(repo))) if pol else m
+
+
+def _must_watch(repo: Path, tree: str) -> bool:
+    lk = _leak_lib()
+    return bool(lk) and _watch_mode(repo, tree, lk) == "block"
+
+
+def _watched_bad(result: dict | None) -> bool:
+    """누출 감시가 남긴 판정이 깨끗하지 않은 결과인지 (감시 기록이 없는 결과는 해당 없음)."""
+    v = ((result or {}).get("leak_watch") or {}).get("verdict")
+    return v is not None and v != "clean"
 
 
 def publish(repo: Path, tree: str, result_file: Path) -> bool:
@@ -209,12 +230,101 @@ def publish(repo: Path, tree: str, result_file: Path) -> bool:
         pl.release(fd)
 
 
+def _canon_passes(repo: Path, tree: str, code_tree: "str | None") -> bool:
+    """커밋 훅이 보는 정본에 같은 트리나 같은 코드의 통과가 남아 있는지 (읽지 못하면 남은 것으로 본다)."""
+    try:
+        now = json.loads((repo / GATE_REL).read_text(encoding="utf-8"))
+        return now.get("status") in PUBLISH_OK and (now.get("tree") == tree or bool(code_tree) and now.get("code_tree") == code_tree)
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError, AttributeError):
+        return True
+
+
+def _canon_voided_after(repo: Path, prev: "dict | None") -> bool:
+    """문서만 다른 형제 트리의 통과를 다시 쓰려는데, 그 뒤 같은 코드가 누출로 무효가 됐는지 — 다시 쓰면 정본의 무효 표시가 통과로 덮인다."""
+    try:
+        now = json.loads((repo / GATE_REL).read_text(encoding="utf-8"))
+        return bool(now.get("status_before_leak") is not None and prev and now.get("code_tree") and now["code_tree"] == prev.get("code_tree")
+                    and (now.get("at") or 0) >= (prev.get("at") or 0))
+    except (OSError, ValueError, AttributeError, TypeError):
+        return False                       # 정본이 없거나 못 읽음 — 덮을 무효 표시를 확인하지 못했으므로 종전대로
+
+
+def _void_file(repo: Path, code: str) -> Path:
+    return repo / ".claude" / "state" / f"gate-void.{code[:12]}.json"
+
+
+def _note_void(repo: Path, code: "str | None", at: float) -> None:
+    """이 코드가 누출로 무효가 된 시각 — 문서만 다른 형제 트리의 통과와 정본이 다른 코드로 넘어간 뒤에도 남는다."""
+    if not code:
+        return
+    f = _void_file(repo, code)
+    try:
+        at = max(at, float(json.loads(f.read_text(encoding="utf-8")).get("at") or 0))
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError, AttributeError, TypeError):      # 못 읽는 기록을 더 이른 시각으로 덮으면 불신하던 통과가 되살아난다
+        try:
+            at = max(at, f.stat().st_mtime)
+        except OSError:
+            pass
+    tmp = f.with_name(f.name + f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps({"code_tree": code, "at": at}), encoding="utf-8")
+    os.replace(tmp, f)
+
+
+def _distrust(repo: Path, res: "dict | None") -> str:
+    """이 통과를 근거로 쓰지 못하는 사유 ("" = 써도 됨) — 재사용·공유·게시·push 가 함께 쓴다 (커밋 훅은 같은 규칙을 자기 안에서 본다)."""
+    if not res:
+        return ""
+    code, at, short = res.get("code_tree"), float(res.get("at") or 0), str(res.get("tree") or "")[:12]
+    if _canon_voided_after(repo, res):
+        return "같은 코드가 그 뒤 누출로 무효가 됨"
+    try:
+        v = json.loads(_void_file(repo, code).read_text(encoding="utf-8")) if code else {}
+        if v.get("code_tree") == code and code and float(v.get("at") or 0) > at:
+            return "같은 코드가 그 뒤 누출로 무효가 됨"
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError, AttributeError, TypeError):      # 기록은 있는데 못 읽음 — 파일을 쓴 시각으로 판단한다 (그 뒤에 새로 통과한 것은 인정)
+        try:
+            if _void_file(repo, code).stat().st_mtime > at:
+                return "같은 코드의 누출 무효 기록을 읽지 못함"
+        except OSError:
+            return "같은 코드의 누출 무효 기록을 읽지 못함"
+    for f in (repo / ".claude" / "state").glob("gate-leak-start.*.json"):
+        try:
+            late = f.stat().st_mtime > at
+        except OSError:
+            continue
+        if late and (f.name.split(".")[1] == short or code and _mark_code(f) == code):
+            return f"그 뒤 같은 코드를 돌리다 끝난 실행의 누출 비교를 아직 못 함 ({f.name})"
+    return ""
+
+
+def _mark_code(f: Path) -> "str | None":
+    try:
+        return json.loads(f.read_text(encoding="utf-8")).get("code")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def _voids_canon(repo: Path, result_file: Path) -> bool:
+    """누출로 무효가 된 결과이고 정본에 그 코드의 통과가 남아 있으면 인덱스가 바뀌었어도 싣는다 (코드를 되돌리면 그 통과가 다시 쓰인다)."""
+    try:
+        res = json.loads(Path(result_file).read_text(encoding="utf-8"))
+        return res.get("status_before_leak") is not None and (repo / GATE_REL).is_file() and _canon_passes(repo, str(res.get("tree")), res.get("code_tree"))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def _publish_locked(repo: Path, tree: str, result_file: Path) -> bool:
     """메인 인덱스가 시험한 트리와 같을 때만 정본으로 복사 —
     R375 641ed5fa: 트리가 달라도 코드 지문(code_fingerprint · .ai-collab/ 제외)이 시험 결과의 code_tree 와 같으면 복사
     (시험 중 보고서·문서만 게시된 경우 · 커밋 훅이 같은 기준으로 허용 · 코드가 바뀌었으면 종전대로 복사 안 함)."""
     now = (_git(repo, "write-tree") or "").strip()
-    if now != tree:
+    if now != tree and not _voids_canon(repo, result_file):
         try:
             res = json.loads(Path(result_file).read_text(encoding="utf-8"))
             import importlib.util
@@ -226,7 +336,8 @@ def _publish_locked(repo: Path, tree: str, result_file: Path) -> bool:
             return False
         # 12-14 (4b0506f1): 합격 상태 = 커밋 훅(pre-commit-full-check.sh)과 같은 집합 — 종전 «pass» 만이라 기준선 실패만 있는
         #   preexisting 결과가 시험 중 증거 문서 게시만으로 버려졌다 (실측: 7병렬 게이트 10edb1b6 · 코드 지문 같음 · 정본 미복사 rc 4)
-        if not (fp and res.get("status") in ("pass", "preexisting", "skip") and res.get("code_tree") == fp):
+        #   12-29: 누출로 무효가 된 결과도 복사한다 — 안 하면 같은 코드의 이전 «통과» 정본이 남아 커밋 훅을 지난다
+        if not (fp and (res.get("status") in ("pass", "preexisting", "skip") or res.get("status_before_leak") is not None) and res.get("code_tree") == fp):
             return False
     dst = repo / GATE_REL
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -298,12 +409,13 @@ def _wait_and_share(repo: Path, pl, lock: Path, running: Path, keep: Path, tree:
             _reuse_log(repo, "share-timeout", tree)
             return 3
         time.sleep(0.5)
+    left = _check_left_marks(repo, tree)       # 끝난 주인의 누출 비교가 결과를 무효로 바꿀 수 있다 → 결과를 읽기 전에
     try:
         prev = json.loads(keep.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         prev = None
     env_key_fresh()   # R375 4f65157a: 공유 대기 중 패키지가 바뀌었으면 재사용 판정에 반영
-    if reusable(prev, tree, head):
+    if tree[:12] not in left and not _distrust(repo, prev) and reusable(prev, tree, head, _must_watch(repo, tree)):
         ok = publish(repo, tree, keep)
         print(f"[gate-isolated] 진행 중이던 같은 트리 시험의 통과 결과 공유 · 정본 {'복사' if ok else '복사 안 함(인덱스 바뀜)'}")
         _reuse_log(repo, "share-pass", tree)
@@ -316,7 +428,7 @@ def _wait_and_share(repo: Path, pl, lock: Path, running: Path, keep: Path, tree:
         return "rerun"
     if (prev and prev.get("tree") == tree and iso.get("head") == head and iso.get("env") == info.get("env")
             and int(iso.get("started") or 0) >= int(info.get("started") or 0)):
-        print(f"[gate-isolated] 진행 중이던 같은 트리 시험 결과 = {prev.get('status')} — 공유 (같은 입력 재실행 X · 고친 뒤 새 트리로)")
+        print(f"[gate-isolated] 진행 중이던 같은 트리 시험 결과 = {prev.get('status')} — 공유 ({prev['reason'] if prev.get('status_before_leak') is not None and prev.get('reason') else '같은 입력 재실행 X · 고친 뒤 새 트리로'})")
         _reuse_log(repo, "share-fail", tree, status=prev.get("status"))
         return 1
     _reuse_log(repo, "share-owner-gone", tree)
@@ -331,15 +443,25 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
     # 12-17 병합 검토: 스냅샷 게이트는 지금 인덱스가 아니라 그 스냅샷 트리를 시험한다 → 여기(메인 인덱스) 검사 X (격리 사본 안 게이트가 검사)
     if not snap and os.environ.get("REGRESSION_GATE_NO_PREFLIGHT") != "1":
         try:
-            missing = _iv_mod().staging_preflight(repo)
+            with _GitBashPath():
+                missing = _iv_mod().staging_preflight(repo)
         except Exception as e:  # noqa: BLE001 — 사전 검사기를 못 불러오면 시험을 시작하지 않는다
             print(f"[gate-isolated] 동반 파일 사전 검사 실행 불가 ({type(e).__name__}) — worktree/시험 실행 안 함")
             return 1
+        if missing is None:
+            print("[gate-isolated] 사전 검사를 하지 못함 (커밋 훅이나 bash 를 찾지 못함) — 동반 파일과 비밀값은 커밋 때 검사한다")
         if missing:
             paths = sorted({re.match(r"^([^\s(]+)", str(item)).group(1)
-                            for item in missing if re.match(r"^([^\s(]+)", str(item))})
-            print("[gate-isolated] 스테이징 동반 파일 누락 — 격리 worktree/시험 실행 안 함")
-            print("수정 후 실행: git add -- " + " ".join(paths if paths else ["<누락 파일 경로>"]))
+                            for item in missing if not str(item).startswith("비밀값") and "돌지 못함" not in str(item) and re.match(r"^([^\s(]+)", str(item))})
+            broken = [x for x in missing if "돌지 못함" in str(x)]
+            secret = [x for x in missing if str(x).startswith("비밀값") and x not in broken]
+            if broken:                     # 고칠 파일이 있는 것이 아니라 검사를 못 한 것
+                print("[gate-isolated] 사전 검사기가 돌지 못함 — 그대로 다시 실행 (격리 worktree/시험 실행 안 함)")
+            if secret:                     # 파일을 더 올려서 풀리는 일이 아니다
+                print("[gate-isolated] 비밀값 검사가 막음 — 아래 자리를 고친 뒤 다시 스테이징 (격리 worktree/시험 실행 안 함)")
+            if len(secret) + len(broken) < len(missing):
+                print("[gate-isolated] 스테이징 동반 파일 누락 — 격리 worktree/시험 실행 안 함")
+                print("수정 후 실행: git add -- " + " ".join(paths if paths else ["<누락 파일 경로>"]))
             for item in missing:
                 print("  - " + str(item))
             return 1
@@ -354,11 +476,12 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
         return 1
     state.mkdir(parents=True, exist_ok=True)   # 검토 f48ff9d4: 저장소 확인 뒤에만 만든다 (직접 호출도 부작용 없음)
     keep = state / f"regression-gate.{tree[:12]}.json"
+    _left = _check_left_marks(repo, tree)      # 이전 통과를 다시 쓰기 전에 — 강제 종료된 실행의 누출이 재사용으로 묻히지 않게
     try:
         prev = json.loads(keep.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         prev = None
-    if reusable(prev, tree, head):
+    if tree[:12] not in _left and not _distrust(repo, prev) and reusable(prev, tree, head, _must_watch(repo, tree)):
         ok = publish(repo, tree, keep)
         print(f"[gate-isolated] 같은 트리 {tree[:8]} 통과 결과 재사용 · 정본 {'복사' if ok else '복사 안 함(인덱스 바뀜)'}")
         _reuse_log(repo, "reuse", tree)
@@ -409,12 +532,20 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
         except OSError:
             pass
         _leak = _leak_lib()                # 3e89fe64: 시험이 운영 원장·DB 를 건드렸는지 앞뒤 비교 (정책 gate_leak_watch)
-        _leak_mode = _leak.mode(repo) if _leak else "off"
+        _leak_mode = _watch_mode(repo, tree, _leak) if _leak else "off"
+        _leak_why = _leak.policy_problem(repo) if _leak else ""      # 방식과 사유는 같은 시점에 읽는다 (도는 중에 고친 정책으로 사유가 지워지지 않게)
         _leak_t0, _leak_before = _t.time(), (_leak.fingerprint(repo) if _leak_mode != "off" else None)
         _leak_log = None
         if _leak_mode != "off":            # 시험이 운영 DB 를 연 기록 — 실행별 파일이라 앞 실행의 남은 기록과 섞이지 않는다
             import tempfile as _tf
             _leak_log = Path(_tf.gettempdir()) / f"gateleak-{tree[:12]}-{os.getpid()}-{int(_leak_t0)}.tsv"
+            _leak.start_log(_leak_log)
+            _check_killed_run(repo, _leak, tree, _leak_mode)
+            _leak_mark = _write_leak_mark(repo, tree, _leak_t0, _leak_before, _leak_log)
+            if _leak_mark is None and _leak_mode == "block":       # 지문 없이 돌다 강제 종료되면 누출이 있었는지 아무도 모른 채 이전 통과가 쓰인다
+                print("[gate-isolated] 시작 지문을 남길 수 없어 시험을 시작하지 않음 (미검증)")
+                _leak_before = None        # 시험을 돌리지 않았으므로 비교할 것도, 무효로 돌릴 통과도 없다
+                return 1
             _RUN_INFO["leak_env"] = _leak.child_env(repo, _leak_log)
         _reuse_log(repo, "run", tree)
         wt = worktree_path(repo, tree) if snap else worktree_path(repo)   # 기본 호출 형태는 종전 그대로
@@ -484,29 +615,64 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
         if _leak_mode != "off":            # 결과를 게시하기 전에 판정한다 (게시 뒤 무효로 돌리지 않음)
             _lk = _leak.compare(repo, _leak_before, _leak.fingerprint(repo), _leak_t0, _leak_log)
             _lk["mode"] = _leak_mode
+            if _leak_why:
+                _lk["policy_problem"] = _leak_why
+                print(f"[gate-isolated] 운영 상태 감시 정책 — {_leak_why} · 막기(block)로 처리")
             res["leak_watch"] = _lk
+            _leak_seen = _lk if _lk["verdict"] != "clean" else None      # 기록에 실패하면 finally 가 이 판정을 그대로 쓴다 (다시 비교하면 원복된 누출을 놓친다)
             for _x in [*_lk["leak"], *_lk["unknown"], *_lk["unattributed"]]:
                 print(f"[gate-isolated] 운영 상태 변화 [{_lk['verdict']}] {_x}")
             if _leak_mode == "block" and _lk["verdict"] != "clean":
-                res["status_before_leak"], res["status"] = res.get("status"), "blocked"
+                _leak_void(res, _lk)
+                _note_void(repo, res.get("code_tree") or _commit_code_fp(repo, tree), float(res.get("at") or _leak_t0))
                 rc = rc or 5
-                print("[gate-isolated] 시험 중 운영 상태 변화 — 이 결과는 무효 (재사용·게시 안 함)")
+                print("[gate-isolated] " + res["reason"])
+        elif _leak is None:                # 꺼 둔 것이 아니라 못 켠 것 = 미측정으로 남긴다
+            res["leak_watch"] = {"mode": "off", "verdict": "unmeasured", "policy_problem": "감시 모듈을 읽지 못함"}
+            print("[gate-isolated] 운영 상태 감시 꺼짐 — 감시 모듈을 읽지 못함 (미측정)")
+            try:
+                _must = json.loads((Path(repo) / ".claude/config/sandbox-policy.json").read_text(encoding="utf-8"))["gate_leak_watch"]["mode"] not in ("record", "off")
+            except (FileNotFoundError, KeyError):
+                _must = False              # 정책을 두지 않은 설치
+            except (OSError, ValueError, TypeError):
+                _must = True               # 읽지 못한 정책은 엄한 쪽으로
+            if _must:                      # 막기로 한 정책인데 재지 못했다 → 통과로 두지 않는다
+                _leak_void(res, {**res["leak_watch"], "unknown": ["감시 모듈을 읽지 못함"]})
+                rc = rc or 5
         _tmp = keep.with_name(keep.name + f".{os.getpid()}.tmp")       # 12-24 실패 경로 표: 임시 이름에 다 쓰고 → 이름 바꾸기 → 그다음 표식 삭제
         _tmp.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
         os.replace(_tmp, keep)
         _finished = True          # 결과를 다 쓴 정상 종료 — 이때만 진행 표시를 지움 (중단·예외는 표시를 남겨 web-control 이 «중단» 으로 보게)
         ok = publish(repo, tree, keep)
-        print(f"[gate-isolated] 종료 코드 {rc} · 결과 {keep.name} · 정본 {'복사' if ok else '복사 안 함 — 시험 중 다시 스테이징됨'}")
+        _canon_left = not ok and res.get("status_before_leak") is not None and _canon_passes(repo, tree, res.get("code_tree"))
+        if _canon_left:
+            print("[gate-isolated] 무효 표시를 정본에 싣지 못함 — 시작 지문을 남겨 다음 실행이 다시 싣는다")
+        _leak_before = None                # 판정이 결과와 정본에 실린 뒤에야 끝 (그 전에 실패하면 finally 가 다시 비교한다)
+        print(f"[gate-isolated] 종료 코드 {rc} · 결과 {keep.name} · 정본 {('무효 표시' if res.get('status_before_leak') is not None else '복사') if ok else '복사 안 함 — 시험 중 다시 스테이징됨'}")
         return rc if ok or rc != 0 or snap else 4
     except BaseException:
         _raised = True
         raise
     finally:
         _RUN_INFO.pop("leak_env", None)
-        try:
-            _leak_log.unlink()
-        except (NameError, AttributeError, OSError):
-            pass
+        _settled = not locals().get("_canon_left", False)
+        try:                               # 결과 없이 끝난 실행(시간 초과·결과 깨짐·예외)도 앞뒤를 비교해 알린다 — 기록을 지우기 전에
+            if _leak_before is not None:
+                _lk = locals().get("_leak_seen") or _leak.compare(repo, _leak_before, _leak.fingerprint(repo), _leak_t0, _leak_log)
+                for _x in [*_lk["leak"], *_lk["unknown"], *_lk["unattributed"]]:
+                    print(f"[gate-isolated] 결과 없이 끝난 실행의 운영 상태 변화 [{_lk['verdict']}] {_x}")
+                if _lk["verdict"] != "clean" and _leak_mode == "block":
+                    _settled = _void_old_pass(repo, tree, keep, {**_lk, "mode": _leak_mode}, _leak_t0)
+        except Exception as _e:  # noqa: BLE001 — 감시를 켜기 전에 끝났거나 비교 실패 (원래 오류를 가리지 않음)
+            if not isinstance(_e, NameError):
+                _settled = False
+                print(f"[gate-isolated] 결과 없이 끝난 실행의 운영 상태 비교 실패: {type(_e).__name__} — 시작 지문을 남겨 다음 실행이 비교한다")
+        if _settled:                       # 비교와 기록이 끝난 뒤에만 지운다 — 남아 있으면 다음 실행이 대신 비교한다
+            for _name in ("_leak_log", "_leak_mark"):
+                try:
+                    locals()[_name].unlink()
+                except (KeyError, AttributeError, OSError):
+                    pass
         if snap:
             _drop_worktree(repo, worktree_path(repo, tree))
         # 12-24 상태 찌꺼기: 진행 표시(running.json · 정보용)를 끝나도 남겨 트리별 파일이 쌓이던 것 → 내 pid 가 쓴 것만 지움
@@ -530,6 +696,180 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
 
 
 GATE_RUNS_LOG = Path(".claude") / "logs" / "gate-runs.jsonl"
+
+
+def _leak_void(res: dict, lk: dict) -> None:
+    """누출·확인 불가로 결과를 무효로 돌리고, 보는 쪽(커밋 훅·push·웹 화면)이 원인과 다음 행동을 알 수 있게 적는다."""
+    what = " · ".join([*(lk.get("leak") or []), *(lk.get("unknown") or []), *(lk.get("unattributed") or [])])[:400]
+    res["status_before_leak"], res["status"] = res.get("status") or "none", "blocked"      # none = 결과를 못 낸 실행
+    res["no_tests"] = False                # 시험 없는 전파 대상의 «커밋 계속» 예외로 새지 않게
+    res["reason"] = f"시험 중 운영 상태 변화 [{lk.get('verdict')}] — 결과 무효: {what} · 원인을 고친 뒤 gate-isolated.py 를 다시 실행"
+
+
+def _void_old_pass(repo: Path, tree: str, keep: Path, lk: dict, since: float) -> bool:
+    """결과를 못 낸 실행이 운영 자료를 건드렸으면 같은 코드의 이전 통과를 근거로 쓰지 못하게 무효 기록을 남긴다. 거짓 = 커밋 훅이 보는 정본에 그 통과가 아직 남음. since = 그 실행이 시작한 시각 (그 뒤에 시작한 통과는 건드리지 않는다)."""
+    import time
+    try:
+        old = json.loads(keep.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        old = {}
+    res = {**old, "tree": tree, "at": int(time.time()), "code_tree": old.get("code_tree") or _commit_code_fp(repo, tree), "leak_watch": lk}
+    if old.get("status_before_leak") is None:
+        _leak_void(res, lk)
+    _note_void(repo, res["code_tree"], since)      # 먼저 — 결과를 바꾼 뒤 강제 종료되면 이 기록만 없는 채로 남는다
+    tmp = keep.with_name(keep.name + f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, keep)
+    return publish(repo, tree, keep) or not _canon_passes(repo, tree, res["code_tree"])
+
+
+def _write_leak_mark(repo: Path, tree: str, t0: float, before: dict, log: Path) -> "Path | None":
+    """시작 지문을 파일로 남긴다 (실행별 이름) — 강제 종료되면 앞뒤 비교가 없어지므로 다음 게이트가 이것으로 비교한다. 못 쓰면 None."""
+    f = repo / ".claude" / "state" / f"gate-leak-start.{tree[:12]}.{os.getpid()}.json"
+    try:
+        tmp = f.with_name(f.name + ".tmp")
+        tmp.write_text(json.dumps({"tree": tree, "pid": os.getpid(), "t0": t0, "before": before, "log": str(log), "code": _commit_code_fp(repo, tree)}), encoding="utf-8")
+        os.replace(tmp, f)
+        return f
+    except OSError as e:
+        print(f"[gate-isolated] 시작 지문 저장 실패 ({type(e).__name__}) — 강제 종료되면 이번 실행의 누출을 비교하지 못함")
+        return None
+
+
+def _check_left_marks(repo: Path, tree: str) -> set:
+    """남은 시작 지문이 있을 때만 감시 모듈을 읽어 비교한다. 돌려주는 것 = 비교를 못 한 트리(앞 12자) — 그 트리의 이전 통과는 근거가 아니다."""
+    left = {f.name.split(".")[1] for f in (repo / ".claude" / "state").glob("gate-leak-start.*.json")}
+    if not left:
+        return left
+    lk = _leak_lib()
+    if lk is None:
+        return {s for s in left if not _passed_after_marks(repo, s)}
+    mode = _watch_mode(repo, tree, lk)
+    late = _check_killed_run(repo, lk, tree, mode) if mode != "off" else set()
+    return {s for s in late if not _passed_after_marks(repo, s)} if mode == "block" else set()
+
+
+def _mark_time(repo: Path, short: str) -> float:
+    """그 트리의 남은 시작 지문 중 가장 늦은 시각 (없으면 0)."""
+    return max((f.stat().st_mtime for f in (repo / ".claude" / "state").glob(f"gate-leak-start.{short}.*.json")), default=0.0)
+
+
+def _passed_after_marks(repo: Path, short: str) -> bool:
+    """남은 시작 지문보다 뒤에 끝난 통과가 있는지 — 있으면 그 통과는 자기 감시를 거친 새 근거다 (없으면 주인을 끝내 확인 못 하는 지문 하나가 게시를 영영 막는다)."""
+    st = repo / ".claude" / "state"
+    try:
+        res = json.loads((st / f"regression-gate.{short}.json").read_text(encoding="utf-8"))
+        return res.get("status") in PUBLISH_OK and not _watched_bad(res) and res["at"] > _mark_time(repo, short)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
+def _check_killed_run(repo: Path, leak, tree: str, mode: str) -> set:
+    """강제 종료된 앞 실행이 남긴 시작 지문 → 지금 내용과 비교. 누출이면 그 트리의 이전 통과를 무효로 한다 (도는 중인 다른 게이트의 것은 건드리지 않음). 돌려주는 것 = 비교를 미룬 트리."""
+    late = set()
+    for f in sorted((repo / ".claude" / "state").glob("gate-leak-start.*.json")):
+        try:
+            raw = f.read_bytes()
+        except FileNotFoundError:          # 막 끝난 다른 게이트가 지웠다
+            continue
+        except OSError as e:               # 잠깐 잠긴 것은 깨진 것이 아니다 (도는 중인 게이트의 것일 수 있다)
+            print(f"[gate-isolated] 앞 실행의 시작 지문을 지금 읽을 수 없음 ({f.name}: {type(e).__name__}) — 비교를 다음 실행으로 미룸")
+            late.add(f.name.split(".")[1])
+            continue
+        try:
+            d = json.loads(raw.decode("utf-8"))
+            alive = _alive_since(int(d["pid"]), float(d["t0"]))
+            if alive is None:
+                print(f"[gate-isolated] 앞 실행이 끝났는지 확인 못 함 ({f.name}) — 비교를 다음 실행으로 미룸")
+                late.add(f.name.split(".")[1])
+            if alive is not False:
+                continue
+            lk = leak.compare(repo, d["before"], leak.fingerprint(repo), float(d["t0"]), Path(d["log"]))
+        except FileNotFoundError:          # 막 끝난 다른 게이트가 지웠다
+            continue
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            print(f"[gate-isolated] 앞 실행의 시작 지문을 읽지 못함 ({f.name}: {type(e).__name__}) — 비교하지 못함")
+            if not _void_unread(repo, f, mode, type(e).__name__):
+                late.add(f.name.split(".")[1])
+            continue
+        for x in [*lk["leak"], *lk["unknown"], *lk["unattributed"]]:
+            print(f"[gate-isolated] 강제 종료된 앞 실행의 운영 상태 변화 [{lk['verdict']}] {x}")
+        if lk["verdict"] != "clean" and mode == "block" and _passed_after_marks(repo, str(d.get("tree") or tree)[:12]):
+            _note_void(repo, d.get("code"), float(d["t0"]))      # 그 뒤에 새로 통과한 결과는 그대로 두고, 그 전 통과만 못 쓰게 한다
+        elif lk["verdict"] != "clean" and mode == "block":
+            old = str(d.get("tree") or tree)
+            if not _void_old_pass(repo, old, repo / ".claude" / "state" / f"regression-gate.{old[:12]}.json", {**lk, "mode": mode}, float(d["t0"])):
+                print(f"[gate-isolated] 무효 표시를 정본에 싣지 못함 — 시작 지문을 남겨 다음 실행이 다시 싣는다 ({f.name})")
+                late.add(old[:12])
+                continue
+        elif mode == "block" and not _repost_void(repo, str(d.get("tree") or tree)):      # 바뀐 자료가 그 사이 원래대로 돌아가도 이미 난 무효 판정은 그대로다
+            print(f"[gate-isolated] 앞서 난 무효 표시를 정본에 싣지 못함 — 시작 지문을 남겨 다음 실행이 다시 싣는다 ({f.name})")
+            late.add(str(d.get("tree") or tree)[:12])
+            continue
+        for g in (f, Path(d["log"])):
+            try:
+                g.unlink()
+            except OSError:
+                pass
+    return late
+
+
+def _repost_void(repo: Path, tree: str) -> bool:
+    """끝까지 돌아 무효가 됐는데 정본에 못 실린 결과가 있으면 다시 싣는다. 거짓 = 이번에도 못 실음."""
+    keep = repo / ".claude" / "state" / f"regression-gate.{tree[:12]}.json"
+    try:
+        res = json.loads(keep.read_text(encoding="utf-8"))
+        if res.get("status_before_leak") is None or not _canon_passes(repo, tree, res.get("code_tree")):
+            return True
+        if (json.loads((repo / GATE_REL).read_text(encoding="utf-8")).get("at") or 0) > (res.get("at") or 0):
+            return True                    # 무효 뒤에 새로 통과한 결과다
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError, AttributeError, TypeError):
+        return False
+    return publish(repo, tree, keep)
+
+
+def _void_unread(repo: Path, f: Path, mode: str, why: str) -> bool:
+    """거짓 = 무효로 돌리지 못해 다음 실행이 다시 봐야 함.
+    깨진 시작 지문 = 그 실행의 누출을 알 수 없다 → 막기면 그 트리의 이전 통과를 무효로 하고, 매번 다시 걸리지 않게 이름을 바꿔 둔다."""
+    short = f.name.split(".")[1]
+    keep = f.with_name(f"regression-gate.{short}.json")
+    if mode == "block":
+        old = None
+        for p in (keep, repo / GATE_REL):      # 트리별 결과가 없어도 커밋 훅이 보는 정본에 그 트리의 통과가 남아 있을 수 있다
+            try:
+                t = json.loads(p.read_text(encoding="utf-8")).get("tree")
+            except (FileNotFoundError, ValueError, AttributeError):
+                continue
+            except OSError:                # 잠깐 잠김 — 통과가 남았는지 모르므로 이름을 그대로 두어 다음 실행이 다시 본다
+                return False
+            if isinstance(t, str) and t.startswith(short):
+                old = t
+                break
+        if old and not _void_old_pass(repo, old, keep, {"verdict": "unknown", "leak": [], "concurrent": [], "unattributed": [],
+                                                        "unknown": [f"강제 종료된 실행의 시작 지문이 깨짐 ({why})"], "mode": mode}, f.stat().st_mtime):
+            return False                   # 정본에 못 실었다 — 이름을 그대로 두어 다음 실행이 다시 싣는다
+    try:
+        os.replace(f, f.with_name(f.name + ".broken"))
+    except OSError:
+        pass
+    return True
+
+
+def _alive_since(pid: int, t0: float) -> "bool | None":
+    """그 번호의 프로세스가 그 실행인지 (번호를 다시 쓴 다른 프로세스는 t0 뒤에 태어났다). 확인 못 하면 None."""
+    try:
+        import psutil
+    except ImportError:                    # 끝난 것은 이것 없이도 알 수 있다 · 살아 있으면 번호 재사용인지 몰라 None
+        pl = _proc_lib()
+        return False if pl is not None and pl.pid_state(pid) == pl.DEAD else None
+    try:
+        return psutil.Process(pid).create_time() <= t0 + 1
+    except psutil.NoSuchProcess:
+        return False
+    except psutil.Error:
+        return None
 
 
 def _leak_lib():
@@ -858,10 +1198,13 @@ def _passing_result(repo: Path, rec: dict) -> tuple:
     if iso.get("head") != rec["base"]:
         return None, f"결과 기준선 {str(iso.get('head'))[:8]} ≠ 스냅샷 기준선 {rec['base'][:8]}"
     if res.get("status") not in PUBLISH_OK:
-        return None, f"게이트 결과 = {res.get('status')} (통과 아님)"
+        return None, f"게이트 결과 = {res.get('status')} (통과 아님){' — ' + str(res['reason'])[:300] if res.get('reason') else ''}"
+    if _watched_bad(res) and (res.get("leak_watch") or {}).get("mode") == "block":
+        return None, "게이트 중 운영 상태 변화가 확인되지 않음 — 다시 시험"
     if iso.get("env") is None or iso.get("env") != env_key():
         return None, "실행 환경 지문이 시험 때와 다름·미확정 — 다시 시험"
-    return res, ""
+    why = _distrust(repo, res)
+    return (None, why + " — 다시 시험") if why else (res, "")
 
 
 _ZERO_SHA = re.compile(r"^0+$")
@@ -959,7 +1302,10 @@ def push_check(repo: Path, lines: list) -> tuple:
                     return False, f"게이트 결과 트리 {str(res.get('tree'))[:12]} ≠ 커밋 트리 {tree[:12]}"
                 res = alt
             if res.get("status") not in ("pass", "preexisting"):
-                return False, f"커밋 {c[:12]} 게이트 결과 = {res.get('status')} (통과 아님 · 코드 변경에 skip 불가)"
+                return False, f"커밋 {c[:12]} 게이트 결과 = {res.get('status')} (통과 아님 · 코드 변경에 skip 불가){' — ' + str(res['reason'])[:300] if res.get('reason') else ''}"
+            why = _distrust(repo, res)
+            if why:
+                return False, f"커밋 {c[:12]}: {why} — 게이트를 다시 실행한 뒤 올리기"
     return True, ""
 
 
@@ -986,6 +1332,22 @@ class _NoGitLocation:
         return False
 
 
+class _GitBashPath:
+    """커밋 훅을 부르는 동안만 PATH 앞에 Git Bash 를 둔다 (PowerShell 에서 띄우면 bash 가 없거나 WSL 실행기가 잡힌다)."""
+
+    def __enter__(self):
+        self.saved = os.environ.get("PATH")
+        new = _with_git_bash_path(dict(os.environ)).get("PATH")
+        if new:
+            os.environ["PATH"] = new
+        return self
+
+    def __exit__(self, *exc):
+        if self.saved is not None:
+            os.environ["PATH"] = self.saved
+        return False
+
+
 def _iv_mod():
     import importlib.util
     spec = importlib.util.spec_from_file_location("_iv_pub", Path(__file__).resolve().parent / "lib" / "independent_verifier.py")
@@ -1007,7 +1369,7 @@ def precommit_check(repo: Path, rec: dict, cur: str, result_file: Path):
         dst = wt / GATE_REL
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(result_file, dst)
-        with _NoGitLocation():
+        with _NoGitLocation(), _GitBashPath():
             return _iv_mod().staging_preflight(wt, preflight=False)
     except Exception:  # noqa: BLE001 — 검사 불가 = 게시 안 함 (fail-closed)
         return None
@@ -1033,6 +1395,11 @@ def publish_snapshot(repo: Path, sha: str, check=None) -> int:
     pl = _proc_lib()
     if pl is None:
         print("[gate-isolated] 잠금 모듈 적재 실패 — 게시 안 함")
+        return 1
+    rec, why = load_snapshot(repo, sha)
+    late = _check_left_marks(repo, rec["tree"]) if rec is not None else set()      # 무효 처리도 아래 잠금을 쓴다 → 잡기 전에 비교
+    if rec is not None and rec["tree"][:12] in late:
+        print(f"[gate-isolated] 게시 거부: 이 트리를 돌리다 끝난 실행의 누출 비교를 아직 못 함 (gate-leak-start.{rec['tree'][:12]}.*.json) — 다시 게시하고, 그래도 같으면 다시 시험")
         return 1
     lock = repo / ".claude" / "state" / "gate-publish.lock"
     end = time.monotonic() + _publish_wait_sec()
@@ -1071,7 +1438,7 @@ def publish_snapshot(repo: Path, sha: str, check=None) -> int:
         bad = []
         for c in mids:
             mrec, mwhy = load_snapshot(repo, c)
-            why = mwhy if mrec is None else _passing_result(repo, mrec)[1]
+            why = mwhy if mrec is None else "누출 비교를 아직 못 함" if mrec["tree"][:12] in late else _passing_result(repo, mrec)[1]
             if why:
                 bad.append(f"{c[:8]}({why})")
         if bad:

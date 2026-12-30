@@ -59,7 +59,7 @@ PRE = [
     ("session-write-guard", "session_write_guard", "Edit|Write", 5, "pre"),   # R375 개선 8: 다른 세션 미커밋 파일 쓰기 보류
     ("ensure-ps1-bom", "ensure_ps1_bom", "Bash|PowerShell", 3, None),
     ("block-screen-capture", "block_screen_capture", "Bash|PowerShell", 3, None),
-    ("block-visible-windows", "block_visible_windows", "Bash", 60, None),
+    ("block-visible-windows", "block_visible_windows", "Bash|PowerShell", 60, None),   # 12-29: PowerShell 도구의 Start-Process 는 검사가 없었다
     ("msys-pathconv-fix", "msys_pathconv_fix", "Bash", 3, None),   # 12-23: rev/x:경로/y 인자 Git Bash 변환 사전 차단 (고친 명령 전문 안내)
     ("block-file-deletion", "block_file_deletion", "Bash|PowerShell", 3, None),
     ("block_dangerous_bash", "block_dangerous_bash", "Bash|PowerShell", 3, None),
@@ -478,22 +478,29 @@ def _as_json(text: str):
 _RANK = {"deny": 3, "ask": 2, "defer": 1, "allow": 0}
 
 
+def _json_deny(out: str):
+    """stdout 의 JSON 거부 → 사유(없으면 "") · 거부가 아니면 None. 전체가 한 JSON(여러 줄 포함)이거나 줄마다 JSON 인 두 꼴."""
+    if "permissionDecision" not in (out or ""):
+        return None
+    for text in (out, *out.splitlines()):
+        h = (_as_json(text) or {}).get("hookSpecificOutput")
+        if isinstance(h, dict) and h.get("permissionDecision") == "deny":
+            return str(h.get("permissionDecisionReason") or "")
+    return None
+
+
 def _json_deny_names(results) -> list:
     """종료 코드 0 + stdout JSON permissionDecision=deny 로 막은 훅 이름 (secret-scan·block_dangerous_bash 등).
     12-25 실측: 기록 조건이 rc 2 뿐이라 이 꼴의 차단이 permission-blocks.jsonl·§78 추적에 0건 (22:48 뒤 실제 차단 1건 누락)."""
-    out = []
-    for n, r in results:
-        if r is None or r.rc != 0 or not r.out or "permissionDecision" not in r.out:
-            continue
-        for line in r.out.splitlines():
-            try:
-                j = json.loads(line)
-            except Exception:  # noqa: BLE001
-                continue
-            if isinstance(j, dict) and (j.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny":
-                out.append(n)
-                break
-    return out
+    return [n for n, r in results if r is not None and r.rc == 0 and _json_deny(r.out) is not None]
+
+
+def _block_reason(results) -> str:
+    """막은 훅의 사유 하나 — 종료 코드 2 의 stderr → JSON 거부의 사유 → 종료 코드 2 의 stdout (stdout 에는 진행 문구가 섞일 수 있어 마지막).
+    12-29: stderr 만 읽어 stdout 에 사유를 쓰는 훅과 JSON 거부는 사유가 빈 채 기록됐다."""
+    codes = [r for _n, r in results if r is not None and r.rc == 2]
+    jsons = [_json_deny(r.out) or "" for _n, r in results if r is not None and r.rc == 0]
+    return next((w for w in [r.err or "" for r in codes] + jsons + [r.out or "" for r in codes] if w.strip()), "")
 
 
 def _merge(results):
@@ -626,6 +633,8 @@ def _stop_run(entries, raw_bytes: bytes):
     for e, b in boxes:
         name, tmo = e[0], float(e[4] or 60)
         if b.get("err") == "MISSING":
+            if name in REQUIRED_STOP:       # 보조 훅이 없는 것은 해당 없음 · 필수 검사가 없는 것은 «판정 없음» (통과로 보지 않는다)
+                problems.append(f"{name}: 파일 없음")
             results.append((name, None))
             continue
         remain = max(0.1, tmo - (time.perf_counter() - b.get("t0", time.perf_counter())))
@@ -1474,8 +1483,8 @@ def _why_label(why: str) -> str:
     for line in why.splitlines():
         line = line.strip()
         if line.strip("{}[](),:\"' "):
-            return line[:120]
-    return why[:120]
+            return line                       # 자르기는 기록 쪽(trace._short)이 비밀값을 가린 뒤에 — 먼저 자르면 잘린 토큰은 못 가림
+    return why
 
 
 def _observe_self_block(raw: str, tname: str, names: list, why: str = "") -> None:
@@ -1608,7 +1617,7 @@ def main(argv) -> int:
     except Exception:  # noqa: BLE001
         _cid = ""
     _write_resource_log(event, tname, total, cpu, outcomes, _cid)
-    _denied = _json_deny_names(results) if event == "pre" and rc != 2 else []
+    _denied = _json_deny_names(results) if event == "pre" else []   # 12-29: rc 2 와 함께 나면 이름이 빠지던 것
     if event == "post" or (event == "pre" and (rc == 2 or _denied)):   # §78 도구 시도 기록 (성공 = post · 차단 = pre rc 2 · 실패 = PostToolUseFailure)
         try:
             from _common import trace_emit
@@ -1623,7 +1632,7 @@ def main(argv) -> int:
             pass
     if event == "pre" and (rc == 2 or _denied) and not debug:
         _observe_self_block(raw, tname, [n for n, r in results if r is not None and r.rc == 2] + _denied,
-                            next((str(r.err or "") for n, r in results if r is not None and r.rc == 2 and r.err), ""))
+                            _block_reason(results))
 
     if any(t.is_alive() for t in threading.enumerate() if t is not threading.current_thread()):
         sys.stdout.flush()

@@ -51,11 +51,11 @@ print(command_text)
 [완성물 설명]
 ```
 
-### Step 3 — 확인
+### Step 3 — 진행 방법 결정
 생성된 task-instruction.md 미리보기 출력.
-"Codex에 위임할까요?" 확인.
+사용자가 «Codex» 를 명시했으면 묻지 않고 위임하고, 아니면 Claude 가 이 지시서로 바로 진행한다.
 
-### Step 4 — 워커 시작 (확인 시)
+### Step 4 — 워커 시작 (Codex 위임일 때만)
 ```text
 start "Codex-Worker-1" /D "%CD%" cmd /d /c "call codex-auto"
 ```

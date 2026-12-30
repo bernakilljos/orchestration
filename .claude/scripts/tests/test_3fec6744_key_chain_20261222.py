@@ -73,3 +73,32 @@ def test_bad_key_and_corrupt_state(tmp_path):
     (r / ".ai-collab" / "state.json").write_text("{깨짐", encoding="utf-8")
     assert "UNKNOWN" in m.key_chain(K, r)["error"]
     assert m.key_chain("fedcba9876543210", _root(tmp_path / "x"))["error"] == "원장에 없는 key"
+
+
+def test_user_accepted_criteria_are_shown_apart(tmp_path):
+    """12-29: 사용자 결정으로 닫은 기준이 «미충족» 으로 보여 끝난 key 가 계속 진행 중이던 것 — 닫힘으로 보되 증거 충족과 따로 센다."""
+    m = _m()
+    got = [s for s in m.key_chain(K, _root(tmp_path, crit={"a": {"state": "verified"}, "b": {"state": "user_accepted"}}))["stages"] if s["stage"] == "검증"][0]
+    assert (got["state"], got["detail"], got["user_accepted"]) == (m.DONE, "기준 1/2 충족 · 사용자 결정으로 닫음 1", 1)
+    (tmp_path / "p").mkdir()
+    got = [s for s in m.key_chain(K, _root(tmp_path / "p", crit={"a": {"state": "pending"}, "b": {"state": "user_accepted"}}))["stages"] if s["stage"] == "검증"][0]
+    assert (got["state"], got["user_accepted"]) == (m.RUN, 1)
+
+
+def test_user_accepted_count_reaches_the_screen_and_text_view(tmp_path, monkeypatch):
+    """key 조회 API 에만 있고 화면에는 없던 것 — 화면 자료(_collab)와 표 스크립트, 텍스트 보기를 함께 본다."""
+    import importlib.util as ilu
+    import json as _json
+    from pathlib import Path as _P
+    src = _P(__file__).resolve().parents[1] / "web-control.py"
+    spec = ilu.spec_from_file_location("wc_screen", src)
+    m = ilu.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    monkeypatch.setattr(m, "ROOT", tmp_path)
+    (tmp_path / ".ai-collab").mkdir()
+    st = {"requests": {"R1": {"answered": {".ai-collab/reviews/R1.md": "b"}, "status": "PARTIAL"}}, "review_items_seen": {"k": {"rid": "R1"}},
+          "review_items_criteria": {"k": {"가": {"state": "verified"}, "나": {"state": "user_accepted"}, "다": {"state": "pending"}}}}
+    (tmp_path / ".ai-collab" / "state.json").write_text(_json.dumps(st), encoding="utf-8")
+    row = m._collab(lambda *a: "")[0]
+    page = src.read_text(encoding="utf-8")
+    assert (row["criteria"], "사용자 결정으로 닫음 '+esc(String(c.criteria.user))" in page) == ({"met": 1, "user": 1, "total": 3}, True)

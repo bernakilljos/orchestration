@@ -60,7 +60,7 @@
 ## 1. WHAT — 이 프로젝트는 무엇인가
 
 **멀티AI 오케스트레이션 킷** (Claude + Codex + Gemini).
-- **핵심**: `exec_orch` 엔진 + 26개 플러그인 (16 stable + 10 spec-only, `_template` 제외)
+- **핵심**: `exec_orch` 엔진 + 플러그인 (개수는 아래 «현재 상태» 줄 · `_template` 제외)
 - **경계**: 이 저장소 = **킷**. 실구현·비즈니스 로직은 **install 후 각 플랫폼**에서.
 - 전체 플러그인 목록: `docs/2026-04-19/플러그인.txt`
 - 로드맵 (미래 26개): `docs/2026-04-19/로드맵.md`
@@ -69,7 +69,7 @@
 ---
 
 <!-- AUTO-STATS -->
-> **현재 상태** (2026-12-29): plugins 37 stable + 0 spec-only - rules 64 - hooks 32 - scripts 218
+> **현재 상태** (2026-12-30): plugins 33 stable + 4 experimental - rules 64 - hooks 32 - scripts 221
 <!-- AUTO-STATS -->
 
 ## 2. WHY — 왜 이 구조인가
@@ -227,7 +227,7 @@ SQLite 기반 quota·budget 관리 → 자동 fallback + 지수 backoff.
 
 | 경로 | 용도 | 편집 |
 |------|------|------|
-| `plugins/` | **원본** (14 stable + 7 spec-only + `_template`) |  여기만 |
+| `plugins/` | **원본** (+ `_template`) |  여기만 |
 | `.claude/commands,skills/` | sync 결과물 |  자동 생성 |
 | `.claude/rules/` | 공유 규칙 (plugin-structure·frontmatter·file-naming·sync·indentation) |  |
 | `.claude/scripts/` | sync·validate·install·orca-status·worker-health·route·watchdog·metrics 등 |  |

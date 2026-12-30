@@ -825,6 +825,19 @@ def test_worker_commit_takes_only_task_owned_files_and_waits_for_push_approval(t
     assert wg.push_approved(work) == []                                    # 한 번만
 
 
+def test_unreadable_status_is_not_no_change(tmp_path, monkeypatch):
+    """git status 실패를 빈 목록으로 읽으면 사용자의 미커밋 파일이 워커 소유로 커밋된다 — 기록도 커밋도 하지 않는다."""
+    wg, work, _r, _h = _worker_git_env(tmp_path, monkeypatch)
+    (work / "a.txt").write_text("user edit\n", encoding="utf-8")
+    snap, real = tmp_path / "before.json", wg._git
+    snap.write_text('{"dirty": {}}', encoding="utf-8")      # 같은 작업의 옛 기록
+    monkeypatch.setattr(wg, "_git", lambda root, *a: subprocess.CompletedProcess(a, 128, "", "fatal") if a[0] == "status" else real(root, *a))
+    with pytest.raises(RuntimeError):
+        wg.snapshot(work, snap)
+    r = wg.commit_owned(work, "t9", "m", {})
+    assert (snap.exists(), r["committed"], r["owned"]) == (False, False, None)
+
+
 def test_worker_push_refuses_when_remote_moved_or_no_snapshot(tmp_path, monkeypatch):
     """승인돼 있어도 원격이 그사이 바뀌었으면 (fast-forward 아님) push 안 함 · 실행 전 기록 없으면 커밋 안 함."""
     wg, work, remote, remote_head = _worker_git_env(tmp_path, monkeypatch)

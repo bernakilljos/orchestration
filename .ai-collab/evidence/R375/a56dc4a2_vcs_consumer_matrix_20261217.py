@@ -152,8 +152,9 @@ def _check(root: Path, kind: str, base_hash: str) -> dict:
 
     sync = _load("a56_sync_plugins", SCRIPTS / "sync-plugins.py")
     sync.REPO_ROOT = root
-    protected = sorted(sync._uncommitted_paths())
-    result["consumers"]["sync-plugins._uncommitted_paths"] = {
+    # 12-29: 보호 판정이 «변경 목록에 있는 것» 에서 «커밋된 그대로라고 확인되지 않은 것» 으로 바뀜 (sync-plugins._committed_paths)
+    protected = sorted({f.relative_to(root).as_posix() for d in ("commands", "skills", "agents") for f in (root / ".claude" / d).glob("*.md")} - (sync._committed_paths() or set()))
+    result["consumers"]["sync-plugins._committed_paths"] = {
         "expected": ".claude/commands/probe.md 보호", "actual": protected,
         "pass": ".claude/commands/probe.md" in protected}
 

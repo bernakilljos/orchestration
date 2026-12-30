@@ -30,7 +30,13 @@ import json, os, subprocess, sys
 sys.path.insert(0, os.path.join(os.environ.get('CLAUDE_PROJECT_DIR', '.'), '.claude', 'scripts', 'lib'))
 from conversation_logger import get_session_id, save_session_summary
 import sqlite3
-db = os.path.join(os.environ.get('CLAUDE_PROJECT_DIR', '.'), '.claude', 'state', 'orca.db')
+root = os.environ.get('CLAUDE_PROJECT_DIR', '.')
+sys.path.insert(0, os.path.join(root, '.claude', 'scripts', 'lib'))
+try:
+    from orch_names import state_db_path   # DB 이름은 한 곳에서만 정한다 (4a1c8d29)
+    db = str(state_db_path(root))
+except ImportError:
+    db = ':memory:'      # 정본이 없는 곳(일부만 복사된 설치) — 이름을 여기 다시 적지 않고, 대화 조회 없이 이어 간다
 try:
     c = sqlite3.connect(db)
     sid = get_session_id()

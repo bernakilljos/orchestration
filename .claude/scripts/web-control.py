@@ -44,6 +44,7 @@ except OSError:
     CODE_VER = ""
 IDLE_S = int(os.environ.get("ORCH_WEB_CONTROL_IDLE_S", "1800"))
 GRACE_S = 60.0   # 8차 D9: 열기 직전 유예 — 브라우저가 페이지를 받기까지만 (받으면 "/" 가 활동으로 last_hit 갱신)
+TAB_HOLD_S = 4 * 3600.0   # 12-29: 가려진 탭은 조회를 쉬고 브라우저가 멈추거나 버리기도 한다 (Page Lifecycle) → 닫힘을 알리지 않았으면 이 시간까지 열린 탭으로 본다
 TAB_ALIVE_S = 15          # 이 시간 안에 탭이 조회했으면 새 탭을 열지 않음 (탭이 스스로 갱신)
 STALE_S = 6 * 3600        # 요청이 이보다 오래 갱신 없으면 STALE
 DESC_MAX = 120
@@ -236,6 +237,11 @@ def _gate_kind(last: dict) -> str:
     st, why = str(last.get("status") or ""), str(last.get("reason") or "").strip()
     if not st:
         return UNK
+    miss = [str(x) for x in last.get("missing") or []] if st == "incomplete_staging" else []
+    if miss and all("돌지 못함" in x for x in miss):
+        return "보류(사전 검사를 하지 못함)"
+    if any(x.startswith("비밀값") and "돌지 못함" not in x for x in miss):
+        return "보류(비밀값 검사가 막음)"
     if st in _KIND:
         return _KIND[st]
     if st not in ("blocked", "unverified"):
@@ -314,7 +320,9 @@ def key_chain(key: str, root: Path = None) -> dict:
     crit = (st.get("review_items_criteria") or {}).get(key) or {}
     if isinstance(crit, dict) and crit:
         n_ok = sum(1 for v in crit.values() if isinstance(v, dict) and v.get("state") in ("verified", "met", "done"))
-        stages.append({"stage": "검증", "state": DONE if n_ok == len(crit) else RUN, "detail": f"기준 {n_ok}/{len(crit)} 충족",
+        n_user = sum(1 for v in crit.values() if isinstance(v, dict) and v.get("state") == "user_accepted")   # 증거가 아니라 사용자 결정으로 닫음 → 충족과 섞지 않음
+        stages.append({"stage": "검증", "state": DONE if n_ok + n_user == len(crit) else RUN,
+                       "detail": f"기준 {n_ok}/{len(crit)} 충족" + (f" · 사용자 결정으로 닫음 {n_user}" if n_user else ""), "user_accepted": n_user,
                        "criteria": {k: (v or {}).get("state") for k, v in crit.items() if isinstance(v, dict)}})
     else:
         stages.append({"stage": "검증", "state": UNK, "detail": "기준 기록 없음"})
@@ -369,6 +377,22 @@ def _web_base(git) -> str | None:
     return f"https://github.com/{m[1]}" if m else None
 
 
+def _criteria_count(st: dict) -> dict[str, dict]:
+    """요청별 완료 기준 수 {rid: {met 증거로 충족, user 사용자 결정으로 닫음, total}} — 둘을 섞지 않는다."""
+    seen, out = st.get("review_items_seen") or {}, {}
+    for key, crit in (st.get("review_items_criteria") or {}).items():
+        rid = (seen.get(key) or {}).get("rid") if isinstance(seen.get(key), dict) else None
+        if not rid or not crit:      # 기준 기록이 없는 것은 «0/0 충족» 이 아니다
+            continue
+        n = out.setdefault(rid, {"met": 0, "user": 0, "total": 0})
+        for v in crit.values() if isinstance(crit, dict) else [None]:
+            n["total"] += 1          # 읽을 수 없는 기준도 전체에는 센다 (빼면 «1/1 충족» 이 된다)
+            if isinstance(v, dict):
+                n["met"] += v.get("state") in ("verified", "met", "done")
+                n["user"] += v.get("state") == "user_accepted"
+    return out
+
+
 def _collab(head_tree_reader=_git) -> list[dict]:
     st = _read_json(ROOT / ".ai-collab" / "state.json", {}) or {}
     acked, web = st.get("acked") or {}, _web_base(head_tree_reader)
@@ -381,7 +405,7 @@ def _collab(head_tree_reader=_git) -> list[dict]:
         parts = ln.split(None, 3)
         if len(parts) == 4:
             blobs[parts[3]] = parts[2]
-    out = []
+    out, crit = [], _criteria_count(st)
     for rid, r in reqs:
         for path, blob in r["answered"].items():
             cur = blobs.get(path) if blobs else head_tree_reader("rev-parse", f"HEAD:{path}")
@@ -394,7 +418,7 @@ def _collab(head_tree_reader=_git) -> list[dict]:
             # 3fec6744 (12-17): 지시 판 → 읽음 확인(ACK) → 보고를 따로 — 읽기만 하고 보고 전인 상태와 아직 못 읽은 상태를 구분
             a = acked.get(path) or {}
             got = (UNK if cur is None or not a.get("blob") else "읽음 확인" if a["blob"] == cur else "새 판 미수신")
-            out.append({"id": rid, "status": r.get("status") or UNK, "ack": ack, "path": path,
+            out.append({"id": rid, "status": r.get("status") or UNK, "ack": ack, "path": path, "criteria": crit.get(rid),
                         "received": got, "received_at": a.get("at"), "report_blob": str(r.get("report_blob") or "")[:8],
                         "links": {k: v for k, v in {
                             "지시": web and cur and f"{web}/blob/main/{path}",
@@ -407,9 +431,12 @@ def _collab(head_tree_reader=_git) -> list[dict]:
 
 def _propagation(kit_head: str | None) -> dict:
     p = ROOT / ".claude" / "logs" / "merge-to-target-runs.jsonl"
-    latest: dict[str, dict] = {}
+    import paths
+    norm = lambda t: paths.canon(str(t))
+    latest: dict[str, dict] = {}            # 키 = 표기를 맞춘 경로 (/c/a 와 C:\\a 를 두 대상으로 보지 않는다)
+    applied: dict[str, str] = {}
     try:
-        lines = p.read_text(encoding="utf-8").splitlines()[-400:]   # 끝부분만 (bounded)
+        lines = p.read_text(encoding="utf-8", errors="replace").splitlines()[-400:]   # 끝부분만 · 쓰다 끊긴 줄 하나가 전체를 못 읽게 하지 않는다
     except Exception:
         lines = []
     for ln in lines:
@@ -418,40 +445,59 @@ def _propagation(kit_head: str | None) -> dict:
         except Exception:
             continue
         if isinstance(d, dict) and d.get("target"):
-            latest[d["target"]] = d
+            latest[norm(d["target"])] = d
+            if d.get("status") == "ok":
+                applied[norm(d["target"])] = d.get("head")
     targets = []
-    for t, d in latest.items():
+    reg = _registered_targets()
+    if reg is not None:                      # 등록에서 뺀 대상의 옛 기록은 보이지 않는다 (등록 목록이 없거나 못 읽으면 기록 그대로)
+        latest = {t: d for t, d in latest.items() if t in {norm(x) for x in reg}}
+    for key, d in latest.items():
+        t = d["target"]
         same = bool(kit_head) and d.get("head") == kit_head
         if d.get("status") == "ok":
             state = DONE if same else "구버전 적용"
         elif d.get("status") in ("failed", "rolled_back"):
             state = FAIL
+        elif d.get("held") and d.get("head") and applied.get(key) == d["head"]:      # 그 커밋은 이미 적용돼 있어 미룬 것이 없다
+            state = DONE if same else "구버전 적용"
+        elif d.get("status") == "skipped" and d.get("reason") == "경로 없음":      # 종료 코드는 0 이지만 적용된 것이 아니다
+            state = FAIL
+        elif d.get("held") or (d.get("status") == "skipped" and d.get("rc")):      # 디스크 여유·자원 부족 등으로 이번 회차를 미룸 — 사유를 함께 보인다
+            state = HELD
+        elif d.get("status") == "skipped" and d.get("rc") == 0:      # 같은 커밋이 이미 적용돼 건너뜀
+            state = DONE if same else "구버전 적용"
         else:
             state = str(d.get("status") or UNK)
         targets.append({"target": Path(t).name or t, "state": state, "head": str(d.get("head", ""))[:8],
+                        "reason": str(d.get("reason") or "") if state in (FAIL, HELD) else "",
                         "at": d.get("at"), "sec": d.get("sec")})
     # 3fec6744 (12-17): 등록돼 있는데 적용 기록이 한 번도 없는 대상도 보인다 — 종전에는 목록에서 아예 빠져 전부 적용된 것처럼 보였다
-    have = {os.path.normcase(os.path.normpath(t)) for t in latest}
-    for t in _registered_targets():
-        if os.path.normcase(os.path.normpath(t)) not in have:
+    have = set(latest)
+    for t in reg or []:
+        if norm(t) not in have:
             targets.append({"target": Path(t).name or t, "state": NORECV, "head": "", "at": None, "sec": None})
     targets.sort(key=lambda x: x["target"])
     return {"targets": targets, "known": bool(latest)}
 
 
 NORECV = "미수신"
+HELD = "보류"
 
 
-def _registered_targets() -> list[str]:
-    """전파 대상 정본(state/merge-targets.txt · 전파 보류 중이면 이름을 바꿔 둔 파일)의 경로 — 읽기만."""
-    out = []
+def _registered_targets() -> "list[str] | None":
+    """전파 대상 정본(state/merge-targets.txt · 전파 보류 중이면 이름을 바꿔 둔 파일)의 경로 — 읽기만.
+    목록 파일이 없거나 읽지 못하면 None (0개와 구분). 경로 표기는 전파 도구처럼 Git Bash 꼴도 실제 경로로."""
+    import paths
+    out, seen = [], False
     for f in sorted(STATE.glob("merge-targets*.txt")):
         try:
             rows = f.read_text(encoding="utf-8-sig", errors="replace").splitlines()
         except OSError:
-            continue
-        out += [x.strip() for x in rows if x.strip() and not x.strip().startswith("#")]
-    return list(dict.fromkeys(out))
+            return None
+        seen = True
+        out += [str(paths.from_bash(x.strip())) for x in rows if x.strip() and not x.strip().startswith("#")]
+    return list(dict.fromkeys(out)) if seen else None
 
 
 _POLICY = "setup/templates/vscode-settings.template.json"
@@ -495,6 +541,79 @@ _ANSI = __import__("re").compile(r"\x1b\[[0-9;]*m")
 HW_STALE_S = 180
 
 
+_WORK_EXE = ("python", "python3", "py", "pythonw", "bash", "sh", "git", "node", "cmd", "powershell", "pwsh")
+# 일부러 떼어 띄우는 것 — 실행하는 스크립트(첫 비옵션 인자)의 파일 이름으로만 비교 (글자만 찾으면 그 이름을 인자로 받은 고아 시험까지 숨긴다)
+_RESIDENT = ("external-watchdog", "web-control", "watchdog", "watchdog-start", "remote-agent", "status-push", "sync-status", "sync-status-service")
+_ORPHAN_TTL_S = 60
+_ORPHAN = {"at": None, "text": None, "busy": False}
+
+
+def _orphans() -> str:
+    """이 폴더에서 돌거나 이 폴더를 가리키는 작업 프로세스 중 부모가 끝난 것 (상주로 띄운 것은 따로 셈) · 하나라도 못 보면 그 수를 함께, 목록 실패 = UNKNOWN."""
+    try:
+        import paths
+        import psutil
+        from runner import ppid_snapshot
+        born = {p.pid: (p.info["name"] or "", p.info["create_time"]) for p in psutil.process_iter(["name", "create_time"])}
+        pp = ppid_snapshot()
+    except Exception:  # noqa: BLE001 — 못 재면 0 이 아니라 UNKNOWN
+        return UNK
+    root = str(ROOT).replace("\\", "/").lower().rstrip("/")
+    n = keep = blind = 0
+    for pid, (name, at) in born.items():
+        up = pp.get(pid)
+        if name.lower().removesuffix(".exe") not in _WORK_EXE or up is None:
+            continue
+        if up in born and not (os.name != "nt" and up == 1) and not (at and born[up][1] and born[up][1] > at + 1):   # 부모보다 먼저 태어났으면 번호 재사용
+            continue
+        try:
+            pr = psutil.Process(pid)
+            argv = [x.replace("\\", "/").lower() for x in pr.cmdline()]
+            line = " ".join(argv)
+            if root + "/" not in line + "/" and not (pr.cwd().replace("\\", "/").lower().rstrip("/") + "/").startswith(root + "/"):
+                continue
+        except psutil.NoSuchProcess:
+            continue
+        except (psutil.Error, OSError):
+            blind += 1
+            continue
+        #   python -X utf8 x.py: 값을 받는 옵션의 값은 건너뛴다 · -m/-c 는 스크립트가 아니다
+        script = next((argv[i + 1] for i, x in enumerate(argv[:-1]) if x in ("-file", "-f") and name.lower().startswith(("powershell", "pwsh"))), "") or next(
+            (x for i, x in enumerate(argv[1:], 1) if not x.startswith("-") and x != "/c" and argv[i - 1] not in ("-x", "-w", "-windowstyle", "-executionpolicy", "--check-hash-based-pycs")), "")
+        try:
+            at_dir = paths.canon(script, base=None if os.path.isabs(paths.from_bash(script)) else pr.cwd()).lower() if script else ""      # 상대 경로는 그 프로세스의 폴더 기준 · argv 는 소문자로 바꾼 것이라 양쪽을 맞춘다
+        except (psutil.Error, OSError):
+            at_dir = ""
+        if not {"-m", "-c"} & set(argv[1:argv.index(script)] if script else argv) and script.rsplit("/", 1)[-1].rsplit(".", 1)[0] in _RESIDENT and (
+                at_dir.startswith(paths.canon(str(ROOT)).lower() + os.sep)):      # 이름이 같아도 다른 폴더의 것은 이 킷의 상주가 아니다
+            keep += 1
+        else:
+            n += 1
+    if blind and not n:                    # 못 본 것이 있는데 찾은 것이 없으면 «0» 이라고 할 수 없다
+        return f"{UNK} (확인 못 한 것 {blind} · 상주 {keep})"
+    return f"고아 {n} (상주 {keep} 제외{f' · 확인 못 한 것 {blind}' if blind else ''})"
+
+
+def _orphans_cached() -> str:
+    """전체 프로세스 조회는 2~3초라 화면 갱신을 막지 않게 뒤에서 60초마다 — 첫 값이 나오기 전은 0 이 아니라 UNKNOWN."""
+    import threading
+    now = time.monotonic()
+    if not _ORPHAN["busy"] and (_ORPHAN["at"] is None or now - _ORPHAN["at"] > _ORPHAN_TTL_S):
+        _ORPHAN["busy"] = True
+
+        def work():
+            try:
+                _ORPHAN["text"] = _orphans()
+            except Exception:  # noqa: BLE001 — 옛 값을 계속 보이면 «지금 값» 으로 읽힌다
+                _ORPHAN["text"] = UNK
+            finally:
+                _ORPHAN.update(at=time.monotonic(), busy=False)
+        threading.Thread(target=work, daemon=True).start()
+    if _ORPHAN["at"] is not None and now - _ORPHAN["at"] > 5 * _ORPHAN_TTL_S:      # 조회가 멈추면 옛 값을 지금 값처럼 보이지 않는다
+        return f"{UNK} (마지막 측정 {int((now - _ORPHAN['at']) / 60)}분 전)"
+    return _ORPHAN["text"] or f"{UNK} (재는 중)"
+
+
 def _resources(now: float) -> dict:
     """상태줄 띠와 같은 원천(band-hw.json · 백그라운드 갱신)을 읽기만 — 여기서 새로 수집하지 않음 (중복 수집 X).
     Commit 은 정본 repair_sandbox.commit_memory (ctypes 1회 · 측정 불가 = measured False)."""
@@ -532,6 +651,7 @@ def _resources(now: float) -> dict:
             out["procs"] = f"python {gc.get('python_procs')} · claude {gc.get('claude_procs')}"
     except Exception:
         pass
+    out["orphans"] = _orphans_cached()
     return out
 
 
@@ -825,7 +945,8 @@ def _snapshot(rid: str | None = None, now: float | None = None, git=_git) -> dic
         p, pd = FAIL, "실패 대상 있음"
     else:
         miss = sum(t["state"] == NORECV for t in prop["targets"])
-        p, pd = WAIT, "일부 대상 구버전" if not miss else f"적용 기록이 없는 대상 {miss}개"
+        held = sum(t["state"] == HELD for t in prop["targets"])
+        p, pd = WAIT, f"적용 기록이 없는 대상 {miss}개" if miss else f"보류된 대상 {held}개" if held else "일부 대상 구버전"
     stages.append(("전파", p, pd))
 
     blocking = [s for s in stages if s[1] not in (DONE, NA)]
@@ -861,7 +982,10 @@ def text_view(s: dict) -> str:
         out.append(f"  진행: {pg['done']}/{pg['total']} ({pg['pct']}%)" if pg else "  진행: 분모 미확정 — 단계만 표시")
         out.append("  닫기: " + ("가능 (전부 완료)" if s["close_allowed"] else "불가 (미완료 단계 있음)"))
     for c in s.get("collab", [])[:3]:
-        out.append(f"  협업 {c['id']}: {c['status']} · {c['received']} · {c['ack']}")
+        n = c.get("criteria")
+        out.append(f"  협업 {c['id']}: {c['status']} · {c['received']} · {c['ack']}"
+                   + (f" · 기준 {n['met']}/{n['total']} 충족" + (f" · 사용자 결정으로 닫음 {n['user']}" if n["user"] else "") if n else ""))
+    out.append("  고아 프로세스: " + str((s.get("resources") or {}).get("orphans") or UNK))
     for p in (s.get("fleet") or {}).get("pcs", []):
         out.append(f"  {p['name']}: 자동 개발 정책 {p['auto_dev']} · 동시 작업 {p['parallel']}")
     rep = s.get("repeat_errors") or {"state": UNK, "rows": []}
@@ -951,7 +1075,7 @@ const ICON={'완료':'●','진행 중':'◐','실패':'✕','미측정':'?','�
 // 기록값 → 화면 말 (모르는 값은 기록 그대로)
 const KO={pending:'진행 중',implemented:'구현됨',verified:'보완 중',completed:'완료',done:'완료',deferred:'보류',cancelled:'취소',approval_required:'승인 필요',
  out_of_scope:'범위 밖',PASS:'통과',PARTIAL:'일부 완료',BLOCKED:'막힘',FAIL:'실패',DONE:'완료',blocked:'보류',pass:'통과',regression:'신규 회귀'};
-const TONE={'완료':'완료','통과':'완료','정상':'완료','진행 중':'진행','실행 중':'진행','일부 완료':'진행','보완 중':'진행','구현됨':'진행','실패':'실패','막힘':'실패',timeout:'실패','자원부족':'실패','미측정':'미측정','미수신':'미측정','정책과 같음':'완료','정책과 다름':'진행'};
+const TONE={'보류':'대기','완료':'완료','통과':'완료','정상':'완료','진행 중':'진행','실행 중':'진행','일부 완료':'진행','보완 중':'진행','구현됨':'진행','실패':'실패','막힘':'실패',timeout:'실패','자원부족':'실패','미측정':'미측정','미수신':'미측정','정책과 같음':'완료','정책과 다름':'진행'};
 function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function ko(x){return KO[x]||String(x==null?'':x)}
 function cls(s){s=String(s);return s.startsWith('진행')?'진행':s.split(' ')[0]}
@@ -1010,9 +1134,9 @@ async function tick(){if(document.hidden||busy)return;busy=true;let got=0;const 
  const cm=String(rs.commit).match(/^(.*?)\s*\((\d+(?:\.\d+)?)%\)/);
  $('res').innerHTML=(hw.length?hw.join(''):'<div class="g"><span>하드웨어</span><span class="미측정">'+esc(rs.hw)+'</span></div>')
   +(cm?gauge('가상 메모리',+cm[2],cm[1]):'<div class="g"><span>가상 메모리</span><span class="미측정">'+esc(rs.commit)+'</span></div>')
-  +'<h4>새 작업 허용</h4><dl class="kv">'+row('단계',esc(String(ad.level))+' · 동시 '+esc(String(ad.max_parallel))+'개 · 작업당 '+esc(String(ad.task_est_gb))+'GB')+row('대기 이유',esc(String(ad.reason)))+row('프로세스',esc(String(rs.procs)))+row('반복 오류',(function(r){r=r||{state:'미측정',rows:[]};if(r.state!=='측정')return esc(String(r.state));return r.rows.length?r.rows.map(function(x){return esc(x.rule)+' '+esc(String(x.count))+'회'}).join(' · '):'없음'})(s.repeat_errors))+row('비용',(function(c){c=c||{state:'미측정',total:0};if(c.state!=='측정')return esc(String(c.state))+' · 기록 '+esc(String(c.total||0))+'건';return '$'+esc(String(c.usd))+' (최근 '+esc(String(c.days))+'일 · 비용 기록 '+esc(String(c.with_cost))+'/'+esc(String(c.total))+'건)'})(s.cost))+row('로컬 LLM',esc(rs.llm))+row('토큰','미측정 (상태줄에서만 표시)')+'</dl>';
- $('col').innerHTML='<tr><th>요청</th><th>상태</th><th>수신 확인</th><th>보고</th><th class="hide">근거</th></tr>'+(s.collab.length?s.collab.map(c=>'<tr><td>'+esc(c.id)+' <span class="sub">'+(String(c.path).includes('/requests/')?'지시':'검토')+' <code>'+esc(c.review_blob)+'</code></span></td><td>'+pill(c.status)+'</td><td>'+esc(c.received)+(c.received_at?' <span class="sub">'+iso(c.received_at)+'</span>':'')+'</td><td'+(c.ack.startsWith('새 지시')?' class="진행"':'')+'>'+esc(c.ack)+'</td><td class="hide">'+links(c)+'</td></tr>').join(''):'<tr><td colspan=5 class="sub">협업 기록 없음</td></tr>');
- $('prop').innerHTML='<tr><th>대상</th><th>상태</th><th class="hide">커밋</th><th class="hide">소요</th><th>시각</th></tr>'+(s.propagation.targets.length?s.propagation.targets.map(t=>'<tr><td>'+esc(t.target)+'</td><td>'+pill(t.state)+'</td><td class="hide"><code>'+esc(t.head)+'</code></td><td class="hide">'+(t.sec!=null?esc(t.sec)+'초':'')+'</td><td>'+iso(t.at)+'</td></tr>').join(''):'<tr><td colspan=5 class="sub">전파 기록 없음 (미측정)</td></tr>');
+  +'<h4>새 작업 허용</h4><dl class="kv">'+row('단계',esc(String(ad.level))+' · 동시 '+esc(String(ad.max_parallel))+'개 · 작업당 '+esc(String(ad.task_est_gb))+'GB')+row('대기 이유',esc(String(ad.reason)))+row('프로세스',esc(String(rs.procs)))+row('고아 프로세스',esc(String(rs.orphans||'UNKNOWN')))+row('반복 오류',(function(r){r=r||{state:'미측정',rows:[]};if(r.state!=='측정')return esc(String(r.state));return r.rows.length?r.rows.map(function(x){return esc(x.rule)+' '+esc(String(x.count))+'회'}).join(' · '):'없음'})(s.repeat_errors))+row('비용',(function(c){c=c||{state:'미측정',total:0};if(c.state!=='측정')return esc(String(c.state))+' · 기록 '+esc(String(c.total||0))+'건';return '$'+esc(String(c.usd))+' (최근 '+esc(String(c.days))+'일 · 비용 기록 '+esc(String(c.with_cost))+'/'+esc(String(c.total))+'건)'})(s.cost))+row('로컬 LLM',esc(rs.llm))+row('토큰','미측정 (상태줄에서만 표시)')+'</dl>';
+ $('col').innerHTML='<tr><th>요청</th><th>상태</th><th>수신 확인</th><th>보고</th><th class="hide">근거</th></tr>'+(s.collab.length?s.collab.map(c=>'<tr><td>'+esc(c.id)+' <span class="sub">'+(String(c.path).includes('/requests/')?'지시':'검토')+' <code>'+esc(c.review_blob)+'</code></span></td><td>'+pill(c.status)+(c.criteria?' <span class="sub">기준 '+esc(String(c.criteria.met))+'/'+esc(String(c.criteria.total))+' 충족'+(c.criteria.user?' · 사용자 결정으로 닫음 '+esc(String(c.criteria.user)):'')+'</span>':'')+'</td><td>'+esc(c.received)+(c.received_at?' <span class="sub">'+iso(c.received_at)+'</span>':'')+'</td><td'+(c.ack.startsWith('새 지시')?' class="진행"':'')+'>'+esc(c.ack)+'</td><td class="hide">'+links(c)+'</td></tr>').join(''):'<tr><td colspan=5 class="sub">협업 기록 없음</td></tr>');
+ $('prop').innerHTML='<tr><th>대상</th><th>상태</th><th class="hide">커밋</th><th class="hide">소요</th><th>시각</th></tr>'+(s.propagation.targets.length?s.propagation.targets.map(t=>'<tr><td>'+esc(t.target)+'</td><td>'+pill(t.state)+(t.reason?'<div class="sub">'+esc(t.reason)+'</div>':'')+'</td><td class="hide"><code>'+esc(t.head)+'</code></td><td class="hide">'+(t.sec!=null?esc(t.sec)+'초':'')+'</td><td>'+iso(t.at)+'</td></tr>').join(''):'<tr><td colspan=5 class="sub">전파 기록 없음 (미측정)</td></tr>');
  const fl=s.fleet;$('pcs').innerHTML='<h4>자동 개발 환경 · 정책 <code>'+esc(fl.policy.head)+'</code> '+iso(fl.policy.at)+'</h4><table><tr><th>PC</th><th>정책 적용</th><th>동시 작업</th><th>최근 회귀 자원 (평균 CPU / 최고 메모리)</th></tr>'
   +fl.pcs.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+pill(p.auto_dev)+(p.diff?' <span class="sub">'+esc(p.diff)+'개</span>':'')+'</td><td>'+esc(p.parallel)+'</td><td>'+(p.trend.length?p.trend.map(t=>esc(t.cpu==null?'?':Math.round(t.cpu))+'/'+esc(t.mem==null?'?':Math.round(t.mem))).join(' → ')+' <span class="sub">%</span>':'<span class="미측정">'+(p.auto_dev==='미수신'?'미수신':'미측정')+'</span>')+'</td></tr>').join('')+'</table>';
  $('evl').innerHTML=s.events.length?s.events.map(e=>'<li class="ev"><time>'+tm(e.t)+'</time><em>'+esc(e.src)+'</em><span>'+esc(e.text.replace(/^(\S+) ([a-z_]+)(?= ·|$)/,(m,i,x)=>i+' '+ko(x)))+'</span></li>').join(''):'<li class="sub">기록 없음</li>';
@@ -1021,7 +1145,12 @@ async function tick(){if(document.hidden||busy)return;busy=true;let got=0;const 
  }catch(e){const h=$('head');if(got===2){if(!/갱신 실패|표시 오류/.test(h.textContent))h.textContent+=' · 일부 표시 오류'}else failHead();   // 26차 #3: 표시 오류 뒤 응답 없음도 «이전 값» 표시
   $('req').textContent=got===2?('화면 표시 오류 — '+String(e&&e.message||e).slice(0,120)+' · 서버는 응답함 · 작업은 계속됨'):got===1?'관제 서버 응답 이상 (본문 해석 실패) — 화면 다시 열기 필요 · 작업은 계속됨':'관제 서버 응답 없음 — 작업은 계속됨';}finally{clearTimeout(tmo);busy=false;}}
 $('close').onclick=()=>{window.close();document.body.innerHTML='<p style="padding:24px">관제 화면만 닫았습니다. 작업·원장은 그대로입니다.</p>'};
-document.addEventListener('visibilitychange',tick);tick();setInterval(tick,3000);
+const TAB=Math.random().toString(36).slice(2);let seq=0,gone=false;   // 탭 상태 알림: seen 보임 · hidden 가려짐 · bye 닫힘 (순서 번호 = 늦게 온 앞 알림을 버림)
+function mark(s){if(gone&&s==='hidden')return;gone=s==='bye';try{   // 닫힐 때 pagehide 뒤에 visibilitychange 가 오면 «가려짐» 이 «닫힘» 을 덮는다
+navigator.sendBeacon('/tab?t='+T+'&id='+TAB+'&n='+(++seq)+'&s='+s)}catch(_){}}
+document.addEventListener('visibilitychange',()=>{mark(document.hidden?'hidden':'seen');tick()});
+addEventListener('pagehide',e=>{if(!e.persisted)mark('bye')});addEventListener('pageshow',e=>{if(e.persisted){mark('seen');tick()}});
+mark(document.hidden?'hidden':'seen');tick();setInterval(tick,3000);
 </script></body></html>"""
 
 
@@ -1034,6 +1163,14 @@ class _Srv(ThreadingHTTPServer):
     token = ""
     last_hit = 0.0
     last_tab = 0.0
+    claim_until = 0.0   # 12-29: 브라우저를 여는 중인 호출이 있는 동안 (동시 호출이 탭을 두 개 열지 않게)
+    allow_reuse_address = os.name != "nt"   # Windows 에서는 남이 쓰는 포트에도 붙는다 → 앞 서버의 포트를 다시 쓸 때 섞이지 않게 끈다
+    _tab_lock = threading.Lock()
+
+    def __init__(self, *a, **k):
+        self.tabs: dict = {}
+        super().__init__(*a, **k)
+
     grace_until = 0.0   # 12-26 설계 검증 8차 D9: 브라우저 열기 직전 짧은 유예 (활동 시각 last_hit 는 늘리지 않음)
     end_timer = False   # 14차 결함 6: 남은 유예 끝에 내려갈 예약이 이미 있는가 (중복 예약 X)
     grace_at = -1.0     # 13차 결함 3: 유예를 준 시각 — «마지막 활동 뒤 한 번» 판정은 끝나는 시각이 아니라 준 시각으로
@@ -1043,6 +1180,34 @@ class _Srv(ThreadingHTTPServer):
     _state_lock = threading.Lock()
     _state_cache = (float("-inf"), b"", 0.0)   # 22차 D: 0.0 이면 부팅 1초 안 첫 요청을 «실패 기록» 으로 읽었다
     _state_err = ""   # 24차 D1: 실패 창 동안 받는 요청에도 원래 원인을 함께 준다
+
+    def tab_mark(self, tid: str, seq: int, state: str) -> None:
+        with self._tab_lock:
+            old = self.tabs.get(tid)
+            if old and (old[0] >= seq or old[1] == "bye" and state == "hidden"):   # 닫힌 뒤의 «가려짐» 은 닫히는 중에 온 알림
+                return
+            if len(self.tabs) >= 50 and tid not in self.tabs:
+                self.tabs.pop(min(self.tabs, key=lambda k: (self.tabs[k][1] != "bye", self.tabs[k][2])))   # 닫힌 탭 기록부터 버린다
+            self.tabs[tid] = [seq, state, time.time()]
+
+    def tab_open(self) -> bool:
+        """닫혔다고 알리지 않은 탭이 있는가 (보이던 탭은 조회 시각으로 · 가려진 탭은 알림 기록으로)."""
+        now = time.time()
+        with self._tab_lock:
+            return now - self.last_tab < TAB_ALIVE_S and not self._all_bye() or any(s == "hidden" and now - at < TAB_HOLD_S for _n, s, at in self.tabs.values())
+
+    def _all_bye(self) -> bool:
+        return bool(self.tabs) and all(s == "bye" for _n, s, _at in self.tabs.values())
+
+    def claim(self) -> bool:
+        """브라우저를 열 차례를 한 호출에만 준다 (여는 데 실패하면 15초 뒤 풀린다)."""
+        if self.tab_open():
+            return False
+        with self._tab_lock:
+            if time.time() < self.claim_until:
+                return False
+            self.claim_until = time.time() + 15.0
+            return True
 
     def state_body(self) -> bytes:
         """snapshot 계산은 한 번에 1개 · 재사용 창 = max(1초, 직전 계산 시간 × 4) 안이면 방금 결과를 그대로 받는다.
@@ -1107,10 +1272,13 @@ class _H(BaseHTTPRequestHandler):
             return
         if u.path == "/health":
             # 12-26 결함 점검 영역4: 생존 확인은 활동이 아니다 — 지시마다 open_control 이 /health 를 불러 유휴 종료가 31시간 안 걸림
-            body = json.dumps({"ok": True, "tab_age": time.time() - self.server.last_tab, "ver": CODE_VER}).encode()
+            body = json.dumps({"ok": True, "tab_age": time.time() - self.server.last_tab, "tab_open": self.server.tab_open(), "ver": CODE_VER}).encode()
             ctype = "application/json"
         elif not hmac.compare_digest(tok, self.server.token):
             return self._deny(403)
+        elif u.path == "/claim":
+            body = json.dumps({"claim": self.server.claim()}).encode()
+            ctype = "application/json"
         elif u.path == "/touch":
             # 8차 D9: 열기 직전 확인은 활동이 아니다 — 예전엔 "/" 를 불러 last_hit 를 갱신해 브라우저가 실패해도 지시마다 수명이 30분씩 늘었다
             # 12차 F3: 유예는 마지막 활동 뒤 한 번만 — 60초보다 자주 부르면 매번 늘어나 브라우저가 실패해도 서버가 영영 살았다
@@ -1169,6 +1337,56 @@ class _H(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
+    def do_POST(self):
+        """탭 상태 알림(sendBeacon)만 받는다 — 같은 토큰·주소 검사."""
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        self.close_connection = True              # 본문은 읽지 않는다
+        if not self._host_ok() or u.path != "/tab" or not hmac.compare_digest((q.get("t") or [""])[0], self.server.token):
+            return self._deny(403)
+        tid, n, s = ((q.get(k) or [""])[0] for k in ("id", "n", "s"))
+        if not (0 < len(tid) <= 32 and tid.isalnum() and n.isdecimal() and len(n) < 10 and s in ("seen", "hidden", "bye")):
+            return self._deny(400)
+        self.server.tab_mark(tid, int(n), s)
+        if s != "bye":
+            self.server.last_hit = time.time()
+        self._deny(204)
+
+
+def _boot_time() -> float:
+    try:
+        import psutil
+        return float(psutil.boot_time())
+    except Exception:
+        return 0.0
+
+
+def _last_file() -> Path:
+    """내려간 서버의 주소와 열린 탭 — 다음 서버가 같은 주소로 떠서 그 탭이 다시 이어진다"""
+    return SERVER_FILE.with_name("web-control-last.json")
+
+
+def _last_server() -> dict:
+    """앞 서버의 주소와 열린 탭 (PC 를 다시 켰거나 오래됐으면 쓰지 않음)."""
+    d = _read_json(_last_file(), {}) or {}
+    try:
+        ok = max(_boot_time(), time.time() - 12 * 3600) < float(d["at"]) and 1024 <= int(d["port"]) <= 65535 and len(str(d["token"])) >= 32 and isinstance(d["tabs"], dict)
+        return d if ok else {}
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return {}
+
+
+def _save_last(srv) -> None:
+    try:
+        tmp = _last_file().with_suffix(f".{os.getpid()}.tmp")
+        with srv._tab_lock:
+            tabs = {k: v for k, v in srv.tabs.items() if v[1] != "bye"}
+        tmp.write_text(json.dumps({"port": srv.server_address[1], "token": srv.token, "tabs": tabs, "at": time.time()}), encoding="utf-8")
+        os.replace(tmp, _last_file())
+    except OSError:
+        pass                                      # 못 남기면 다음 서버가 새 주소로 뜬다 (종전 동작)
+
+
 def _code_changed() -> bool:
     """실행 중인 서버의 코드 지문(CODE_VER)과 디스크의 지금 파일이 다르면 True · 읽기 실패·지문 없음 = False(내려가지 않음)."""
     if not CODE_VER:
@@ -1180,9 +1398,24 @@ def _code_changed() -> bool:
         return False
 
 
+def _good_tabs(tabs) -> dict:
+    """앞 서버가 남긴 탭 목록에서 모양이 맞는 것만 (순서 번호 · 상태 · 시각)."""
+    if not isinstance(tabs, dict):
+        return {}
+    return {str(k): list(v) for k, v in tabs.items() if isinstance(v, (list, tuple)) and len(v) == 3 and type(v[0]) is int
+            and v[1] in ("seen", "hidden", "bye") and type(v[2]) in (int, float)}
+
+
 def serve(rid: str | None = None) -> int:
-    srv = _Srv(("127.0.0.1", 0), _H)
-    srv.token = secrets.token_urlsafe(24)
+    last = _last_server()
+    try:
+        srv = _Srv(("127.0.0.1", int(last["port"])), _H) if last else None
+    except OSError:                               # 그 포트를 다른 프로그램이 쓴다
+        srv = None
+    if srv is None:
+        last, srv = {}, _Srv(("127.0.0.1", 0), _H)
+    srv.token = last.get("token") or secrets.token_urlsafe(24)
+    srv.tabs = _good_tabs(last.get("tabs"))
     srv.rid = rid
     srv.last_hit = time.time()
     STATE.mkdir(parents=True, exist_ok=True)
@@ -1201,10 +1434,23 @@ def serve(rid: str | None = None) -> int:
             if _code_changed():   # 77차 R5-a: 옛 탭이 /api/state 를 계속 불러 옛 판 서버가 안 내려감 → 디스크 코드가 바뀌면 스스로 내려감(새 클라이언트가 새 판을 띄움)
                 srv.shutdown()
                 return
+    _save_last(srv)                               # 강제 종료되어도 다음 서버가 같은 주소로 뜨게 (탭 목록은 아래에서 다시 남긴다)
+
+    def _keep():
+        old = None
+        while True:
+            time.sleep(5)
+            cur = {k: v[1] for k, v in list(srv.tabs.items())}
+            if cur != old:
+                _save_last(srv)
+                old = cur
+    threading.Thread(target=_keep, daemon=True).start()
     threading.Thread(target=_idle, daemon=True).start()
     try:
         srv.serve_forever()
     finally:
+        srv.server_close()                        # 다음 서버가 같은 포트를 쓸 수 있게
+        _save_last(srv)
         cur = _read_json(SERVER_FILE, {}) or {}
         if cur.get("pid") == os.getpid():
             try:
@@ -1240,6 +1486,17 @@ def _touch(info: dict, out: dict | None = None) -> bool | None:
         return False
 
 
+def _claim(info: dict) -> bool | None:
+    """탭을 열 차례를 받는다 — False = 이미 열린 탭이 있거나 다른 호출이 여는 중 · None = 모름(종전대로 연다)."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{info['port']}/claim?t={info['token']}", timeout=2) as r:
+            v = json.loads(r.read().decode()).get("claim")
+            return v if isinstance(v, bool) else None
+    except Exception:
+        return None
+
+
 def _spawn_server(rid: str | None) -> None:
     """창 방지 정본 hooks/prompt/_common.child_creationflags (R363·R376 — DETACHED 는 NO_WINDOW 를 무효화하므로 쓰지 않음)
     · 작업 묶음 밖(BREAKAWAY)으로 띄워 훅 종료 뒤에도 서버가 남게 하고, 막힌 환경이면 한 번 더 (statusline _spawn_refresh 와 같은 방식)."""
@@ -1264,13 +1521,19 @@ def _spawn_server(rid: str | None) -> None:
             continue
 
 
+def _has_tab(health: dict) -> bool:
+    return bool(health.get("tab_open", health.get("tab_age", 1e9) < TAB_ALIVE_S))
+
+
 def open_control(rid: str | None = None, browser=None, wait_s: float = 8.0) -> dict:
     """서버 재사용(없으면 기동) → 살아 있는 탭이 없을 때만 브라우저를 연다. 실패해도 개발은 막지 않는다."""
     info = _read_json(SERVER_FILE, {}) or {}
     # 15차 결함 16: 생존 확인 불가(None · proc_lock 못 불러옴)를 «죽음» 으로 보면 옛 서버를 두고 새로 띄웠다 → 모름은 응답(probe)으로 판단
     health = _probe(info) if info.get("port") and _pid_alive(info.get("pid")) is not False else None
     if health and CODE_VER and health.get("ver") != CODE_VER:   # 옛 판 서버 = 쓰지 않음 (영역4 · 위 CODE_VER 주석)
-        health = None
+        health, end = None, time.time() + wait_s * 4.5          # 옛 서버는 30초 안에 스스로 내려간다 → 그 뒤에 띄워야 같은 주소를 이어받아 열린 탭이 산다
+        while time.time() < end and _probe(info):
+            time.sleep(0.3)
     started = False
 
     def _old_up(pid) -> bool:
@@ -1279,7 +1542,7 @@ def open_control(rid: str | None = None, browser=None, wait_s: float = 8.0) -> d
 
     def _tab_alive_now():   # 15차 결함 14: 기다리는 사이 다른 호출자가 탭을 열었으면 또 열지 않는다
         h = _probe(info)
-        return bool(h) and h.get("tab_age", 1e9) < TAB_ALIVE_S
+        return bool(h) and _has_tab(h)
 
     def _start():
         nonlocal info
@@ -1295,7 +1558,7 @@ def open_control(rid: str | None = None, browser=None, wait_s: float = 8.0) -> d
         health, started = _start(), True
     if not health:
         return {"ok": False, "reason": "서버 기동 확인 실패", "started": started}
-    if health.get("tab_age", 1e9) < TAB_ALIVE_S:
+    if _has_tab(health):
         url = f"http://127.0.0.1:{info['port']}/?t={info['token']}"
         return {"ok": True, "opened": False, "reason": "열린 탭이 스스로 갱신 중", "url": url, "started": started}
     tw: dict = {}
@@ -1318,7 +1581,7 @@ def open_control(rid: str | None = None, browser=None, wait_s: float = 8.0) -> d
         if not health or _touch(info) is not True:
             return {"ok": False, "reason": "서버 기동 확인 실패", "started": started}
     url = f"http://127.0.0.1:{info['port']}/?t={info['token']}"
-    if _tab_alive_now():
+    if _tab_alive_now() or _claim(info) is False:
         return {"ok": True, "opened": False, "reason": "열린 탭이 스스로 갱신 중", "url": url, "started": started}
     try:
         if browser is None:
@@ -1346,6 +1609,7 @@ def main(argv=None) -> int:
         r = open_control(a.request)
         print(json.dumps({k: v for k, v in r.items() if k != "url"}, ensure_ascii=False))
         return 0
+    _ORPHAN.update(at=time.monotonic(), text=_orphans())      # 한 번 찍고 끝나므로 뒤에서 재면 값이 나오기 전에 출력한다
     s = snapshot(a.request)
     print(text_view(s) if a.text else json.dumps(s, ensure_ascii=False, indent=1))
     return 0

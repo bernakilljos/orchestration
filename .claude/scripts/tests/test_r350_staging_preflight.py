@@ -80,6 +80,30 @@ def test_synced_marketplace_passes(tmp_path):
     assert _missing(r) == []
 
 
+@pytest.mark.parametrize("body", ["exit 1", "echo '{broken'"])
+def test_secret_hook_failure_is_unknown_when_publishing(tmp_path, monkeypatch, body):
+    """12-29: 비밀값 훅이 죽거나 출력이 깨지면 «막을 것 없음» 이 됐다 — 게시는 커밋 훅이 다시 돌지 않으므로 판정 불가여야 한다."""
+    r = _repo(tmp_path)
+    # 앞 훅은 통과로 고정하고 비밀값 훅만 바꿔 본다
+    (r / ".claude" / "hooks" / HOOK.name).write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8", newline="\n")
+    scan = r / ".claude" / "hooks" / "secret-scan.sh"
+    scan.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8", newline="\n")
+    assert iv.staging_preflight(r, preflight=False) == []
+    scan.write_text(f"#!/usr/bin/env bash\n{body}\n", encoding="utf-8", newline="\n")
+    assert iv.staging_preflight(r, preflight=False) is None
+    assert iv.staging_preflight(r) == ["비밀값 훅이 돌지 못함 — 다시 실행"]      # 시험 앞에서도 막는다 — 긴 게이트 뒤 커밋에서야 알지 않게
+    scan.unlink()                                                     # 이 훅을 쓰지 않는 저장소 = 종전대로 (게시 시험의 가짜 저장소가 이 꼴)
+    assert iv.staging_preflight(r, preflight=False) == []
+
+
+def test_commit_hook_that_dies_stops_the_gate(tmp_path):
+    """동반 파일 훅이 돌다 죽으면 «누락 없음» 도 «판정 안 함» 도 아니다 — 게이트를 시작하지 않는다."""
+    r = _repo(tmp_path)
+    (r / ".claude" / "hooks" / HOOK.name).write_text("#!/usr/bin/env bash\nexit 127\n", encoding="utf-8", newline="\n")
+    assert iv.staging_preflight(r) == ["커밋 훅이 돌지 못함 (종료 코드 127) — 다시 실행"]
+    assert iv.staging_preflight(r, preflight=False) is None
+
+
 def test_unstaged_marketplace_fix_still_flagged(tmp_path):
     """작업 폴더에서만 고치고 stage 안 하면 여전히 누락 (스테이징 내용으로 비교)."""
     r = _repo(tmp_path)
@@ -149,6 +173,140 @@ def test_ordinary_stage_passes_the_scan_hook(tmp_path):
     assert _missing(r) == []                      # stage 에 없는 파일로는 막지 않는다
 
 
+@pytest.mark.parametrize("tool, rc, rows, want", [
+    (True, 2, '[{"File": "t.py", "StartLine": 3, "Secret": "VALUE"}]', ["비밀값 검사(gitleaks)가 커밋을 막음 — t.py:3"]),
+    (True, 2, "{", ["비밀값 검사(gitleaks)가 커밋을 막음 — 자리를 읽지 못함"]),
+    (True, 0, "[]", []),
+    (True, 127, "[]", ["비밀값 검사(gitleaks)가 돌지 못함 — 다시 실행"]),
+    (True, "0 실행실패", "[]", ["비밀값 검사(gitleaks)가 돌지 못함 — 다시 실행"]),      # 훅은 커밋을 막지 않으려 0 으로 끝난다
+    (False, 2, "[]", [])])
+def test_second_secret_hook_is_seen_before_the_long_gate(tmp_path, monkeypatch, tool, rc, rows, want):
+    """12-29: 이 훅은 커밋·push 때만 돌아, 시험 파일의 가짜 값을 긴 게이트가 끝난 뒤에야 알 수 있었다. 도구가 없으면 부르지 않는다(내려받기 시작)."""
+    r = _repo(tmp_path)
+    real = shutil.which
+    monkeypatch.setattr(shutil, "which", lambda n, *a, **k: None if n == "gitleaks" else real(n, *a, **k))
+    h = r / "plugins" / "sec_scan" / "hooks" / "pre-commit-secrets.sh"
+    h.parent.mkdir(parents=True)
+    say = "echo 'gitleaks 실행 실패 rc=126' >&2\n" if str(rc).endswith("실행실패") else ""
+    h.write_text(f"#!/usr/bin/env bash\n{say}exit {str(rc).split()[0]}\n", encoding="utf-8", newline="\n")
+    st = r / ".claude" / "state"
+    (st / "tools").mkdir(parents=True)
+    (st / "gitleaks-staged.json").write_text(rows, encoding="utf-8")
+    if tool:
+        (st / "tools" / "gitleaks.exe").write_bytes(b"")
+    assert _missing(r) == want
+
+
+def test_second_secret_hook_runs_in_an_isolated_worktree_and_when_publishing(tmp_path, monkeypatch):
+    """격리 worktree 에는 도구 폴더가 없다 — 원래 저장소의 도구로 검사하고, 게시 때 돌지 못하면 판정 불가다."""
+    r = _repo(tmp_path)
+    real = shutil.which
+    monkeypatch.setattr(shutil, "which", lambda n, *a, **k: None if n == "gitleaks" else real(n, *a, **k))
+    h = r / "plugins" / "sec_scan" / "hooks" / "pre-commit-secrets.sh"
+    h.parent.mkdir(parents=True)
+    # 설치를 시작하지 말라는 표시와 도구 폴더가 넘어왔을 때만 2, 아니면 1
+    h.write_text('#!/usr/bin/env bash\n[ "$SEC_TOOLS_NO_INSTALL" = 1 ] && command -v gitleaks.exe >/dev/null && exit 2\nexit 1\n', encoding="utf-8", newline="\n")
+    (r / ".claude" / "hooks" / HOOK.name).write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8", newline="\n")
+    _git(r, "add", "-A")
+    _git(r, "commit", "-qm", "hook")
+    tools = r / ".claude" / "state" / "tools"
+    tools.mkdir(parents=True)
+    (tools / "gitleaks.exe").write_bytes(b"MZ")
+    (tools / "gitleaks.exe").chmod(0o755)
+    wt = tmp_path / "wt"
+    _git(r, "worktree", "add", "-q", "--detach", str(wt))
+    blocked = ["비밀값 검사(gitleaks)가 커밋을 막음 — 자리를 읽지 못함"]
+    assert (iv.staging_preflight(wt), iv.staging_preflight(wt, preflight=False)) == (blocked, blocked)
+    (wt / "plugins" / "sec_scan" / "hooks" / h.name).write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8", newline="\n")
+    assert iv.staging_preflight(wt, preflight=False) is None
+
+
+def test_publishing_without_the_tool_still_runs_the_hooks_own_patterns(tmp_path, monkeypatch):
+    """gitleaks 를 깐 적 없는 PC 에서 게시하면 훅을 부르지도 않고 «막을 것 없음» 이 됐다 — 게시 뒤에는 다시 검사할 곳이 없다."""
+    r = _repo(tmp_path)
+    real = shutil.which
+    monkeypatch.setattr(shutil, "which", lambda n, *a, **k: None if n == "gitleaks" else real(n, *a, **k))
+    (r / ".claude" / "hooks" / HOOK.name).write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8", newline="\n")
+    h = r / "plugins" / "sec_scan" / "hooks" / "pre-commit-secrets.sh"
+    h.parent.mkdir(parents=True)
+    got = []
+    for rc in (2, 0, 1):
+        h.write_text(f'#!/usr/bin/env bash\n[ "$SEC_TOOLS_NO_INSTALL" = 1 ] && exit {rc}\nexit 3\n', encoding="utf-8", newline="\n")
+        got.append(iv.staging_preflight(r, preflight=False))
+    assert got == [["비밀값 검사(gitleaks)가 커밋을 막음 — 자리를 읽지 못함"], [], None]
+
+
+@pytest.mark.parametrize("miss, rc", [(["비밀값 훅이 돌지 못함 — 다시 실행"], 3), (["guide.txt"], 1), ([], 0), (None, 3)])
+def test_cli_preflight_exit_code(monkeypatch, miss, rc):
+    monkeypatch.setattr(iv, "staging_preflight", lambda *a, **k: miss)
+    assert iv._cli_main(["x", "preflight"]) == rc
+
+
+@pytest.mark.parametrize("miss, want", [(["비밀값 훅이 커밋을 막음 — x", "guide.txt"], True), (["guide.txt", "비밀값 훅이 돌지 못함"], True), (["비밀값 훅이 커밋을 막음 — x", "비밀값 검사(gitleaks)가 돌지 못함"], True), (["비밀값 훅이 커밋을 막음 — x"], False)])
+def test_mixed_reasons_are_told_together(miss, want):
+    assert iv._mixed_missing(miss) is want
+
+
+def _env_without_gitleaks(r):
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PATH"}
+    env.update(CLAUDE_PROJECT_DIR=r.as_posix(), SEC_TOOLS_NO_INSTALL="1",
+               PATH=os.pathsep.join(d for d in os.environ["PATH"].split(os.pathsep) if not (Path(d) / "gitleaks.exe").exists() and not (Path(d) / "gitleaks").exists()))
+    return env
+
+
+@pytest.mark.parametrize("staged, work, enc", [
+    ("x = 1\n", "k = 'gh" + "p_" + "A1b2C3d4E5" * 3 + "A1b2C3'\n", "utf-8"),       # 스테이징 뒤 넣은 값을 `git commit a.txt` 로 올리는 꼴
+    ("AS" + "IA" + "Q7" * 8 + "\n", "x\n", "utf-16"),                               # 첫 글자부터 키 — 앞에 BOM 만 있다
+])
+def test_hooks_own_patterns_see_work_file_and_bom(tmp_path, staged, work, enc):
+    r = _repo(tmp_path)
+    (r / "a.txt").write_text(staged, encoding=enc)
+    _git(r, "add", "-A")
+    (r / "a.txt").write_text(work, encoding="utf-8")
+    h = ROOT / "plugins" / "sec_scan" / "hooks" / "pre-commit-secrets.sh"
+    res = subprocess.run([BASH, h.as_posix()], input=json.dumps({"tool_input": {"command": "git commit a.txt"}}), capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", env=_env_without_gitleaks(r), cwd=str(r))
+    assert res.returncode == 2
+
+
+@pytest.mark.parametrize("bad, want", [(None, 0), ("한글 119.txt", 2)])
+def test_hooks_own_patterns_finish_many_files_in_time(tmp_path, bad, want):
+    """파일마다 프로세스를 여러 개 띄워 180파일이면 훅 제한 30초를 넘겼다 (gitleaks 없는 PC 의 큰 커밋이 막힘)."""
+    r = _repo(tmp_path)
+    for i in range(180):
+        (r / f"한글 {i}.txt").write_text("x = 1\n", encoding="utf-8")
+    if bad:
+        (r / bad).write_text("k = 'gh" + "p_" + "A1b2C3d4E5" * 3 + "A1b2C3'\n", encoding="utf-8")
+    _git(r, "add", "-A")
+    trace = tmp_path / "git_trace.txt"
+    h = ROOT / "plugins" / "sec_scan" / "hooks" / "pre-commit-secrets.sh"
+    res = subprocess.run([BASH, h.as_posix()], input=json.dumps({"tool_input": {"command": "git commit"}}), capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", env={**_env_without_gitleaks(r), "GIT_TRACE": trace.as_posix()}, cwd=str(r))
+    assert res.returncode == want
+    if not bad:
+        assert trace.read_text(encoding="utf-8", errors="replace").count("built-in: git") < 20      # 시간 대신 실행 횟수로 본다 (부하에 흔들리지 않게)
+
+
+@pytest.mark.parametrize("name", ["한글 이름.py", "a b.txt", "plain.txt"])
+def test_hooks_own_patterns_see_every_staged_name(tmp_path, name):
+    """gitleaks 가 없을 때의 자체 검사가 이름을 공백으로 쪼개고 한글 이름을 못 찾아 그런 파일은 검사 없이 지나갔다."""
+    r = _repo(tmp_path)
+    h = r / "plugins" / "sec_scan" / "hooks" / "pre-commit-secrets.sh"
+    h.parent.mkdir(parents=True)
+    shutil.copy(ROOT / "plugins" / "sec_scan" / "hooks" / h.name, h)
+    env = _env_without_gitleaks(r)
+    got = []
+    token = "k = 'gh" + "p_" + "A1b2C3d4E5" * 3 + "A1b2C3'\n"
+    for text, enc in (("x = 1\n", "utf-8"), (token, "utf-8"), ("-----BEGIN RSA " + "PRIVATE KEY-----\n", "utf-8"), ("-----BEGIN " + "PRIVATE KEY-----\n", "utf-8"),
+                      ("-----BEGIN PGP " + "PRIVATE KEY BLOCK-----\n", "utf-8"), (token, "utf-16"), ("x = 1\n", "utf-16")):      # utf-16 = PowerShell 5.1 의 > 기본값
+        (r / name).write_text(text, encoding=enc)
+        _git(r, "add", "-A")
+        (r / name).write_text("작업 폴더만 고침\n", encoding="utf-8")      # 커밋될 내용을 봐야 한다
+        got.append(subprocess.run([BASH, h.as_posix()], input=json.dumps({"tool_input": {"command": "git commit"}}), capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", env=env, cwd=str(r)).returncode)
+    assert got == [0, 2, 2, 2, 2, 2, 0]      # 첫 회는 훅 파일 자신도 스테이징된 상태 (형식 문구가 자기를 막지 않는다)
+
+
 # ---- 12-15 Preflight 상태 4종 (READY·DEGRADED·BLOCKED·UNKNOWN) · 기존 검사 묶음 ----
 
 def _pf(monkeypatch, tmp_path, miss=(), xdist=True, level="normal", collect=None):
@@ -170,6 +328,7 @@ def _pf(monkeypatch, tmp_path, miss=(), xdist=True, level="normal", collect=None
     ({"level": "constrained"}, "DEGRADED"),
     ({"miss": ["setup/BUILD.md"]}, "BLOCKED"),
     ({"miss": None}, "UNKNOWN"),
+    ({"miss": ["커밋 훅이 돌지 못함 (종료 코드 127) — 다시 실행"]}, "UNKNOWN"),
     ({"level": "error"}, "UNKNOWN"),
     ({"miss": ["x"], "xdist": False, "level": "error"}, "BLOCKED"),     # BLOCKED 가 우선
 ])

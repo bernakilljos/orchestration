@@ -91,7 +91,8 @@ def cmd_list():
     print()
     print(f"[improvements] verified=1 · VERIFIED")
     for r in imp_rows:
-        print(f"  #{r[0]:>3} rule={r[1]} pre={r[2]:.1f}→post={r[3]:.1f}")
+        pre, post = ("미측정" if v is None else f"{v:.1f}" for v in r[2:4])
+        print(f"  #{r[0]:>3} rule={r[1]} pre={pre}→post={post}")
 
 
 def cmd_mark(args):

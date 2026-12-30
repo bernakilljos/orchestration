@@ -32,7 +32,6 @@ BASELINE = {
     ".claude/scripts/lib/claude_env.py": 2,
     ".claude/scripts/lib/hook_load_ack.py": 2,
     ".claude/scripts/lib/independent_verifier.py": 2,
-    ".claude/scripts/web-control.py": 2,
     ".claude/hooks/prompt/ledger_auto_register.py": 1,
     ".claude/hooks/tool/block_dangerous_bash.py": 1,
     ".claude/hooks/tool/ensure_ps1_bom.py": 1,

@@ -245,7 +245,7 @@
     awesome-claude-code      커뮤니티 베스트
     get-shit-done            실행 중심 워크플로우
 
-  [우리 킷 플러그인 — 31개 (30 stable + _template)]
+  [우리 킷 플러그인] (개수·상태는 CLAUDE.md «현재 상태» 줄이 정본)
     ← 상세 목록은 § 12, § 15 참조
 
   [MCP 서버 — 7개 (자동 설치)]
@@ -1211,7 +1211,7 @@
   각 플러그인 = commands/ + skills/ + agents/ + hooks/ + codex/ + rules.md
   파이프라인: Hook → Planner → Executor → Validator → State → Retry
 
-  [현재 플러그인 목록 — 31개 (30 stable + 1 _template)]
+  [현재 플러그인 목록] (개수·상태는 CLAUDE.md «현재 상태» 줄이 정본)
     [Stable — 즉시 사용 가능]
     ◆ Exec (실행·부트스트랩)
       exec_orch          오케스트레이션 핵심 (멀티AI 라우팅·워커)
@@ -1255,6 +1255,16 @@
       music_studio       음악 작곡·편곡·마스터링 (AI 음악 생성)
       cost_youtube       YouTube 수익화 (research·upload·analytics·자동화)
       ai_rag             RAG 패턴 구현 (6가지 RAG 전략)
+
+    ◆ 디자인 시스템·보안 안내·외부 에이전트
+      design_system      공통 디자인 시스템 (토큰·컴포넌트·패턴)
+      sec_guidance       Anthropic security-guidance 플러그인 연동
+      vendor_voltagent   VoltAgent 서브에이전트 선별본 (MIT)
+
+    ◆ 시험 단계 (status=experimental · 위의 eval_quality 포함)
+      exec_graph           그래프 기반 오케스트레이션 (LangGraph 패턴)
+      exec_harness_copilot GitHub Copilot CLI 위임
+      exec_harness_cursor  Cursor 위임
 
     [_template]
       _template          새 플러그인 만들 때 복사 기준
@@ -1375,7 +1385,7 @@
     .claude/commands,skills ← sync 결과물 (자동 생성)
     sync-plugins.sh         ← plugins/ → .claude/ 단방향
 
-  [플러그인 — 30개 완성 + 1개 _template]
+  [플러그인] (개수·상태는 CLAUDE.md «현재 상태» 줄이 정본)
     ◆ exec_  (실행·부트스트랩)
         exec_orch            멀티AI 오케스트레이션 엔진 (코어)
         exec_claude          Claude 깊이 활용 — 구조화 질문·아티팩트·Extended Thinking
@@ -1418,9 +1428,15 @@
         music_studio         음악 작곡·편곡·마스터링
         cost_youtube         YouTube 수익화
         ai_rag               RAG 패턴 (6가지 전략)
+        design_system        공통 디자인 시스템
+        sec_guidance         Anthropic security-guidance 연동
+        vendor_voltagent     VoltAgent 서브에이전트 선별본
+        exec_graph           그래프 기반 오케스트레이션 (experimental)
+        exec_harness_copilot GitHub Copilot CLI 위임 (experimental)
+        exec_harness_cursor  Cursor 위임 (experimental)
 
     ※ 전체 로드맵 (Phase 1~3): docs/2026-04-19/로드맵.md
-    ※ 상태: status=stable (30개), _template 포함
+    ※ 상태: 각 plugins/<이름>/plugin.json 의 status (stable · experimental)
 
   [plugin.json 표준 스키마 v1.2]
     필수: name, display, prefix, version, status, phase
@@ -3352,6 +3368,12 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2026-12-28 R375 설계 검증 보완: 줄 이음(\ · ` · ^)으로 나눈 git 위험 명령과 이스케이프 공백 폴더(git -C my\ repo)도 승인 대상 · git 전역 옵션 40개 초과 = 판정 불가로 승인 대상 · 출력에 SHA 없는 커밋은 HEAD 제목이 그 명령에 있을 때만 결정에 연결(-F·편집기 메시지는 누락 처리) · running 작업도 소유자 없이 pending 으로 되돌리지 않음 · «(예)»·«예시 <key>»·«제외하며» 꼴 결정문 거부, 문단에 이어진 들여쓴 줄은 본문으로 인정
 - 2026-12-28 R375 게이트 3차: 시간 초과한 훅·빠른 시험은 손자 프로세스까지 이 프로세스 안에서 먼저 종료(prompt/_common.kill_own_tree) · taskkill 은 예비 (부하로 taskkill 이 늦으면 손자가 남던 결함)
 - 2026-12-28 R375#4 Linux: 맨 앞 cd 의 절대 경로를 Linux 에서도 인정(승인 지문 기준 폴더) · OS 가 표현 못 하는 이름의 전파 저널은 «없는 파일» 로 정리
+- 2026-12-29 R375 9243a099 누출 감시 막기: 회귀 게이트 중 시험이 운영 원장·DB 를 건드리면 결과를 무효로 하고 게시·재사용·커밋을 막음(정책 sandbox-policy.json gate_leak_watch · 킷 block · 전파 대상 target_mode record) · 킷 커밋 훅은 gate-isolated.py 를 거친 결과만 인정 · 종료 코드 5 와 결과 파일의 reason 에 원인
+- 2026-12-29 R1109 승인 판정: 같은 결과를 내는 다른 꼴(shred·dd of=·node 폴더 삭제·base64 를 풀어 실행·git 기록과 참조와 태그 삭제·worktree remove --force·PowerShell 별칭)도 승인을 물음 · 메시지·검색어 속 언급은 묻지 않음 · 기준 표 test_r1109_bypass_list_20261229.py
+- 2026-12-29 R375 창 예방: PowerShell 도구 명령도 검사(Start-Process·start·cmd /c 안의 각 명령·Invoke-Item·실행할 .bat/.ps1 안) · 숨김(-WindowStyle Hidden · -NoNewWindow)은 통과
+- 2026-12-29 R375 문서 게시: doc-publish.py 가 게시할 내용을 비밀값 훅으로 먼저 검사 · 검사를 못 하면 게시하지 않음 / 기록 가림(lib/redact.py)에 curl 사용자·인증서·쿠키 값, AWS 임시 키, Slack 앱 토큰, 명령의 비밀 옵션(--password·--client-secret 등), 쿠키, DB 비밀번호(DB_PASS·db_pass), Google·Stripe·Slack 웹훅 키 추가 / 격리 게이트는 시작 지문을 저장하지 못하면(막기 정책) 시험을 시작하지 않음
+- 2026-12-29 R1109 결함 점검 도구: `python .claude/scripts/defect-scan-core.py <저장소> <기록 파일>` = 매번 보는 항목 · `defect-scan-area.py` = 영역별 정적 점검 (둘 다 읽기만 · 못 잰 항목은 unmeasured)
+- 2026-12-29 R1149 항목 5: 키트에서만 필요한 시작 훅 11개(`.claude/scripts/kit-only-hooks.json`)는 전파와 새 설치(install.bat·install.sh·01-core.bat)에서 대상 설정에 넣지 않음 · 설치기 exe(setup.iss)로 깐 곳은 첫 전파 때 빠짐 · 대상이 만들거나 고친 훅은 그대로 / 기록 가림이 개인 키 본문까지 가림
 - 2026-12-29 R375 Stop 검사 지연: 판정·보고 파일이 커밋된 뒤 줄별 시각 표를 전체가 아니라 새 커밋만 blame 해 갱신(4초 → 0.5초) · 깨진 표는 새로 저장
 - 2026-12-29 R375 945b2878 재개: 같은 goal 을 앞 실행이 아직 돌리면 다시 재개해도 작업을 시작하지 않음(busy · CLI 종료 코드 3) · 프로세스가 죽으면 잠금은 저절로 풀림
 - 2026-12-28 R375 fc9d6559: 서비스 등록·시작은 setup/modules/_svc-start.ps1 한 곳(스크립트 파일이 없으면 등록·시작 0회 · //B //NoLogo) · 설치 감사기는 외부 명령이 남으면 실행하지 않고 실패

@@ -9,6 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[3]
 SYNC = ROOT / ".claude" / "scripts" / "sync-plugins.py"
 
@@ -21,6 +23,9 @@ def _repo(tmp_path):
     r = tmp_path / "repo"
     (r / ".claude" / "scripts").mkdir(parents=True)
     shutil.copy(SYNC, r / ".claude" / "scripts" / SYNC.name)
+    (r / ".claude" / "scripts" / "lib").mkdir()        # 운영과 같은 경로(공통 변경 목록)로 돌게
+    for n in ("vcs_capability.py", "orch_names.py", "paths.py"):
+        shutil.copy(SYNC.parent / "lib" / n, r / ".claude" / "scripts" / "lib" / n)
     (r / "plugins" / "p1" / "commands").mkdir(parents=True)
     (r / "plugins" / "p1" / "commands" / "a.md").write_text("원본 1\n", encoding="utf-8")
     (r / ".claude" / "commands").mkdir(parents=True)
@@ -156,3 +161,256 @@ def test_commit_check_is_read_only_and_preflight_updates(tmp_path):
     _git(r, "add", "CLAUDE.md")
     rc, err = _run_full(r, preflight=False)
     assert "CLAUDE.md" not in err, err                                     # 갱신본 stage 뒤엔 요구 없음
+
+
+def _edited(r):
+    (r / ".claude" / "commands" / "a.md").write_text("직접 고친 내용\n", encoding="utf-8")
+    (r / "plugins" / "p1" / "commands" / "a.md").write_text("원본 2\n", encoding="utf-8")
+    (r / "plugins" / "p1" / "commands" / "new.md").write_text("새 파일\n", encoding="utf-8")
+
+
+def _kept(r):
+    c = r / ".claude" / "commands"
+    return (c / "a.md").read_text(encoding="utf-8") == "직접 고친 내용\n", (c / "new.md").is_file(), sorted(p.name for p in c.glob("*.tmp"))
+
+
+def test_failed_git_status_does_not_overwrite(tmp_path):
+    """git status 가 실패하면 «수정 없음» 으로 보고 덮어쓰던 것 — 새 파일만 복사한다."""
+    r = _repo(tmp_path)
+    _edited(r)
+    (r / ".git" / "index").write_bytes(b"broken")
+    rc, out = _sync(r)
+    assert (rc, _kept(r)) == (2, (True, True, [])), out
+
+
+def test_missing_git_tool_does_not_overwrite(tmp_path, monkeypatch):
+    """git 도구가 없으면 «보호를 못 함» 이라고만 알리고 덮어쓰던 것."""
+    r = _repo(tmp_path)
+    _edited(r)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    rc, out = _sync(r)
+    assert (rc, _kept(r)) == (2, (True, True, [])), out
+
+
+def test_copy_written_by_the_last_sync_is_updated_before_a_commit(tmp_path):
+    """동기화가 쓴 사본까지 «직접 수정» 으로 봐, 고치고 동기화한 뒤 또 고치면 커밋 전에는 갱신이 막히던 것 · 그 사본을 손으로 고치면 보호."""
+    r = _repo(tmp_path)
+    src, dst = r / "plugins" / "p1" / "commands" / "new.md", r / ".claude" / "commands" / "new.md"
+    got = []
+    for text in ("1\n", "2\n"):
+        src.write_text(text, encoding="utf-8")
+        got.append((_sync(r)[0], dst.read_text(encoding="utf-8")))
+    dst.write_text("손으로\n", encoding="utf-8")
+    src.write_text("3\n", encoding="utf-8")
+    got.append((_sync(r)[0], dst.read_text(encoding="utf-8")))
+    assert got == [(0, "1\n"), (0, "2\n"), (2, "손으로\n")]
+
+
+def test_edit_log_without_version_control_is_not_proof_of_no_edit(tmp_path):
+    """형상관리가 없고 편집 기록만 있는 폴더: 셸로 고친 파일은 기록에 없어 덮어쓰던 것."""
+    import sqlite3
+    r = _repo(tmp_path)
+    shutil.rmtree(r / ".git", onexc=lambda f, p, e: (_os.chmod(p, 0o700), f(p)))
+    (r / ".claude" / "state").mkdir()
+    c = sqlite3.connect(r / ".claude" / "state" / "orca.db")
+    c.execute("CREATE TABLE file_audit (ts TEXT, path TEXT, session_id TEXT)")
+    c.commit()
+    c.close()
+    _edited(r)
+    assert (_sync(r)[0], _kept(r)) == (2, (True, True, []))
+
+
+def test_one_blocked_file_does_not_stop_the_rest(tmp_path):
+    """한 파일을 바꾸지 못하면 거기서 멈추고 뒤 파일이 옛 판으로 남던 것 → 나머지는 복사하고 실패(1)로 끝난다."""
+    r = _repo(tmp_path)
+    (r / "plugins" / "p1" / "commands" / "b.md").write_text("b\n", encoding="utf-8")
+    (r / "plugins" / "p1" / "commands" / "z.md").write_text("z\n", encoding="utf-8")
+    (r / ".claude" / "commands" / "b.md").mkdir()          # 같은 이름의 폴더 = 바꿔치기 거부
+    (r / ".claude" / "commands" / "b.md" / "x").write_text("x", encoding="utf-8")
+    rc, out = _sync(r, "--force")
+    assert (rc, (r / ".claude" / "commands" / "z.md").is_file(), "복사하지 못한 파일 1개" in out) == (1, True, True), out
+
+
+def test_unreadable_copy_is_protected_and_the_rest_continues(tmp_path):
+    """사본을 읽지 못하면(여기서는 같은 이름의 폴더) 고친 것인지 알 수 없다 → 덮지 않고 나머지는 계속 (전체가 예외로 멈추던 것)."""
+    import hashlib
+    r = _repo(tmp_path)
+    for n in ("b", "z"):
+        (r / "plugins" / "p1" / "commands" / f"{n}.md").write_text(n + "\n", encoding="utf-8")
+    (r / ".claude" / "commands" / "b.md").mkdir()
+    st = r / ".claude" / "state"
+    st.mkdir()
+    (st / "kit-merge-manifest.json").write_text(_json.dumps({".claude/commands/b.md": hashlib.md5(b"old").hexdigest()}), encoding="utf-8")
+    rc, out = _sync(r)
+    assert (rc, (r / ".claude" / "commands" / "z.md").is_file(), "Traceback" in out) == (2, True, False), out
+
+
+def test_locked_copy_does_not_stop_the_other_updates(tmp_path):
+    """사본 하나가 잠겨 읽히지 않아도 커밋된 다른 사본은 갱신된다 (전체가 «확인 못 함» 이 되던 것)."""
+    import os
+    r = _repo(tmp_path)
+    src, dst = r / "plugins" / "p1" / "commands", r / ".claude" / "commands"
+    for n in ("b", "z"):
+        for d in (src, dst):
+            (d / f"{n}.md").write_text("old\n", encoding="utf-8")
+    _git(r, "add", "-A")
+    _git(r, "commit", "-qm", "old")
+    for n in ("b", "z"):
+        (src / f"{n}.md").write_text("new\n", encoding="utf-8")
+    with open(dst / "b.md", "r+b") as fh:
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 4)
+        else:
+            os.chmod(dst / "b.md", 0)
+            if os.access(dst / "b.md", os.R_OK):
+                pytest.skip("root 는 권한과 상관없이 읽는다")
+        try:
+            rc, out = _sync(r)
+        finally:
+            if os.name == "nt":
+                fh.seek(0)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 4)
+            else:
+                os.chmod(dst / "b.md", 0o644)
+    assert (rc, (dst / "z.md").read_text(encoding="utf-8"), (dst / "b.md").read_text(encoding="utf-8")) == (2, "new\n", "old\n"), out
+
+
+def test_prune_keeps_an_uncommitted_file(tmp_path):
+    r = _repo(tmp_path)
+    f = r / ".claude" / "commands" / "mine.md"
+    f.write_text("내 것\n", encoding="utf-8")
+    assert (_sync(r, "--prune")[0], f.is_file(), _sync(r, "--prune", "--force")[0], f.exists()) == (2, True, 0, False)
+
+
+def test_edit_hidden_from_the_change_list_is_protected(tmp_path):
+    """변경 목록에 나오지 않는 수정본: assume-unchanged · 중첩 저장소 · 추적 이름의 대소문자 차이."""
+    got = {}
+    for how in ("숨김 표시", "중첩 저장소"):
+        r = _repo(tmp_path / how)
+        if how == "숨김 표시":
+            _git(r, "update-index", "--assume-unchanged", ".claude/commands/a.md")
+        else:
+            _git(r, "rm", "-rq", "--cached", ".claude/commands")
+            init_repo(r / ".claude" / "commands", user=None)
+            _git(r / ".claude" / "commands", "add", "-A")
+            _git(r / ".claude" / "commands", "commit", "-qm", "in")
+        _edited(r)
+        got[how] = (_sync(r)[0], _kept(r)[0])
+    assert got == {"숨김 표시": (2, True), "중첩 저장소": (2, True)}
+
+
+def test_read_only_source_can_be_synced_again_and_one_file_forced(tmp_path):
+    """읽기 전용 원본(SVN 잠금 필요 파일)의 속성이 사본에 옮겨 가 다음 갱신이 막히던 것 · 파일 하나만 버리고 덮어쓰기."""
+    r = _repo(tmp_path)
+    src, dst = r / "plugins" / "p1" / "commands" / "new.md", r / ".claude" / "commands" / "new.md"
+    got = []
+    for text in ("1\n", "2\n"):
+        if src.exists():
+            _os.chmod(src, 0o644)
+        src.write_text(text, encoding="utf-8")
+        _os.chmod(src, 0o444)
+        got.append((_sync(r)[0], dst.read_text(encoding="utf-8")))
+    _os.chmod(src, 0o644)
+    dst.write_text("손\n", encoding="utf-8")
+    src.write_text("3\n", encoding="utf-8")
+    got.append((_sync(r, "--force-file", ".claude/commands/new.md")[0], dst.read_text(encoding="utf-8")))
+    assert got == [(0, "1\n"), (0, "2\n"), (0, "3\n")]
+
+
+def test_preview_with_prune_deletes_nothing(tmp_path):
+    r = _repo(tmp_path)
+    f = r / ".claude" / "commands" / "old.md"
+    f.write_text("x\n", encoding="utf-8")
+    _git(r, "add", "-A")
+    _git(r, "commit", "-qm", "old")
+    left = [(_sync(r, m, "--prune"), f.is_file())[1] for m in ("--dry", "--check")]
+    _sync(r, "--prune")
+    assert (left, f.is_file()) == ([True, True], False)
+
+
+def test_install_step_tells_a_warning_from_a_sync_that_did_not_run(tmp_path):
+    """파이썬은 스크립트가 없어도 2 로 끝난다 → 요약이 있을 때만 경고, 없으면 설치 실패."""
+    bash = shutil.which("bash")
+    if not bash:
+        pytest.skip("bash 없음")
+    t = (ROOT / ".claude" / "scripts" / "install.sh").read_text(encoding="utf-8")
+    (tmp_path / "t.sh").write_text("set -e\n" + t[t.index('echo "[3/5]'):t.index("# 4. .env")] + "\necho DONE\n", encoding="utf-8", newline="\n")
+    s = tmp_path / ".claude" / "scripts" / "sync-plugins.sh"
+    s.parent.mkdir(parents=True)
+    got = []
+    for body in ("echo '=== Summary ==='; exit 2", "exit 2", "exit 1"):
+        s.write_text(body + "\n", encoding="utf-8", newline="\n")
+        p = subprocess.run([bash, "t.sh"], cwd=str(tmp_path), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+        got.append((p.returncode, "DONE" in p.stdout))
+    assert got == [(0, True), (1, False), (1, False)]
+
+
+def test_install_in_a_subfolder_and_ignored_copy_are_protected(tmp_path):
+    """저장소의 하위 폴더에 설치하면 경로가 어긋나, .gitignore 로 빼면 목록에 안 나와 보호가 빠지던 것."""
+    top = tmp_path / "top"
+    top.mkdir()
+    r = _repo(top)
+    shutil.rmtree(r / ".git", onexc=lambda f, p, e: (_os.chmod(p, 0o700), f(p)))
+    init_repo(top, user=None)
+    _git(top, "add", "-A")
+    _git(top, "commit", "-qm", "init")
+    _edited(r)
+    assert (_sync(r)[0], _kept(r)) == (2, (True, True, []))
+    other = tmp_path / "ig"
+    other.mkdir()
+    r2 = _repo(other)
+    (r2 / ".gitignore").write_text(".claude/commands/\n", encoding="utf-8")
+    _git(r2, "rm", "-rq", "--cached", ".claude/commands")
+    _git(r2, "add", ".gitignore")
+    _git(r2, "commit", "-qm", "ignore")
+    _edited(r2)
+    assert (_sync(r2)[0], _kept(r2)) == (2, (True, True, []))
+
+
+def test_crlf_committed_copy_is_still_updated(tmp_path):
+    """CRLF 로 커밋된 사본이 있는 저장소에서 autocrlf 를 켜면 고치지 않은 사본까지 «직접 수정» 으로 막던 것."""
+    r = _repo(tmp_path)
+    dst = r / ".claude" / "commands" / "a.md"
+    dst.write_bytes(b"1\r\n")
+    _git(r, "-c", "core.autocrlf=false", "add", "-A")
+    _git(r, "commit", "-qm", "crlf")
+    _git(r, "config", "core.autocrlf", "true")
+    (r / "plugins" / "p1" / "commands" / "a.md").write_bytes(b"2\n")
+    assert (_sync(r)[0], dst.read_bytes()) == (0, b"2\n")
+
+
+def test_copy_as_delivered_by_the_kit_is_updated_without_a_sync_record(tmp_path):
+    """형상관리가 없고 동기화 기록도 없는 기존 대상: 전파 때 해시와 같으면 손대지 않은 사본이다."""
+    import hashlib
+    r = _repo(tmp_path)
+    shutil.rmtree(r / ".git", onexc=lambda f, p, e: (_os.chmod(p, 0o700), f(p)))
+    dst = r / ".claude" / "commands" / "a.md"
+    st = r / ".claude" / "state"
+    st.mkdir()
+    (st / "kit-merge-manifest.json").write_text(_json.dumps({".claude/commands/a.md": hashlib.md5("원본 1\n".encode()).hexdigest()}), encoding="utf-8")
+    dst.write_bytes("원본 1\r\n".encode())
+    (r / "plugins" / "p1" / "commands" / "a.md").write_text("원본 2\n", encoding="utf-8")
+    first = (_sync(r)[0], dst.read_text(encoding="utf-8"))
+    dst.write_text("손\n", encoding="utf-8")
+    (r / "plugins" / "p1" / "commands" / "a.md").write_text("원본 3\n", encoding="utf-8")
+    assert (first, _sync(r)[0], dst.read_text(encoding="utf-8")) == ((0, "원본 2\n"), 2, "손\n")
+
+
+def test_copy_that_never_gets_replaced_is_reported(tmp_path, monkeypatch):
+    """마지막 시도까지 읽기 전용으로 막히면 예외 없이 돌아와 옛 사본이 «동기화됨» 으로 기록되던 것."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("sync_put_probe", SYNC)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    src, dst = tmp_path / "s.md", tmp_path / "d.md"
+    src.write_text("new\n", encoding="utf-8")
+    dst.write_text("old\n", encoding="utf-8")
+
+    def denied(*_a, **_k):
+        raise PermissionError("denied")
+    monkeypatch.setattr(m.os, "replace", denied)
+    monkeypatch.setattr(m.os, "access", lambda *_a, **_k: False)
+    with pytest.raises(PermissionError):
+        m._put(src, dst)
+    assert [p.name for p in tmp_path.glob("*.tmp")] == []

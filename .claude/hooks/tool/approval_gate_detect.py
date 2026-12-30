@@ -59,7 +59,8 @@ _RISKWORD = _LazyRe(
     # 12-24 설계 검증 실측: approval-gate.py 에 있는 꼴(FLUSHALL·core.hooksPath·--no-verify·MpPreference)이 이 1차 거르기에 없어
     #   훅 경로에서 검사 자체가 안 돌았다 (명령에 다른 위험 낱말이 같이 있을 때만 걸림) → 같은 낱말을 1차에도
     # 12-28 05d5f0da: git -C <폴더> reset·branch 는 «git reset» 으로 붙어 있지 않아 1차에서 빠졌다
-    r"reset|branch|"
+    r"reset|branch|symbolic-ref|reflog|worktree|\btag\b|prune|erase|filter_repo|"
+    r"node|shred|base64|openssl|filter-repo|\b[nrt]?r[di]\b|rmdir|recurse|[-/]e(?:c|n[a-z]*)?(?:" + _S + r"+|:)\W{0,2}[a-z0-9+/]{16}|\b[nrt]?dd\b|:" + _S + r"*\d?>|"     # 12-29 R1109 우회 목록 (update-ref 는 위 update, filter-branch 는 branch 로 걸린다)
     r"flush|no-verify|hookspath|disableallhooks|mppreference|disablerealtime|advfirewall",
     re.I)
 
@@ -147,7 +148,7 @@ _LEAD_CD_INTERP = {"bash", "sh", "python", "python3", "py"}
 _LEAD_CD_FILTERS = {"head", "tail", "grep", "wc", "cat"}
 # 12-26 설계 검증 7차 A1: 경로의 `[ ] ? * ~ { } # !` 는 셸이 펼침·주석·기록 확장으로 바꿀 수 있어 cd 경로에서도 제외
 #   12-26 B14 3차 게이트: `~` 는 단어 맨 앞에서만 펼쳐진다(bash) · 이 경로는 `/`·드라이브로 시작하므로 중간 `~` 는 그대로 →
-#   허용 (게이트 임시 폴더 `orch-gate-…~해시`·8.3 짧은 이름 `JA205~1` 경로가 거부되던 것) · 뒤쪽 인자의 `~` 거부는 그대로
+#   허용 (게이트 임시 폴더 `orch-gate-…~해시`·8.3 짧은 이름 `<USER>~1` 경로가 거부되던 것) · 뒤쪽 인자의 `~` 거부는 그대로
 _LEAD_CD_CH = r"[^\s;&|'\"\\$`\[\]?*{}#!]*"
 
 
@@ -829,9 +830,10 @@ def _scan_scripts(raw_cmd: str, cmd: str, raw_cwd: str, detect) -> tuple:
         if r:
             r = dict(r, description="아직 없는 스크립트를 만들어 실행 · " + (r.get("description") or ""))
             return r, hashes
+    body_detect = getattr(detect, "in_script", detect)
     for p, content in found:
         # R351: 줄 전체 주석(# …)은 실행되지 않음 — 주석 속 '-> settings.json' 이 '설정 파일 덮어쓰기' 로 판정되던 오탐 · 줄 끝 주석은 그대로 검사
-        r = detect("\n".join(ln for ln in content.splitlines() if not ln.lstrip().startswith("#")))
+        r = body_detect("\n".join(ln for ln in content.splitlines() if not ln.lstrip().startswith("#")))
         if r:
             return dict(r, description="스크립트 %s 안: %s" % (os.path.basename(p), r.get("description") or "")), hashes
     return None, hashes
@@ -920,7 +922,7 @@ def _fingerprint(ctx):
     # 2026-11-08: 요청 번호 = 명령·작업 위치 지문 (시각 X) → 승인 후 같은 명령을 다시 내면 그 승인을 1회만 쓴다.
     # 다른 명령·다른 폴더는 지문이 달라 그 승인을 전용할 수 없다.
     cwd = raw_cwd.replace("\\", "/").rstrip("/").lower()
-    task_id = "appr-" + hashlib.sha256((cwd + "\n" + cmd).encode("utf-8", "surrogateescape")).hexdigest()[:12]
+    task_id = "appr-" + hashlib.sha256((cwd + "\n" + cmd).encode("utf-8", "surrogatepass")).hexdigest()[:12]
     return raw_cmd, cmd, raw_cwd, task_id
 
 
@@ -930,9 +932,9 @@ def _maybe_consumed(task_id: str) -> bool:
     DB 없음 = 행 없음 · 그 밖의 오류는 True (원래 경로로 · 결과 기록을 잃지 않게)."""
     try:
         import sqlite3
-        from _common import SCRIPTS_DIR
+        from _common import SCRIPTS_DIR, state_db_file
         alt = os.environ.get("ORCHESTRATION_ROOT")
-        db = os.path.join(alt, ".claude", "state", "orca.db") if alt else str(SCRIPTS_DIR.parent / "state" / "orca.db")
+        db = state_db_file(alt or SCRIPTS_DIR.parent.parent)
         if not os.path.isfile(db):
             return False
         conn = sqlite3.connect("file:%s?mode=ro" % db.replace("\\", "/"), uri=True, timeout=2)
@@ -986,6 +988,23 @@ def _refused_lead(e) -> str:
 def _block(reason: str, sysmsg: str):
     err = json.dumps({"decision": "block", "reason": reason, "systemMessage": sysmsg}, ensure_ascii=False, indent=2) + "\n"
     return Result(2, "", err)
+
+
+# 게이트 파일이 사라졌을 때도 이 명령 그대로면 통과 — 되살릴 길이 없으면 모든 명령이 막힌 채 남는다
+_GATE_RESTORE = ("git checkout -- .claude/scripts/approval-gate.py", "git restore .claude/scripts/approval-gate.py")
+_GATE_GONE = (" 승인 게이트 파일(.claude/scripts/approval-gate.py)이 없어 위험 명령인지 판정할 수 없음 — "
+              "저장소 최상위에서 `%s` 만 단독으로 실행해 되살린 뒤 다시 실행 (지운 것을 스테이징했으면 사용자가 `! git checkout HEAD -- .claude/scripts/approval-gate.py` · SVN 작업본은 사용자가 `! svn revert .claude/scripts/approval-gate.py`)" % _GATE_RESTORE[0])
+
+
+def _same_install(gate: str) -> bool:
+    import sys
+    from _common import SCRIPTS_DIR
+    sys.path.insert(0, str(SCRIPTS_DIR / "lib"))
+    try:
+        import paths
+    finally:
+        sys.path.pop(0)
+    return paths.real(os.path.dirname(gate)) == paths.real(str(SCRIPTS_DIR))
 
 
 def run(ctx):
@@ -1764,22 +1783,31 @@ def _run(ctx, box):
                       "HITL Approval Gate — 승인어 파일 쓰기 고정 차단")
     if not project_guard(ctx):
         return None
+    box["fp"] = _RISKWORD.search(ctx.raw or "")
     fp = _fingerprint(ctx)
     if fp is None:
         return None
     box["fp"] = fp
     raw_cmd, cmd, raw_cwd, task_id = fp
+    if raw_cmd.strip() in _GATE_RESTORE:      # 게이트가 없을 때뿐 아니라 깨졌을 때(문법 오류·반쯤 쓴 파일)도 되살릴 길을 남긴다
+        return None
     gate = project_path(ctx, ".claude", "scripts", "approval-gate.py")
     if not os.path.isfile(gate):
-        return None
+        # 12-29 R1109 실측: 문법 오류·빈 파일은 막는데 파일이 없으면 위험 명령이 그대로 통과했다 → 이 훅과 한 몸으로 설치된 프로젝트면 차단
+        #   (훅만 빌려 쓰는 다른 폴더는 원래 게이트가 없으므로 종전대로 해당 없음)
+        if not _same_install(gate):
+            return None
+        _safe_log(log, "[%s] GATE-MISSING: %s | cmd=%s\n" % (time.strftime("%Y-%m-%d_%H:%M:%S"), gate, cmd))
+        return _block(_GATE_GONE, "HITL Approval Gate — 게이트 파일 없음으로 차단 (fail-closed)")
     # 원본은 detect 호출에 2>>"$LOG" 리다이렉트가 있어 로그 파일이 (비어 있어도) 생긴다
     try:
         open(log, "ab").close()
     except OSError:
         pass
     mod = load_script("approval-gate")
-    if mod is None:
-        return None
+    if mod is None:         # 프로젝트에는 있는데 훅 쪽 scripts 에 없음 = 판정할 수 없음
+        _safe_log(log, "[%s] GATE-MISSING: load_script | cmd=%s\n" % (time.strftime("%Y-%m-%d_%H:%M:%S"), cmd))
+        return _block(_GATE_GONE, "HITL Approval Gate — 게이트 파일 없음으로 차단 (fail-closed)")
     risk = mod.detect_risk(cmd)
     nested: dict = {}
     if risk is None:   # §75: 명령줄이 무해해 보여도 실행하는 셸 스크립트 안을 검사

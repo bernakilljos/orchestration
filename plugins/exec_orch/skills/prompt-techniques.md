@@ -85,7 +85,7 @@ Format:
 ## 8) 완료 검증 (post-codex-verify 호환)
 끝나면:
 1. `git status`
-2. `git add -A`
+2. 자기가 바꾼 파일만 `git add <파일>`
 3. `git diff --cached --stat`
 4. 변경 0 라인 = "[HALLUCINATION SUSPECTED]" 표시
 5. report.md 에 git diff stat 첨부

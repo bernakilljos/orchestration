@@ -35,7 +35,10 @@ def load_policy(root: Path = ROOT) -> dict:
             bad.append(f"모르는 종류 {r.get('class')}")
         if not str(r.get("reason") or "").strip():
             bad.append(f"{r.get('class')} 이유 없음")
-        for p in r.get("paths") or []:
+        if not isinstance(r.get("paths"), list) or not r["paths"] or not all(isinstance(p, str) and p.strip() for p in r["paths"]):
+            bad.append(f"{r.get('class')} 경로 없음")       # 빈 경로는 모든 파일에 걸리거나 분류 도중 오류가 된다
+            continue
+        for p in r["paths"]:
             if p in seen:
                 bad.append(f"겹친 경로 {p}")
             seen.add(p)
@@ -177,13 +180,18 @@ def main(argv: list) -> int:
         pass
     if "--targets" in argv:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-        rows = target_counts()
+        try:
+            load_policy(ROOT)                    # 정책이 깨지면 «설치 덜 됨»(1) 이 아니라 «확인 불가»(2)
+            rows = target_counts()
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError) as e:
+            print(f"[asset-inventory] 확인 불가 — {type(e).__name__}: {e}", file=sys.stderr)
+            return 2
         print(json.dumps(rows, ensure_ascii=False, indent=1))
         return 0 if rows and all(r["state"] == "installed" for r in rows) else 1
     ref = argv[argv.index("--ref") + 1] if "--ref" in argv[:-1] else ""
     try:
         d = inventory(ROOT, ref)
-    except (OSError, ValueError, KeyError, RuntimeError) as e:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError) as e:
         print(f"[asset-inventory] 확인 불가 — {type(e).__name__}: {e}", file=sys.stderr)
         return 2
     if "--json" not in argv:

@@ -1,0 +1,16 @@
+{
+  "_설명": "키트에서만 도는 훅 — 전파 대상 설정에는 넣지 않고, 이미 키트가 넣은 것은 뺀다 (R1149 항목 5 · 12-29 사용자 지시 «대상은 개발에 집중»). 대상이 직접 만든 같은 이름의 훅은 건드리지 않는다. 막는 훅(안전 훅)은 여기에 적지 않는다.",
+  "SessionStart": [
+    "brief-unused-features.sh",
+    "detect-artifact-staleness.sh",
+    "force-restart-stale-watchdog.sh",
+    "install-external-watchdog.sh",
+    "process-outbox.sh",
+    "check-workers.sh",
+    "check-sync-drift.sh",
+    "check-official-features.sh",
+    "notify-changelog-new.sh",
+    "install-on-session-start.sh",
+    "auto-register-scheduled-tasks.sh"
+  ]
+}

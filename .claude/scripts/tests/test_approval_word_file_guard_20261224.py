@@ -58,7 +58,7 @@ def test_mention_in_ledger_note_is_not_blocked(tmp_root, monkeypatch):
     note = ("python -X utf8 .claude/scripts/auto-save-next-actions.py manual-add "
             "\"메모 user_approval.py set-word 와 " + H + " 차단\"")
     r = agd.run(_ctx(note, str(KIT)))          # 기록 스크립트가 있는 kit 위치 (HEAD 대조는 위에서 «kit 의 그 파일인가» 로 바꿔 끼움)
-    assert r is None or "승인어 보호" not in (r.err or ""), r.err
+    assert r is None, r.err
     r2 = agd.run(_ctx("echo \"user_approval.py set-word\" > " + H, str(tmp_root)))   # 출력 전용이라도 리다이렉트는 막힘
     assert r2 is not None and r2.rc == 2 and "승인어 보호" in r2.err
 

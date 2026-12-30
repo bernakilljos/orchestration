@@ -220,3 +220,21 @@ def test_area0_bench_data_dir_rule(tmp_path):
     r = _run(proj, tmp)
     assert r.returncode == 0, r.stderr
     assert [made[n].exists() for n, _a, _k in names] == [k for _n, _a, k in names]
+
+
+def test_logs_of_gates_blocked_before_start_are_removed(tmp_path):
+    """12-29 영역0: 시작 전에 막힌 게이트의 기록에는 [regression-gate] 가 없어 7일이 지나도 남았다. 새 기록과 다른 도구의 로그는 그대로 둔다."""
+    proj, tmp = tmp_path / "proj", tmp_path / "temp"
+    (proj / ".claude" / "config").mkdir(parents=True)
+    (proj / ".claude" / "state").mkdir()
+    tmp.mkdir()
+    rules = json.loads((ROOT / ".claude" / "config" / "retention.json").read_text(encoding="utf-8"))
+    rules["rules"] = [r for r in rules["rules"] if r.get("glob") == "gate*.log"]
+    (proj / ".claude" / "config" / "retention.json").write_text(json.dumps(rules, ensure_ascii=False), encoding="utf-8")
+    for name, text, days in (("gate_old.log", "[gate-isolated] 사전 검사에서 멈춤", 8), ("gate_new.log", "[gate-isolated] 사전 검사에서 멈춤", 6),
+                             ("gate_run.log", "[regression-gate] 실행", 8), ("gateway.log", "다른 도구의 기록", 8)):
+        (tmp / name).write_text(text, encoding="utf-8")
+        at = time.time() - days * 86400
+        os.utime(tmp / name, (at, at))
+    r = _run(proj, tmp)
+    assert (r.returncode, sorted(p.name for p in tmp.iterdir())) == (0, ["gate_new.log", "gateway.log"]), r.stdout + r.stderr

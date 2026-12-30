@@ -563,6 +563,11 @@ def _approval_basis(prompt: str) -> dict:
     """승인 판정과 근거 — matched(위험 패턴) · lines(판정에 쓴 줄 · 가림 · 200자) · excluded(제외 사유별 줄 수)."""
     matched, lines, excluded = [], [], {}
     in_constraints = False
+    whole = _mask(prompt) if "PRIVATE KEY" in (prompt or "") else None      # 여러 줄 비밀값은 한 줄만 보면 가릴 수 없다
+
+    def part(s):
+        s = _mask(s.strip())
+        return "[MASKED]" if whole is not None and s not in whole else s[:200]
     for no, raw in enumerate((prompt or "").splitlines(), 1):
         ln = raw.lower().strip()
         if not ln:
@@ -602,8 +607,8 @@ def _approval_basis(prompt: str) -> dict:
             excluded[reason] = excluded.get(reason, 0) + 1
             continue
         matched += [p for p in hits if p not in matched]
-        lines.append({"line": no, "text": _mask(raw.strip())[:200]})
-    scope = [_mask(s.strip())[:200] for s in _STATED_SCOPE_RE.findall(prompt or "")][:3]
+        lines.append({"line": no, "text": part(raw)})
+    scope = [part(s) for s in _STATED_SCOPE_RE.findall(prompt or "")][:3]
     return {"matched": matched, "lines": lines[:5], "excluded": excluded, "stated_scope": scope}
 
 
@@ -782,7 +787,9 @@ def _counterexample_hint(entry: dict) -> str:
 def _open_web_control(request_id: str) -> None:
     """R375 90차: 신뢰된 사용자 실행 지시 등록 때만 웹 관제를 연다 (승인 대기·중복·알림·질문 X).
     분리 실행이라 훅 지연은 프로세스 생성뿐 · 실패해도 개발은 막지 않는다 · 끄기 ORCH_WEB_CONTROL=0."""
-    if os.environ.get("ORCH_WEB_CONTROL", "1") == "0":
+    # 12-29 3fec6744: 시험이 실제 훅을 돌리면 사용자 브라우저에 탭이 열리고, 그 시험 폴더가 지워져 죽은 탭만 남았다 → 시험 중에는 명시한 경우만
+    on = os.environ.get("ORCH_WEB_CONTROL") or ("0" if os.environ.get("ORCH_RUN_CONTEXT", "").strip().lower() == "test" else "1")
+    if on == "0":
         return
     try:
         import subprocess

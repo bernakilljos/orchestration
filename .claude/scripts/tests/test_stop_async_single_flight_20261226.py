@@ -375,3 +375,15 @@ def test_area0_5_legacy_pending_file_swept_after_keep(td):
     os.utime(legacy, (old, old))
     td._stop_async_pending_files()
     assert not legacy.exists()
+
+
+def test_missing_required_stop_check_counts_as_no_verdict(td, tmp_path, monkeypatch):
+    """필수 검사 파일이 사라지면 «해당 없음» 이 아니라 «판정 없음» 으로 남아야 한 번 막는다 (보조 훅은 종전대로 조용히 건너뜀)."""
+    spec = importlib.util.spec_from_file_location("tool_dispatch_missing", TD)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    monkeypatch.setattr(m, "ROOT", str(tmp_path))
+    gate = next(iter(m.REQUIRED_STOP))
+    results, _, problems = m._stop_run([(gate, "bash", "none/a.sh", [], 5, None), ("aux", "bash", "none/b.sh", [], 5, None)], b"{}")
+    assert results == [(gate, None), ("aux", None)]
+    assert problems == [gate + ": 파일 없음"]

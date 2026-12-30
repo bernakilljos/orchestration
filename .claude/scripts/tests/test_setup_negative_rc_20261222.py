@@ -34,7 +34,7 @@ CASES = {
     "01-core robocopy": ("setup/modules/01-core.bat", 'robocopy "%SCRIPT_DIR%.claude" "%TARGET%\\.claude"', "!rem >>> claude-md",
                          "[FAIL] .claude copy failed", "SNIPPET_END"),
     "05-services reg": ("setup/modules/05-services.bat", '-Name "OrchestrationStatusPush"', "!echo [+] Registering remote-agent (auto-start)...",      # 12-28 등록+시작 = _svc-start.ps1 한 줄
-                        "[WARN] status-push failed", "status-push OK"),
+                        "[WARN] status-push failed", "status-push registered"),
     "05-services rdp": ("setup/modules/05-services.bat", "fDenyTSConnections", '!if "!SVC_FAIL!"=="1" (',
                         "[WARN] RDP failed", "RDP enabled"),
     "06-prereqs winget": ("setup/modules/06-prereqs.bat", "call winget install Anthropic.ClaudeCode", "    )",

@@ -51,8 +51,8 @@ def _h(name):
 
 def test_merge_narrows_kit_hooks_in_target_and_keeps_target_own(mtt):
     kit = {"hooks": {"SessionStart": [{"hooks": [_h("resume-last-24h.sh")]},
-                                      {"matcher": "startup|resume|clear", "hooks": [_h("check-workers.sh")]}]}}
-    tgt = {"hooks": {"SessionStart": [{"hooks": [_h("resume-last-24h.sh"), _h("check-workers.sh"),
+                                      {"matcher": "startup|resume|clear", "hooks": [_h("ensure-state.sh")]}]}}
+    tgt = {"hooks": {"SessionStart": [{"hooks": [_h("resume-last-24h.sh"), _h("ensure-state.sh"),
                                                  _h("target-own.sh")]}]}}
     report = []
     out = mtt.merge_settings(kit, tgt, report)
@@ -60,7 +60,7 @@ def test_merge_narrows_kit_hooks_in_target_and_keeps_target_own(mtt):
     on_compact = {h["command"].split("/")[-1].rstrip('"') for g in groups if _runs_on(g, "compact") for h in g["hooks"]}
     on_startup = {h["command"].split("/")[-1].rstrip('"') for g in groups if _runs_on(g, "startup") for h in g["hooks"]}
     assert on_compact == {"resume-last-24h.sh", "target-own.sh"}      # 대상 고유 훅은 손대지 않음
-    assert on_startup == {"resume-last-24h.sh", "check-workers.sh", "target-own.sh"}
+    assert on_startup == {"resume-last-24h.sh", "ensure-state.sh", "target-own.sh"}
     assert any("시작 방식 한정 1" in r for r in report)
     again = mtt.merge_settings(kit, out, [])                            # 두 번 돌려도 같은 결과
     assert again["hooks"]["SessionStart"] == groups

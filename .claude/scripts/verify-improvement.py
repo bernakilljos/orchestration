@@ -15,7 +15,7 @@ verify-improvement — pre/post gate (A2).
 """
 from __future__ import annotations
 import json, os, sqlite3, sys
-from datetime import datetime
+from datetime import datetime, timedelta
 _LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib")
 if _LIB not in sys.path:   # 12-25 설계 검증 O6: 훅이 매 기록마다 다시 불러도 경로가 쌓이지 않게
     sys.path.insert(0, _LIB)
@@ -201,18 +201,22 @@ def observe(days: float = None, now: datetime = None, db: str = None, busy_timeo
       O1·O2 표본이 모자라면 post 를 적지 않고 다음에 더 긴 구간(경과 시간 전체 · 관찰 기간의 4배까지)으로 다시 본다 ·
           4배가 지나도 모자라면 OBSERVING + «표본 부족 · 판정 보류» 로 끝낸다 (post 기록 = 다시 고르지 않음)
       O8 같은 규칙에 더 새 개선이 시작됐으면 시작 후 구간을 그 시작 시각에서 끊는다 (같은 재발을 두 행에 세지 않음)
+    12-29 e580e73d: 회귀 시험으로 확정된 행(VERIFIED · recurrence-tracker fix-result)도 같은 구간으로 재지만 상태는 바꾸지 않고 수치와 «전후=» 만 적는다
+      (규칙 전체 건수라 그 원인의 효과 근거가 아님). 이런 해결 행(solver=)은 다른 행의 관찰 구간을 끊지 않는다 — 원인이 다른 해결 하나로
+      관찰 중이던 개선의 판정이 사라지던 것. 해결 행끼리 구간이 겹치면 수치는 적되 증감은 말하지 않는다 («다른 해결과 겹침»).
     반환 = 처리한 행 요약 목록. busy_timeout = DB 잠금 대기 초 (훅 경로는 짧게)."""
     days = _observe_days(days)
     now = now or datetime.now()
     done = []
     with sqlite3.connect(db or DB, timeout=busy_timeout) as c:
-        rows = c.execute("SELECT improvement_id, rule_id, pre_metric, pre_measured_at, problem_summary FROM recurrence_improvements "
-                         "WHERE status='OBSERVING' AND post_measured_at IS NULL AND pre_measured_at IS NOT NULL "
+        rows = c.execute("SELECT improvement_id, rule_id, pre_metric, pre_measured_at, problem_summary, status FROM recurrence_improvements "
+                         "WHERE status IN ('OBSERVING','VERIFIED') AND post_measured_at IS NULL AND pre_measured_at IS NOT NULL "
                          "ORDER BY pre_measured_at").fetchall()
-        starts = {}
-        for r in c.execute("SELECT rule_id, pre_measured_at FROM recurrence_improvements WHERE pre_measured_at IS NOT NULL"):
-            starts.setdefault(r[0], []).append(r[1])
-        for imp_id, rule_id, pre_total, started, summary in rows:
+        starts, fixes = {}, {}
+        for r in c.execute("SELECT rule_id, pre_measured_at, problem_summary FROM recurrence_improvements WHERE pre_measured_at IS NOT NULL"):
+            by_test = any(p.startswith("solver=") for p in (r[2] or "").split("|"))
+            (fixes if by_test else starts).setdefault(r[0], []).append(r[1])
+        for imp_id, rule_id, pre_total, started, summary, was in rows:
             parts = dict(p.split("=", 1) for p in (summary or "").split("|") if "=" in p)
             if parts.get("metric", "재발률") != "재발률" or parts.get("direction", "descending") != "descending":
                 continue
@@ -256,6 +260,20 @@ def observe(days: float = None, now: datetime = None, db: str = None, busy_timeo
                                                  else "|판정 보류=표본 부족" if short else "|판정 보류=차이 작음")
             summ = (summary or "") + f"|pre_total={pre_total}|window={w:g}일|auto" + note
             ts = now.isoformat(timespec="seconds")
+            if was == "VERIFIED":
+                shown = round(min(w, cut) if cut is not None else w, 1)      # 다음 개선에서 끊겼으면 실제로 비교한 일수
+                trend = {"VERIFIED": "감소", "REJECTED": "증가"}.get(st, "판정 보류")
+                end = (t0 + timedelta(days=w)).isoformat(timespec="seconds")
+                if any(started < s < end for s in fixes.get(rule_id, [])):
+                    trend, note = "판정 보류", "|판정 보류=다른 해결과 겹침"
+                base = "|".join(p for p in (summary or "").split("|") if not p.startswith(("전후=", "window=", "판정 보류=")))
+                n = c.execute("UPDATE recurrence_improvements SET pre_metric=?, pre_sample_size=?, problem_summary=?, post_metric=?, "
+                              "post_sample_size=?, post_measured_at=? WHERE improvement_id=? AND status='VERIFIED' "
+                              "AND post_measured_at IS NULL AND pre_measured_at=?",      # 그 사이 재발·재통과·다른 세션의 판정이 있으면 적지 않음
+                              (pre_w, pre_w, f"{base}|window={shown:g}일|전후={trend}" + note, float(post_w), post_w, ts, imp_id, started)).rowcount
+                if n:
+                    done.append({"id": imp_id, "rule": rule_id, "pre": pre_w, "post": post_w, "status": was, "trend": trend})
+                continue
             c.execute("UPDATE recurrence_improvements SET pre_metric=?, pre_sample_size=?, problem_summary=?, post_metric=?, "
                       "post_sample_size=?, post_measured_at=?, verified=?, status=?, ts_updated=? WHERE improvement_id=?",
                       (pre_w, pre_w, summ, float(post_w), post_w, ts, 1 if st == "VERIFIED" else 0, st, ts, imp_id))

@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -255,6 +256,111 @@ def test_secret_word_rejected_without_echo(repos):
                                ORCH_APPROVAL_WORD_SHA256=hashlib.sha256(word.encode()).hexdigest())
     assert rc == 2 and res["status"] == "REJECTED"
     assert word not in "\n".join(lines) + err
+
+
+def test_unreadable_word_hash_is_blocked_not_skipped(tmp_path, monkeypatch):
+    """12-29: 해시 파일이 있는데 못 읽으면 빈 집합이 돼 유출 검사가 조용히 꺼졌다."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("dp_hash", TOOL)
+    dp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(dp)
+    monkeypatch.delenv("ORCH_APPROVAL_WORD_SHA256", raising=False)
+    assert dp.approval_hashes(tmp_path) == set()                      # 파일 없음 = 승인어 없음
+    f = tmp_path / ".claude" / "state" / "approval-word.sha256"
+    f.mkdir(parents=True)                                             # 폴더라서 열 수 없음
+    with pytest.raises(dp.Stop) as e:
+        dp.approval_hashes(tmp_path)
+    assert e.value.status == "BLOCKED"
+
+
+FAKE_KEY = "AKIA" + "Q" * 16                                              # 꼴만 맞춘 가짜 값
+
+
+def test_secret_in_document_or_message_is_rejected(repos):
+    """12-29 설계 검증: 게시는 커밋 훅을 거치지 않아 비밀값이 든 문서가 그대로 커밋됐다."""
+    _, work, _ = repos
+    head = git(work, "rev-parse", "main")
+    write(work / "docs" / "a.md", f"key {FAKE_KEY}\n")
+    rc, res, lines, err = tool(work, "docs/a.md", "-m", "m")
+    assert (rc, res["status"]) == (2, "REJECTED") and "docs/a.md" in res["reason"] and FAKE_KEY not in "\n".join(lines) + err
+    write(work / "docs" / "a.md", "v2\n")
+    rc, res, lines, err = tool(work, "docs/a.md", "-m", f"m {FAKE_KEY}")
+    assert (rc, res["status"]) == (2, "REJECTED") and FAKE_KEY not in "\n".join(lines) + err
+    assert git(work, "rev-parse", "main") == head
+
+
+def test_message_with_approval_word_is_rejected(repos):
+    _, work, _ = repos
+    word = "가짜승인낱말"
+    write(work / "docs" / "a.md", "v2\n")
+    rc, res, lines, err = tool(work, "docs/a.md", "-m", f"제목 {word} 끝", ORCH_APPROVAL_WORD_SHA256=hashlib.sha256(word.encode()).hexdigest())
+    assert (rc, res["status"]) == (2, "REJECTED") and "메시지" in res["reason"] and word not in "\n".join(lines) + err
+
+
+def test_remote_ahead_files_are_not_scanned_as_ours(repos):
+    """원격이 앞섰을 때 남이 이미 올린 파일(이름에 secret)이 검사 대상에 섞여 무관한 문서 게시를 막았다."""
+    remote, work, other = repos
+    git(other.parent, "clone", "-q", str(remote), str(other))
+    write(other / "lib" / "secrets_vault.py", "x = 1\n")
+    git(other, "add", "-A")
+    git(other, "commit", "-q", "-m", "vault")
+    git(other, "push", "-q", "origin", "main")
+    write(work / "docs" / "a.md", "v2\n")
+    rc, res, _, _ = tool(work, "docs/a.md", "-m", "m")
+    assert (rc, res["status"]) == (0, "PUBLISHED"), res
+
+
+@pytest.mark.parametrize("body,why", [(None, "FileNotFoundError"), ("exit 1", "훅 rc 1"), ("echo '{broken'", "JSONDecodeError"), ("exit 0", None),
+                                      ("cat >/dev/null; sleep 40 &\nsleep 40", "TimeoutExpired"), ("grep -q '\"git commit\"' || exit 7", None)])      # 손자가 출력을 쥔 채 멈춤 · 입력이 훅까지 감
+def test_secret_check_failure_blocks(tmp_path, monkeypatch, body, why):
+    import importlib.util
+    monkeypatch.syspath_prepend(str(ROOT / ".claude" / "hooks" / "prompt"))      # HERE 를 바꾸면 _common 도 못 불러 이유가 달라진다
+    spec = importlib.util.spec_from_file_location("dp_secret", TOOL)
+    dp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(dp)
+    monkeypatch.setattr(dp, "SCAN_SEC", 3 if why == "TimeoutExpired" else 60)
+    monkeypatch.setattr(dp, "HERE", tmp_path / "scripts")                   # None = 훅이 없는 설치
+    write(tmp_path / "docs" / "a.md", "v1\n")
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "add", "docs")
+    git(tmp_path, "commit", "-q", "-m", "i")
+    if body:
+        write(tmp_path / "hooks" / "secret-scan.sh", "SECRET_PATTERNS=(\n  'AKIA[0-9A-Z]{16}'\n)\n" + body + "\n")
+    (tmp_path / "t").mkdir()
+    if why is None:                              # 같은 준비에서 훅이 정상이면 통과 = 위의 막힘이 준비 탓이 아님
+        dp.secret_check(tmp_path, ["docs/a.md"], str(tmp_path / "t"), "m")
+        return
+    t0 = time.monotonic()
+    with pytest.raises(dp.Stop) as e:
+        dp.secret_check(tmp_path, ["docs/a.md"], str(tmp_path / "t"), "m")
+    assert e.value.status == "BLOCKED" and why in e.value.reason, e.value.reason
+    assert time.monotonic() - t0 < 30                      # 손자의 40초를 기다리지 않는다
+
+
+def test_secret_check_sees_the_content_being_published(repos, tmp_path):
+    """게시할 인덱스를 만든 뒤 다른 세션이 파일에서 비밀값을 지워도, 올라갈 내용으로 검사한다."""
+    import importlib.util
+    _, work, _ = repos
+    spec = importlib.util.spec_from_file_location("dp_same", TOOL)
+    dp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(dp)
+    idx = str(tmp_path / "pub-index")
+    dp._g(work, "read-tree", "HEAD", index=idx)
+    write(work / "docs" / "a.md", "k = AK" + "IA" + "Q" * 16 + "\n")
+    dp._run(work, "add", "docs/a.md", index=idx)
+    write(work / "docs" / "a.md", "지움\n")
+    with pytest.raises(dp.Stop) as e:
+        dp.secret_check(work, ["docs/a.md"], str(tmp_path), "m", idx)
+    assert e.value.status == "REJECTED"
+
+
+def test_other_model_trailer_not_duplicated(repos):
+    _, work, _ = repos
+    write(work / "docs" / "a.md", "v2\n")
+    rc, res, _, _ = tool(work, "docs/a.md", "-m", "제목\n\nCo-Authored-By: Claude Opus 9.9 <noreply@anthropic.com>")
+    assert rc == 0
+    raw = git(work, "cat-file", "commit", res["new_commit"])
+    assert raw.count("Co-Authored-By:") == 1 and "Opus 9.9" in raw
 
 
 def test_crlf_message_normalized(repos):

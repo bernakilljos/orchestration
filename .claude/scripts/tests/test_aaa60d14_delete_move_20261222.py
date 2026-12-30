@@ -46,7 +46,7 @@ def test_deleted_source_selects_its_importer(tmp_path, monkeypatch, mode):
     r = _repo(tmp_path)
     subprocess.run(["git", "rm", "-q", "lib/foo_widget.py"], cwd=r, check=True, capture_output=True)
     out = iv.impact_selection(r, ["lib/foo_widget.py"])
-    assert "tests/test_widget.py" in out["tests"] or out.get("full"), out
+    assert "tests/test_widget.py" in out["tests"] and not out.get("full"), out      # 전체 실행으로 넘어가면 선택이 깨진 것
 
 
 @pytest.mark.parametrize("mode", ["1", "0"])

@@ -508,3 +508,155 @@ def test_77_r5a_server_exits_when_code_on_disk_changes(wc):
     alive = t.is_alive()
     wc.IDLE_S = 0
     assert not alive, "디스크 코드가 바뀌었는데 탭 활동으로 옛 서버가 계속 삶"
+
+
+# ── 12-29 3fec6744: 관제 탭이 지시마다 하나씩 쌓이던 것 ──
+def _mark_tab(info, state, tid="t1", n=1, token=None, origin=None):
+    import urllib.error
+    import urllib.request
+    rq = urllib.request.Request(f"http://127.0.0.1:{info['port']}/tab?t={token or info['token']}&id={tid}&n={n}&s={state}", data=b"", method="POST")
+    if origin:
+        rq.add_header("Origin", origin)
+    try:
+        with urllib.request.urlopen(rq, timeout=5) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
+
+
+def _open(wc, monkeypatch, opened, **kw):
+    monkeypatch.setattr(wc, "_pid_alive", lambda pid: True)
+    return wc.open_control("R1", browser=lambda u: opened.append(u) or True, **kw)
+
+
+def test_hidden_tab_is_reused_and_closed_tab_is_not(wc, monkeypatch):
+    """가려진 탭은 조회를 쉬어 15초 뒤 «탭 없음» 이 됐고, 지시마다 새 탭이 열렸다."""
+    _t, info = _start(wc, 60)
+    opened = []
+    _mark_tab(info, "hidden")
+    assert (_open(wc, monkeypatch, opened)["opened"], opened) == (False, [])
+    _mark_tab(info, "bye", n=2)
+    assert _open(wc, monkeypatch, opened)["opened"] is True and len(opened) == 1
+
+
+def test_late_older_notice_and_bad_notice_are_ignored(wc):
+    _t, info = _start(wc, 60)
+    assert [_mark_tab(info, "bye", n=5), _mark_tab(info, "hidden", n=4)] == [204, 204]
+    assert wc._probe(info)["tab_open"] is False
+    assert [_mark_tab(info, "hidden", token="x"), _mark_tab(info, "hidden", origin="http://evil.example"), _mark_tab(info, "??")] == [403, 403, 400]
+    assert wc._probe(info)["tab_open"] is False
+
+
+def test_hidden_notice_after_closing_does_not_revive_the_tab(wc, monkeypatch):
+    """보이던 탭을 닫을 때 닫힘 뒤에 가려짐이 오면 4시간 동안 열린 탭으로 남아 새 탭이 열리지 않았다."""
+    _t, info = _start(wc, 60)
+    opened = []
+    [_mark_tab(info, s, n=n) for n, s in enumerate(("seen", "bye", "hidden"), 1)]
+    assert _open(wc, monkeypatch, opened)["opened"] is True and len(opened) == 1
+    _mark_tab(info, "seen", n=4)                 # 뒤로 가기로 되살아난 탭은 다시 센다
+    _mark_tab(info, "hidden", n=5)
+    assert wc._probe(info)["tab_open"] is True
+
+
+@pytest.mark.parametrize("order,sent", [
+    (["pagehide", "hide"], ["seen", "bye"]), (["hide", "pagehide"], ["seen", "hidden", "bye"]),
+    (["pagehide", "hide", "pageshow", "hide"], ["seen", "bye", "seen", "hidden"]),
+])
+def test_page_sends_closed_last_in_either_event_order(wc, tmp_path, order, sent):
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    assert node, "node 없음 — 화면 스크립트 실행 시험 불가"
+    page = wc.PAGE
+    src = page[page.index("const TAB="):page.index("tick();setInterval(tick,3000);")]
+    js = tmp_path / "t.js"
+    js.write_text("""const L={},out=[],T='k';const document={hidden:false,addEventListener:(n,f)=>L[n]=f};
+const addEventListener=(n,f)=>L[n]=f,tick=()=>{};Object.defineProperty(globalThis,'navigator',{value:{sendBeacon:u=>out.push(u.split('&s=')[1])},configurable:true});
+SRC
+for(const e of ORDER){if(e==='hide'){document.hidden=true;L.visibilitychange()}else if(e==='pagehide')L.pagehide({persisted:false});else{document.hidden=false;L.pageshow({persisted:true})}}
+console.log(JSON.stringify(out));""".replace("SRC", src).replace("ORDER", json.dumps(order)), encoding="utf-8")
+    r = subprocess.run([node, str(js)], capture_output=True, timeout=60)
+    assert r.returncode == 0, r.stderr.decode("utf-8", "replace")
+    assert json.loads(r.stdout) == sent
+
+
+def test_closed_records_are_dropped_before_a_hidden_tab(wc):
+    """새로고침이 남긴 닫힘 기록이 50개를 넘으면 살아 있는 가려진 탭의 기록이 먼저 지워졌다."""
+    srv = wc._Srv(("127.0.0.1", 0), wc._H)
+    try:
+        srv.tab_mark("live", 1, "hidden")
+        [srv.tab_mark("t%d" % i, 1, "bye") for i in range(60)]
+        assert (srv.tab_open(), len(srv.tabs)) == (True, 50)
+    finally:
+        srv.server_close()
+
+
+def test_broken_tab_records_are_not_inherited(wc):
+    good = {"a": [1, "hidden", 5.0]}
+    assert wc._good_tabs({**good, "b": [1, "hidden", "x"], "c": ["1", "hidden", 5.0], "d": [1, "??", 5.0], "e": [1], "f": None}) == good
+    assert [wc._good_tabs(x) for x in (None, [], "x")] == [{}, {}, {}]
+
+
+def test_two_callers_open_one_tab(wc, monkeypatch):
+    _t, _info = _start(wc, 60)
+    opened, th = [], []
+    for _ in range(4):
+        th.append(threading.Thread(target=lambda: _open(wc, monkeypatch, opened)))
+    [x.start() for x in th]
+    [x.join(30) for x in th]
+    assert len(opened) == 1
+
+
+def _stop(wc, t, info):
+    wc.CODE_VER, old = "000000000000", wc.CODE_VER      # 디스크 코드가 바뀐 것처럼 해 스스로 내려가게 한다
+    t.join(20)
+    wc.CODE_VER = old
+    assert not t.is_alive()
+
+
+def test_restarted_server_keeps_the_address_and_the_open_tab(wc, monkeypatch):
+    """서버가 내려갔다 다시 뜨면 주소가 바뀌어, 열려 있던 탭은 죽고 새 탭이 또 열렸다."""
+    t, info = _start(wc, 1)
+    _mark_tab(info, "hidden")
+    _stop(wc, t, info)
+    _t2, info2 = _start(wc, 60)
+    opened = []
+    r = _open(wc, monkeypatch, opened)
+    assert ((info2["port"], info2["token"]), r["opened"], opened) == ((info["port"], info["token"]), False, [])
+
+
+def test_address_in_use_or_after_reboot_starts_fresh(wc, monkeypatch):
+    import socket
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    s.listen(1)
+    port = s.getsockname()[1]
+    wc._last_file().write_text(json.dumps({"port": port, "token": "k" * 32, "tabs": {"a": [1, "hidden", time.time()]}, "at": time.time()}), encoding="utf-8")
+    try:
+        _t, info = _start(wc, 60)
+        assert info["port"] != port and info["token"] != "k" * 32 and wc._probe(info)["tab_open"] is False
+    finally:
+        s.close()
+    monkeypatch.setattr(wc, "_boot_time", lambda: time.time() + 5)
+    assert wc._last_server() == {}
+
+
+def test_page_tells_hidden_and_closed(wc):
+    assert all(x in wc.PAGE for x in ("mark(document.hidden?'hidden':'seen')", "pagehide", "mark('bye')", "sendBeacon"))
+
+
+def test_prompt_hook_opens_no_browser_during_tests(monkeypatch, tmp_path):
+    """시험이 실제 훅을 돌리면 사용자 브라우저에 탭이 열리고, 시험 폴더가 지워진 뒤 죽은 탭만 남았다."""
+    import sys
+    sys.path.insert(0, str(SCRIPT.parents[1] / "hooks" / "prompt"))
+    import ledger_auto_register as lar
+    calls = []
+    monkeypatch.setattr("subprocess.Popen", lambda *a, **k: calls.append(a))
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(SCRIPT.parents[2]))
+    monkeypatch.delenv("ORCH_WEB_CONTROL", raising=False)
+    monkeypatch.setenv("ORCH_RUN_CONTEXT", "test")
+    lar._open_web_control("R1")
+    n = len(calls)
+    monkeypatch.delenv("ORCH_RUN_CONTEXT")
+    lar._open_web_control("R1")
+    assert (n, len(calls)) == (0, 1)

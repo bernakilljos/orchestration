@@ -402,6 +402,41 @@ def test_3fec_registered_target_without_record_is_shown_as_not_received(wc):
     assert next(x for x in s["stages"] if x["name"] == "전파")["state"] == wc.WAIT and not s["complete"]
 
 
+def test_held_target_shows_reason_and_unregistered_target_is_dropped(wc):
+    """디스크 부족으로 미룬 대상이 사유 없이 «skipped» 로, 등록에서 뺀 대상의 옛 실패가 계속 «실패» 로 보이던 것."""
+    (wc.STATE / "merge-targets.txt").write_text("/x/a\n/x/b\n", encoding="utf-8")
+    _runs(wc, [{"target": "/x/gone", "head": "aaaa1111", "status": "failed", "rc": 2, "reason": "옛 실패"},
+               {"target": "/x/a", "head": "aaaa1111", "status": "skipped", "rc": 0},
+               {"target": "/x/b", "head": "aaaa1111", "status": "skipped", "rc": 2, "held": "volume", "reason": "여유 8.0GB < 10GB"}])
+    _ledger(wc, [_req(status="completed", verification="PASS")])
+    head = wc.snapshot(git=_git())
+    got = {t["target"]: (t["state"], t["reason"]) for t in head["propagation"]["targets"]}
+    st = next(x for x in head["stages"] if x["name"] == "전파")
+    assert (got, st["state"]) == ({"a": (wc.DONE, ""), "b": ("보류", "여유 8.0GB < 10GB")}, wc.WAIT)
+
+
+@pytest.mark.parametrize("reg, rows, want", [
+    ("# 모두 뺌\n", [{"target": "/x/a", "head": "aaaa1111", "status": "failed"}], {}),
+    ("/x/a\n", [{"target": "/x/a", "head": "aaaa1111", "status": "ok"}, {"target": "/x/a", "head": "aaaa1111", "status": "skipped", "rc": 2, "held": "volume"}], {"a": "완료"}),
+    ("/x/a\n", [{"target": "/x/a", "head": "aaaa1111", "status": "skipped", "rc": 2, "reason": "메모리 부족"}], {"a": "보류"}),
+    ("/x/a\n", [{"target": "/x/a", "head": "aaaa1111", "status": "skipped", "rc": 0, "reason": "경로 없음"}], {"a": "실패"}),
+    ("/x/a\n", [{"target": "/x/a", "status": "skipped", "rc": 2, "held": "volume"}], {"a": "보류"}),
+    (None, [{"target": "/x/a", "head": "aaaa1111", "status": "failed"}], {"a": "실패"})])
+def test_target_list_empty_missing_or_already_applied(wc, reg, rows, want):
+    """목록이 0개인 것과 목록 파일이 없는 것을 구분하지 않아 뺀 대상의 실패가 보이던 것 · 이미 적용된 커밋을 «보류» 로 보이던 것."""
+    if reg is not None:
+        (wc.STATE / "merge-targets.txt").write_text(reg, encoding="utf-8")
+    _runs(wc, rows)
+    assert {t["target"]: t["state"] for t in wc._propagation("aaaa1111")["targets"]} == want
+
+
+def test_record_cut_inside_a_letter_does_not_hide_the_rest(wc):
+    _runs(wc, [{"target": "/x/a", "head": "aaaa1111", "status": "ok"}])
+    p = wc.ROOT / ".claude/logs/merge-to-target-runs.jsonl"
+    p.write_bytes("{\"reason\": \"가".encode()[:-1] + b"\n" + p.read_bytes())
+    assert wc._propagation("aaaa1111")["targets"][0]["state"] == wc.DONE
+
+
 def test_3fec_fleet_shows_policy_match_trend_and_other_pc_not_received(wc):
     tpl = wc.ROOT / "setup/templates/vscode-settings.template.json"
     tpl.parent.mkdir(parents=True)
@@ -448,3 +483,76 @@ def test_page_renders_in_real_browser_without_overflow_or_script_injection(wc):
             b.close()
     finally:
         srv.shutdown()
+
+
+def test_unreadable_criteria_are_counted_as_not_met(wc):
+    """읽을 수 없는 기준을 빼면 «1/1 충족» 이 된다 · 기준이 아예 없는 요청만 표시하지 않는다."""
+    st = {"review_items_seen": {k: {"rid": r} for k, r in (("a", "R1"), ("b", "R2"), ("c", "R2"), ("d", "R3"))},
+          "review_items_criteria": {"a": {"x": "글자"}, "b": {"x": {"state": "verified"}, "y": "글자"}, "c": "글자", "d": {}}}
+    assert wc._criteria_count(st) == {"R1": {"met": 0, "user": 0, "total": 1}, "R2": {"met": 1, "user": 0, "total": 3}}
+
+
+def test_orphan_count_separates_residents_and_is_unknown_on_failure(wc, monkeypatch):
+    """12-29 3fec6744: 부모가 끝난 프로세스 수 · 일부러 떼어 띄운 상주는 따로 · 못 재면 0 이 아니라 UNKNOWN."""
+    import types
+    root = str(wc.ROOT)
+    rows = {10: ("python.exe", 5, 100, ["python", root + "/x.py"]), 11: ("python.exe", 20, 100, ["python", root + "/y.py"]),        # 부모 없음 · 부모 있음
+            12: ("python.exe", 5, 100, ["python", root + "/external-watchdog.py"]), 13: ("git.exe", 21, 100, ["git", "-C", root]),   # 상주 · 번호 재사용
+            14: ("bash.exe", 5, 100, ["bash", "/elsewhere"]), 15: ("chrome.exe", 5, 100, [root]), 16: ("node.exe", 5, 100, None),   # 다른 폴더 · 다른 앱 · 접근 거부
+            20: ("claude.exe", 1, 50, []), 21: ("claude.exe", 1, 900, [])}
+
+    class P:
+        def __init__(self, pid):
+            self.pid, self.info = pid, {"name": rows[pid][0], "create_time": rows[pid][2]}
+
+        def cmdline(self):
+            if rows[self.pid][3] is None:
+                raise ps.Error()
+            return rows[self.pid][3]
+
+        def cwd(self):
+            return "/elsewhere"
+    ps = types.SimpleNamespace(Error=type("E", (Exception,), {}), Process=P, process_iter=lambda a: [P(i) for i in rows])
+    ps.NoSuchProcess = type("N", (ps.Error,), {})
+    monkeypatch.setitem(sys.modules, "psutil", ps)
+    monkeypatch.setitem(sys.modules, "runner", types.SimpleNamespace(ppid_snapshot=lambda: {k: v[1] for k, v in rows.items()}))
+    assert wc._orphans() == "고아 2 (상주 1 제외 · 확인 못 한 것 1)"
+    rows[12] = ("python.exe", 5, 100, ["python", "-m", "pytest", root + "/external-watchdog.py"])      # 상주 이름을 인자로 받은 고아 시험은 상주가 아니다
+    assert wc._orphans() == "고아 3 (상주 0 제외 · 확인 못 한 것 1)"
+    rows[12] = ("python.exe", 5, 100, ["python", root + "/test_worker_watchdog.py"])      # 이름이 비슷한 고아 시험도 상주가 아니다
+    assert wc._orphans() == "고아 3 (상주 0 제외 · 확인 못 한 것 1)"
+    rows[12] = ("powershell.exe", 5, 100, ["powershell", "-WindowStyle", "Hidden", "-File", root + "/watchdog-start.ps1"])
+    assert wc._orphans() == "고아 2 (상주 1 제외 · 확인 못 한 것 1)"
+    rows[12] = ("python.exe", 5, 100, ["python", root + "/run_test.py", "-f", "status-push"])      # -f 는 powershell 의 것만 스크립트 이름이다
+    assert wc._orphans() == "고아 3 (상주 0 제외 · 확인 못 한 것 1)"
+    other = "C:/other" if sys.platform == "win32" else "/other"
+    rows[12] = ("python.exe", 5, 100, ["python", other + "/web-control.py", root + "/x"])      # 이름은 같지만 다른 폴더의 것
+    assert wc._orphans() == "고아 3 (상주 0 제외 · 확인 못 한 것 1)"
+    rows[12] = ("python.exe", 5, 100, ["python", "../other/web-control.py", root + "/x"])      # 상대 경로는 그 프로세스의 폴더 기준
+    assert wc._orphans() == "고아 3 (상주 0 제외 · 확인 못 한 것 1)"
+    rows[12] = ("python.exe", 5, 100, ["python", root + "/../elsewhere/web-control.py"])      # 글자로는 이 폴더로 시작해도 밖의 것
+    assert wc._orphans() == "고아 3 (상주 0 제외 · 확인 못 한 것 1)"
+    rows[12] = ("python.exe", 5, 100, ["python", "--check-hash-based-pycs", "never", root + "/web-control.py"])      # 옵션의 값은 스크립트가 아니다
+    assert wc._orphans() == "고아 2 (상주 1 제외 · 확인 못 한 것 1)"
+    for i in (10, 12, 13):
+        rows[i] = (*rows[i][:3], None)
+    assert wc._orphans() == f"{wc.UNK} (확인 못 한 것 4 · 상주 0)"        # 하나도 못 봤으면 «0» 이 아니다
+
+    def boom():
+        raise OSError("x")
+    monkeypatch.setitem(sys.modules, "runner", types.SimpleNamespace(ppid_snapshot=boom))
+    assert wc._orphans() == wc.UNK
+
+
+def test_orphan_count_does_not_hold_the_status_page(wc, monkeypatch):
+    """전체 프로세스 조회(2~3초)가 화면 갱신을 막지 않는다 — 첫 값 전에는 UNKNOWN, 그 뒤 60초 동안 다시 재지 않음."""
+    import threading
+    go, n = threading.Event(), []
+    monkeypatch.setattr(wc, "_ORPHAN", {"at": None, "text": None, "busy": False})
+    monkeypatch.setattr(wc, "_orphans", lambda: (n.append(1), go.wait(10), "고아 0")[-1])
+    first = [wc._orphans_cached(), wc._orphans_cached()]
+    go.set()
+    for t in threading.enumerate():
+        if t is not threading.current_thread() and t.daemon and "work" in t.name:
+            t.join(10)
+    assert (first, wc._orphans_cached(), len(n)) == ([f"{wc.UNK} (재는 중)"] * 2, "고아 0", 1)

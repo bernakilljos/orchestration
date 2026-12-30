@@ -162,6 +162,26 @@ try: d=json.load(open('.claude/state/regression-gate.json',encoding='utf-8'))
 except Exception: print('none'); sys.exit()
 st=d.get('status')
 st='no_tests' if st=='blocked' and (d.get('no_tests') is True or str(d.get('reason') or '').startswith('시험 없음')) else st   # 32차 W8: 표지 우선 (사유 문구가 바뀌어도) · 옛 결과 파일은 문구로
+if d.get('status_before_leak') is not None: st='leak'
+elif sys.argv[3]=='1' and st in ('pass','preexisting','skip'):   # 12-29: 누출 감시를 «막기» 로 정한 킷은 감시를 거친 결과만 인정 (검증기를 직접 돌리면 감시 기록이 없다)
+    m=[]   # 작업 폴더와 커밋될 내용의 정책 중 하나라도 «막기» 면 막는다
+    for q in (lambda: open('.claude/config/sandbox-policy.json',encoding='utf-8').read(), lambda: subprocess.run(['git','show',':.claude/config/sandbox-policy.json'],capture_output=True,text=True,encoding='utf-8').stdout):
+        try: s=q(); m.append((json.loads(s).get('gate_leak_watch') or {}).get('mode') if s.strip() else None)
+        except FileNotFoundError: pass
+        except Exception: m.append('block')
+    if any(x not in (None,'record','off') for x in m) and (d.get('leak_watch') or {}).get('verdict')!='clean': st='unwatched'
+if st in ('pass','preexisting','skip'):   # 12-29: 통과 뒤 같은 트리를 다시 돌리다 강제 종료된 실행은 누출을 비교하지 못했다 → 그 전 통과는 근거가 아니다
+    import glob,os   # 규칙은 gate-isolated.py _distrust 와 같다 (문서만 다른 형제 트리는 코드 지문으로 잇는다)
+    c=str(d.get('code_tree') or ''); at=d.get('at') or 0
+    def code(f):
+        try: return json.load(open(f,encoding='utf-8')).get('code')
+        except Exception: return None
+    if any(os.path.getmtime(f)>at and (os.path.basename(f).split('.')[1]==str(d.get('tree'))[:12] or c and code(f)==c) for f in glob.glob('.claude/state/gate-leak-start.*.json')): st='uncompared'
+    vf='.claude/state/gate-void.'+c[:12]+'.json'
+    try: v=json.load(open(vf,encoding='utf-8')); v['at']=float(v.get('at') or 0)
+    except FileNotFoundError: v={}
+    except Exception: v={'code_tree':c,'at':os.path.getmtime(vf)}   # 있는데 못 읽음 = 쓴 시각으로 판단
+    if c and v.get('code_tree')==c and (v.get('at') or 0)>at: st='leak'
 if d.get('tree')==sys.argv[1]: print(st); sys.exit()
 ext=('.py','.sh','.ps1','.psm1','.bat','.cmd','.js','.ts','.tsx','.vue','.jsx','.mjs','.cjs','.json','.java','.xml','.yml','.yaml','.go','.vbs')
 out=subprocess.run(['git','-c','core.quotepath=off','ls-files','-s'],capture_output=True,text=True,encoding='utf-8',errors='replace').stdout
@@ -169,13 +189,16 @@ import re
 pol=re.compile(sys.argv[2],re.I)
 rows=[l for l in out.splitlines() if (l.split('\t')[-1].lower().endswith(ext) or pol.search(l.split('\t')[-1])) and not l.split('\t')[-1].startswith('.ai-collab/')]
 fp=hashlib.sha1('\n'.join(rows).encode('utf-8')).hexdigest() if rows else ''
-print(st if fp and d.get('code_tree')==fp else 'stale')" "$TREE" "$POLICY_RX" 2>/dev/null || echo "none")
+print(st if fp and d.get('code_tree')==fp else 'stale')" "$TREE" "$POLICY_RX" "$IS_KIT" 2>/dev/null || echo "none")
     case "$GATE" in
       pass|preexisting|skip) ;;
       no_tests)
         # 12-26 R1149 31차 D1: 전파 대상에 이 게이트가 돌릴 시험(pytest)이 없음(Java·웹 등) — 대상은 «확인 못 함» 표시 후 커밋 계속 · 키트는 종전대로 차단
         if [ "$IS_KIT" = 0 ]; then echo "[확인 못 함] 회귀 게이트가 돌릴 시험이 없음 (.claude/state/regression-gate.json reason) — 이 프로젝트 시험 방법으로 직접 확인 · 커밋은 계속" >&2
         else MISSING="$MISSING\n  - 회귀 방지 게이트 (blocked · 시험 없음): .claude/state/regression-gate.json 의 reason 확인"; fi ;;
+      leak) MISSING="$MISSING\n  - 게이트 중 운영 상태 변화로 결과 무효: .claude/state/regression-gate.json 의 reason 확인 → python -X utf8 .claude/scripts/gate-isolated.py 다시 실행" ;;
+      uncompared) MISSING="$MISSING\n  - 통과 뒤 같은 트리를 돌리다 끝난 실행의 운영 상태 비교를 아직 못 함: python -X utf8 .claude/scripts/gate-isolated.py 다시 실행" ;;
+      unwatched) MISSING="$MISSING\n  - 운영 상태 감시를 거치지 않은 게이트 결과: python -X utf8 .claude/scripts/gate-isolated.py 로 다시 실행" ;;
       syntax_error) MISSING="$MISSING\n  - 변경 소스 문법 오류: .claude/state/regression-gate.json 의 syntax_errors 파일을 고친 뒤 regression-gate 다시 실행" ;;
       unverified)
         # 12-26 R1149: 전파 대상은 제품 개발만 — 검사기 없는 파일(.jsx 등)은 멈추지 말고 «확인 못 함» 표시 후 계속 (키트는 종전대로 차단)
@@ -183,7 +206,7 @@ print(st if fp and d.get('code_tree')==fp else 'stale')" "$TREE" "$POLICY_RX" 2>
         else MISSING="$MISSING\n  - 문법 검사기가 없어 확인 못 한 변경 파일 (.claude/state/regression-gate.json 의 syntax_unchecked) — 검증 완료로 보지 않아 자동 커밋하지 않음 · 사용자가 직접 확인 후 커밋"; fi ;;
       regression) MISSING="$MISSING\n  - 회귀 발견: 수정 전 통과하던 시험이 실패 — .claude/state/regression-gate.json 의 new_failures 원인 수정 후 다시 실행" ;;
       perf_regression|perf_unmeasured) MISSING="$MISSING\n  - 속도 검사 실패 ($GATE): .claude/state/regression-gate.json 의 perf.items 에서 느려진 항목(기준선·상한) 확인 → 원인 고친 뒤 regression-gate 다시 실행" ;;
-      *) MISSING="$MISSING\n  - 회귀 방지 게이트 ($GATE): python -X utf8 .claude/scripts/lib/independent_verifier.py regression-gate 실행 후 커밋 (스테이징을 바꾸면 다시)" ;;
+      *) MISSING="$MISSING\n  - 회귀 방지 게이트 ($GATE): python -X utf8 .claude/scripts/gate-isolated.py 실행 후 커밋 (스테이징을 바꾸면 다시)" ;;
     esac
   fi
 fi

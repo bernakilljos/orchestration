@@ -90,6 +90,23 @@ def _log(msg: str) -> None:
         pass
 
 
+def _masked(text) -> str:
+    """DB·로그에 남길 글(또는 명령 낱말 목록)의 비밀값 가림 (정본 redact.py) — 자르기 전에 가린다 · 가리지 못하면 원문 대신 버린다."""
+    if not text:
+        return ""
+    try:
+        import importlib.util
+        mod = sys.modules.get("redact_runner")
+        if mod is None:
+            spec = importlib.util.spec_from_file_location("redact_runner", Path(__file__).resolve().parent / "redact.py")
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            sys.modules["redact_runner"] = mod
+        return mod.mask(text) if isinstance(text, str) else mod.mask_argv(text)
+    except Exception:  # noqa: BLE001
+        return "[가림 실패 — 내용 생략]"
+
+
 def _record_start(task_id: str, worker_id: str, cmd_str: str, shell: bool, cwd: str, timeout: int, policy: str) -> int:
     _ensure_schema()
     now = int(time.time())
@@ -98,7 +115,7 @@ def _record_start(task_id: str, worker_id: str, cmd_str: str, shell: bool, cwd: 
             cur = c.execute(
                 "INSERT INTO executions (task_id, worker_id, cmd, shell, cwd, timeout_s, "
                 "policy_result, started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (task_id, worker_id, cmd_str[:2000], 1 if shell else 0, cwd[:500] if cwd else "",
+                (task_id, worker_id, _masked(cmd_str)[:2000], 1 if shell else 0, cwd[:500] if cwd else "",
                  timeout, policy, now)
             )
             return cur.lastrowid or 0
@@ -116,8 +133,8 @@ def _record_end(exec_id: int, exit_code: int, timed_out: bool,
             c.execute(
                 "UPDATE executions SET exit_code=?, timed_out=?, stdout_tail=?, stderr_tail=?, "
                 "duration_ms=?, ended_at=? WHERE exec_id=?",
-                (exit_code, 1 if timed_out else 0, (stdout_tail or "")[-2000:],
-                 (stderr_tail or "")[-2000:], duration_ms, now, exec_id)
+                (exit_code, 1 if timed_out else 0, _masked((stdout_tail or "")[-200_000:])[-2000:],
+                 _masked((stderr_tail or "")[-200_000:])[-2000:], duration_ms, now, exec_id)
             )
     except Exception:
         pass
@@ -175,7 +192,7 @@ def _kill_own_tree(pid: int) -> List[int]:
 
 
 def run_tree(argv: List[str], timeout: float, cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None,
-             no_window: bool = True) -> subprocess.CompletedProcess:
+             no_window: bool = True, stdin_text: Optional[str] = None) -> subprocess.CompletedProcess:
     """R375 02e1 네트워크 타임아웃 · 공유 헬퍼 (ai-collab-report._run_net · improvement_db._remote_fresh ·
     worker_git._git · broker._Git.__call__ 에서 사용).
 
@@ -186,6 +203,7 @@ def run_tree(argv: List[str], timeout: float, cwd: Optional[str] = None, env: Op
     Raises subprocess.TimeoutExpired if deadline 내 완료 안 됨 (호출부 = 실패 기록).
     창 플래그는 이 함수 안에서만 정한다 (phase17 r376: 호출자가 넘긴 **kwargs creationflags = 출처 불명 · 분리 실행 비트 유입 차단) ·
     no_window=False = 부모 콘솔 상속 (콘솔 있는 부모 · ai-collab-report._cf 판정).
+    stdin_text = 표준 입력으로 줄 글 (훅 호출용 · 없으면 종전처럼 닫힌 입력).
     """
     flags = 0x08000000 if (os.name == "nt" and no_window) else 0
     started = time.time()
@@ -193,7 +211,7 @@ def run_tree(argv: List[str], timeout: float, cwd: Optional[str] = None, env: Op
     #   못 찾는다 → 직계 자식을 새 세션(= 새 프로세스 그룹 · 그룹 ID = 직계 자식 pid)으로 띄워, 부모가 먼저 끝나도
     #   «이 실행이 띄운» 프로세스를 그룹 소속으로 찾는다 (_adopt_orphans own_pgid). Windows 는 종전 그대로(인자 무시).
     posix = os.name != "nt"
-    p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    p = subprocess.Popen(argv, stdin=subprocess.DEVNULL if stdin_text is None else subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                          text=True, encoding="utf-8", errors="replace", cwd=cwd, env=env, creationflags=flags,
                          start_new_session=posix)
     pg = p.pid if posix else None
@@ -211,11 +229,13 @@ def run_tree(argv: List[str], timeout: float, cwd: Optional[str] = None, env: Op
     except ImportError:
         pass
     try:
-        out, err = p.communicate(timeout=timeout)
+        out, err = p.communicate(stdin_text, timeout=timeout)
     except subprocess.TimeoutExpired:
         try:
             _kill_own_tree(p.pid)
         except Exception:  # noqa: BLE001
+            pass
+        if p.poll() is None:      # psutil 이 없으면 위 함수는 아무것도 끄지 않고 돌아온다 (이미 끝났으면 하는 일 없음)
             p.kill()
         if watcher:   # 직계 자식이 먼저 끝나고 손자가 파이프를 쥔 경우 — 트리 조회로 못 찾는 관측 프로세스까지
             _adopt_orphans(owned, started, p.pid, pg)
@@ -423,8 +443,9 @@ def run(cmd: Union[str, List[str]],
 
     cwd_str = str(cwd) if cwd else ""
     start = time.time()
-    exec_id = _record_start(task_id, worker_id, cmd_str, shell, cwd_str, timeout, policy)
-    _log(f"[{time.strftime('%Y-%m-%dT%H:%M:%S')}] START exec#{exec_id} task={task_id} worker={worker_id} policy={policy} cmd={cmd_str[:120]}")
+    cmd_note = _masked(cmd if isinstance(cmd, str) else list(cmd))
+    exec_id = _record_start(task_id, worker_id, cmd_note, shell, cwd_str, timeout, policy)
+    _log(f"[{time.strftime('%Y-%m-%dT%H:%M:%S')}] START exec#{exec_id} task={task_id} worker={worker_id} policy={policy} cmd={cmd_note[:120]}")
 
     timed_out = False
     exit_code = -1
@@ -471,7 +492,7 @@ def run(cmd: Union[str, List[str]],
         try:
             stdout, stderr = p.communicate(timeout=timeout)
             exit_code = p.returncode
-        except subprocess.TimeoutExpired as e:
+        except subprocess.TimeoutExpired:
             # 2026-11-04 V1.1 D: subprocess.run 은 직접 자식만 죽여 shell 밑 손자(pytest 등)가 남았다 →
             # 이 실행이 띄운 프로세스 트리만 정리하고 남은 것을 기록 (다른 프로세스는 대상 아님)
             timed_out = True
@@ -484,7 +505,7 @@ def run(cmd: Union[str, List[str]],
                 stdout, stderr = p.communicate(timeout=10)
             except Exception:  # noqa: BLE001
                 stdout, stderr = "", ""
-            stderr = (stderr or "") + f"\nTimeoutExpired after {timeout}s: {str(e)[:200]}" + \
+            stderr = (stderr or "") + f"\nTimeoutExpired after {timeout}s: {cmd_note[:160]}" + \
                 (f" · leftover={leftover}" if leftover else "")
         except BaseException:   # 중단 (KeyboardInterrupt 등) — 아래 finally 가 남은 하위 프로세스를 정리
             _kill_own_tree(p.pid)
@@ -493,7 +514,7 @@ def run(cmd: Union[str, List[str]],
         stderr = stderr or ""
     except Exception as e:  # noqa: BLE001
         exit_code = -3
-        stderr = f"[runner] exception {type(e).__name__}: {str(e)[:200]}"
+        stderr = f"[runner] exception {type(e).__name__}: {_masked(str(e))[:200]}"
     finally:
         if watcher:
             watch_stop.set()

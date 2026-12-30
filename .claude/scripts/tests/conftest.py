@@ -21,6 +21,9 @@ from datetime import datetime
 # 시험은 HOME·USERPROFILE 로 격리한다 — 실행한 계정의 CLAUDE_CONFIG_DIR 이 새어 들어오면 실제 계정 폴더를 읽는다 (필요한 시험은 직접 설정)
 import os as _os
 _os.environ.pop("CLAUDE_CONFIG_DIR", None)
+# 12-30: 실제 플랜 사용량도 읽지 않는다 — 계정이 주간 99% 에 닿은 새벽 게이트에서 run_dag·라우터 시험 12건이 «멈춤선» 으로 실패했다
+#   (사용량이 필요한 시험은 USAGE_RATE_CACHE 나 path 인자로 직접 만든다)
+_os.environ["USAGE_RATE_CACHE"] = str(Path(tempfile.gettempdir()) / "orch-test-no-usage" / "rate-limits.json")
 # 12-21 R375 9243a099·d9c3c29a: 명시 실행 컨텍스트 — 시험 모듈 import 전에 설정 · 자식 프로세스는 env 로 상속 ·
 #   state_db 감사 훅이 이 컨텍스트의 운영 orca.db 쓰기 연결을 차단(fail closed · 읽기 mode=ro·임시 경로는 허용)
 _os.environ["ORCH_RUN_CONTEXT"] = "test"

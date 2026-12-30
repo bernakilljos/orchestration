@@ -8,7 +8,7 @@ if [ -f "$HOME/.claude/NO-SCHTASKS" ]; then exit 0; fi
 # Idempotent: each item checked individually; only installs what's missing.
 # All work logged to .claude/logs/auto-install-deps.log
 #
-# Aligns with CLAUDE.md § Zero-touch automation: alerts only for the 5 critical
+# Aligns with CLAUDE.md § Zero-touch automation: alerts only for the 4 ask-first
 # categories; package installs are routine and proceed silently.
 
 set -uo pipefail
@@ -265,6 +265,17 @@ sys.exit(0 if any(os.path.abspath(k).replace(chr(92), '/').lower() == p.lower() 
     (cd "$PROJECT_DIR" && claude mcp remove filesystem -s local >> "$LOG" 2>&1) || true
   fi
 
+  # 직접 실행으로 바꾼 MCP 의 폴더: 이름은 orch_names.py 한 곳에서 (지금 이름과 바뀔 이름 둘 다) · ORCH_MCP_DIR 로 옮긴 자리도 정상
+  _MCP_DIRS="$(sed -n 's/^ *"mcp_dir": *{"current": *"\([^"]*\)", *"target": *"\([^"]*\)".*/\1|\2/p' "$PROJECT_DIR/.claude/scripts/lib/orch_names.py" 2>/dev/null)"
+  _MCP_OWN="${ORCH_MCP_DIR-}"
+  if [ -z "${ORCH_MCP_DIR+x}" ]; then      # 새 변수가 없을 때만 옛 접두사의 변수를 읽는다 (orch_names.env_get 과 같은 순서 · 접두사도 그 파일에서)
+    _OLD_ENV="$(sed -n 's/^LEGACY_ENV_PREFIX = "\([A-Z_]*\)".*/\1/p' "$PROJECT_DIR/.claude/scripts/lib/orch_names.py" 2>/dev/null)"
+    [ -n "$_OLD_ENV" ] && { _OLD_ENV="${_OLD_ENV}MCP_DIR"; _MCP_OWN="${!_OLD_ENV-}"; }
+  fi
+  _MCP_OWN="${_MCP_OWN//\\//}"
+  direct_mcp() {
+    [[ "$1" =~ /(${_MCP_DIRS:-orca-mcp|orch-mcp})/ ]] || { [ -n "$_MCP_OWN" ] && [[ "$1" == *"${_MCP_OWN%/}"/* ]]; }
+  }
   for entry in "${CORE_MCP[@]}"; do
     NAME="${entry%%|*}"
     CMD="${entry#*|}"
@@ -279,7 +290,7 @@ sys.exit(0 if any(os.path.abspath(k).replace(chr(92), '/').lower() == p.lower() 
     #   경로 구분자는 / 로 맞춰 비교 (Windows 경로 @playwright\mcp ↔ 패키지 이름 @playwright/mcp)
     PKG="$(echo "$WANT" | sed -E 's/.*npx (-y )?//; s/ .*//; s/(.)@[^/]*$/\1/')"
     LINE_FWD="${LINE//\\//}"
-    if [ -n "$LINE" ] && [[ "$LINE_FWD" == *orca-mcp* && "$LINE_FWD" == *"$PKG"* ]]; then
+    if [ -n "$LINE" ] && direct_mcp "$LINE_FWD" && [[ "$LINE_FWD" == *"$PKG"* ]]; then
       continue
     fi
     echo "[$TS] installing MCP: $NAME ${LINE:+(정의와 다름 → 재등록)}" >> "$LOG"

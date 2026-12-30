@@ -250,6 +250,28 @@ def test_create_denies_write_when_volume_low(monkeypatch, tmp_path):
     assert r["ok"] is False and r["retryable"] and "디스크 부족" in r["reason"]
 
 
+@pytest.mark.parametrize("free_gb,made", [(10.9, False), (11.1, True)])
+def test_default_disk_floor_is_10gb(monkeypatch, tmp_path, free_gb, made):
+    """12-29: 하한 10GB 를 고정하는 시험이 없어 기본값을 1GB 로 낮춰도 통과했다. 예상 쓰기 1GB 를 뺀 여유가 9.9GB 면 거부, 10.1GB 면 만들기 시작."""
+    class Began(Exception):
+        pass
+
+    def git(*a, **k):
+        raise Began
+    _create_env(monkeypatch, tmp_path, lambda p: _DU(100 * 1024 ** 3, int((100 - free_gb) * 1024 ** 3), int(free_gb * 1024 ** 3)))
+    monkeypatch.delenv("REPAIR_SANDBOX_MIN_FREE_GB", raising=False)
+    monkeypatch.delenv("REPAIR_SANDBOX_MAX_TOTAL_GB", raising=False)
+    monkeypatch.setattr(rs, "RESERVATION_FILE", tmp_path / "reservations.json")
+    monkeypatch.setattr(rs, "_policy", lambda: {"estimate_margin": 1.0, "max_total_active_gb": 999})      # 정책에 값이 없을 때의 기본값
+    monkeypatch.setattr(rs, "_git", git)
+    if made:
+        with pytest.raises(Began):
+            rs.create("g-edge")
+    else:
+        r = rs.create("g-edge")
+        assert r["ok"] is False and "디스크 부족" in r["reason"]
+
+
 def test_create_waits_when_volume_unknown(monkeypatch, tmp_path):
     def boom(p):
         raise OSError("조회 실패")

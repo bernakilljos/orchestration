@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 import re
 
-from _common import append_text, bash_strip
+from _common import append_text, bash_strip, state_db_file
 
 # R375 544b050e (12-10 실측: 한 세션 주입 45,020자 중 47.1% 가 이미 넣은 줄 · 최다 = 과거 «작업 완료 알림»·훅 피드백이 관련 대화로 검색됨)
 #   → 기계가 보낸 메시지는 검색 대상에서 빼고, 기계 메시지를 받은 턴에는 검색하지 않는다 (사람 대화·요약·해결책 검색은 그대로)
@@ -35,7 +35,7 @@ def run(ctx):
     kws = [w for w in re.findall(r"\w{3,}", prompt) if not w.isdigit()][:8]
     if not kws:
         return None
-    db = os.path.join(os.environ.get("CLAUDE_PROJECT_DIR", "."), ".claude", "state", "orca.db")
+    db = state_db_file(os.environ.get("CLAUDE_PROJECT_DIR", "."))
     if not os.path.exists(db):
         return None
 

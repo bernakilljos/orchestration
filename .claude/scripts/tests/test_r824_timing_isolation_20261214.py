@@ -252,6 +252,39 @@ def test_isolation_verdict_yes_no_unknown_follows_policy(tmp_path):
     assert iv._isolation_verdict(tmp_path, q, {"others": 0, "cpu_pct": 70.0})["valid"] == "yes"    # 정책 값 따름
 
 
+@pytest.mark.parametrize("loads, limit, left, calls, last", [
+    ([10.0, 10.0], 180, 9999, 2, 10.0),                   # 처음부터 조용해도 한 번 더 본다
+    ([96.5, 90.0, 40.0, 30.0], 180, 9999, 4, 30.0),       # 조용한 표본이 연속 2회일 때 시작
+    ([96.5, 40.0, 90.0, 40.0, 30.0], 180, 9999, 5, 30.0),
+    ([96.5], 0, 9999, 1, 96.5),                           # 정책이 없으면 종전대로 바로 시작
+    ([96.5], 180, 300, 1, 96.5),                          # 남은 예산이 적으면 기다리지 않는다
+    ([None], 180, 9999, 1, None),                         # 못 재면 지어내지 않고 시작
+    ([96.5] * 99, 9, 9999, 4, 96.5)])                     # 끝까지 시끄러우면 정한 시간만 기다린다
+def test_serial_stage_waits_until_the_cpu_is_quiet(tmp_path, monkeypatch, loads, limit, left, calls, last):
+    import time
+    (tmp_path / ".claude/config").mkdir(parents=True)
+    (tmp_path / ".claude/config/sandbox-policy.json").write_text(json.dumps({"gate_timing_quiet_cpu_pct": 50, "gate_timing_quiet_wait_sec": limit}), encoding="utf-8")
+    clock, seen, seq = [1000.0], [], iter(loads)
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    monkeypatch.setattr(iv, "_isolation_probe", lambda: seen.append(1) or {"others": 0, "cpu_pct": next(seq)})
+    p = iv._wait_quiet(tmp_path, 1000.0 + left)
+    assert (len(seen), p["cpu_pct"], p["waited_sec"]) == (calls, last, 3.0 * (calls - 1))
+
+
+def test_gate_waits_before_the_serial_stage_and_the_repo_turns_it_on(tmp_path, monkeypatch):
+    """기다리는 함수가 직렬 단계 바로 앞에 이어져 있고, 저장소 정책이 켜져 있다 (키가 빠지면 기본 0 = 꺼짐)."""
+    order = []
+    monkeypatch.setattr(iv, "_timing_candidates", lambda cwd, tests: ["tests/test_t.py::test_t"])
+    monkeypatch.setattr(iv, "_wait_quiet", lambda cwd, deadline: order.append("wait") or {"others": 0, "cpu_pct": 1.0})
+    monkeypatch.setattr(iv, "_isolation_probe", lambda: {"others": 0, "cpu_pct": 1.0})
+    monkeypatch.setattr(iv, "_pytest_run", lambda cwd, tests, *a, **k: order.append("serial" if k.get("serial") else "parallel") or (set(), "1 passed", 0))
+    iv._pytest_failures(tmp_path, ["tests"], 1000)
+    assert order == ["parallel", "wait", "serial"]
+    root = Path(__file__).resolve().parents[3]
+    assert iv._gate_pol_int(root, "gate_timing_quiet_wait_sec", 0) > 0
+
+
 def test_budget_exhausted_after_parallel_stage_skips_serial_as_error(tmp_path, monkeypatch):
     """종전 left=max(60, …) 는 예산을 다 쓴 뒤에도 60초 더 실행 — 단일 마감이면 직렬 단계 미실행 · rc 3 (통과로 숨기지 않음)."""
     import time as _t

@@ -36,7 +36,7 @@ def test_unclassified_asset_is_detected(path):
 
 @pytest.mark.parametrize("path,cls", [(".claude/hooks/tool-dispatch.py", "kit-shared"), (".claude/scripts/tests/test_x.py", "kit-only"),
                                       ("setup/templates/vscode-settings.template.json", "kit-shared"), ("setup/templates/target-CLAUDE.md", "kit-merged"),
-                                      ("setup/modules/01-core.bat", "installer"), (".ai-collab/state.json", "kit-record"), ("CLAUDE.md", "kit-merged")])
+                                      ("setup/modules/01-core.bat", "installer"), (".ai-collab/state.json", "kit-record"), ("CLAUDE.md", "kit-only"), ("guide.txt", "kit-merged")])
 def test_known_paths_get_expected_class(path, cls):
     assert ai.inventory(ROOT, files={path: "0" * 40})["assets"][0]["class"] == cls
 
@@ -98,7 +98,9 @@ def test_target_counts_missing_run_log_is_not_zero(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("change", [lambda d: d["classes"]["kit-only"].update(restore=""), lambda d: d["rules"][0].update({"class": "없는종류"}),
-                                    lambda d: d["rules"][0].update(reason=""), lambda d: d["rules"][1]["paths"].append("CLAUDE.md")])
+                                    lambda d: d["rules"][0].update(reason=""), lambda d: d["rules"][1]["paths"].append("CLAUDE.md"),
+                                    lambda d: d["rules"][0].pop("paths"), lambda d: d["rules"][0].update(paths=[]),
+                                    lambda d: d["rules"][0].update(paths=[""])])
 def test_incomplete_policy_is_an_error(tmp_path, change):
     d = json.loads((ROOT / ai.CONFIG).read_text(encoding="utf-8"))
     change(d)
@@ -107,3 +109,12 @@ def test_incomplete_policy_is_an_error(tmp_path, change):
     p.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     with pytest.raises(ValueError):
         ai.load_policy(tmp_path)
+
+
+@pytest.mark.parametrize("text", ["{", '{"classes": {}}', '{"classes": {"a": {}}, "rules": []}'])
+def test_broken_policy_is_unknown_not_partially_installed(tmp_path, monkeypatch, text, capsys):
+    p = tmp_path / ai.CONFIG
+    p.parent.mkdir(parents=True)
+    p.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(ai, "ROOT", tmp_path)
+    assert (ai.main(["--targets"]), "확인 불가" in capsys.readouterr().err) == (2, True)

@@ -33,7 +33,7 @@ FILES = (".claude/settings.json", ".claude/CLAUDE.md", ".claude/CLAUDE.md.bak",
          *(f"AppData/Roaming/npm/{n}.bat" for n in ("codex-a", "codex-auto", "codex-auto-global", "gemini-a", "gemini-auto", "gemini-auto-global", "gemini-verify", "claude-auto", "haiku-auto")))      # 04-commands.bat 의 목록과 같다
 IN_TARGET = (".claude/settings.json", ".vscode/settings.json", ".vscode/settings.json.bak", ".claude/orca-stopped", "CLAUDE.md", ".gitignore", ".env")      # 설치 대상 폴더에서 설치가 고치는 설정 (03-settings.bat · 01-core.bat)
 HASH_ONLY = ".env"                  # 키가 든 파일 이름 — 바뀜만 보고 사본은 만들지 않는다
-FORMAT = 5                          # 저장 항목이 바뀌면 올린다 — 다른 판의 저장본과 섞어 비교하면 빠진 항목을 «새로 생김» 으로 읽는다
+FORMAT = 7                          # 저장 항목이 바뀌면 올린다 — 다른 판의 저장본과 섞어 비교하면 빠진 항목을 «새로 생김» 으로 읽는다
 REG = (("HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem", "LongPathsEnabled"), ("HKCU\\Environment", "CLAUDE_CODE_MAX_THINKING_TOKENS"),
        ("HKCU\\Environment", "CLAUDE_AUTOCOMPACT_THRESHOLD"), ("HKCU\\Environment", "CLAUDE_CODE_SUBAGENT_MODEL"),
        ("HKCU\\Environment", "Path"), ("HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "OrchestrationStatusPush"),
@@ -91,17 +91,32 @@ def files_of(home, target):
     return list(dict.fromkeys([*FILES, *(p.relative_to(home).as_posix() if p.is_relative_to(home) else p.as_posix() for p in more)]))
 
 
+NAMED = re.compile(r"""(?i)(?:pass(?:word|wd)?|secret|webhook|(?<![a-z])pat|(?-i:(?<=[a-z0-9])Pat)|token|headers?|cookie)["']?\s*[:=]\s*["']?[^\s"']{6,}|["']--?(?:[a-z0-9]+[-_])*(?:pass(?:word|phrase)?|token|api[-_]?key|secret|pat|key|auth|header)["']\s*,\s*["'][^"']{6,}|https://(?:hooks\.slack\.com|(?:ptb\.|canary\.)?discord(?:app)?\.com/api/webhooks|[\w.-]*webhook\.office\.com)/""")      # 값의 형식으로는 안 걸리는 비밀값 — 이름이나 주소로 안다
+
+
+def content(p):
+    """파일 내용 · 없으면 None · 읽지 못하면 «읽지 못함» (is_file 은 권한이 없어도 거짓이라 «없음» 과 섞인다)."""
+    try:
+        return p.read_bytes()
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except OSError:                         # 다른 프로그램이 잠근 파일 하나 때문에 저장 전체가 멈추지 않게
+        return "읽지 못함"
+
+
 def secretish(raw):
     """비밀값이 든 것으로 보이면 참 (읽을 수 없는 글도 참 — 모르는 내용은 사본을 만들지 않는다)."""
+    if isinstance(raw, bytes) and raw[:2] not in (b"\xff\xfe", b"\xfe\xff") and b"\0" in raw or isinstance(raw, bytes) and b"\0\0\0" in raw:
+        return True                         # 표시 없는 UTF-16 은 글자 사이에 NUL 이 끼어 형식이 안 맞는다
     try:
         text = raw if isinstance(raw, str) else raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
     except UnicodeDecodeError:
         return True
-    return redact.mask(text) != text
+    return redact.mask(text) != text or bool(NAMED.search(text))
 
 
-def names_of(home):
-    """설치가 늘리는 것의 이름만: MCP 서버(사용자 전체와 폴더별) · 플러그인 · 전역 npm 꾸러미와 Python 꾸러미(버전 포함). 설정 내용에는 토큰이 있을 수 있어 저장하지 않는다."""
+def names_of(home, seen):
+    """설치가 늘리는 것의 이름만: MCP 서버(사용자 전체와 폴더별) · 플러그인 · 전역 npm 꾸러미와 Python 꾸러미(버전 포함). 설정 내용에는 토큰이 있을 수 있어 저장하지 않는다. seen 에는 MCP 등록을 본 계정을 적는다."""
     def read(p, pick):
         try:
             return sorted(pick(json.loads(p.read_text(encoding="utf-8"))))
@@ -112,9 +127,13 @@ def names_of(home):
     # `claude mcp add` 는 범위를 안 주면 폴더별(projects.<경로>.mcpServers)로 등록한다 (설치 단계 14·17)
     servers = lambda d: [*(d.get("mcpServers") or {}), *(f"{k} · {n}" for k, v in (d.get("projects") or {}).items() for n in v.get("mcpServers") or {})]
     #   등록 파일은 계정마다 따로다: 기본 계정은 홈 바로 아래, 따로 쓰는 계정은 그 폴더 안
-    mcp = {"": read(home.joinpath(".claude.json"), servers)}
-    mcp.update({d.name + " · ": read(d / ".claude.json", servers) for d in account_dirs(home)})
-    got = {"MCP 서버": "읽지 못함" if "읽지 못함" in mcp.values() else sorted(at + x for at, xs in mcp.items() for x in xs),
+    #   이름이 같은 폴더가 둘이면 섞이므로 경로로 가른다 · settings.json 이 없어도 등록 파일이 있으면 계정이다
+    reg = ".claude.json"
+    more = dict.fromkeys([*account_dirs(home), *(f.parent for g in (".claude", ".claude-*") for f in sorted(home.glob(f"{g}/{reg}")))])
+    mcp = {"기본 · ": read(home.joinpath(reg), servers)}
+    mcp.update({(d.relative_to(home) if d.is_relative_to(home) else d).as_posix() + " · ": read(d / reg, servers) for d in more})
+    seen.extend(mcp)
+    got = {"MCP 서버": sorted(at + x for at, xs in mcp.items() for x in ([xs] if xs == "읽지 못함" else xs)),
            "플러그인": read(home / ".claude/plugins/installed_plugins.json", lambda d: d.get("plugins") or {})}
     top = home / "AppData/Roaming/npm/node_modules"
     packs = [p for p in top.glob("*/package.json")] + [p for p in top.glob("@*/*/package.json")]
@@ -162,7 +181,8 @@ def save(out, target=None):
             f.write_text(xml.replace("\r\n", "\n"), encoding="utf-16")        # schtasks /create /xml 이 받는 인코딩
         state["tasks"][name] = hashlib.sha256(xml.encode()).hexdigest()[:16]
     for key, val in REG:
-        state["reg"][f"{key}|{val}"] = reg_get(key, val)
+        got = reg_get(key, val)
+        state["reg"][f"{key}|{val}"] = ["비밀값이 들어 있어 값을 저장하지 않음", hashlib.sha256(got[1].encode()).hexdigest()[:8]] if isinstance(got, list) and secretish(got[1]) else got
     state["secret"] = {}
     for val in SECRET:
         got = reg_get("HKCU\\Environment", val)
@@ -172,16 +192,32 @@ def save(out, target=None):
     home = Path(os.environ["USERPROFILE"])
     for rel in files_of(home, target):
         p = home / rel                      # 절대 경로면 그대로 그 파일이다
-        state["files"][rel] = hashlib.sha256(p.read_bytes()).hexdigest()[:16] if p.is_file() else None
-        if p.is_file() and p.name != HASH_ONLY and not secretish(p.read_bytes()):
-            shutil.copy2(p, out / "files" / slot(rel))
-    state["names"] = names_of(home)
+        raw = content(p)
+        if raw == "읽지 못함":
+            state["files"][rel] = raw
+            continue
+        state["files"][rel] = None if raw is None else hashlib.sha256(raw).hexdigest()[:16]
+        if raw is not None and p.name != HASH_ONLY and not secretish(raw):
+            (out / "files" / slot(rel)).write_bytes(raw)
+    state["mcp_seen"] = []
+    state["names"] = names_of(home, state["mcp_seen"])
     cmds = home / ".claude" / "commands"
-    state["commands"] = {p.relative_to(cmds).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()[:16] for p in sorted(cmds.rglob("*")) if p.is_file()} if cmds.is_dir() else {}
-    for rel in state["commands"]:
-        if not secretish((cmds / rel).read_bytes()):
+    found, denied = [], []
+    for at, _d, names in os.walk(cmds, onerror=denied.append):
+        found += [Path(at) / n for n in names]
+    for e in denied:                        # 읽지 못한 폴더 (끝의 / 로 표시) — «없음» 으로 두면 그 안의 원래 명령을 지우는 명령이 나온다
+        if not isinstance(e, FileNotFoundError):
+            state["commands"][Path(e.filename).relative_to(cmds).as_posix().replace(".", "", 1 if Path(e.filename) == cmds else 0) + "/"] = "읽지 못함"
+    for p in sorted(found):
+        rel = p.relative_to(cmds).as_posix()
+        raw = content(p)
+        if raw in (None, "읽지 못함"):
+            state["commands"][rel] = "읽지 못함"
+            continue
+        state["commands"][rel] = hashlib.sha256(raw).hexdigest()[:16]
+        if not secretish(raw):
             (out / "commands" / rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(cmds / rel, out / "commands" / rel)
+            (out / "commands" / rel).write_bytes(raw)
     rc, t = run("powershell", "-NoProfile", "-Command", "(Get-MpPreference).ExclusionPath -join '|'")
     state["defender"] = "관리자만 볼 수 있음" if "administrator" in t.lower() or "관리자" in t else (t.strip() if rc == 0 else "읽지 못함")
     rc, t = run("git", "config", "--global", "core.longpaths")
@@ -216,7 +252,7 @@ def undo(a_dir, a, b):
 
     def put(src, rel):                          # 이름의 $·[] 를 글자 그대로 · 없어진 상위 폴더부터 만든다
         if not Path(src).is_file():
-            return f"# 확인 필요: {rel} 이 바뀜 (비밀값이 들어 있어 사본이 없음)"
+            return f"# 확인 필요: {rel} 이 바뀜 (비밀값이 있거나 글로 읽을 수 없어 사본이 없음)"
         return f"New-Item -ItemType Directory -Force -Path (Split-Path -LiteralPath {home_(rel)}) | Out-Null; Copy-Item -Force -LiteralPath {q(str(src))} -Destination {home_(rel)}"
     out = ["# PowerShell 관리자 창에서 한 줄씩 확인하며 실행"]
     if not a["target"]:
@@ -225,7 +261,13 @@ def undo(a_dir, a, b):
     bad += [k for k in ("defender", "rdp_firewall", "git_longpaths") for d in (a, b) if d[k] in ("읽지 못함", "관리자만 볼 수 있음")]
     bad += [k for d in (a, b) for part in ("reg", "secret") for k, v in d[part].items() if v == "읽지 못함"]
     bad += [k for d in (a, b) for k, v in d["names"].items() if v == "읽지 못함"]
-    out += [f"# 확인 필요: {n} 을 읽지 못해 비교할 수 없음" for n in sorted(set(bad))]
+    blind = {x.removesuffix("읽지 못함") for d in (a, b) for x in d["names"]["MCP 서버"] if x.endswith(" · 읽지 못함")}      # 못 읽은 계정만 비교에서 뺀다
+    bad += [x + "MCP 서버" for x in blind]
+    bad += [rel for d in (a, b) for part in ("files", "commands") for rel, v in d[part].items() if v == "읽지 못함"]
+    out += [f"# 확인 필요: 읽지 못해 비교할 수 없음 — {n}" for n in sorted(set(bad))]
+    half = set(a["mcp_seen"]) ^ set(b["mcp_seen"])      # 계정 목록은 창의 CLAUDE_CONFIG_DIR 에 따라 다르다 — 한쪽만 본 계정을 «사라짐» 으로 읽지 않는다
+    out += [f"# 확인 필요: {x}MCP 서버 — 설치 {'전' if x in b['mcp_seen'] else '후'} 저장본이 보지 않은 계정이라 비교할 수 없음 · 다른 쪽에 있는 것 {[n.removeprefix(x) for d in (a, b) for n in d['names']['MCP 서버'] if n.startswith(x)]}" for x in sorted(half)]
+    blind |= half
     for n in sorted(set(a["tasks"]) | set(b["tasks"])):
         if a["tasks"].get(n) == b["tasks"].get(n) or "읽지 못함" in (a["tasks"].get(n), b["tasks"].get(n)):
             continue
@@ -244,22 +286,27 @@ def undo(a_dir, a, b):
     for k, v in a["secret"].items():
         if v != b["secret"].get(k) and "읽지 못함" not in (v, b["secret"].get(k)):
             out.append(f"# 확인 필요: 사용자 환경 변수 {k} 가 {'새로 생김' if v is None else '바뀜'} (값은 저장하지 않음)")
-    was, now = ({x.split("=")[0]: x.split("=")[1] for x in d["rdp_firewall"].split("|") if "=" in x} for d in (a, b))
+    half_fw = "읽지 못함" in (a["rdp_firewall"], b["rdp_firewall"])      # 한쪽을 못 읽었으면 «새로 생김»·«사라짐» 이 아니다
+    was, now = ({x.split("=")[0]: x.split("=")[1] for x in ("" if half_fw else d["rdp_firewall"]).split("|") if "=" in x} for d in (a, b))
     out += [f"Set-NetFirewallRule -Name '{n}' -Enabled {was[n]}" if n in was else f"# 확인 필요: 방화벽 규칙 {n} 이 새로 생김"
             for n in sorted(now) if was.get(n) != now[n]]
     out += [f"# 확인 필요: 방화벽 규칙 {n} 이 사라짐" for n in sorted(set(was) - set(now))]
     for rel in sorted(set(a["files"]) | set(b["files"])):
         if rel not in a["files"] or rel not in b["files"]:         # 계정 폴더 목록은 창의 CLAUDE_CONFIG_DIR 에 따라 다르다 — 안 본 것을 «없었음» 으로 읽으면 원래 있던 설정을 지운다
             out.append(f"# 확인 필요: {rel} 을 설치 {'전' if rel not in a['files'] else '후'} 저장본이 보지 않음 — 원래 있던 파일인지 알 수 없음")
-        elif a["files"][rel] != b["files"][rel]:
+        elif a["files"][rel] != b["files"][rel] and "읽지 못함" not in (a["files"][rel], b["files"][rel]):
             out.append(f"# 확인 필요: {rel} 이 {'새로 생김' if a['files'][rel] is None else '바뀜'} (키가 든 파일이라 사본이 없음 — 지우거나 덮으면 되돌릴 수 없음)" if Path(rel).name == HASH_ONLY else
                        f"Remove-Item -LiteralPath {home_(rel)}" if a["files"][rel] is None else put(a_dir / "files" / slot(rel), rel))
-    for rel in sorted(set(a["commands"]) | set(b["commands"])):
-        if a["commands"].get(rel) != b["commands"].get(rel):
+    shut = tuple({k.removeprefix("/") for d in (a, b) for k, v in d["commands"].items() if k.endswith("/") and v == "읽지 못함"})
+    for rel in sorted(x for x in set(a["commands"]) | set(b["commands"]) if not (shut and x.startswith(shut))):
+        if a["commands"].get(rel) != b["commands"].get(rel) and "읽지 못함" not in (a["commands"].get(rel), b["commands"].get(rel)):
             out.append(f"Remove-Item -LiteralPath {home_('.claude/commands/' + rel)}" if rel not in a["commands"] else put(a_dir / "commands" / rel, ".claude/commands/" + rel))
     for k, was_ in a["names"].items():
-        if was_ != b["names"].get(k) and "읽지 못함" not in (was_, b["names"].get(k)):
-            out.append(f"# 확인 필요: {k} · 새로 생김 {sorted(set(b['names'][k]) - set(was_))} · 사라짐 {sorted(set(was_) - set(b['names'][k]))}")
+        now = b["names"][k]
+        if k == "MCP 서버":
+            was_, now = ([x for x in xs if not x.startswith(tuple(blind))] for xs in (was_, now))
+        if was_ != now and "읽지 못함" not in (was_, now):
+            out.append(f"# 확인 필요: {k} · 새로 생김 {sorted(set(now) - set(was_))} · 사라짐 {sorted(set(was_) - set(now))}")
     if a["defender"] != b["defender"]:
         out.append("# 확인 필요: Defender 예외가 바뀜 " + " ".join(f"(전: {a['defender']} · 후: {b['defender']})".split()))
     if a["git_longpaths"] != b["git_longpaths"] and "읽지 못함" not in (a["git_longpaths"], b["git_longpaths"]):

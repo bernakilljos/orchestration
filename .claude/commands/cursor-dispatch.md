@@ -28,6 +28,9 @@ mkdir -p "$HANDOFF_DIR"
 SLUG=$(basename "$1" .md)
 cp "$1" "$HANDOFF_DIR/${SLUG}.md"
 
+# 2-1. 호출 전 상태 저장 (없으면 5번이 무엇이 바뀌었는지 알 수 없어 no-pre 로 끝난다)
+bash plugins/exec_orch/hooks/post-codex-verify.sh pre "$SLUG" || exit 1
+
 # 3. Cursor 열기 (file:// URL 또는 cursor: deeplink)
 if command -v cursor >/dev/null 2>&1; then
   cursor "$HANDOFF_DIR/${SLUG}.md"

@@ -258,3 +258,64 @@ def test_12f_marker_rewritten_between_read_and_delete_kept(m, tmp_path):
         return False
     m._retry_running_alive(mk, NOW, alive)
     assert mk.read_text(encoding="utf-8") == new
+
+
+def _held(*rows):
+    return [json.dumps({"target": t, "head": TIP, "status": "skipped", "held": "volume"}) for t in rows]
+
+
+def test_disk_hold_waits_for_space_and_not_for_the_backoff(m):
+    """디스크 보류를 실패로 세어 여유가 생겨도 최대 8시간 뒤에 전파하던 것 · 5분 안에는 다시 띄우지 않는다 (하한 근처에서 오르내릴 때)."""
+    runs = _runs((T1, OLD, "ok"), (T2, OLD, "ok")) + _held(T1, T2)
+
+    def go(space, lines, ago=600):
+        st = {"pin": TIP, "at": NOW - ago, "fails": 4}
+        return m._retry_decision([T1, T2], lines, TIP, st, False, NOW, 30, lambda t: space)
+    mixed = _runs((T1, OLD, "ok"), (T2, TIP, "failed")) + _held(T1)
+    assert (go(False, runs), go(True, runs)[0], go(True, runs, 60), go(True, mixed)[0], go(False, mixed)) == (
+        (False, "디스크 여유 대기"), True, (False, "디스크 여유 대기"), True, (False, "간격 대기"))
+
+
+def test_recorded_reason_is_masked(m):
+    got = m._mask_reason("[오류] https://user:TOKEN123@host/x 실패\n둘째 줄")
+    assert ("TOKEN123" in got, got.startswith("[오류]"), "\n" in got) == (False, True, False)
+
+
+@pytest.mark.parametrize("rows, bad", [
+    ([("A", "ok", 0, None)], False), ([("A", "ok", 0, None), ("A", "skipped", 0, None)], False),      # 같은 커밋 이미 적용 = 정상
+    ([("A", "ok", 0, None), ("A", "skipped", 2, "volume")], True), ([("A", "ok", 0, None, "c1"), ("A", "skipped", 2, "volume", "c1")], False),
+    ([("A", "ok", 0, None, "c1"), ("A", "skipped", 2, "volume", "c2")], True), (["끊긴 {", ("A", "ok", 0, None)], False), ([("A", "skipped", None, None)], True), ([("A", "skipped", 0, None, "c1", "경로 없음")], True), ([("A", "ok", 0, None), "끊긴 {"], True),
+    ([("A", "ok", 0, None), ("A", "failed", 2, None)], True),
+    ([("GONE", "failed", 2, None), ("A", "ok", 0, None)], False), ([("GONE", "ok", 0, None)], True)])      # 등록에서 뺀 대상 · 결과를 모르는 대상
+def test_deploy_mark_follows_the_last_result_of_registered_targets(tmp_path, rows, bad):
+    spec = importlib.util.spec_from_file_location("sl_deploy", Path(__file__).resolve().parents[1] / "statusline_context.py")
+    s = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(s)
+    (tmp_path / ".claude" / "logs").mkdir(parents=True)
+    (tmp_path / ".claude" / "state").mkdir()
+    (tmp_path / ".claude" / "state" / "merge-targets.txt").write_text("# 설명\nA\n", encoding="utf-8")
+    (tmp_path / ".claude" / "logs" / "merge-to-target-runs.jsonl").write_text(
+        "".join((x if isinstance(x, str) else json.dumps(dict(zip(("target", "status", "rc", "held", "head", "reason"), x)))) + "\n" for x in rows), encoding="utf-8")
+    assert s._deploy_troubled(str(tmp_path)) is bad
+    st = tmp_path / ".claude" / "state"                       # 전부 보류해 목록 이름을 나눠 둔 설치: 두 번째 목록의 대상도 본다
+    (st / "merge-targets.txt").rename(st / "merge-targets.off1.txt")
+    (st / "merge-targets.off2.txt").write_text("NEVER\n", encoding="utf-8")
+    assert s._deploy_troubled(str(tmp_path)) is True
+
+
+@pytest.mark.parametrize("case, bad", [("no_log", False), ("log_unreadable", True), ("list_unreadable", True), ("pushed_out", False)])
+def test_deploy_mark_when_the_record_cannot_be_read(tmp_path, case, bad):
+    """12-29: 읽지 못한 것을 «정상» 으로 보이던 것 · 다른 대상의 기록에 밀린 결과를 «모름» 으로 보이던 것."""
+    spec = importlib.util.spec_from_file_location("sl_deploy2", Path(__file__).resolve().parents[1] / "statusline_context.py")
+    s = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(s)
+    log, lst = tmp_path / ".claude" / "logs" / "merge-to-target-runs.jsonl", tmp_path / ".claude" / "state" / "merge-targets.txt"
+    log.parent.mkdir(parents=True)
+    lst.parent.mkdir()
+    row = lambda t: json.dumps({"target": t, "status": "ok", "rc": 0, "head": "c1"}) + "\n"
+    (lst.mkdir() if case == "list_unreadable" else lst.write_text("A\nB\n", encoding="utf-8"))      # 폴더 = 열 수 없음
+    if case == "log_unreadable":
+        log.mkdir()
+    elif case != "no_log":
+        log.write_text(row("A") + row("B") * 600, encoding="utf-8")
+    assert s._deploy_troubled(str(tmp_path)) is bad

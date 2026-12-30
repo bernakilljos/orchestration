@@ -130,6 +130,14 @@ def test_59_d2_tag_does_not_exempt_agent_that_can_run(tmp_path):
     ("코드 수정 금지 · 시험을 돌려서 원인 보고", False),          # D3: 수정 금지 ≠ 실행 금지
     ("수정하지 말고 시험도 실행하지 마세요", True),               # D4
     ("읽기 전용 점검", True),
+    # 12-29 설계 검증: 앞 셋은 python·재현을 허용한 지시서, 뒤 둘은 조사·나열이 낀 전면 금지
+    ("pytest 금지. python 실행 10회 이내로 함수 직접 호출해 확인해라.", False),
+    ("읽기만 하는 것으로 끝내지 마. 재현까지 해.", False),
+    ("무거운 시험 실행은 하지 말고 표적만 돌려", False),
+    ("pytest 는 금지한다. 대신 python 스크립트를 만들어 재현해라.", False),
+    ("pytest 금지. 함수를 직접 호출해서 반례를 확인해라.", False),
+    ("python 이나 시험을 돌리지 말고 읽기만 해.", True),
+    ("실행은 하지 말고 코드만 읽어라.", True),
 ])
 def test_59_d3_d4_forbid_detection(tmp_path, order, want):
     o = json.loads(_run_id(tmp_path, UNPROVEN, "d34", order=order) or "{}")
@@ -354,3 +362,43 @@ def test_71_d5_real_rerun_field_is_evidence(tail):
     spec.loader.exec_module(m)
     t = "시험 1개 실패했습니다. 원인은 부하 탓으로 추정합니다.\n" + tail
     assert m.unproven_failure(t)["unproven"] is False
+
+
+@pytest.mark.parametrize("order,want", [
+    ("- 읽기만. 결과는 한국어", True), ("읽기만 하고 답은 표로", True), ("제약: 읽기만 합니다: 파일 쓰기 금지", True),
+    ("회귀 게이트가 실행 중이다: pytest 실행·시험 함수 직접 호출·무거운 실행 금지", True), ("[금지] 파일 쓰기, git add, pytest", True),
+    ("pytest 전체 실행 금지 · 표적 시험만 돌려", False), ("pytest 금지 · 표적만 실행", False), ("이 스크립트는 읽기만 한다. 시험을 실행해 원인 보고", False),
+    ("읽기만 하고 표적 시험은 돌려", False),
+    # 설계 검증 12-29 11:39: 다른 것을 금지했거나 일부만 금지한 지시
+    ("pytest 실패를 재현해 원인을 고쳐라, 커밋은 금지", False), ("실패한 pytest 를 고쳐라 (시험 건너뛰기 금지)", False), ("pytest 파일은 수정 금지", False),
+    ("pytest 로 재현해, 무거운 묶음 실행은 금지", False), ("pytest -n auto 전체 실행은 금지", False), ("읽기만 하지 말고 직접 재현해서 원인을 보고해", False),
+    ("읽기 전용 점검이 아니다. 시험을 직접 실행해라", False), ("게이트 중 pytest 금지", True), ("게이트 중이라 pytest 등 무거운 실행 금지", True), ("pytest 나 시험 실행, 저장소 전체 검색도 금지", True),
+    # 할 일과 금지가 섞인 줄 · «읽기만» 을 부정한 줄 · «돌리면 안 된다»
+    ("완료 전 pytest, ruff 확인, 커밋 금지", False), ("— 읽기만 아니라 직접 실행해서 확인해라", False), ("- 읽기만 하면 안 된다. 직접 재현해라", False),
+    ("pytest, 린트 확인 후 git push 금지", False), ("pytest 는 절대 돌리지 마", True), ("시험은 돌리면 안 된다", True), ("테스트 실행하면 안 됨", True),
+    ("1단계: 읽기만. 2단계: 수정하고 검증을 돌려라", False), ("읽기만 하는 것이 아니라 시험까지 해라", False), ("pytest 를 쓰지 마", True), ("pytest 는 하지 마", True),
+    ("무거운 시험은 돌리면 안 된다", False), ("pytest 사용 금지", True), ("pytest -q 금지", True), ("pytest 는 지금 금지", True), ("pytest 실행은 이번엔 금지", True), ("pytest 실행 자체를 금지", True),
+    ("읽기 전용 점검(코드 수정 아님)", True), ("읽기 전용이며 구현이 아니다", True), ("러너는 pytest, 커밋은 금지", False),
+    ("pytest 는 실행, 커밋 금지", False), ("전체 pytest 금지", False), ("무거운 pytest 금지", False), ("pytest -x 사용 금지", False), ("pytest --lf 금지", False), ("pytest 금지 아님", False),
+    ("pytest 는 금지하지 않습니다", False), ("pytest, 보고서, 화면 금지", True), ("실행 금지. 시험을 실행해도 안 됩니다", True), ("pytest 실행, 시험 함수 직접 호출 금지", True), ("실패한 pytest 나 빌드 로그 수정 금지", False),
+    ("표적 시험 .claude/scripts/tests/test_r375_88_vcs_capability.py 만 실행해. 읽기만 하고 고치지 않음", False), ("pytest(시험 함수 직접 호출 포함), 무거운 실행 금지", True),
+    ("읽기만 한다. 설계를 검증해라.", True), ("읽기만 한다. 테스트 돌려선 안 된다.", True), ("읽기만 한다. 테스트 실행해서는 안 된다.", True),
+    ("읽기만 한다. 회귀 테스트 돌린다고 방해하지 말 것.", True), ("읽기만 하는 것으로 해라.", True), ("읽기만 하는 것으로는 부족하다. 시험을 돌려라", False),
+    ("pytest 쓰지 말고 unittest 로 직접 돌려.", False), ("pytest 쓰지 말고 문법만 확인해", True),
+    ("읽기만 하고 검증 스크립트를 실행해 결과를 보고해", False), ("읽기만. 그리고 test_x.py 를 돌려 확인해", False), ("읽기만 하고 시험 돌린 뒤 결과를 적어", False),
+    ("읽기만 한다. 시험은 돌려 주지 마", True), ("읽기만 한다. 스크립트를 실행해 주지 마", True),
+    ("읽기만. 지난번에 스크립트를 돌린 뒤 생긴 로그를 분석", True), ("읽기만. check.py 실행하고 결과 보고 금지", True),
+    ("읽기만. 그다음 실패를 재현해 원인을 밝혀라", False), ("- 읽기만 하고 나서 시험으로 재현하라", False), ("읽기만 한 뒤 고치고 pytest 를 돌릴 것", False), ("읽기만. 마지막에 표적 시험 수행", False),
+    ("pytest 금지. python 으로 재현 스크립트를 돌려라", False), ("읽기만 한다. 시험 수행 금지", True), ("읽기만 한다. 재현은 메인이 한다", True), ("읽기만 한다. 재현해서는 안 된다", True),
+    ("읽기만. 재현할 것 없음", True), ("읽기만. 메인이 재현할 것이니 코드만 봐라", True), ("읽기만. 재현하고 싶어도 실행하지 마", True), ("읽기만. 테스트를 수행해서는 안 된다", True), ("읽기만. 시험 수행이 금지", True), ("읽기만. 시험 돌릴 것 없다", True),
+    ("pytest 는 쓰지 말고 python 으로 재현해라", False), ("pytest 금지. 필요한 확인은 python 짧은 스크립트로 직접 실행해서 판정해라.", False), ("pytest 금지. python 스크립트를 실행해서는 안 된다", True)])
+def test_read_only_review_orders_are_execution_bans(tmp_path, order, want):
+    """12-29 영역 2: 점검 지시서의 «읽기만»·«pytest … 금지» 를 못 알아봐 게이트 중에 재실행을 요구하던 것 (실제 지시문 11건)."""
+    o = _run(tmp_path, UNPROVEN, order=order)
+    assert (o.get("decision"), "실행을 금지한 점검" in (o.get("reason") or "")) == ("block", want)      # «다시 돌리지 말고» 는 금지가 아닌 안내에도 있다
+
+
+def test_long_list_in_an_order_does_not_stall_the_hook(tmp_path):
+    """«pytest 와 A 과 B …» 가 길면 정규식이 폭증해 훅 제한(10초)을 넘기고 차단이 사라지던 것 — 막지 못하면 실패."""
+    o = _run(tmp_path, UNPROVEN, order="pytest " + "과 " * 60 + "효과와 결과와 " * 30 + "\npytest " + "-a" * 60 + "x 금지")
+    assert o.get("decision") == "block"

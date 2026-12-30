@@ -16,7 +16,8 @@ INPUT="$(cat 2>/dev/null || true)"
 #   SessionEnd 는 같은 훅이 동기로 등록돼 있어 실행하지 않는다 (종료를 기다리게 하지 않음 · 다음 Stop 이 처리).
 case "$INPUT" in
   *'"hook_event_name"'*'"Stop"'*|*'"hook_event_name":"Stop"'*)
-    printf '%s' "$INPUT" | "$PY" -X utf8 "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/scripts/own-cleanup.py" run >/dev/null 2>&1 || true
+    # 12-29: 정리가 훅 안에서 6초를 써 부하 때 훅 제한(10초)을 넘겼다 → 훅과 떼어 백그라운드로 (겹침은 own-cleanup 의 OS 잠금이 막는다 · 훅 시간과 무관하므로 예산 60초)
+    { printf '%s' "$INPUT" | OWN_CLEANUP_BUDGET_SEC="${OWN_CLEANUP_BUDGET_SEC:-60}" nohup "$PY" -X utf8 "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/scripts/own-cleanup.py" run; } >/dev/null 2>&1 &
     # 12-24: compact 로만 이어지는 세션은 SessionStart 정리(startup|resume|clear 묶음 · 12-15 compact 제외 결정)가 안 돈다
     #   → 정리 표식이 24시간 넘었을 때만 정리 1개를 백그라운드로 (표식을 먼저 써서 매 Stop 폭주·동시 세션 겹침 방지 · 쓰기 실패 = 안 띄움)
     #   시각 비교는 python (coreutils find/stat 이 PATH 에 없을 수 있음) · 설정 파일 정리 등록은 그대로 1개

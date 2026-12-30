@@ -48,7 +48,7 @@ esac
 
 # 자동 설치 (한 번만, async X — 즉시 실행 필요)
 INSTALL_SCRIPT="${PROJECT_ROOT}/.claude/scripts/install-sec-tools.sh"
-[ -x "$INSTALL_SCRIPT" ] && bash "$INSTALL_SCRIPT" >/dev/null 2>&1 || true
+[ -z "${SEC_TOOLS_NO_INSTALL:-}" ] && [ -x "$INSTALL_SCRIPT" ] && bash "$INSTALL_SCRIPT" >/dev/null 2>&1 || true
 
 # gitleaks 경로 결정 (PATH > TOOLS_DIR/.exe > TOOLS_DIR/)
 TOOLS_DIR="${PROJECT_ROOT}/.claude/state/tools"
@@ -86,13 +86,14 @@ if [ -n "$GITLEAKS_BIN" ]; then
   GL_DONE=0
   if git -C "$SCAN_DIR" diff --cached --name-only -- .ai-collab/state.json 2>/dev/null | grep -q . \
      && python -X utf8 "${PROJECT_ROOT}/.claude/scripts/lib/gitleaks_review_ids.py" "$SCAN_DIR" "$GL_CFG" 2>>"$LOG"; then
-    rm -f "$RESULT_FILE"
+    rm -f "$RESULT_FILE" || :
     ( cd "$SCAN_DIR" && "$GITLEAKS_BIN" protect --staged -c "$GL_CFG" --report-format json --report-path "$RESULT_FILE" ) 2>>"$LOG" || GL_RC=$?
     # 결과 파일이 없으면 설정을 못 읽은 것 → 통과로 보지 않고 아래 기본 검사를 다시 한다
     if [ -s "$RESULT_FILE" ]; then GL_DONE=1; else GL_RC=0; fi
   fi
   rm -f "$GL_CFG"
   if [ "$GL_DONE" = "0" ]; then
+    rm -f "$RESULT_FILE" || :      # 실행이 실패했을 때 지난 검사의 결과를 이번 것으로 읽지 않게
     ( cd "$SCAN_DIR" && "$GITLEAKS_BIN" protect --staged --report-format json --report-path "$RESULT_FILE" ) 2>>"$LOG" || GL_RC=$?
   fi
   # 리포트에 실제 발견이 있는가 — 파일이 없거나 빈 배열이면 발견 0
@@ -105,17 +106,43 @@ if [ -n "$GITLEAKS_BIN" ]; then
     echo "[$(date +%F_%T)] BLOCK: gitleaks 발견 (scan_dir=$SCAN_DIR)" >> "$LOG"
   elif [ "$GL_RC" != "0" ]; then
     echo "[$(date +%F_%T)] WARN: gitleaks 실행 실패 rc=$GL_RC (scan_dir=$SCAN_DIR) — 발견 0 으로 통과" >> "$LOG"
+    echo "gitleaks 실행 실패 rc=$GL_RC" >&2      # 커밋은 그대로 통과 · 게이트 사전 검사는 이 줄로 «검사 못 함» 을 안다
   fi
 else
   # fallback: 자체 패턴 (gitleaks 미설치 환경)
-  STAGED=$(cd "$SCAN_DIR" && git diff --cached --name-only 2>/dev/null)
-  for f in $STAGED; do
-    [ -f "$SCAN_DIR/$f" ] || continue
-    if grep -qE "(ghp_[a-zA-Z0-9]{36}|sk-[a-zA-Z0-9]{32,}|AKIA[A-Z0-9]{16}|-----BEGIN .* PRIVATE KEY-----)" "$SCAN_DIR/$f" 2>/dev/null; then
-      echo "[$(date +%F_%T)] secret detected: $f" >> "$LOG"
-      GITLEAKS_FAIL=1
-    fi
-  done
+  rm -f "$RESULT_FILE" || :      # 지난 검사의 자리를 이번 것으로 읽지 않게
+  # 12-29: 이름을 공백으로 쪼개고 한글 이름을 8진수로 받아 그런 파일은 검사 없이 지나갔다 → NUL 로 나누고, 작업 폴더가 아니라 커밋될 내용을 본다
+  #   UTF-16(PowerShell 5.1 의 > 기본값)은 글자마다 NUL 이 끼어 형식이 맞지 않는다 → NUL 과 머리표(FF FE)를 빼고 본다
+  #   작업 폴더 내용도 같이 본다 — `git commit <경로>` 는 스테이징된 것이 아니라 작업 폴더 내용을 올린다
+  _hit() { tr -d '\000\376\377' | grep -qE "(gh[pousr]_[a-zA-Z0-9]{36}|github_pat_[A-Za-z0-9_]{50,}|glpat-[A-Za-z0-9_-]{20,}|sk-[a-zA-Z0-9]{32,}|sk-(proj|ant)-[A-Za-z0-9_-]{40,}|(^|[^A-Za-z0-9]|[\\][nrt]|%[0-9A-Fa-f]{2}|\[[0-9;]*m)(sk-(svcacct|admin)-[A-Za-z0-9_-]{40,}|[sr]k_(live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9+/=]{32,})|GOCSPX-[A-Za-z0-9_-]{20,}|hooks\.slack\.com/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]{16,}|(aws[_-]secret[_-]access[_-]key|AWS_SECRET_ACCESS_KEY|[Ss]ecretAccessKey)[^A-Za-z0-9]{1,40}[A-Za-z0-9/+]{40}([^A-Za-z0-9/+]|$)|AKIA[A-Z0-9]{16}|(^|[^A-Z0-9]|%[0-9A-F]{2})ASIA[0-9A-Z]{16}([^0-9A-Z]|$)|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[0-9]+-[0-9]+-[A-Za-z0-9]+|xox[abeprs]-[0-9]+-[A-Za-z0-9-]{16,}|xapp-[0-9]-[A-Za-z0-9-]{20,}|npm_[A-Za-z0-9]{36}|hf_[A-Za-z0-9]{34}|-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY( BLOCK)?-----)"; }
+  F=()
+  while IFS= read -r -d '' f; do F+=("$f"); done < <(git -C "$SCAN_DIR" diff --cached --name-only --diff-filter=d -z 2>/dev/null)
+  # 12-30: 파일마다 프로세스를 띄우면 180파일에 30초를 넘겨 훅 시간 제한에 걸린다 → 여러 파일을 한 번에 훑고, 걸리거나 훑지 못한 묶음만 파일별로 본다
+  #   작업 폴더 파일은 tail 로 잇는다 — cat 은 줄바꿈 없이 끝난 파일과 다음 파일이 한 줄로 붙어 형식의 앞뒤 경계를 잃는다
+  #   (tail 은 파일 사이에 줄바꿈과 이름줄을 넣는다 · /dev/null 은 파일이 하나일 때도 이름줄이 나오게)
+  _clean() {
+    local W=() f ST
+    for f in "$@"; do [ ! -f "$SCAN_DIR/$f" ] || W+=("./$f"); done
+    set +e
+    ( set -o pipefail; cd "$SCAN_DIR" && printf ':./%s\0' "$@" | git cat-file --batch -z && { [ ${#W[@]} = 0 ] || printf '%s\0' "${W[@]}" | xargs -0 tail -n +1 -- /dev/null; } ) 2>/dev/null | _hit
+    ST="${PIPESTATUS[*]}"
+    set -e
+    [ "$ST" = "0 1" ]
+  }
+  if [ ${#F[@]} != 0 ] && ! _clean "${F[@]}"; then
+    for (( i=0; i<${#F[@]}; i+=15 )); do
+      C=("${F[@]:i:15}")
+      ! _clean "${C[@]}" || continue
+      for f in "${C[@]}"; do
+        if ( cd "$SCAN_DIR" && MSYS_NO_PATHCONV=1 git show ":./$f" 2>/dev/null; echo; [ ! -f "$SCAN_DIR/$f" ] || cat -- "$SCAN_DIR/$f" ) | _hit; then
+          echo "[$(date +%F_%T)] secret detected: $f" >> "$LOG"
+          GITLEAKS_FAIL=1
+        fi
+      done
+      # 이미 막을 이유가 나왔다 — 나머지까지 하나씩 보다 시간 제한을 넘기지 않게 멈춘다
+      if [ "${GITLEAKS_FAIL:-0}" = "1" ]; then echo "[$(date +%F_%T)] 뒤 파일은 보지 않음 ($((i+15))/${#F[@]})" >> "$LOG"; break; fi
+    done
+  fi
 fi
 
 if [ "${GITLEAKS_FAIL:-0}" = "1" ]; then

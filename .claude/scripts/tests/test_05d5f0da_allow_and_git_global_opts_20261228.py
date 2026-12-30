@@ -73,7 +73,7 @@ def test_asset_notice_gives_guidance_without_allow(tmp_path):
 
 def test_dispatch_blocks_git_dash_c_hard_reset(tmp_path):
     r, _k = _dispatch(tmp_path, "Bash", {"command": "git -C repo reset --hard"})
-    assert r.returncode == 2, (r.stdout, r.stderr[-400:])
+    assert (r.returncode, "data_loss" in r.stderr, "판정을 내지 못함" in r.stderr) == (2, True, False), (r.stdout, r.stderr[-400:])      # 검사가 고장 나 막힌 것은 통과가 아니다
 
 
 # ── 12-28 설계 검증 결함 1·3·11: 여러 줄 명령(기존에 막던 꼴의 회귀)·이스케이프 공백·긴 입력 ──
@@ -108,4 +108,4 @@ def test_repeated_git_words_stay_fast(unit):
 
 def test_dispatch_blocks_multiline_hard_reset(tmp_path):
     r, _k = _dispatch(tmp_path, "Bash", {"command": "git -C repo reset \\\n --hard"})
-    assert r.returncode == 2, (r.stdout, r.stderr[-400:])
+    assert (r.returncode, "data_loss" in r.stderr, "판정을 내지 못함" in r.stderr) == (2, True, False), (r.stdout, r.stderr[-400:])      # 검사가 고장 나 막힌 것은 통과가 아니다

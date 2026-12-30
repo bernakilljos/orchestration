@@ -11,7 +11,7 @@ ROOT="$(cd "$SELF/../.." && pwd)"
 
 # python 자동 검색
 if command -v python >/dev/null 2>&1; then PY=python
-elif command -v python >/dev/null 2>&1; then PY=python
+elif command -v python3 >/dev/null 2>&1; then PY=python3
 else exit 0
 fi
 
@@ -23,7 +23,7 @@ try: print(json.load(sys.stdin).get('transcript_path') or '', end='')
 except Exception: pass" 2>/dev/null)"
 
 # 최근 assistant usage 에서 토큰 사용률 계산
-"$PY" -X utf8 - <<'PYEOF' 2>/dev/null
+ICR_PY="$SELF/prompt/inject_compact_reminder.py" "$PY" -X utf8 - <<'PYEOF' 2>/dev/null
 import json, os, glob, re, sys, subprocess
 
 home = os.path.expanduser("~")
@@ -106,26 +106,16 @@ RED = "\033[1;31m"; YEL = "\033[1;33m"; RST = "\033[0m"
 #   Claude 는 /clear 를 누를 수 없다 → 대신 «지금 눌러도 되는가»를 실측해 단정한다.
 #   잃으면 복구 못 하는 것 = 추적 중 파일의 미커밋 수정(M/A/D/R). 미추적(??)은 /clear 로 사라지지 않으므로 제외.
 #   저장소 = 프로젝트 루트, 루트가 저장소가 아니면 바로 아래 하위 저장소들 (특정 폴더명 하드코딩 X).
+#   판정 본문은 prompt/inject_compact_reminder.py 한 곳에만 둔다 (여기 있던 사본은 worktree·git 실패를 «미커밋 0» 으로 봤다)
 def _safe_to_clear(root):
-    import subprocess
-    repos = [root] if os.path.isdir(os.path.join(root, ".git")) else [
-        os.path.join(root, d) for d in sorted(os.listdir(root))
-        if os.path.isdir(os.path.join(root, d, ".git"))]
-    reasons = []
-    for repo in repos[:6]:
-        try:
-            r = subprocess.run(["git", "--no-optional-locks", "-C", repo, "status", "--porcelain"],
-                               capture_output=True, text=True, timeout=8, encoding="utf-8", errors="replace")
-        except Exception:
-            return (None, "git 확인 실패")
-        lost = [x[3:].strip().strip('"') for x in (r.stdout or "").splitlines() if len(x) > 3 and x[:2] != "??"]
-        lost = [q for q in lost if not q.startswith(("docs/deploy-history/",))]   # hook 자동 기록은 제외
-        if lost:
-            head = ", ".join(lost[:3]) + (f" 외 {len(lost) - 3}" if len(lost) > 3 else "")
-            reasons.append(f"{os.path.basename(repo)} 미커밋 {len(lost)}건({head})")
-    if reasons:
-        return (False, " · ".join(reasons))
-    return (True, "미커밋 0")
+    try:
+        import importlib.util as ilu
+        spec = ilu.spec_from_file_location("_icr", os.environ["ICR_PY"])
+        m = ilu.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m._safe_to_clear(root)
+    except Exception as e:
+        return (None, "판정 모듈 확인 실패 (%s)" % type(e).__name__)
 
 if pct >= 75:
     ok, why = _safe_to_clear(cwd)

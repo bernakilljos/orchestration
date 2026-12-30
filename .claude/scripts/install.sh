@@ -60,7 +60,16 @@ echo ""
 # ------------------------------------------
 echo "[3/5] 플러그인 동기화..."
 # sync-plugins.sh 는 orphan/drift 있을 때 exit 2 — 설치 단계에서는 경고로만 취급
-bash .claude/scripts/sync-plugins.sh 2>&1 | tail -8 || true
+SYNC_RC=0
+SYNC_OUT=$(bash .claude/scripts/sync-plugins.sh 2>&1) || SYNC_RC=$?
+# 2 는 «끝까지 돌았고 확인할 것 있음» · 스크립트가 없거나 인수가 틀려도 2 라서 요약이 있을 때만 경고로 본다
+case "$SYNC_OUT" in *"=== Summary ==="*) ;; *) [ "$SYNC_RC" = 2 ] && SYNC_RC="2 · 실행되지 않음" ;; esac
+if [ "$SYNC_RC" = 0 ]; then printf '%s\n' "$SYNC_OUT" | tail -8; else printf '%s\n' "$SYNC_OUT"; fi
+case "$SYNC_RC" in
+  0) ;;
+  2) echo "   [주의] 동기화 확인할 것 있음 (고친 파일을 덮어쓰지 않았거나 원본 없는 파일) — 위 목록" ;;
+  *) echo "   [실패] 플러그인 동기화 실패 (종료 코드 $SYNC_RC)" >&2; exit 1 ;;
+esac
 echo ""
 
 # ------------------------------------------

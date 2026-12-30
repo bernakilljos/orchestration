@@ -52,7 +52,12 @@ def _install():
         except Exception:
             pass
 
-    if not os.path.exists(_LOG):
+    try:
+        with open(_LOG, "rb") as fh:
+            armed = b"armed\t" in fh.read(65536)
+    except OSError:
+        armed = False
+    if not armed:
         note("armed")
 
     def hook(event, args):

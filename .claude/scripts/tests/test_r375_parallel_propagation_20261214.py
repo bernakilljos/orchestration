@@ -120,6 +120,17 @@ def test_parallel_independent_targets(kit, tmp_path, monkeypatch, capsys):
     assert {r["target"] for r in runs} == {str(t) for t in ts} and all(r["peak_parallel"] == 3 for r in runs)
 
 
+def test_missing_target_folder_is_recorded(kit, tmp_path, monkeypatch, capsys):
+    """12-29: 등록돼 있는데 폴더가 없는 대상은 실행 기록에 안 남아, 웹·상태줄이 옛 «성공» 을 마지막 결과로 보였다."""
+    m, k, _a = kit
+    ts = [*_targets(tmp_path, ["node"]), tmp_path / "gone"]
+    _register(k, ts)
+    monkeypatch.setattr(m, "_admission_slots", lambda prior=None: (1, "normal", "시험"))
+    _run(m, monkeypatch, "--all", "--apply")
+    runs = [json.loads(x) for x in (k / ".claude/logs/merge-to-target-runs.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert {Path(r["target"]).name: (r["status"], r["reason"]) for r in runs}["gone"] == ("skipped", "경로 없음")
+
+
 def test_same_target_concurrent_runs_serialized(kit, tmp_path):
     """같은 대상 동시 실행 2개 = 잠금 대기로 직렬 · 하나만 적용 · 다른 하나는 같은 커밋 적용됨을 보고 건너뜀."""
     m, k, a = kit

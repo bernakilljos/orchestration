@@ -57,6 +57,10 @@ def _secret_patterns(root):
         return None
 
 
+_NAME_RULE_EXEMPT = {".claude/hooks/secret-scan.sh", ".claude/hooks/tool/secret_scan.py", "plugins/sec_scan/hooks/pre-commit-secrets.sh",
+                     ".claude/hooks/tool/pre_commit_secrets.py", ".claude/scripts/tests/test_pre_commit_secrets_no_idle_spawn_20261211.py"}
+
+
 def _svn_secret_scan(root, changed):
     """R375 88차: svn commit 에 비밀값 검사가 0 이었다(secret_scan·pre-commit-secrets 가 git 문자열에만 반응 · svn commit 은 곧 중앙 반영) →
     작업본 수정·추가 파일을 git 경로와 같은 규칙(위험 파일명 · 패턴)으로 검사. 확인 불가 = 차단 (fail-closed)."""
@@ -66,7 +70,7 @@ def _svn_secret_scan(root, changed):
     if changed is None:
         return _block("svn status 로 수정 파일을 확인하지 못함 — 비밀값 검사 여부를 확정할 수 없어 차단")
     pats = _secret_patterns(root)
-    if pats is None:
+    if not pats:                                       # 읽었는데 패턴이 0개여도 내용 검사를 못 한 것이다
         return _block("비밀값 패턴 정본(secret-scan.sh) 을 읽지 못함 — 차단")
     found = []
     for rel in changed:
@@ -74,13 +78,17 @@ def _svn_secret_scan(root, changed):
         if low.startswith("docs/ini/"):
             continue                                   # git 경로와 같은 허용 목록
         name = low.rsplit("/", 1)[-1]
-        if name.endswith(".env") or name.startswith(".env") or "secret" in name or "credentials" in name:
+        # git 쪽(secret-scan.sh check_one)과 같은 이름 규칙 — 폴더 이름도 보고, 검사기 자신 5개만 이름 규칙에서 뺀다 (내용 검사는 그대로)
+        if low not in _NAME_RULE_EXEMPT and (name.endswith((".env", ".env.local")) or name.startswith(".env")
+                                             or "secret" in low or "credentials" in low):
             found.append("%s (위험 파일명)" % rel)
             continue
+        if (Path(root) / rel).is_dir():
+            continue                                   # 수정 목록에는 새 폴더도 한 줄로 들어온다 (안의 파일은 따로 나온다)
         try:
             text = (Path(root) / rel).read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
+        except OSError as e:
+            return _block("%s 을 읽지 못함(%s) — 비밀값 검사 여부를 확정할 수 없어 차단 | 파일을 연 프로그램을 닫고 재시도" % (rel, type(e).__name__))
         if any(p.search(text) for p in pats):
             found.append("%s (secret 패턴 감지)" % rel)
     if found:

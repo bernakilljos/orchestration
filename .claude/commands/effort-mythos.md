@@ -59,13 +59,13 @@ python .claude/scripts/route.py --check claude-fable-5
 단발 호출 예상 비용 ≥ $5 → 사용자 승인 필요:
 ```text
 [MYTHOS COST ALERT]
-예상 입력 토큰: 50,000 → $0.50
+예상 입력 토큰: 150,000 → $1.50
 예상 출력 토큰: 80,000 → $4.00
-총 예상: $4.50
+총 예상: $5.50
 승인하시겠습니까? (y/n)
 ```
 
-≥ $5 시 무조건 사용자 승인. Zero-touch 예외 (cost = critical 5 중 하나).
+≥ $5 시 무조건 사용자 승인. Zero-touch 예외 (묻는 일 4가지 중 «돈이 나가는 일» · 정본 `complete-output.md`).
 
 ## Fall back 자동 동작
 

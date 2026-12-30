@@ -13,6 +13,8 @@ import json
 import re
 import sys
 from pathlib import Path
+
+import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests._gitkit
 from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
@@ -54,6 +56,33 @@ def test_health_axes_counted_once():
         setattr(hc, name, (lambda n: (lambda: calls.append(n) or {"ok": True}))(name))
     checks = hc.run_all_checks()
     assert len(checks) == 10 and calls.count("check_duplicates") == 1     # 10축 · 같은 검사 한 번
+
+
+def test_hourglass_reads_the_golden_result(tmp_path, monkeypatch):
+    """캐시 파일이 있기만 하면 정상으로 적던 것 → 적힌 결과로 정상·실패·미측정을 가른다."""
+    import datetime as dt
+    m = _load("hourglass_golden", KIT / ".claude/scripts/hourglass-audit.py")
+    monkeypatch.setattr(m, "ROOT", str(tmp_path))
+    (tmp_path / ".claude/state").mkdir(parents=True)
+    (tmp_path / ".claude/scripts").mkdir(parents=True)
+    (tmp_path / ".claude/scripts/golden-test.py").write_text("", encoding="utf-8")
+    f = tmp_path / ".claude/state/test-cache.json"
+    now = dt.datetime.now()
+    assert m.check_golden()["status"] == "⏳"
+    for body, want in ((dict(passed=13, total=13, ts=now.isoformat()), "✅"), (dict(passed=12, total=13, ts=now.isoformat()), "❌"),
+                       (dict(passed=13, total=13, ts=(now - dt.timedelta(days=8)).isoformat()), "⏳"), (dict(passed=0, total=0, ts=now.isoformat()), "⏳")):
+        f.write_text(json.dumps(body), encoding="utf-8")
+        assert m.check_golden()["status"] == want and m.check_test()["status"] == want, body
+    assert m.check_impact()["status"] == "⏳"          # git 저장소가 아니면 «변경 없음» 이 아니라 미측정
+
+
+@pytest.mark.parametrize("rc, out, want", [(1, "", (False, "미측정")), (0, "0/0 PASS", (False, "미측정")), (0, "10/10 PASS", (True, "10/10")), (1, "9/10 PASS", (False, "9/10")), (1, "10/10 PASS", (False, "10/10"))])
+def test_health_golden_without_a_count_is_unmeasured(monkeypatch, rc, out, want):
+    """돌린 시험이 0건이거나 결과 줄이 없으면 «미측정» 이다 (정상이나 실패로 적지 않는다)."""
+    hc = _load("hc_golden", KIT / ".claude/scripts/health-check.py")
+    monkeypatch.setattr(hc, "_run_py", lambda *a, **k: (rc, out))
+    r = hc.check_golden()
+    assert (r["ok"], r["value"]) == want
 
 
 def test_health_monthly_is_wired_to_async_session_start():
@@ -918,3 +947,87 @@ def test_83_unindented_bullet_blank_and_fence_not_joined():
     t = "1. 가\n   - 하위 글머리\n2. 나\n\n   빈 줄 뒤 들여 쓴 줄\n3. 다\n```\n   코드\n```\n   코드 뒤"
     assert [x["text"] for x in L.extract_items(t)] == ["가", "나", "다"]
 
+
+def test_health_unmeasured_is_not_counted_as_ok(tmp_path, monkeypatch):
+    """12-29: 상태 DB 가 없거나 깨져도, 재발 기록이나 시험 결과 줄이 없어도 정상으로 세어 점수가 높게 나왔다."""
+    hc = _load("hc_1229", KIT / ".claude/scripts/health-check.py")
+    monkeypatch.setattr(hc, "STATE_DIR", str(tmp_path))
+    monkeypatch.setattr(hc, "_run_py", lambda s, a: (0, "다른 출력"))
+    got = [hc.check_codex(), hc.check_recurrence(), hc.check_golden(), hc.check_drift(), hc.check_request_ledger()]
+    (tmp_path / "rule-adherence.json").write_text("{}", encoding="utf-8")
+    got.append(hc.check_recurrence())
+    (tmp_path / hc._orch_names.state_db_filename()).write_bytes(b"not a database, just text " * 40)
+    got.append(hc.check_codex())
+    for broken in ("{", "{}", "[]"):
+        (tmp_path / "release-manifest.json").write_text(broken, encoding="utf-8")
+        got.append(hc.check_drift())
+    monkeypatch.setattr(hc, "ROOT", str(tmp_path))
+    got.append(hc.check_duplicates())
+    assert [(g["ok"], g["value"]) for g in got] == [(False, "미측정")] * 11
+
+
+def test_health_empty_samples_and_partial_reads_are_unmeasured(tmp_path, monkeypatch):
+    """12-29: 원장이 {} 거나 0건, 재발 규칙 0건, 일부 파일 읽기 실패, 상시 요구 점검 실행 실패를 정상이나 단순 불일치로 세지 않는다."""
+    import builtins
+    hc = _load("hc_1229b", KIT / ".claude/scripts/health-check.py")
+    monkeypatch.setattr(hc, "STATE_DIR", str(tmp_path))
+    got = []
+    for body in ("{}", "[]", '{"requests": []}', '{"requests": null}'):
+        (tmp_path / "request-ledger.json").write_text(body, encoding="utf-8")
+        got.append(hc.check_request_ledger())
+    rec = {c: {"n": n, "recur_rate_pct": 0.0} for c, n in (("design", 0), ("dev", 3))}
+    adherence = tmp_path / "rule-adherence.json"
+    adherence.write_text(json.dumps({"recurrence": {"by_category": rec}}), encoding="utf-8")
+    got.append(hc.check_recurrence())
+    for rc, out in ((1, ""), (1, '{"active": 3, "ok": 3}'), (0, '{"active": 0}')):
+        monkeypatch.setattr(hc, "_run_py", lambda s, a, r=(rc, out): r)
+        got.append(hc.check_standing())
+    rules = tmp_path / ".claude/rules"
+    rules.mkdir(parents=True)
+    (rules / "a.md").write_text("a", encoding="utf-8")
+    (rules / "locked.md").write_text("b", encoding="utf-8")
+    monkeypatch.setattr(hc, "ROOT", str(tmp_path))
+    ok_before = hc.check_duplicates()["ok"]
+    real = builtins.open
+
+    def locked(p, *a, **k):
+        if str(p).endswith("locked.md"):
+            raise PermissionError(13, "잠김")
+        return real(p, *a, **k)
+    monkeypatch.setattr(builtins, "open", locked)
+    got.append(hc.check_duplicates())
+    monkeypatch.setattr(builtins, "open", real)
+    monkeypatch.setattr(hc, "_run_py", lambda s, a: (0, "0/0 PASS"))
+    (tmp_path / ".claude/scripts").mkdir()
+    (tmp_path / ".claude/scripts/golden-test.py").write_text("", encoding="utf-8")
+    got.append(hc.check_golden())
+    assert ok_before is True and [(g["ok"], g["value"]) for g in got] == [(False, "미측정")] * 10
+    text = Path(hc.gen_report({"score": 50, "checks": {"가": got[-1], "나": {"ok": True, "value": "1"}}})).read_text(encoding="utf-8")
+    assert "**미측정**: 1개 (점수에서 빠진 50점은" in text
+    # 표본이 있으면 종전대로 잰다
+    rec["design"]["n"] = 2
+    adherence.write_text(json.dumps({"recurrence": {"by_category": rec}}), encoding="utf-8")
+    monkeypatch.setattr(hc, "_run_py", lambda s, a: (0, '{"active": 3, "ok": 3}'))
+    assert hc.check_recurrence() == {"ok": True, "value": "0%"} and hc.check_standing()["ok"] is True
+
+
+def test_recurrence_failure_reason_reaches_health_check(tmp_path, monkeypatch):
+    """12-29: 재발 통계를 못 읽으면 이유 없이 빠져, 상태 점검이 왜 못 쟀는지 말하지 못했다."""
+    import sqlite3
+    ag = _load("ag_1229", KIT / ".claude/scripts/aggregate-rule-adherence.py")
+    scripts = tmp_path / ".claude/scripts"
+    scripts.mkdir(parents=True)
+    (scripts / "recurrence-tracker.py").write_text("raise RuntimeError('표가 깨짐')", encoding="utf-8")
+    db, out = tmp_path / "s.db", tmp_path / "rule-adherence.json"
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE prompts(ts TEXT, text TEXT, source TEXT)")
+    c.execute("INSERT INTO prompts VALUES(datetime('now'), '확인', 'typed')")
+    c.commit()
+    c.close()
+    for k, v in (("ROOT", tmp_path), ("SESSIONS_DB", db), ("DB", tmp_path / "none.db"), ("OUT", out)):
+        monkeypatch.setattr(ag, k, v)
+    ag.main()
+    hc = _load("hc_1229c", KIT / ".claude/scripts/health-check.py")
+    monkeypatch.setattr(hc, "STATE_DIR", str(tmp_path))
+    r = hc.check_recurrence()
+    assert (r["ok"], r["value"]) == (False, "미측정") and "RuntimeError: 표가 깨짐" in r["detail"]

@@ -10,7 +10,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 PROJECT_DIR = os.environ.get('CLAUDE_PROJECT_DIR', os.getcwd())
-DB_PATH = Path(PROJECT_DIR) / '.claude/state/orca.db'
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'lib'))
+try:
+    from orch_names import state_db_filename  # 상태 DB 이름은 한 곳에서
+except ImportError:                 # 옛 전파 대상에는 없을 수 있다 — 훅이 멈추지 않게
+    def state_db_filename():
+        return 'orca.db'
+DB_PATH = Path(PROJECT_DIR) / '.claude/state' / state_db_filename()
 if os.environ.get('ORCHESTRATION_ROOT'):  # R802 Q12: 상태 DB 격리 지정이 있으면 정본(state_db) 경로 (없으면 종전 그대로)
     sys.path.insert(0, str(Path(__file__).resolve().parent / 'lib'))
     import state_db as _sdb_root

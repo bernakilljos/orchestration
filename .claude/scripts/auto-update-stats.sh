@@ -34,7 +34,17 @@ else
 fi
 TODAY=$(date +%Y-%m-%d)
 
-NEW_LINE="> **현재 상태** ($TODAY): plugins $PLUGINS stable + 0 spec-only - rules $RULES - hooks $HOOKS - scripts $SCRIPTS"
+# 12-29: 상태를 보지 않고 전부 stable 로 적던 것 (experimental 4개) → plugin.json 의 status 로 나눈다
+_EX='"status"[[:space:]]*:[[:space:]]*"experimental"'
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then      # 개수와 같은 기준(커밋될 내용)
+  EXP=$(git grep --cached -lE "$_EX" -- 'plugins/*/plugin.json' 2>/dev/null); [ $? -le 1 ] || _fail      # 1 = 없음
+  EXP=$(printf '%s\n' "$EXP" | grep -v '^plugins/_template/' | cut -d/ -f2 | sort -u | grep -c .)
+else
+  EXP=$(grep -lE "$_EX" plugins/[!_]*/plugin.json plugins/[!_]*/.claude-plugin/plugin.json 2>/dev/null | cut -d/ -f2 | sort -u | grep -c .)
+fi
+KIND="$PLUGINS stable + 0 spec-only"
+[ "${EXP:-0}" -gt 0 ] && KIND="$((PLUGINS - EXP)) stable + $EXP experimental"
+NEW_LINE="> **현재 상태** ($TODAY): plugins $KIND - rules $RULES - hooks $HOOKS - scripts $SCRIPTS"
 
 # AUTO-STATS 태그 사이의 라인 교체
 # 2026-11-18: 시작·끝 표시가 한 줄에 붙으면 sed 범위가 끝 표시를 못 찾아 파일 끝까지 모든 줄을 통계 줄로 덮었다

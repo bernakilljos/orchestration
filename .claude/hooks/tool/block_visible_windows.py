@@ -341,11 +341,151 @@ def _bash_n_only(cmd: str) -> bool:
     return bool(_RE_BASH_N_ONLY.fullmatch(cmd.strip()))
 
 
+# ── PowerShell 도구 (12-29) ─────────────────────────────────────────────────
+#   읽기 명령·따옴표·줄 이음이 bash 와 달라 따로 본다: 문자열과 주석은 데이터, 명령 자리의 낱말만 실행.
+_PS_HERE = re.compile(r"@'\n.*?\n'@|@\"\n.*?\n\"@", re.S)
+_PS_TOKEN = re.compile(r"`.|'(?:[^']|'')*'|\"(?:[^\"`]|`.|\"\")*\"|<#.*?#>|(?<!\S)#[^\n]*", re.S)
+_PS_HIDDEN = re.compile(r"-(?:WindowStyle|Win[a-z]*|W)[\s:]+[\"']?(?:Hidden|1)\b|-(?:NoNew[a-z]*|NNW)\b(?!:\s*\$false)", _I)
+_PS_HIDDEN_SPLAT = re.compile(r"WindowStyle[\"']?\s*=\s*[\"']?Hidden|NoNewWindow[\"']?\s*=\s*\$true", _I)
+_PS_LEAD = re.compile(r"^(?:[\s&({!]|\.(?=[\s\0(])|@(?=\()|\$[\w:.]+(?:\[[^\]\n]{0,80}\])?\s*=(?!=)|(?:return|try|else|do|finally)\b(?!-)|\[void\])*", _I)
+
+
+_PS_SCRIPT = re.compile(r"\.(?:bat|cmd|ps1)$", _I)
+
+
+def _ps_statements(cmd: str) -> list:
+    """(판정용 글, 자리표를 되돌리는 함수) 목록 — 문자열은 «\0번호\0» 으로 바꿔 두고 자른다."""
+    cmd = re.sub(r"`\r?\n", " ", cmd.replace("\r\n", "\n"))
+    kept = []
+
+    def hide(m):
+        if m.group(0).startswith(("#", "<#")):
+            return " "
+        if m.group(0)[0] == "`":                 # 따옴표 밖의 `' 는 글자 하나 — 문자열의 시작이 아니다
+            return "_"
+        kept.append(m.group(0))
+        return "\0%d\0" % (len(kept) - 1)
+    body = _PS_TOKEN.sub(hide, _PS_HERE.sub(hide, cmd))
+    back = lambda s: re.sub(r"\0(\d+)\0", lambda m: kept[int(m.group(1))], s)
+    return [(s, back) for s in re.split(r"[;\n|{}]|&&|\|\|", body) if s.strip()]
+
+
+def _script_opens(p: str, name: str) -> str:
+    """실행할 .bat/.cmd/.ps1 안에 창을 여는 줄이 있으면 사유, 없으면 "" (줄 이음은 한 명령으로 붙여 본다)."""
+    try:
+        with open(p, "rb") as fh:
+            data = fh.read().decode("utf-8", "surrogateescape").replace("\r\n", "\n")
+    except OSError:
+        return ""
+    data = re.sub(r"[ \t]*" + ("`" if name.lower().endswith(".ps1") else r"\^") + r"[ \t]*\n", lambda m: " \1", data)
+    if name.lower().endswith(".ps1"):            # start·saps 는 별칭이라 줄 판정(.exe·.bat 이름 기준)이 놓친다
+        for code, back in _ps_statements(data.replace("\1", " ")):
+            w = code[_PS_LEAD.match(code).end():].split()
+            if len(w) > 1 and w[0].lower() in ("start", "saps") and w[1][:1] != "=" and not _PS_HIDDEN.search(back(code)) and not re.search(r"\s@\w", code):
+                return "%s 이 보이는 창을 연다 → %s" % (name, back(code).strip()[:100])
+    n = 1
+    for line in data.split("\n"):
+        if _opens_window(line.replace("\1", " ")):
+            return "%s:%d 이 보이는 창을 연다 → %s" % (name, n, line.replace("\1", " ")[:100])
+        n += 1 + line.count("\1")
+    return ""
+
+
+def _ps_path(s: str, base: str) -> str:
+    p = _msys_to_win(s.replace("\\", "/"))
+    return p if re.match(r"[A-Za-z]:/|/", p) else base.replace("\\", "/") + "/" + p
+
+
+def _ps_text(words: list, back) -> str:
+    """안쪽 PowerShell 이 받을 글 — 통째로 따옴표에 든 한 낱말이면 그 겹만 벗긴다."""
+    text = " ".join(back(x) for x in words)
+    if m := re.fullmatch(r"@(['\"])\n(.*)\n\1@", text, re.S):
+        return m[2]
+    return text[1:-1] if len(words) == 1 and len(text) > 1 and text[0] == text[-1] and text[0] in "'\"" else text
+
+
+def _ps_reason(cmd: str, depth: int = 0) -> str:
+    base = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+    for code, back in _ps_statements(cmd):
+        raw = back(code)
+        lead = _PS_LEAD.match(code).end()
+        words = code[lead:].split()
+        if not words:
+            continue
+        w = [back(x).strip("'\"()") for x in words]
+        h, run = w[0].replace("\\", "/").rsplit("/", 1)[-1].lower().removesuffix(".exe"), []
+        if code[lead:lead + 1] == "\0" and not re.search(r"&|\.(?=\s|$)", code[:lead]):      # 따옴표 글은 & 나 . 이 앞에 있어야 실행된다 · @('run.bat') 는 목록
+            continue
+        if h in ("cd", "set-location", "sl", "push-location", "pushd") and len(w) > 1:
+            base = _ps_path(next((x for x in w[1:] if not x.startswith("-")), "."), base)
+        elif words[1:2] and re.match(r"=(?!=)", words[1]):      # @{ start = 1 } · 이름 = 값
+            continue
+        elif h in ("ii", "invoke-item") and len(w) > 1:
+            return "명령이 보이는 창을 연다: " + raw.strip()[:120]
+        elif h in ("iex", "invoke-expression") and depth < 3:
+            why = _ps_reason(_ps_text(words[1:], back), depth + 1)
+            if why:
+                return why
+        elif h in ("start-process", "saps", "start"):
+            seen = re.sub(r"(-W\w*[\s:]+)(\0\d+\0)", lambda m: m[1] + back(m[2]), code, flags=_I)      # 인자 문자열 속 «-WindowStyle Hidden» 은 이 명령의 옵션이 아니다
+            if not _PS_HIDDEN.search(seen) and not (re.search(r"\s@\w", code) and _PS_HIDDEN_SPLAT.search(cmd)):
+                return "명령이 보이는 창을 연다: " + raw.strip()[:120]
+            run += [x for v in w[1:] for x in ([v] if _PS_SCRIPT.search(v) and os.path.isfile(v) else re.split(r"[\s,'\"]+", v)) if _PS_SCRIPT.search(x)]      # 숨겨 띄워도 안의 start 는 새 창을 연다
+        elif h == "cmd":
+            k = next((i for i, x in enumerate(w[1:], 1) if re.fullmatch(r"/[ck]", x, _I)), 0)
+            if k and w[k].lower() == "/k":
+                return "명령이 보이는 창을 연다: " + raw.strip()[:120]
+            rest = " ".join(w[k + 1:]).strip() if k else ""
+            at = base                            # /c 뒤 글은 cmd 가 & 로 나눠 차례로 실행한다 (cd 는 그 안에서만)
+            whole = os.path.isfile(_ps_path(rest, at))      # 빈칸 든 경로 하나
+            for part in [rest] if whole else re.split(r"[&|]+", rest):
+                part = re.sub(r"^(?:[\s(@]|call\s)+", "", part, flags=_I)
+                if re.match(r"start\b", part, _I) and not re.search(r"\s/(?:b|min)(?:\s|$)", part, _I):
+                    return "명령이 보이는 창을 연다: " + raw.strip()[:120]
+                if m := re.match(r"(?:cd|chdir|pushd)\s+(?:/d\s+)?\"?([^\"]+)", part, _I):
+                    at = _ps_path(m[1].strip(), at)
+                    continue
+                one = part.strip() if whole or os.path.isfile(_ps_path(part.strip(), at)) else (re.match(r"\"([^\"]+)\"|(\S*)", part) or [""])[0].strip('"')
+                if _PS_SCRIPT.search(one):
+                    run.append(_ps_path(one, at))
+            w = []
+        elif h in ("powershell", "pwsh"):
+            k = 1                                # 옵션을 건너뛴 첫 자리 · -Command 뒤 · -File 뒤가 실행할 글
+            while k < len(w) and w[k][:1] == "-" and not re.fullmatch(r"-(?:c|com[a-z]*|f|fi[a-z]*)", w[k], _I):
+                k += 1 + bool(re.fullmatch(r"-(?:ex[a-z]*|ep|v|ve[a-z]*|w|wi[a-z]*|wo[a-z]*|wd|inp[a-z]*|if|o|of|outp[a-z]*|ps[a-z]*|conf[a-z]*|cus[a-z]*|s|se[a-z]*)", w[k], _I))
+            named = k < len(w) and w[k][:1] == "-"
+            asfile = named and w[k][:2].lower() == "-f"
+            k += named
+            if w[k:] and _PS_SCRIPT.search(w[k]) and (asfile or (not named and os.path.isfile(_ps_path(w[k], base)))):
+                run.append(w[k])                 # 빈칸 든 경로를 다시 자르지 않는다
+            elif depth < 3 and w[k:] and not asfile:
+                why = _ps_reason("Set-Location '%s'; %s" % (base.replace("'", "''"), _ps_text(words[k:], back)), depth + 1)
+                if why:
+                    return why
+            w = []
+        for s in [*w[:1], *run]:
+            if not _PS_SCRIPT.search(s):
+                continue
+            p = _ps_path(s, base)
+            why = _script_opens(p, s.replace("\\", "/").rsplit("/", 1)[-1]) if os.path.isfile(p) else ""
+            if why:
+                return why
+    return ""
+
+
 def _run_inner(ctx):
     inp = bash_read(ctx.raw)
-    if not _gate_hit(inp):
-        return None
     if "ALLOW_VISIBLE_WINDOW=1" in inp:
+        return None
+    try:
+        d = json.loads(ctx.raw)
+    except Exception:  # noqa: BLE001
+        d = None
+    if isinstance(d, dict) and d.get("tool_name") == "PowerShell":
+        cmd = (d.get("tool_input") or {}).get("command")
+        why = _ps_reason(cmd) if isinstance(cmd, str) and re.search(r"start|saps|invoke-item|\bii\b|cmd|\.bat|\.ps1|powershell|pwsh", cmd, _I) else ""
+        return Result(2, "", MSG_1 % why + "  → PowerShell 에서는 Start-Process … -WindowStyle Hidden (또는 -NoNewWindow)\n" + MSG_3 + MSG_4) if why else None
+    if not _gate_hit(inp):
         return None
     try:   # 줄바꿈(\n)·따옴표가 제대로 풀려야 조각을 나눌 수 있다 — 옛 글자 치환은 실패할 때만
         cmd = json.loads(ctx.raw)["tool_input"]["command"]

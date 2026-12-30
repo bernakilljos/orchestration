@@ -229,19 +229,24 @@ def wc_identity(det: Dict, kind: str) -> Optional[Dict]:
     return None
 
 
-def svn_modified(det: Dict) -> Optional[List[str]]:
-    """SVN 작업본의 수정·추가·교체 파일 (로컬 조회만 · 루트 기준 '/' 경로). 도구 없음·실패 = None (빈 목록과 구분)."""
+def svn_modified(det: Dict, uncommitted: bool = False) -> Optional[List[str]]:
+    """SVN 작업본의 수정·추가·교체 파일 (로컬 조회만 · 루트 기준 '/' 경로). 도구 없음·실패 = None (빈 목록과 구분).
+    uncommitted=True: 삭제·사라짐·충돌·속성 변경까지 = «커밋하지 않은 것» 전부 (추적하지 않는 새 파일은 git 판정과 같이 제외)."""
     root = det.get("roots", {}).get("svn")
     if not root or not det.get("tool_ok", {}).get("svn"):
         return None
-    out = _run([det["tools"]["svn"], "status", "-q", "--non-interactive"], root)
+    import xml.etree.ElementTree as ET
+    out = _run([det["tools"]["svn"], "status", "-q", "--xml", "--non-interactive"], root)   # 일반 출력은 콘솔 코드페이지라 한글 이름이 깨진다
     if out is None:
         return None
-    files = []
-    for ln in out.splitlines():
-        if len(ln) > 8 and ln[0] in "MAR":
-            files.append(ln[8:].strip().replace("\\", "/"))
-    return files
+    try:
+        entries = list(ET.fromstring(out).iter("entry"))
+    except ET.ParseError:
+        return None
+    items = ("modified", "added", "replaced") + (("deleted", "missing", "conflicted", "obstructed", "incomplete") if uncommitted else ())
+    return [e.get("path", "").replace("\\", "/") for e in entries
+            if any(s.get("item") in items or uncommitted and (s.get("props") in ("modified", "conflicted") or s.get("tree-conflicted") == "true")
+                   for s in e.findall("wc-status"))]
 
 
 def manifest(root, files, max_bytes: int = 8 * 1024 * 1024) -> Dict[str, str]:

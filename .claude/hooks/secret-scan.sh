@@ -89,6 +89,20 @@ SECRET_PATTERNS=(
   'AIza[0-9A-Za-z_-]{35}'                         # Google API key
   'xox[baprs]-[0-9]+-[0-9]+-[A-Za-z0-9]+'         # Slack token
   'glpat-[A-Za-z0-9_-]{20,}'                      # GitLab PAT
+  'github_pat_[A-Za-z0-9_]{50,}'                  # 12-29: GitHub 세분화 토큰 · 아래도 못 잡던 꼴
+  'gh[ousr]_[A-Za-z0-9]{36,}'                     # GitHub OAuth·앱·갱신 토큰
+  'sk-proj-[A-Za-z0-9_-]{40,}'                    # OpenAI 프로젝트 키
+  '(^|[^A-Z0-9]|%[0-9A-F]{2})ASIA[0-9A-Z]{16}([^0-9A-Z]|$)'                              # AWS 임시 키
+  'xapp-[0-9]-[A-Za-z0-9-]{20,}'                  # Slack 앱 토큰
+  'npm_[A-Za-z0-9]{36}'                           # npm
+  'hf_[A-Za-z0-9]{34}'                            # Hugging Face
+  '(^|[^A-Za-z0-9]|[\\][nrt]|%[0-9A-Fa-f]{2}|\[[0-9;]*m)sk-(svcacct|admin)-[A-Za-z0-9_-]{40,}'         # OpenAI 서비스·관리자 키
+  '(^|[^A-Za-z0-9]|[\\][nrt]|%[0-9A-Fa-f]{2}|\[[0-9;]*m)([sr]k_(live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9+/=]{32,})'               # Stripe
+  'xox[abeprs]-[0-9]+-[A-Za-z0-9-]{16,}'                 # Slack 숫자 묶음이 하나인 꼴
+  'GOCSPX-[A-Za-z0-9_-]{20,}'                     # Google OAuth 클라이언트 비밀
+  'hooks\.slack\.com/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]{16,}'      # Slack 웹훅
+  '(aws[_-]secret[_-]access[_-]key|AWS_SECRET_ACCESS_KEY|[Ss]ecretAccessKey)[^A-Za-z0-9]{1,40}[A-Za-z0-9/+]{40}([^A-Za-z0-9/+]|$)'      # AWS 비밀 키
+  '-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY( BLOCK)?-----'   # 개인키 (PGP 는 BLOCK 이 붙는다)
 )
 
 # 같은 명령에서 add 한 뒤 커밋하면 검사 시점엔 아직 스테이징 전 → add 대상(해석 불가 = 변경 파일 전체)과 commit -a 대상은 작업 폴더 내용으로 검사

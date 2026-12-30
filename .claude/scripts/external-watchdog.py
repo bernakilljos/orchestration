@@ -61,8 +61,9 @@ def log(root: Path, msg: str, level: str = "info") -> None:
         pass  # noqa: BLE001
 
 
-def find_process(name: str) -> bool:
-    """tasklist 로 프로세스 존재 확인 (Windows). Unix 면 pgrep."""
+def find_process(name: str, errors: list | None = None) -> bool | None:
+    """tasklist 로 프로세스 존재 확인 (Windows). Unix 면 pgrep.
+    None = 조회 실패(모름) — «없음» 과 다르다 (12-29 실측: 살아 있는 Claude 를 DEAD 로 5회 기록). 사유는 errors 에 남긴다."""
     try:
         if platform.system() == "Windows":
             out = subprocess.check_output(
@@ -72,9 +73,13 @@ def find_process(name: str) -> bool:
             return "No tasks" not in out and name.lower() in out.lower()
         else:
             r = subprocess.run(["pgrep", "-f", name], capture_output=True, timeout=5)
+            if r.returncode not in (0, 1):   # pgrep: 0 있음 · 1 없음 · 2 이상 = 조회 오류
+                raise OSError(f"pgrep rc {r.returncode}")
             return r.returncode == 0
-    except (subprocess.SubprocessError, OSError):
-        return False
+    except (subprocess.SubprocessError, OSError) as e:
+        if errors is not None:
+            errors.append(f"{name}: {type(e).__name__}")
+        return None
 
 
 def heartbeat_age_sec(root: Path):
@@ -138,16 +143,20 @@ def restart_vscode(root: Path) -> None:
             log(root, f"VSCODE_PATH 부재: {code_path}", "error")
 
 
+_LIFE = {True: "alive", False: "DEAD", None: "UNKNOWN"}
+
+
 def run_once(root: Path) -> int:
-    """1회 점검. 정상=0, hang 의심=2, 프로세스 죽음=1."""
-    code_alive = find_process("Code.exe")
-    claude_alive = find_process("claude.exe")
+    """1회 점검. 정상=0, hang 의심=2, 프로세스 죽음=1, 프로세스 조회 실패(모름)=3."""
+    errors: list = []
+    code_alive = find_process("Code.exe", errors)
+    claude_alive = find_process("claude.exe", errors)
     hb_age = heartbeat_age_sec(root)
 
     state = (
-        f"vscode={'alive' if code_alive else 'DEAD'} "
-        f"claude={'alive' if claude_alive else 'DEAD'} "
-        f"hb_age={hb_age}s"
+        f"vscode={_LIFE[code_alive]} "
+        f"claude={_LIFE[claude_alive]} "
+        f"hb_age={hb_age}s" + (f" 조회 실패({', '.join(errors)})" if errors else "")
     )
 
     auto_restart = os.environ.get("WATCHDOG_AUTO_RESTART") == "1"
@@ -162,9 +171,18 @@ def run_once(root: Path) -> int:
             restart_vscode(root)
         return 2
 
+    if code_alive is None:   # 모름: 멈춤 검사도 «미실행» 판정도 하지 않는다 (강제 재시작도 하지 않음)
+        stale = hb_age is not None and hb_age > STALE_THRESHOLD_SEC
+        log(root, f"PROCESS_CHECK_FAILED — {state}" + (" · 작동 신호 오래됨" if stale else ""), "warn")
+        return 3
+
     if not code_alive:
         log(root, f"VSCODE_NOT_RUNNING — {state}", "info")
         return 1
+
+    if claude_alive is None:   # VS Code 만 보인 것은 «정상» 이 아니라 일부 모름
+        log(root, f"PROCESS_CHECK_FAILED — {state}", "warn")
+        return 3
 
     log(root, f"OK — {state}", "info")
     return 0

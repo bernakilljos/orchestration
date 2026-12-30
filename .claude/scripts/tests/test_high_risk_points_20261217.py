@@ -301,10 +301,12 @@ def test_services_touch_only_own_autostart_names(tmp_path, fail):
     assert [c for c in calls if c.startswith(("svc-start", "reg "))] == [
         f'svc-start -Name "OrchestrationStatusPush" -Vbs "{d}\\status-push-silent.vbs"',
         f'svc-start -Name "OrchestrationRemoteAgent" -Vbs "{d}\\remote-agent-silent.vbs"'], calls
+    assert r'$RunKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"' in (ROOT / "setup" / "modules" / "_svc-start.ps1").read_text(encoding="utf-8-sig")      # 등록 자리는 도우미의 기본값
     kills = [c for c in calls if c.startswith("taskkill")]
     assert kills == ['taskkill /f /fi "WINDOWTITLE eq remote-agent*"'], kills       # 이름이 다른 창은 대상이 아님
     assert ("[WARN] status-push failed" in out, "[WARN] remote-agent failed" in out, "[X] Some services failed" in out) == (fail, fail, fail), out
-    assert "CHILD_RC=0" in out, out
+    # 12-29 fc9d6559 지시 5 «실패 반영 · 거짓 성공 금지»: 등록·시작 실패를 상위 설치(setup.bat STEP_RESULT)가 알 수 있게 종료 코드로 알린다
+    assert (f"CHILD_RC={int(fail)}" in out, "Services OK" in out) == (True, not fail), out
 
 
 @windows_only
@@ -448,7 +450,7 @@ def test_watchdog_kills_editor_only_with_explicit_flag_and_stale(tmp_path, monke
     hit = []
     monkeypatch.setenv("WATCHDOG_AUTO_RESTART", flag)
     monkeypatch.setenv("WATCHDOG_NOTIFY", "0")
-    monkeypatch.setattr(w, "find_process", lambda n: alive)
+    monkeypatch.setattr(w, "find_process", lambda n, errors=None: alive)
     monkeypatch.setattr(w, "heartbeat_age_sec", lambda r: age)
     monkeypatch.setattr(w, "log", lambda *a, **k: None)
     monkeypatch.setattr(w, "restart_vscode", lambda r: hit.append(r))

@@ -34,12 +34,12 @@ description: "Codex 보고 후 사후 검증 룰"
 **매 codex/gemini 작업 완료 → 자동 git commit. empty commit (변경 0) = hallucination 즉시 검출.**
 
 ### 흐름
-1. codex 호출 직전: `git rev-parse HEAD` → `pre_sha` 저장
+1. codex 호출 직전: `post-codex-verify.sh pre <slug>` → 작업 폴더 상태 저장
 2. codex 실행
-3. codex 완료 직후: `git add -A && git diff --cached --stat`
+3. codex 완료 직후: `post-codex-verify.sh post <slug>` → 그 사이 바뀐 파일만 커밋 (`git add -A` 금지)
 4. 변경 0 라인 → **hallucination 확정** + 보고에 표시
-5. 변경 있음 → `git commit -m "codex: <task-slug> [auto-verify] <changes_summary>"`
-6. `git log --stat pre_sha..HEAD` 로 diff 출력 → 사용자 보고
+5. 변경 있음 → 3번이 «codex: <task-slug> [auto-verify]» 로 커밋까지 한다 (다시 커밋하지 않음)
+6. `.claude/state/codex-verify/<slug>.status` 확인 — unclear·commit-failed·no-pre 는 완료로 보고하지 않음
 
 ### Commit message 표준
 ```text
@@ -64,7 +64,7 @@ Actual changes (실측):
 ## 완료 검증 (필수)
 작업 끝나면 다음 명령 자동 실행:
 1. `git status` 확인
-2. `git add -A`
+2. 자기가 바꾼 파일만 `git add <파일>`
 3. `git diff --cached --stat` 출력
 4. 변경 0 라인이면 보고에 "[HALLUCINATION SUSPECTED]" 표시
 5. report.md 에 git diff 첨부
@@ -86,5 +86,5 @@ Actual changes (실측):
 
 ## 참조
 - skill: `plugins/exec_orch/skills/post-codex-verify.md`
-- hook: `.claude/hooks/post-codex-verify.sh`
+- 스크립트: `plugins/exec_orch/hooks/post-codex-verify.sh`
 - memory: `feedback_codex_report_unreliable.md`

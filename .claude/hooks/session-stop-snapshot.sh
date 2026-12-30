@@ -8,7 +8,9 @@ set -o pipefail
 PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}"
 STATE_DIR="${PROJECT_DIR}/.claude/state"
 LOGS_DIR="${PROJECT_DIR}/.claude/logs"
-DB="${PROJECT_DIR}/.claude/state/orca.db"
+# DB 이름은 lib/orch_names.py 한 곳에서만 정한다 (4a1c8d29)
+_DB_NAME="$(sed -n 's/^ *"state_db": *{"current": *"\([^"]*\)".*/\1/p' "$PROJECT_DIR/.claude/scripts/lib/orch_names.py" 2>/dev/null)"
+DB="${PROJECT_DIR}/.claude/state/${_DB_NAME:-orca.db}"
 
 mkdir -p "$STATE_DIR" "$LOGS_DIR"
 

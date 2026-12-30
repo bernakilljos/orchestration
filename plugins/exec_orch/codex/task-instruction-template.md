@@ -87,7 +87,7 @@ Final: <결과 요약 + 변경 stat>
 작업 끝나면 다음을 **반드시** 자동 실행:
 
 1. `git status` 확인
-2. `git add -A`
+2. 자기가 바꾼 파일만 `git add <파일>`
 3. `git diff --cached --stat` 출력
 4. **변경 0 라인이면** report 에 `[HALLUCINATION SUSPECTED]` 표시 (보고만 하고 commit 안 함)
 5. 변경 있으면 commit 메시지:

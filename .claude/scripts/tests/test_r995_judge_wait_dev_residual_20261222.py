@@ -211,6 +211,16 @@ def test_r997_gate_split_matches_commit_hook_rule(tmp_path):
     assert r["staged_gate"] == ["a.py"]
     assert r["untracked"] == ["new.py"]                       # 추적 안 된 파일은 자동 분류 X
     assert iv.gate_split(tmp_path, ["x.yml", "y.txt"])["gate"] == ["x.yml"]
+    assert r["unknown"] == [] and "판정 불가" not in r["summary"]
+
+
+def test_gate_split_git_failure_is_unknown_not_zero(tmp_path, monkeypatch):
+    """12-29 결함 점검: git 조회가 실패하면 «게이트 묶음 필요 0» 으로 보여 코드를 문서처럼 올려도 되는 것으로 읽혔다."""
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "lib"))
+    import independent_verifier as iv
+    monkeypatch.setattr(iv, "_run_git_in", lambda *a, **k: None)
+    r = iv.gate_split(tmp_path)
+    assert r["unknown"] == ["바뀐 파일", "추적 안 된 파일", "인덱스"] and r["summary"].startswith("판정 불가")
 
 
 def test_r999_same_day_answer_by_commit_time(rl):

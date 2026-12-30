@@ -40,4 +40,27 @@ def test_gate_exception_is_not_pass(tmp_path):
 def test_gate_normal_state_unchanged(tmp_path):
     r = _root(tmp_path, {"runnable": [{"id": "R9@abcdef0123456789"}]})
     p = _run(r)
-    assert p.returncode in (0, 2), (p.returncode, p.stderr[-400:])       # 정상 판정 경로는 그대로
+    assert p.returncode == 2, (p.returncode, p.stderr[-400:])            # 미완료 요청이 있는 정상 판정 = 차단
+
+
+def test_shell_gate_without_a_usable_ledger_script_is_no_verdict(tmp_path):
+    """판정 스크립트가 0바이트면 통과(0)로 끝나던 것 → 판정 없음(4). 스크립트가 없으면 종전처럼 매번 차단(2) — «Stop 차단 완화 금지»."""
+    import shutil
+    bash = shutil.which("bash")
+    if not bash:
+        import pytest
+        pytest.skip("bash 없음")
+    hook = SRC.parents[1] / "hooks" / "stop-request-ledger-gate.sh"
+    (tmp_path / "plugins").mkdir()
+    s = tmp_path / ".claude" / "scripts"
+    s.mkdir(parents=True)
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": tmp_path.as_posix()}
+
+    def rc():
+        return subprocess.run([bash, hook.as_posix()], input="{}", env=env, cwd=str(tmp_path), capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=60).returncode
+    assert rc() == 2
+    (s / "request-ledger.py").write_text("", encoding="utf-8")
+    assert rc() == 4
+    (s / "request-ledger.py").write_text("import sys; sys.exit(2)", encoding="utf-8")
+    assert rc() == 2

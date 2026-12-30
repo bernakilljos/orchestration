@@ -199,21 +199,16 @@ def check_sandbox_isolation(sandbox_cwd: str,
             if leak.exists() and leak.resolve() != (cwd / fname).resolve():
                 issues.append({"kind": "root_leak", "file": fname,
                                "root_path": str(leak)})
-    # git diff on main (sandbox 수정이 main branch 로 자동 반영됐는지)
-    try:
-        r = subprocess.run(
-            ["git", "diff", "--name-only"], cwd=str(ROOT),
-            capture_output=True, text=True, timeout=10,
-            env={**os.environ, "ALLOW_VISIBLE_WINDOW": "1"},
-        )
-        root_dirty = [p for p in (r.stdout or "").splitlines()
-                      if ".repair-sandbox/" not in p and p.strip()]
-        if root_dirty and expected_file_touches:
-            for p in root_dirty:
-                if any(f in p for f in expected_file_touches):
-                    issues.append({"kind": "unexpected_root_diff", "path": p})
-    except Exception:
-        pass
+    # sandbox 수정이 원본 폴더로 자동 반영됐는지 — git·SVN 모두 · 확인하지 못한 것을 «누출 없음» 으로 두지 않는다
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from independent_verifier import change_snapshot
+    snap = change_snapshot(ROOT)
+    if snap["known"] and snap["kind"] != "none":      # 형상관리가 없으면 편집 기록뿐이라 예전 편집까지 누출로 보인다
+        for p in snap["files"]:
+            if ".repair-sandbox/" not in p and any(p == f or p.endswith("/" + f) for f in (x.replace("\\", "/") for x in expected_file_touches or [])):
+                issues.append({"kind": "unexpected_root_diff", "path": p})
+    elif snap["kind"] != "none":               # 형상관리가 없는 폴더는 비교할 목록 자체가 없다 → 위의 같은 이름 파일 검사로만 판정
+        issues.append({"kind": "root_diff_unknown", "error": " · ".join(snap["reasons"])[:200]})
     return {
         "ok": len(issues) == 0,
         "stage": "check_sandbox_isolation",
@@ -353,10 +348,14 @@ def _record_agent_usage(role, model, tok_in, tok_out, cost, latency_ms, ok, sess
         pass
 
 
-def _git_out(cwd: Path, *args: str) -> str:
-    r = subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", timeout=60)
-    return r.stdout or ""
+def _git_out(cwd: Path, *args: str) -> Optional[str]:
+    """git 출력 · 실패하면 None (빈 출력 = 변경 없음과 구분)."""
+    try:
+        r = subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=str(cwd), capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout if r.returncode == 0 else None
 
 
 def policy_check(sandbox_cwd: str, allow_paths: list, protected_paths: list,
@@ -364,7 +363,10 @@ def policy_check(sandbox_cwd: str, allow_paths: list, protected_paths: list,
     """Agent 자기보고와 무관하게 실제 변경을 검사 (fail-closed)."""
     cwd = Path(sandbox_cwd)
     changed = []
-    for line in _git_out(cwd, "status", "--porcelain").splitlines():
+    here, root_now = _git_out(cwd, "status", "--porcelain"), _git_out(ROOT, "status", "--porcelain")
+    if here is None or root_now is None or root_status_before is None:      # 못 본 것끼리 같다고 «원본 그대로» 로 두지 않는다
+        return {"ok": False, "issues": ["status_unknown"], "changed": [], "out_of_scope": [], "touched_protected": []}
+    for line in here.splitlines():
         p = line[3:].strip().strip('"')
         if p:
             changed.append(p.replace("\\", "/"))
@@ -374,7 +376,7 @@ def policy_check(sandbox_cwd: str, allow_paths: list, protected_paths: list,
     # ROOT 는 로그·scheduler·다른 세션 때문에 늘 바뀐다 → Agent 가 건드릴 수 있는 경로만 비교 (전체 비교는 오탐)
     watch = set(allow_paths) | set(protected_paths) | set(changed)
     pick = lambda st: sorted(l for l in st.splitlines() if l[3:].strip().strip('"').replace("\\", "/") in watch)
-    root_after = "\n".join(pick(_git_out(ROOT, "status", "--porcelain")))
+    root_after = "\n".join(pick(root_now))
     root_status_before = "\n".join(pick(root_status_before))
     issues = []
     if not changed:
@@ -494,7 +496,10 @@ def _requirements_block(req: Dict[str, Any]) -> str:
 def run_affected_regression(cwd: str, test_cmd: str, tid: str, runner, verifier) -> Dict[str, Any]:
     """변경 모듈을 참조하는 테스트를 sandbox 에서 자동 실행 (V1.1 C · 무료) · 실패는 1회 재시도로 불안정 구분.
     `__main__` 이 있는 스크립트형 테스트는 직접 실행, 나머지는 pytest."""
-    picked = [t for t in verifier.affected_tests(Path(cwd), verifier.changed_paths(Path(cwd)))
+    snap = verifier.change_snapshot(Path(cwd))
+    if not snap["known"]:                      # 변경을 모르면 고른 시험 0개 = 통과가 아니다
+        return {"ok": False, "selected": [], "results": [], "reason": "변경 목록 확인 불가: " + " · ".join(snap["reasons"])}
+    picked = [t for t in verifier.affected_tests(Path(cwd), snap["files"] + snap["untracked"])
               if t.endswith(".py") and Path(t).name not in test_cmd]
     results = []
     for t in picked:
@@ -618,7 +623,7 @@ def agent_repair_chain(repair_goal_id: int, sandbox_id: str, test_cmd: str,
         _rn.mark_verified(vr.get("exec_id"), True)
     _set_task_spec_sessions(tid, [r["agent_session_id"] for r in out["agent_fix_rounds"]])
     _set_task_status(tid, "completed" if passed else "failed")
-    out["diff"] = _git_out(Path(cwd), "diff")[:4000]
+    out["diff"] = (_git_out(Path(cwd), "diff") or "")[:4000]
     out["test_before"] = {"exit_code": pre.get("exit_code"), "tail": (pre.get("stdout_tail") or "")[-300:]}
     out["test_after"] = {"exit_code": vr.get("exit_code"), "tail": (vr.get("stdout") or "")[-300:]}
     if not passed:

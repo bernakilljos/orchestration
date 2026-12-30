@@ -71,6 +71,7 @@ OTHER_EXEMPT = {
     "docs/deploy-history/history.md": "deploy.sh 가 대상에서 새로 쓰는 배포 이력 (kit 이력 복사 금지)",
     "docs/install/README.md": "훅 안내문에 적힌 카탈로그 위치 글자 (읽지 않음 · kit 문서)",
     "setup/modules/01-core.bat": "check-infra-sync 안내문 글자 (kit 인프라 점검용 · 읽지 않음)",
+    "setup/modules/05-services.bat": "설치 감사기의 검사 대상 이름 · 대상에 없으면 «파일이 없어 검사하지 않음» 으로 적고 통과 표식을 남기지 않음",
     "setup/modules/03-settings.bat": "hook-00-init 안내문 글자 (전역 설정은 kit 설치기만 배포)",
     "setup/templates/user_style_profile.md": "merge-to-target 이 대상 .claude/state 로 복사 · inject-user-style 1순위가 그 사본",
     "setup/templates/target-CLAUDE.md": "merge-to-target·install 이 키트 스냅샷에서 읽어 대상 루트 CLAUDE.md 로 씀 (R1149 항목 4 · 대상 쪽 코드는 읽지 않음)",

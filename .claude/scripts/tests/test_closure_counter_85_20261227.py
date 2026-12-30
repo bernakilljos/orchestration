@@ -141,8 +141,7 @@ def test_e2_continuation_after_limit_not_glued_to_last(m):
 
 def test_e3_numbered_sublist_inside_item(m):
     t = "1. 상위\n   1) 하위 하나\n2. 둘"
-    assert [x["text"] for x in m.extract_items(t)] == ["상위 1) 하위 하나", "둘"] or \
-           [x["text"] for x in m.extract_items(t)] == ["상위", "하위 하나", "둘"]
+    assert [x["text"] for x in m.extract_items(t)] == ["상위", "하위 하나", "둘"]      # 하위 번호도 따로 센다
 
 
 def test_e4_tab_indent_continuation(m):

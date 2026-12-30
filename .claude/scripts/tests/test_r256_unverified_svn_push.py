@@ -357,3 +357,43 @@ def test_r430_mod_ts_checked_by_claude_plugin_validate_when_no_tsc(tmp_path, mon
     assert good in r["checked"], r
     assert any(e["file"] == bad for e in r["errors"]), r
     assert any(u.startswith("plain/x.tsx") for u in r["unchecked"]), r                 # mod 폴더 아님 = 종전 미검증
+
+
+def test_svn_name_rule_matches_the_git_rule(tmp_path, monkeypatch):
+    """svn 비밀값 검사의 이름 규칙 = git 쪽(secret-scan.sh) — 폴더 이름·.env.local 도 막고, 예외 목록은 두 곳이 같다."""
+    monkeypatch.syspath_prepend(str(KIT / ".claude/hooks/prompt"))
+    monkeypatch.syspath_prepend(str(KIT / ".claude/hooks/tool"))
+    h = _load("pcfc_names", KIT / ".claude/hooks/tool/pre_commit_full_check.py")
+    src = (KIT / ".claude/hooks/secret-scan.sh").read_text(encoding="utf-8")
+    line = next(x for x in src.splitlines() if x.strip().startswith(".claude/hooks/secret-scan.sh|"))
+    assert h._NAME_RULE_EXEMPT == set(line.strip().split(")")[0].split("|"))
+    for rel in ("secrets/prod.yml", "app.env.local", ".env", "a/credentials.txt", ".claude/hooks/secret-scan.sh", "한글.java"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text("x", encoding="utf-8")
+    for rel in ("secrets/prod.yml", "app.env.local", ".env", "a/credentials.txt"):
+        assert "위험 파일명" in h._svn_secret_scan(tmp_path, [rel]).err, rel
+    assert h._svn_secret_scan(tmp_path, [".claude/hooks/secret-scan.sh", "한글.java"]) is None
+    (tmp_path / "한글.java").write_text("k = 'AKIA" + "A" * 16 + "'", encoding="utf-8")
+    assert "패턴 감지" in h._svn_secret_scan(tmp_path, ["한글.java"]).err
+
+
+def test_svn_secret_scan_blocks_what_it_could_not_check(tmp_path, monkeypatch):
+    """읽지 못한 파일이나 패턴 0개는 «검사했고 깨끗함» 이 아니다 → 차단. 읽은 깨끗한 파일은 통과."""
+    monkeypatch.syspath_prepend(str(KIT / ".claude/hooks/prompt"))
+    monkeypatch.syspath_prepend(str(KIT / ".claude/hooks/tool"))
+    h = _load("pcfc_unread", KIT / ".claude/hooks/tool/pre_commit_full_check.py")
+    (tmp_path / "a.txt").write_text("깨끗함", encoding="utf-8")
+    (tmp_path / "new").mkdir()
+    assert h._svn_secret_scan(tmp_path, ["a.txt", "new"]) is None        # 새 폴더 줄은 읽을 내용이 없다
+    real = Path.read_text
+
+    def locked(self, *a, **k):
+        if self.name == "a.txt":
+            raise PermissionError(13, "잠김")
+        return real(self, *a, **k)
+    monkeypatch.setattr(Path, "read_text", locked)
+    r = h._svn_secret_scan(tmp_path, ["a.txt"])
+    assert r.rc == 2 and "a.txt 을 읽지 못함" in r.err
+    monkeypatch.undo()
+    monkeypatch.setattr(h, "_secret_patterns", lambda root: [])
+    assert h._svn_secret_scan(tmp_path, ["a.txt"]).rc == 2

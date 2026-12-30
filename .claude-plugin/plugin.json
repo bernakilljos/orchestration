@@ -101,7 +101,7 @@
     "eval_":   "평가·채점 계열 — LLM-as-judge·regression·품질 메트릭"
   },
   "phase": {
-    "0": "현재 완성 (14개 플러그인)",
+    "0": "현재 완성",
     "1": "실구현 대상 (3개): exec_scheduler·mcp_social·cost_youtube",
     "2": "수익화·성능 확장 (13개)",
     "3": "본업·확장 (10개) — ai_/sec_/infra_ 우선",

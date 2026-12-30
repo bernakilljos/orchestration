@@ -23,7 +23,9 @@ echo [+] Installing service files...
 if not exist "!REAL_USERPROFILE!\.claude" mkdir "!REAL_USERPROFILE!\.claude" >nul 2>&1
 if not exist "%SCRIPT_DIR%status-push.ps1" (
   echo       [WARN] status-push.ps1 not found - skipped
-  goto SKIP_SERVICES
+  echo [Module 05] Services FAILED
+  endlocal
+  exit /b 1
 )
 
 for %%F in (status-push.ps1 status-push-silent.vbs remote-agent.ps1 remote-agent-silent.vbs) do (
@@ -47,13 +49,13 @@ set "RA_VBS=!REAL_USERPROFILE!\.claude\remote-agent-silent.vbs"
 
 echo [+] Registering status-push (auto-start)...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_svc-start.ps1" -Name "OrchestrationStatusPush" -Vbs "!VBS_PATH!"
-if not "!errorlevel!"=="0" (echo [WARN] status-push failed & set "SVC_FAIL=1") else (echo       status-push OK)
+if not "!errorlevel!"=="0" (echo [WARN] status-push failed & set "SVC_FAIL=1") else (echo       status-push registered)
 
 echo [+] Registering remote-agent (auto-start)...
 taskkill /f /fi "WINDOWTITLE eq remote-agent*" >nul 2>&1
 timeout /t 1 /nobreak >nul
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0_svc-start.ps1" -Name "OrchestrationRemoteAgent" -Vbs "!RA_VBS!"
-if not "!errorlevel!"=="0" (echo [WARN] remote-agent failed & set "SVC_FAIL=1") else (echo       remote-agent OK)
+if not "!errorlevel!"=="0" (echo [WARN] remote-agent failed & set "SVC_FAIL=1") else (echo       remote-agent registered)
 
 rem --- RDP 활성화 ---
 echo [+] Enabling Remote Desktop...
@@ -65,9 +67,11 @@ if "!SVC_FAIL!"=="1" (
   echo       [X] Some services failed. Manual start:
   echo           wscript //B //NoLogo "!VBS_PATH!"
   echo           wscript //B //NoLogo "!RA_VBS!"
+  echo [Module 05] Services FAILED
+  endlocal
+  exit /b 1
 )
 
-:SKIP_SERVICES
 echo [Module 05] Services OK
 endlocal
 exit /b 0

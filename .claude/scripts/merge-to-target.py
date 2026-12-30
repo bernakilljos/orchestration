@@ -715,6 +715,25 @@ def _retire(th: dict, ev: str, spec: dict) -> int:
     return retired_n
 
 
+def _kit_only_keys(kh: dict) -> set:
+    """kit-only-hooks.json 에 적힌 키트 훅의 (이벤트, 명령 전체). 명령이 키트와 똑같은 것만 — 대상이 만들거나 고친 같은 이름의 훅은 해당 없음
+    (12-29 설계 검증: 중복 판정 키는 .claude/·plugins/ 안의 폴더를 구분하지 않아 .claude/mine/ 의 대상 훅까지 지웠다)."""
+    try:
+        names = _kit_json(".claude/scripts/kit-only-hooks.json")
+    except Exception:  # noqa: BLE001 — 목록이 없거나 못 읽음 = 종전대로 모두 전파
+        return set()
+    out = set()
+    for ev, want in names.items():
+        if ev.startswith("_") or not isinstance(want, list):
+            continue
+        for m in kh.get(ev) or []:
+            for h in m.get("hooks", []):
+                f = re.search(r"[\w.-]+\.(?:sh|py)", h.get("command", ""))
+                if f and f.group(0) in want:
+                    out.add((ev, h["command"]))
+    return out
+
+
 ENV_PROPAGATE = ("MCP_TIMEOUT",)   # 대상에도 필요한 env 만 (자동 압축 % 같은 kit 고유 운영값은 옮기지 않음)
 
 
@@ -725,13 +744,14 @@ def merge_settings(kit: dict, tgt: dict, report: list) -> dict:
     run_form = _sync_run_form(kh, th)
     collapsed = _collapse_kit_dups(kh, th)
     added = 0
+    skip = _kit_only_keys(kh)
     for ev, kmatchers in kh.items():
         have = {hook_key(h.get("command", "")) for m in th.get(ev, []) or [] for h in m.get("hooks", [])}
         for km in kmatchers or []:
             new_hooks = []
             for h in km.get("hooks", []):
                 k = hook_key(h.get("command", ""))
-                if k not in have:
+                if k not in have and (ev, h.get("command", "")) not in skip:
                     have.add(k)                     # 같은 묶음 안 kit 중복도 첫 병합부터 하나만 (재병합 무변경)
                     new_hooks.append(h)
             if not new_hooks:
@@ -766,6 +786,18 @@ def merge_settings(kit: dict, tgt: dict, report: list) -> dict:
             if isinstance(spec, dict):
                 retired_n += _retire(th, ev, spec)
     report.append(f"settings.hooks 대체로 제거 {retired_n}")
+    if skip:                               # R1149 항목 5: 키트만 필요한 시작 훅은 대상에서 돌지 않게 (키트가 넣은 그대로인 것만)
+        cut = 0
+        for ev in {e for e, _k in skip}:
+            keep = []
+            for m in th.get(ev) or []:
+                hs = [h for h in m.get("hooks", []) if (ev, h.get("command", "")) not in skip]
+                cut += len(m.get("hooks", [])) - len(hs)
+                if hs or not m.get("hooks"):
+                    keep.append({**m, "hooks": hs} if m.get("hooks") else m)
+            if ev in th:
+                th[ev] = keep
+        report.append(f"settings.hooks 키트 전용 제외 {cut}")
     # 이미 있는 kit hook 의 실행 속성(timeout·async·onFailure)은 kit 값을 따른다 (onFailure: 검사 훅 timeout·고장 시 통과 대신 차단 · 824576f2)
     #   2026-10-06: kit 에서 detect-* timeout 3→10 으로 올려도 대상은 3 에 머물던 것
     kit_attr = {}
@@ -2503,6 +2535,21 @@ def _volume_ok(target: Path) -> tuple:
     return True, "여유 있음" if vg.get("write_ok") else "미측정"
 
 
+def _mask_reason(text) -> str:
+    """기록에 남길 사유 — 주소 속 자격 정보·비밀값은 가린다. 가림 모듈을 못 쓰면 원문을 남기지 않는다."""
+    s = " ".join(str(text or "").split())
+    if not s:
+        return ""
+    try:
+        _lib = str(Path(__file__).resolve().parent / "lib")
+        if _lib not in sys.path:
+            sys.path.insert(0, _lib)
+        import redact
+        return re.sub(r"(://)[^/@\s]+@", r"\1***@", redact.mask(s))[:200]
+    except Exception as e:  # noqa: BLE001
+        return f"(사유를 가리지 못해 남기지 않음 · {type(e).__name__})"
+
+
 def _run_target_child(target: str, args: list, env: dict, timeout: float) -> dict:
     """대상 1개를 별도 프로세스로 (전역 상태·스냅샷 자식이 대상끼리 섞이지 않음) → 결과 dict (+ 출력)."""
     import time as _t
@@ -2532,6 +2579,9 @@ def _run_target_child(target: str, args: list, env: dict, timeout: float) -> dic
                "head": "", "reason": "결과 표지 없음 — 종료 코드로 판정"}
     res["rc"] = rc
     res["out"] = "\n".join(keep)
+    if rc and not res.get("reason"):            # 요약에 «failed rc=2» 만 남아 원인을 로그에서 찾아야 했다 → 자식이 적은 마지막 오류 줄
+        bad = [ln.strip() for ln in keep if ln.lstrip().startswith("[오류]")] if res.get("status") != "partial" else []
+        res["reason"] = _mask_reason(bad[-1] if bad else f"{res.get('status')} · 사유 줄 없음 (로그 확인)")
     res["sec"] = round(_t.monotonic() - t0, 1)
     return res
 
@@ -2844,7 +2894,7 @@ def _run_all(rest: list) -> int:
             del queue[idx]
             vok, vwhy = _volume_ok(Path(t)) if apply else (True, "")
             if not vok:
-                results[t] = {"target": t, "status": "skipped", "rc": 2, "retryable": True, "sec": 0,
+                results[t] = {"target": t, "status": "skipped", "rc": 2, "retryable": True, "sec": 0, "held": "volume",
                               "reason": f"볼륨 여유 부족 — 이 대상만 보류 ({vwhy})"}
                 continue
             th = threading.Thread(target=work, args=(t, attempt), daemon=True)
@@ -2887,12 +2937,16 @@ def _run_all(rest: list) -> int:
         try:                                                    # 대상별 소요 기록 (상태줄 «배포» 근거 로그와 분리 · 실패도 기록)
             lp = KIT / ".claude" / "logs" / "merge-to-target-runs.jsonl"
             lp.parent.mkdir(parents=True, exist_ok=True)
+            with open(lp, "ab+") as f:            # 앞 실행이 쓰다 끊겨 줄바꿈이 없으면 다음 줄이 붙어 함께 깨진다
+                if f.tell() and (f.seek(-1, 2), f.read(1))[1] != b"\n":
+                    f.write(b"\n")
             with open(lp, "a", encoding="utf-8") as f:
                 at = datetime.datetime.now().isoformat(timespec="seconds")
-                for t in targets:
+                for t in [*targets, *(k for k in results if k not in targets)]:      # 폴더가 없어 건너뛴 대상도 적는다 (안 적으면 옛 «성공» 이 마지막 결과로 남음)
                     r = results.get(t) or {}
                     if not _is_temp_target(Path(t)) or _is_temp_target(KIT):
                         f.write(json.dumps({"at": at, "head": pin, "target": t, "status": r.get("status"), "sec": r.get("sec"),
+                                            "rc": r.get("rc"), "held": r.get("held"), "reason": _mask_reason(r.get("reason")),
                                             "attempt": r.get("attempt"), "peak_parallel": peak}, ensure_ascii=False) + "\n")
         except OSError:
             pass
@@ -2907,12 +2961,16 @@ _RETRY_STATE = "propagate-retry.json"             # {pin, at, fails} — 마지�
 _RETRY_RUNNING = "propagate-retry.running.json"   # {pid, at, pin} — 분리 실행 중 표식 (겹침 방지)
 _RETRY_RUNNING_MAX_S = 4 * 3600                   # 이보다 오래된 표식은 pid 가 살아 있어도 낡은 것 (pid 재사용 대비)
 _RETRY_MAX_MIN = 480
+_HOLD_RETRY_MIN = 5                               # 디스크 보류 뒤 다시 띄우는 최소 간격(분)
 
 
 def _retry_decision(targets: list, runs_lines: list, tip: str, state, running_alive: bool, now: float,
-                    min_minutes: float) -> tuple:
+                    min_minutes: float, volume_ok=None) -> tuple:
     """재시도 여부 (순수 판정) → (bool, 사유). 대상별 «마지막 ok 기록의 head» ≠ tip 이면 밀림 ·
-    판정 불가(tip 없음·대상 없음)는 실행 안 함. 같은 pin 으로 이미 시도했으면 min × 2^fails(상한 8시간) 뒤에만."""
+    판정 불가(tip 없음·대상 없음)는 실행 안 함. 같은 pin 으로 이미 시도했으면 min × 2^fails(상한 8시간) 뒤에만.
+    volume_ok(대상) 을 받으면: 디스크 여유로 보류된 대상에 여유가 돌아왔으면 그 간격을 기다리지 않는다 —
+    보류를 실패로 세면 여유가 생겨도 최대 8시간 뒤에야 전파된다 (12-29 실측). 하한 근처에서 오르내리거나
+    기록을 못 남겨도 매번 띄우지 않게, 같은 pin 의 마지막 시도 뒤 최소 간격(_HOLD_RETRY_MIN)은 지킨다."""
     if not min_minutes or min_minutes <= 0:
         return False, "꺼짐"
     if not targets:
@@ -2926,17 +2984,29 @@ def _retry_decision(targets: list, runs_lines: list, tip: str, state, running_al
         sys.path.insert(0, _lib)
     import paths as _paths   # 경로 비교 정본 (lib/paths.canon · 직접 normcase 금지 래칫)
     norm = _paths.canon
-    last_ok = {}
+    last_ok, last = {}, {}
     for ln in runs_lines:
         try:
             r = json.loads(ln)
         except (ValueError, TypeError):
             continue
-        if isinstance(r, dict) and r.get("status") == "ok" and r.get("target"):
-            last_ok[norm(r["target"])] = r.get("head") or ""
+        if isinstance(r, dict) and r.get("target"):
+            last[norm(r["target"])] = r
+            if r.get("status") == "ok":
+                last_ok[norm(r["target"])] = r.get("head") or ""
     behind = [t for t in targets if last_ok.get(norm(t)) != tip]
     if not behind:
         return False, "최신"
+    held = [t for t in behind if (last.get(norm(t)) or {}).get("held") == "volume"] if volume_ok is not None else []
+    if held:
+        try:
+            near = isinstance(state, dict) and state.get("pin") == tip and 0 <= now - float(state.get("at") or 0) < _HOLD_RETRY_MIN * 60
+        except (TypeError, ValueError):
+            near = False
+        if not near and any(volume_ok(t) for t in held):
+            return True, "디스크 여유 회복 %d" % len(held)
+        if len(held) == len(behind):
+            return False, "디스크 여유 대기"
     if isinstance(state, dict) and state.get("pin") == tip:
         try:
             wait = min(float(min_minutes) * (2 ** min(int(state.get("fails") or 0), 8)), _RETRY_MAX_MIN) * 60
@@ -3017,10 +3087,11 @@ def _retry_pending(root: Path, now: float, spawn, tip_fn, alive_fn, min_minutes:
         return 0
     state = _read_json_or_none(st_dir / _RETRY_STATE)
     tip = tip_fn() or ""
-    go, _why = _retry_decision(targets, lines, tip, state, alive, now, min_minutes)
+    go, _why = _retry_decision(targets, lines, tip, state, alive, now, min_minutes, lambda t: _volume_ok(Path(t))[0])
     if not go:
         return 0
-    fails = int(state.get("fails") or 0) + 1 if (state and state.get("pin") == tip) else 0
+    #   디스크 보류 뒤 다시 하는 것은 실패가 이어진 것이 아니다 → 간격을 늘리지 않는다
+    fails = int(state.get("fails") or 0) + 1 if (state and state.get("pin") == tip and not _why.startswith("디스크")) else 0
     _write_json_atomic(st_dir / _RETRY_STATE, {"pin": tip, "at": now, "fails": fails})   # 실행 전 기록 = 실패해도 간격 지킴
     try:
         pid = spawn(tip)

@@ -1,5 +1,6 @@
 """R375 88차 — 형상관리 독립 동적 처리: Git만 · SVN만 · 둘 다(중첩·같은 깊이) · 없음 · 도구 없음 · 탐지 실패 ·
 경로 공백/한글 · 세션 근거(save_solution) 가 종류별 증거 유형으로. 격리 임시 폴더만 (대상 저장소 쓰기 없음)."""
+import re
 import hashlib
 import importlib.util
 import shutil
@@ -98,6 +99,191 @@ def test_svn_only_identity_and_modified(tmp_path):
     assert d["kind"] == "svn" and d["tool_ok"]["svn"], d
     assert ident["type"] == "svn" and len(ident["uuid"]) >= 32 and ident["revision"] == "0", ident
     assert mod == ["a.txt"], mod
+
+
+SVN_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<status><target path=".">
+<entry path="src\\한글.py"><wc-status item="modified" props="none" revision="1"></wc-status></entry>
+<entry path="새 폴더"><wc-status item="added" props="none" revision="-1"></wc-status></entry>
+<entry path="r.py"><wc-status item="replaced" props="none" revision="1"></wc-status></entry>
+<entry path="gone.py"><wc-status item="deleted" props="none" revision="1"></wc-status></entry>
+<entry path="p"><wc-status item="normal" props="modified" revision="1"></wc-status></entry>
+</target></status>"""
+
+
+def test_svn_korean_names_survive_the_console_codepage(tmp_path, monkeypatch):
+    """svn 일반 출력은 콘솔 코드페이지(949)라 한글 이름이 깨졌다 → 두 목록 모두 UTF-8 인 XML 로 읽는다. 가짜 svn 은 실제처럼 --xml 일 때만 UTF-8."""
+    spec = importlib.util.spec_from_file_location("iv_svn_names", ROOT / ".claude/scripts/lib/independent_verifier.py")
+    iv = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(iv)
+    (tmp_path / ".svn").mkdir()
+    (tmp_path / "src").mkdir()
+    (tmp_path / "새 폴더").mkdir()
+    for n in ("src/한글.py", "r.py"):
+        (tmp_path / n).write_text("x = 1\n", encoding="utf-8")
+    text = {"xml": SVN_XML}
+
+    def fake(args, **k):
+        raw = text["xml"].encode("utf-8") if "--xml" in args else "M       src\\한글.py\n".encode("cp949")
+        return subprocess.CompletedProcess(args, 0, raw.decode(k["encoding"], k["errors"]), "")
+    monkeypatch.setattr(subprocess, "run", fake)
+    monkeypatch.setattr(shutil, "which", lambda n, *a, **k: "svn")
+    det = {"roots": {"svn": str(tmp_path)}, "tools": {"svn": "svn"}, "tool_ok": {"svn": True}}
+    assert vc.svn_modified(det) == ["src/한글.py", "새 폴더", "r.py"]
+    assert iv._svn_changed(tmp_path) == ["src/한글.py", "r.py"]               # 문법 검사 대상은 파일만
+    assert vc.svn_modified(det, uncommitted=True) == ["src/한글.py", "새 폴더", "r.py", "gone.py", "p"]      # 삭제·속성 변경도 미커밋
+    text["xml"] = "<status><target"                                          # 해석하지 못한 출력은 «변경 없음» 이 아니다
+    assert vc.svn_modified(det) is None and iv._svn_changed(tmp_path) is None
+
+
+def test_clear_is_not_safe_when_only_a_deletion_is_pending(tmp_path, monkeypatch):
+    """svn delete 만 한 작업본을 «미커밋 0 · 안전» 으로 안내하던 것."""
+    sys.path.insert(0, str(ROOT / ".claude/hooks/prompt"))
+    spec = importlib.util.spec_from_file_location("icr_svn", ROOT / ".claude/hooks/prompt/inject_compact_reminder.py")
+    icr = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(icr)
+    (tmp_path / ".svn").mkdir()
+    head, tail = '<?xml version="1.0" encoding="UTF-8"?><status><target path=".">', "</target></status>"
+    box = {"xml": head + '<entry path="gone.py"><wc-status item="deleted" props="none"/></entry>' + tail}
+    monkeypatch.setattr(subprocess, "run", lambda a, **k: subprocess.CompletedProcess(a, 0, box["xml"], ""))
+    monkeypatch.setattr(shutil, "which", lambda n, *a, **k: "svn")
+    ok, why = icr._safe_to_clear_git(str(tmp_path))
+    assert ok is False and "gone.py" in why
+    box["xml"] = head + tail
+    assert icr._safe_to_clear_git(str(tmp_path)) == (True, "SVN 미커밋 0")
+
+
+@pytest.mark.parametrize("rc, out, want", [(128, "", None), (0, " M a.py\n", False), (0, "", True)])
+def test_clear_reads_a_worktree_and_does_not_trust_a_failed_git(tmp_path, monkeypatch, rc, out, want):
+    """.git 이 파일인 작업 사본도 저장소로 보고, git 이 실패하면 «미커밋 0» 이 아니라 모름이다."""
+    sys.path.insert(0, str(ROOT / ".claude/hooks/prompt"))
+    spec = importlib.util.spec_from_file_location("icr_git", ROOT / ".claude/hooks/prompt/inject_compact_reminder.py")
+    icr = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(icr)
+    (tmp_path / ".git").write_text("gitdir: x", encoding="utf-8")
+    monkeypatch.setattr(subprocess, "run", lambda a, **k: subprocess.CompletedProcess(a, rc, out, ""))
+    assert icr._safe_to_clear_git(str(tmp_path))[0] is want
+
+
+def _icr():
+    sys.path.insert(0, str(ROOT / ".claude/hooks/prompt"))
+    spec = importlib.util.spec_from_file_location("icr_many", ROOT / ".claude/hooks/prompt/inject_compact_reminder.py")
+    icr = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(icr)
+    return icr
+
+
+def _fake_git(monkeypatch, by_name, svn_xml=""):
+    """저장소 폴더 이름 → (종료 코드, 출력). 적지 않은 저장소는 깨끗함."""
+    def fake(args, **k):
+        if "-C" in args:
+            rc, out = by_name.get(Path(args[args.index("-C") + 1]).name, (0, ""))
+            return subprocess.CompletedProcess(args, rc, out, "")
+        return subprocess.CompletedProcess(args, 0, svn_xml if "--xml" in args else "", "")
+    monkeypatch.setattr(subprocess, "run", fake)
+    monkeypatch.setattr(shutil, "which", lambda n, *a, **k: n)
+
+
+@pytest.mark.parametrize("by_name, want", [
+    ({"z": (0, " M a.py\n")}, False),                       # 여덟 번째 저장소의 수정도 본다
+    ({"a0": (128, ""), "z": (0, " M a.py\n")}, False),      # 하나가 실패해도 다른 곳의 수정이 이긴다
+    ({"a0": (128, "")}, None),
+    ({}, True)])
+def test_clear_checks_every_child_repo(tmp_path, monkeypatch, by_name, want):
+    for n in ["a%d" % i for i in range(7)] + ["z"]:
+        (tmp_path / n).mkdir()
+        (tmp_path / n / ".git").write_text("gitdir: x", encoding="utf-8")
+    _fake_git(monkeypatch, by_name)
+    assert _icr()._safe_to_clear_git(str(tmp_path))[0] is want
+
+
+def test_clear_reports_repos_it_had_no_time_for(tmp_path, monkeypatch):
+    (tmp_path / "a" / ".git").mkdir(parents=True)
+    _fake_git(monkeypatch, {})
+    assert _icr()._safe_to_clear_git(str(tmp_path), budget=0) == (None, "저장소 1개 시간 안에 확인 못 함")
+
+
+def test_clear_sees_a_child_svn_working_copy(tmp_path, monkeypatch):
+    """바로 아래 SVN 작업본의 수정을 보지 않아 «안전» 으로 안내하던 것."""
+    icr = _icr()
+    (tmp_path / "a" / ".git").mkdir(parents=True)
+    (tmp_path / "b" / ".svn").mkdir(parents=True)
+    xml = '<status><target path="."><entry path="x.py"><wc-status item="modified" props="none"/></entry></target></status>'
+    monkeypatch.setattr(shutil, "which", lambda n, *a, **k: n)
+    monkeypatch.setattr(subprocess, "run", lambda a, **k: subprocess.CompletedProcess(a, 0, xml if "--xml" in a else "", ""))
+    assert icr._safe_to_clear_git(str(tmp_path)) == (False, "SVN b 미커밋 1건(x.py)")
+
+
+def test_clear_sees_a_separate_working_copy_inside_another(tmp_path, monkeypatch):
+    """바깥도 SVN 작업본이면 그 아래 따로 받은 작업본의 수정을 보지 않던 것."""
+    icr = _icr()
+    (tmp_path / ".svn").mkdir()
+    (tmp_path / "b" / ".svn").mkdir(parents=True)
+    xml = '<status><target path="."><entry path="x.py"><wc-status item="modified" props="none"/></entry></target></status>'
+
+    def run(a, **k):
+        inner = str(tmp_path / "b") in " ".join(map(str, a)) + " " + str(k.get("cwd") or "")
+        return subprocess.CompletedProcess(a, 0, xml if "--xml" in a and inner else "<status/>" if "--xml" in a else "", "")
+    monkeypatch.setattr(shutil, "which", lambda n, *a, **k: n)
+    monkeypatch.setattr(subprocess, "run", run)
+    assert icr._safe_to_clear_git(str(tmp_path)) == (False, "SVN b 미커밋 1건(x.py)")
+
+
+def test_clear_sees_a_separate_git_repo_inside_a_git_repo(tmp_path):
+    """바깥 저장소에는 «?? 폴더/» 로만 보여 안쪽 저장소의 수정을 «안전» 으로 안내하던 것."""
+    _git(tmp_path)
+    (tmp_path / "in").mkdir()
+    _git(tmp_path / "in")
+    (tmp_path / "in" / "x.py").write_text("x = 1\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=tmp_path / "in", check=True, capture_output=True)
+    ok, why = _icr()._safe_to_clear_git(str(tmp_path))
+    assert (ok, why.startswith("in 미커밋")) == (False, True), why
+
+
+def test_dropped_result_is_not_recorded_as_shown(tmp_path, monkeypatch):
+    """디스패처가 시간 초과로 결과를 버린 뒤에는 «이미 안내함» 을 남기지 않는다."""
+    src = (Path(__file__).resolve().parents[2] / "hooks/prompt-dispatch.py").read_text(encoding="utf-8")
+    body = src[src.index("if th.is_alive():"):src.index("(결과 버림)")]
+    hook = (Path(__file__).resolve().parents[2] / "hooks/prompt/inject_compact_reminder.py").read_text(encoding="utf-8")
+    assert ("hctx.dropped = True" in body, 'getattr(ctx, "dropped", False)' in hook[hook.index("def _seen"):hook.index("def _seen") + 400]) == (True, True)
+
+
+def test_clear_budget_fits_inside_the_hook_limit():
+    import inspect
+    limit = float(re.search(r"^HOOK_TIMEOUT_SEC = ([\d.]+)", (Path(__file__).resolve().parents[2] / "hooks/prompt-dispatch.py").read_text(encoding="utf-8"), re.M)[1])
+    assert inspect.signature(_icr()._safe_to_clear_git).parameters["budget"].default <= limit - 1
+
+
+def test_ledger_change_list_does_not_read_failed_git_as_no_change(tmp_path, monkeypatch):
+    """git 이 실패하면 «변경 0 · 확인됨» 이 아니라 모름 · 커밋이 없는 저장소와 시간 초과는 각각 정상 목록·모름."""
+    import importlib.util as ilu
+    spec = ilu.spec_from_file_location("rl_cf", Path(__file__).resolve().parents[1] / "request-ledger.py")
+    rl = ilu.module_from_spec(spec)
+    spec.loader.exec_module(rl)
+    monkeypatch.setattr(rl, "ROOT", tmp_path)
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "n.py").write_text("x", encoding="utf-8")
+    req = {"id": "R1", "ts": "2026-12-01T00:00:00"}
+    first = rl._changed_since(req)
+    (tmp_path / ".git" / "index").write_bytes(b"broken")
+    broken, ctx = rl._changed_since(req), rl._git_context(req)["dirty"]
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(subprocess.TimeoutExpired("git", 30)))
+    assert (first, broken, ctx, rl._changed_since(req)) == (["n.py"], None, None, None)
+
+
+def test_clear_looks_at_the_enclosing_git_repo(tmp_path, monkeypatch):
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "sub").mkdir()
+    _fake_git(monkeypatch, {"sub": (0, "A  n.py\n")})
+    assert _icr()._safe_to_clear_git(str(tmp_path / "sub"))[0] is False
+
+
+def test_clear_sees_svn_changes_even_with_a_nested_git_repo(tmp_path, monkeypatch):
+    (tmp_path / ".svn").mkdir()
+    (tmp_path / "tool" / ".git").mkdir(parents=True)
+    _fake_git(monkeypatch, {}, SVN_XML)
+    ok, why = _icr()._safe_to_clear_git(str(tmp_path))
+    assert ok is False and "SVN 미커밋" in why
 
 
 @pytest.mark.skipif(not HAS_SVN, reason="svn 도구 없음 — 실제 실행 미검증")
@@ -502,3 +688,70 @@ def test_svn_unversioned_runtime_folder_is_not_a_change(tmp_path):
     files = vc.changes(wc)["files"]
     assert {".claude/state2/sub/f.json", ".claude/statement/sub/f.json", "state/mine.py"} <= set(files)
     assert not [f for f in files if f.startswith(vc.RUNTIME_DIRS)]
+
+
+def test_verifier_and_isolation_do_not_read_failed_git_as_no_change(tmp_path, monkeypatch):
+    """git 색인이 깨지면 «변경 0» 이 아니라 모름."""
+    import independent_verifier as iv
+    import real_repair_chain as rrc
+    _git(tmp_path)
+    assert iv.change_snapshot(tmp_path)["known"] is True
+    (tmp_path / ".git" / "index").write_bytes(b"broken")
+    monkeypatch.setattr(rrc, "ROOT", tmp_path)
+    got = iv.change_snapshot(tmp_path)
+    assert (got["kind"], got["known"], rrc.check_sandbox_isolation(str(tmp_path / "sb"))["ok"]) == ("git", False, False)
+
+
+def test_failed_new_file_list_is_unknown_and_not_a_passed_regression(tmp_path, monkeypatch):
+    """새 파일 목록만 실패해도 «모름» · 변경을 모르면 고른 시험 0개를 통과로 두지 않는다."""
+    import independent_verifier as iv
+    import real_repair_chain as rrc
+    _git(tmp_path)
+    real = iv._run_git_in
+    monkeypatch.setattr(iv, "_run_git_in", lambda cwd, args, *a, **k: None if "--others" in args else real(cwd, args, *a, **k))
+    assert (iv.change_snapshot(tmp_path)["known"], rrc.run_affected_regression(str(tmp_path), "x", "t", None, iv)["ok"]) == (False, False)
+
+
+def test_isolation_check_works_without_version_control(tmp_path, monkeypatch):
+    """형상관리가 없는 폴더를 늘 «격리 실패» 로 판정하던 것."""
+    import real_repair_chain as rrc
+    (tmp_path / "r").mkdir()
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    monkeypatch.setattr(rrc, "ROOT", tmp_path / "r")
+    assert rrc.check_sandbox_isolation(str(tmp_path / "sb"), ["a.py"])["ok"] is True
+
+
+def test_change_list_has_staged_and_korean_names(tmp_path):
+    """스테이징만 한 변경이 «0건 · 확인됨» 이고 한글 이름이 숫자 코드로 나와 범위 검사와 어긋나던 것."""
+    import independent_verifier as iv
+    g = _git(tmp_path)
+    (tmp_path / "가.py").write_text("1", encoding="utf-8")
+    g("add", "-A")
+    g("commit", "-qm", "i")
+    (tmp_path / "가.py").write_text("2", encoding="utf-8")
+    g("add", "-A")
+    s = iv.change_snapshot(tmp_path)
+    assert (s["known"], s["files"]) == (True, ["가.py"])
+
+
+def test_policy_check_is_not_passed_when_status_cannot_be_read(tmp_path, monkeypatch):
+    """앞뒤 조회가 모두 실패하면 빈 글끼리 같아 «원본 그대로» 로 통과하던 것."""
+    import real_repair_chain as rrc
+    (tmp_path / "sb").mkdir()
+    _git(tmp_path / "sb")
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    (tmp_path / "r").mkdir()
+    monkeypatch.setattr(rrc, "ROOT", tmp_path / "r")
+    r = rrc.policy_check(str(tmp_path / "sb"), ["a.py"], [], rrc._git_out(tmp_path / "r", "status", "--porcelain"))
+    assert (r["ok"], r["issues"]) == (False, ["status_unknown"])
+
+
+def test_rename_keeps_both_names(tmp_path):
+    """이름을 바꾸면 새 이름만 남아, 범위 밖 파일을 옮겨 온 것이 범위 검사에서 빠지던 것."""
+    import independent_verifier as iv
+    g = _git(tmp_path)
+    (tmp_path / "old.py").write_text("x = 1\n" * 20, encoding="utf-8")
+    g("add", "-A")
+    g("commit", "-qm", "i")
+    g("mv", "old.py", "new.py")
+    assert sorted(iv.change_snapshot(tmp_path)["files"]) == ["new.py", "old.py"]

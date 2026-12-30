@@ -363,6 +363,7 @@ echo [LOG] sp done %TIME% >> "!LOGFILE!"
 goto SP_END
 :SP_SKIP
 echo [WARN] status-push.ps1 not found in kit folder - skipped
+set "SVC_FAIL=1"
 :SP_END
 
 
@@ -1000,7 +1001,7 @@ rem -----------------------------------------
 echo [CHECKPOINT 3/3] %TIME% >> "!LOGFILE!"
 echo.
 echo ============================================================
-echo   [체크포인트 3/3] 모든 설치 완료!
+echo   [체크포인트 3/3] 마지막 단계까지 진행함
 echo   로그: %TEMP%\orchestration-install.log
 echo.
 where claude >nul 2>&1
@@ -1024,15 +1025,16 @@ echo.
 call claude --dangerously-skip-permissions
 
 :INSTALL_DONE
+set "DONE_MSG=설치 완료."
+if "!SVC_FAIL!"=="1" set "DONE_MSG=설치 실패: 위 [WARN] 줄의 서비스를 시작하지 못했습니다."
 echo.
 echo ============================================================
-echo   설치 완료. 로그: %TEMP%\orchestration-install.log
+echo   !DONE_MSG! 로그: %TEMP%\orchestration-install.log
 echo   3초 후 자동으로 창이 닫힙니다...
 echo ============================================================
-echo [DONE] %TIME% >> "!LOGFILE!" 2>&1
+echo [DONE] SVC_FAIL=!SVC_FAIL! %TIME% >> "!LOGFILE!" 2>&1
 timeout /t 3 /nobreak >nul 2>&1
-endlocal
-exit /b
+endlocal & exit /b %SVC_FAIL%
 
 rem =====================================================
 rem 이 아래는 특수 모드 (install.bat delete / restart)
@@ -1133,11 +1135,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%setup\modules\_
 if not "!errorlevel!"=="0" (echo [WARN] status-push failed & set "SVC_FAIL=1") else (echo       status-push OK)
 powershell -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%setup\modules\_svc-start.ps1" -Name "OrchestrationRemoteAgent" -Vbs "!RA_VBS!"
 if not "!errorlevel!"=="0" (echo [WARN] remote-agent failed & set "SVC_FAIL=1") else (echo       remote-agent OK)
-if "!SVC_FAIL!"=="1" echo [WARN] 일부 서비스를 시작하지 못했습니다. 위 안내를 확인하세요.
+set "RESTART_MSG=재시작 완료."
+if "!SVC_FAIL!"=="1" set "RESTART_MSG=재시작 실패: 위 [WARN] 줄의 서비스를 시작하지 못했습니다."
 echo.
 echo ============================================================
-echo   재시작 완료. 아무 키나 누르면 창이 닫힙니다.
+echo   !RESTART_MSG! 아무 키나 누르면 창이 닫힙니다.
 echo ============================================================
 pause >nul
-endlocal
-exit /b
+endlocal & exit /b %SVC_FAIL%

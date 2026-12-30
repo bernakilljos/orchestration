@@ -328,3 +328,34 @@ def test_diff_grep_exit1_is_not_error(tmp_path, cmd):
 def test_real_errors_still_recorded(tmp_path, cmd, err):
     last = _run(tmp_path, stdin=_bash_fail(cmd, err))
     assert ",Bash," in last
+
+
+def _counted(tmp_path, tail=""):
+    """실제 python 을 부르면서 부른 횟수를 남기는 python 을 PATH 앞에 둔다."""
+    import os
+    import sys
+    d = tmp_path / "counted"
+    d.mkdir()
+    (d / "python").write_text('#!/bin/sh\necho x >> "%s"\n%s\nexec "%s" "$@"\n' % ((tmp_path / "calls").as_posix(), tail, Path(sys.executable).as_posix()), encoding="utf-8", newline="\n")
+    os.chmod(d / "python", 0o755)
+    return dict(os.environ, PATH=str(d) + os.pathsep + os.environ.get("PATH", ""))
+
+
+def test_python_is_started_three_times_at_most(tmp_path):
+    """12-29: 9번 띄워 바쁜 PC 에서 훅 제한 10초를 넘기고 이력이 빠졌다 (확인 · 추적 · 기록 각 1번)."""
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    last = _run(proj, stdin=_hook("Bash", "Exit code 2, boom"), env=_counted(tmp_path))
+    assert (last.split(",", 1)[1], len((tmp_path / "calls").read_text().split())) == ("Bash,Exit code 2; boom", 3)
+
+
+def test_failed_processing_never_writes_the_original(tmp_path):
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    env = _counted(tmp_path, 'case "$*" in *redact*) exit 1;; esac')
+    assert _run(proj, stdin=_hook("Bash", "실패 " + FAKE_TOKEN), env=env).split(",", 1)[1] == "unknown,[기록 처리 실패 · 원문 생략]"
+
+
+def test_message_that_looks_like_a_path_is_kept(tmp_path):
+    """python 인자로 넘기면 Git Bash 가 «/c/…» 를 «C:/…» 로 바꾼다."""
+    assert _run(tmp_path, stdin="", args=("/c/work/x 실패", "/c/a.py")).split(",", 1)[1] == "/c/a.py,/c/work/x 실패"

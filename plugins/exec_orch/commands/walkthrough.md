@@ -42,7 +42,7 @@ learn-user-patterns.py 매주 · suggest-learned-patterns.py dry-run (조심 모
 IFRS·RMS·ICM·calc 전수 kit 반영 · 글로벌 settings 포인터
 
 ### 10. MCP 통합
-Headroom (압축 60~95%) + claude-mem (자동 세션 관측) + task-observer (skill 개선)
+task-observer (skill 개선) · 외부 MCP 는 plug_* 커맨드로 설치
 
 ## Your task
 

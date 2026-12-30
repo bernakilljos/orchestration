@@ -214,7 +214,9 @@ if echo "$CMD" | grep -qiE '(Write|Edit).*(memory/feedback_|\.claude/rules/|plug
 fi
 
 # ★2 Decision pattern alarm — 같은 키워드 1h 내 3회+ -> systemMessage
-ALARM_DB="$PROJECT_ROOT/.claude/state/orca.db"
+# DB 이름은 lib/orch_names.py 한 곳에서만 정한다 (4a1c8d29)
+_DB_NAME="$(sed -n 's/^ *"state_db": *{"current": *"\([^"]*\)".*/\1/p' "$PROJECT_ROOT/.claude/scripts/lib/orch_names.py" 2>/dev/null || true)"      # 정본이 없는 곳에서도 훅이 멈추지 않게 (set -e)
+ALARM_DB="$PROJECT_ROOT/.claude/state/${_DB_NAME:-orca.db}"
 if [ -f "$ALARM_DB" ]; then
   ALARMS="$(PYTHONIOENCODING=utf-8 python -c "
 import sqlite3

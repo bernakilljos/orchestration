@@ -337,11 +337,78 @@ def select_agent(needs: List[str], skills: List[str], agents: List[Dict[str, Any
     return ag
 
 
-def _changed_files(cwd: str) -> List[str]:
+def _changed_files(cwd: str) -> Optional[List[str]]:
+    """커밋 안 된 파일 · git 이 실패하면 None (변경 0 과 구분)."""
     import subprocess
-    out = subprocess.run(["git", "status", "--porcelain"], cwd=cwd, capture_output=True, text=True,
-                         encoding="utf-8", errors="replace").stdout
-    return [l[3:].strip().strip('"').replace("\\", "/") for l in out.splitlines() if l.strip()]
+    try:
+        r = subprocess.run(["git", "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=all"], cwd=cwd, capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode:
+        return None
+    out, rows = [], iter(r.stdout.split("\0"))      # -z: 한글 이름을 그대로 · 새 폴더는 파일마다 · 이름 변경은 뒤에 옛 이름이 한 칸 더 온다
+    for x in rows:
+        if len(x) > 3:
+            out.append(x[3:])
+            if "R" in x[:2] or "C" in x[:2]:
+                out.append(next(rows, ""))      # 옛 이름도 바뀐 파일이다 (범위 밖 파일을 옮겨 온 것을 놓치지 않게)
+    return [x for x in out if x]
+
+
+def _head_sha(cwd: str) -> Optional[str]:
+    """지금 HEAD · 커밋이 없으면 "" · 확인 못 하면 None."""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "rev-parse", "-q", "--verify", "HEAD"], cwd=cwd, capture_output=True, text=True, timeout=30)
+        return r.stdout.strip() if r.returncode == 0 else "" if r.returncode == 1 else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _committed_between(cwd: str, old: Optional[str], new: Optional[str]) -> Optional[List[str]]:
+    """두 HEAD 사이에 바뀐 파일 — 작업이 고치고 커밋까지 하면 상태 목록에는 남지 않는다. 비교 못 하면 None."""
+    import subprocess
+    if old == new:
+        return [] if old is not None else None
+    if old is None or not new:
+        return None
+    try:                                     # 커밋이 없던 저장소의 첫 커밋 = 그 안의 파일 전부
+        r = subprocess.run(["git", "diff", "--name-only", "--no-renames", "-z", old, new] if old else ["git", "ls-tree", "-r", "--full-tree", "--name-only", "-z", new], cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return [x for x in r.stdout.split("\0") if x] if r.returncode == 0 else None
+
+
+def _file_marks(cwd: str, files: List[str]) -> Dict[str, Optional[str]]:
+    """파일마다 내용 지문 (없음 = "" · 못 읽음 = None · 큰 파일은 크기와 수정 시각) — 시작 전에 이미 고쳐져 있던 파일을 작업이 또 고쳤는지 가린다."""
+    if not files:
+        return {}
+    import hashlib
+    import subprocess
+    try:                                     # git 은 저장소 최상위 기준 경로를 준다 (cwd 가 하위 폴더일 수 있음)
+        up = subprocess.run(["git", "rev-parse", "--show-cdup"], cwd=cwd, capture_output=True, text=True, timeout=30).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        up = ""
+    marks = {}
+    for f in files:
+        p = Path(cwd) / up / f
+        if f.endswith("/") or p.is_dir():    # 중첩 저장소·서브모듈은 폴더 이름 하나로만 나온다 → 그 안의 HEAD 와 상태로 비교
+            try:
+                r = subprocess.run(["git", "rev-parse", "HEAD"], cwd=str(p), capture_output=True, timeout=60)
+                s = subprocess.run(["git", "status", "--porcelain", "-z", "-uall"], cwd=str(p), capture_output=True, timeout=60)
+                marks[f] = hashlib.sha1(r.stdout + s.stdout).hexdigest() if s.returncode == 0 else None
+            except (OSError, subprocess.SubprocessError):
+                marks[f] = None
+            continue
+        try:
+            st = p.stat()
+            marks[f] = hashlib.sha1(p.read_bytes()).hexdigest() if st.st_size <= 5_000_000 else f"{st.st_size}:{st.st_mtime_ns}"
+        except FileNotFoundError:
+            marks[f] = ""
+        except OSError:
+            marks[f] = None
+    return marks
 
 
 _LEDGER_DONE = ("completed", "deferred", "out_of_scope", "invalid_registration")   # request-ledger.GATE_PASS_STATUS 와 같은 집합
@@ -407,7 +474,7 @@ class PriorUnreadable(Exception):
     """직전 실행 기록을 읽지 못함 — «기록 없음» 으로 보면 끝난 작업을 다시 돌린다 (DB 를 25초 잠근 채 재개해 재현)."""
 
 
-# 실행마다의 기준 폴더 (작업 cwd 가 없을 때 git 색인·compose 파일을 찾는 곳). 모듈 변수 하나로 두면 끝난 실행의 값이 남거나(Linux CI 실패),
+# 실행마다의 기준 폴더 (작업 cwd 가 없을 때 git 색인·compose 파일을 찾는 곳). 모듈 변수 하나로 두면 끝난 실행의 값이 남거나(12-28 필수 Windows CI 실패),
 # 겹쳐 도는 다른 실행의 값을 지운다 → 실행 문맥마다 따로 두고, 정상·예외 어느 쪽으로 끝나도 되돌린다.
 _DAG_CTX: "contextvars.ContextVar[Optional[str]]" = contextvars.ContextVar("dag_cwd", default=None)
 
@@ -433,7 +500,7 @@ def _goal_busy(tasks: List[Dict[str, Any]], goal_id: int, state: str) -> Dict[st
            "unreadable": f"목표(goal {goal_id})의 직전 실행 기록을 읽지 못함 — 끝난 작업을 다시 돌리지 않게 시작하지 않음 · 잠시 뒤 다시 재개",
            }.get(state, f"목표(goal {goal_id})의 실행 잠금을 확인하지 못함 — 중복 실행을 피해 시작하지 않음")
     results = {t["id"]: {"status": "skipped", "deferred": True, "reason": why} for t in tasks}
-    return {"busy": True, "lock_state": state, "reason": why, "layers": [], "waves": [], "results": results, "changed_files": [], "memory_admission": [],
+    return {"busy": True, "lock_state": state, "reason": why, "layers": [], "waves": [], "results": results, "changed_files": [], "changed_files_known": True, "memory_admission": [],
             "upper_control": [], "wave_states": [], "review_pending": [], "resumed": [], "unclaimed_changes": [], "spawned": [],
             "metrics": _metrics(results, [], 0.0)}
 
@@ -517,7 +584,9 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
     all_ids = [t["id"] for t in tasks]
     for tid in {i for i in all_ids if all_ids.count(i) > 1}:
         results[tid] = {"status": "failed", "reason": f"duplicate task id: {tid} ({all_ids.count(tid)}건)"}
-    before = set(_changed_files(cwd))
+    before = _changed_files(cwd)
+    marks = _file_marks(cwd, before or [])
+    head0 = _head_sha(cwd)
     resumed: List[str] = []
     seq_of = {tid: i for i, tid in enumerate(by_id)}
     record_errors: List[str] = []
@@ -798,19 +867,28 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
             pending.update({n: by_id[n] for n in added})
             _note((tid, results[tid]), *[(n, {"status": "skipped", "deferred": True, "reason": "후속 작업 — 시작 전"}) for n in added])
     # 작업별 범위 검사 (병렬 작업이 서로의 파일을 건드렸는지)
-    changed = sorted(set(_changed_files(cwd)) - before)
+    after = _changed_files(cwd)
+    #   앞이나 뒤 하나라도 못 봤으면 작업이 바꾼 파일을 알 수 없다 — «변경 없음» 이나 «전부 이 작업이 바꿈» 으로 적지 않는다
+    done = _committed_between(cwd, head0, _head_sha(cwd))      # 시작 HEAD 를 못 봤으면(None) 결과도 None = 모름
+    unseen = before is None or after is None or done is None
+    #   이미 고쳐져 있던 파일은 내용이 달라졌으면 바뀐 것 (목록 차이만 보면 «변경 없음» 이 된다)
+    now = {} if unseen else _file_marks(cwd, list(before))
+    unseen = unseen or None in now.values() or None in marks.values()      # 읽지 못한 파일은 «안 바뀜» 이 아니다
+    #   원래 고쳐져 있던 것을 내용 그대로 커밋만 한 파일은 이 작업이 바꾼 것이 아니다
+    changed = [] if unseen else sorted(((set(after) | set(done)) - set(before)) | {f for f in before if now.get(f) != marks.get(f)})
     for tid, t in by_id.items():
-        if t.get("allow_paths") and results.get(tid, {}).get("status") == "ok":
+        if not unseen and t.get("allow_paths") and results.get(tid, {}).get("status") == "ok":
             results[tid]["files_changed"] = [p for p in changed if p in t["allow_paths"]]
     claimed = {p for t in tasks for p in (t.get("allow_paths") or [])}
     for tid in unconfirmed:        # 이번에도 못 돌린 작업은 «결과 미확인» 을 다음 재개까지 유지
         if (results.get(tid) or {}).get("status") == "skipped":
             results[tid]["unconfirmed"] = True
     metrics = _metrics(results, waves, time.time() - t0)
+    metrics["changed_files_known"] = not unseen      # 저장된 실행 기록에서도 «못 봄» 과 «0» 을 가린다
     if goal_id:
         _record_tasks(goal_id, tasks, results)
         _record_run(goal_id, metrics)
-    return {"layers": waves, "waves": waves, "results": results, "changed_files": changed,
+    return {"layers": waves, "waves": waves, "results": results, "changed_files": changed, "changed_files_known": not unseen,
             "memory_admission": mem_log[-20:],
             "upper_control": upper_log[-20:],
             "wave_states": state_log[-50:],
@@ -956,6 +1034,17 @@ GIT_INDEX_UNKNOWN = "?"          # 대상 저장소를 실행 전에는 확정 �
 _SVC_RX = re.compile(r"\b(?:net\s+(?:stop|start)|sc(?:\.exe)?\s+(?:stop|start)|systemctl\s+(?:stop|start|restart|reload)|service\s+(\S+)\s+(?:stop|start|restart)|(?:Restart|Stop|Start)-Service\s+(?:-Name\s+)?)\s*(?(1)|([\"']?[\w.@-]+[\"']?))", re.I)
 _SRV_DB_URL_RX = re.compile(r"\b(?:jdbc:)?(mysql|mariadb|postgres(?:ql)?)://(?:[^@/\s]+@)?([\w.\-\[\]:$%{}]+?)(?::\d{2,5})?/([\w$%{}-]+)", re.I)   # 135차 A1: $H·/$DB·${DB} 도 읽어 불명(@?)으로
 _SRV_KIND = {"mysql": "mysql", "mariadb": "mysql", "postgres": "postgres", "postgresql": "postgres", "psql": "postgres"}
+
+
+def _fold(s: str) -> str:
+    return s.replace("\u0130", "i").casefold().replace("\u0131", "i")
+
+
+def _srv_kind(name: str) -> str:
+    """정규식(re.I)이 받아들인 이름 → 종류. re.I 는 ſ·ı 도 s·i 로 보지만 lower() 는 그대로 둬 KeyError 로 자원 판정 전체가 죽었다."""
+    return _SRV_KIND[_fold(name)]
+
+
 _LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1", "[::1]", "0.0.0.0")
 
 
@@ -1327,7 +1416,7 @@ def _cli_db_targets(text: str) -> list:
         # 131차 D1·D2·130차 A: 앞 mysql 이 이 낱말을 «옵션 값» 으로 실제로 읽었을 때만 건너뜀
         #   (짝 없는 따옴표·닫힌 따옴표 뒤·64낱말 상한 넘음·종류에 없는 옵션이면 앞 명령이 못 읽으니 새 명령으로 읽음)
         if _pw and _lm and text[s1 - 1:s1] in (" ", "\t") and _pw[-1] in _CLI_HOST_DB_OPTS:   # 127차 결함3: time -p mysql 등 다른 명령 옵션 뒤는 명령
-            _pk = _SRV_KIND[_lm.group(1).lower()]
+            _pk = _srv_kind(_lm.group(1))
             _p0 = s1 - len(_seg) + _lm.end()
             _popts = _CLI_ARG_OPTS | (_CLI_ARG_OPTS_PG if _pk == "postgres" else set())
             _pt = _cli_tokens(text[_p0:m.end(1)], frozenset(_popts))   # 132차 결함4: 앞 명령부터 이 낱말까지만 읽음 (줄 끝까지 다시 읽어 상수 10배 · 최대 400자)
@@ -1335,7 +1424,7 @@ def _cli_db_targets(text: str) -> list:
             _hd = _CLI_HOST_DB_OPTS_BY_KIND[_pk]
             if len(_pt) >= 2 and _pt[-2] in _hd and _pt[-1].lower() == _nm:
                 continue                                        # 126차 C3b: -h mysql · -D mysql 의 mysql 은 옵션 값 (새 명령 아님)
-        kind = _SRV_KIND[m.group(1).lower()]
+        kind = _srv_kind(m.group(1))
         eol = text.find("\n", m.end(), m.end() + _CLI_REST_MAX)   # 136차: 상한 안에서만 찾음 (줄바꿈 없는 긴 입력에서 매번 뒤 전체를 훑던 제곱 시간) · 124차 결함2: 뒤 전체 복사 대신 그 줄 끝까지 · 상한 _CLI_REST_MAX
         rest = text[m.end():eol if eol >= 0 else m.end() + _CLI_REST_MAX]   # 136차: 줄바꿈이 없으면 뒤 전체를 복사한 뒤 자르던 제곱 시간 (상한까지만 자름)
         opts = _CLI_ARG_OPTS | (_CLI_ARG_OPTS_PG if kind == "postgres" else set())
@@ -1482,7 +1571,7 @@ def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
     text = " ".join(str(t.get(k) or "") for k in ("prompt", "command", "args", "cmd"))
     out: Dict[str, str] = {}
     # 12-29: 정규식마다 글 전체를 훑는 비용을 줄임 — 그 정규식이 맞으려면 꼭 있어야 하는 낱말이 없으면 건너뜀 (결과 같음 · 2.4MB 입력의 상한 3초에 여유)
-    low = text.casefold().replace("\u0131", "i")              # re.I 는 ſ·K·ı 도 s·k·i 로 봄 → casefold 로 맞춤
+    low = _fold(text)              # re.I 는 ſ·K·ı·İ 도 s·k·i 로 봄 → 같은 기준으로 맞춤
 
     def _find(rx, *need):
         return rx.finditer(text) if any(w in low for w in need) else ()
@@ -1520,7 +1609,7 @@ def derive_resources(t: Dict[str, Any]) -> Dict[str, str]:
     # 12-22 b14ada78: 서버형 DB 는 포트·앱이 달라도 같은 host·DB 이름이면 같은 자원 (db:<종류>:<host>/<db> · 접속 포트 무시 = 보수)
     #   그 DB 를 쓰는 작업은 서버(db-server:<종류>)를 읽기로 잡고 · 그 서버 서비스 재시작·중지 = db-server 쓰기 → 긴 시험과 재시작이 같은 wave 에 안 들어감
     for m in _find(_SRV_DB_URL_RX, "://"):
-        kind = _SRV_KIND[m.group(1).lower()]
+        kind = _srv_kind(m.group(1))
         host = m.group(2).lower().strip("[]")
         host = "localhost" if host in _LOCAL_HOSTS or host == "::1" else host
         _udb = m.group(3).lower()
@@ -1943,10 +2032,13 @@ def _cli(argv):
         tasks = json.loads(Path(argv[3]).read_text(encoding="utf-8"))
         sys.path.insert(0, str(LIB))
         import proc_lock as _pl
-        _job, err = _pl.kill_tree_on_exit(os.getpid())      # 이 명령이 강제 종료되면 하위 AI 도 함께 끝남 — 산 채로 남아 다음 재개와 같은 작업을 겹쳐 하지 않게
+        job, err = _pl.kill_tree_on_exit(os.getpid(), breakaway=True)      # 이 명령이 강제 종료되면 하위 AI 도 함께 끝남 — 산 채로 남아 다음 재개와 같은 작업을 겹쳐 하지 않게
         if err:
             print(f"[dag] 하위 프로세스 정리 연결 실패({err}) — 강제 종료하면 하위 AI 가 남을 수 있음", file=sys.stderr)
         out = resume_dag(int(argv[2]), tasks, argv[4] if len(argv) > 4 else str(ROOT))
+        # 정상으로 마침 = 작업은 모두 기록됨 → 훅이 분리 실행한 뒷작업까지 끝내지 않게 푼다 (예외로 나가면 풀지 않음 — 하위 AI 가 남아 겹치지 않게)
+        if not _pl.release_tree(job):
+            print("[dag] 하위 프로세스 정리 연결을 풀지 못함 — 이 명령이 끝나면 분리 실행한 뒷작업도 함께 끝날 수 있음", file=sys.stderr)
         print(json.dumps({k: out[k] for k in ("busy", "reason", "resumed", "review_pending", "metrics") if k in out}, ensure_ascii=False, indent=2))
         return 3 if out.get("busy") else 0        # 3 = 시작하지 않음 (다른 실행 진행 중 · 잠금이나 기록을 확인 못 함 — 이유는 reason) · 나중에 다시 재개
     if len(argv) >= 2 and argv[1] == "list":

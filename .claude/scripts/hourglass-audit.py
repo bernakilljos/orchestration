@@ -25,6 +25,8 @@ hourglass-audit — ⏳ 상태 세분화 (사용자 명시 2026-10-16).
 from __future__ import annotations
 import json, os, sys, glob, subprocess
 from datetime import datetime
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+import orch_names  # noqa: E402  상태 DB 이름은 한 곳에서
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -67,13 +69,7 @@ def check_test() -> dict:
         status = "—"
         reason = "kit 는 test 명령 없음 · golden-test.py 로 대체"
     else:
-        cache = ".claude/state/test-cache.json"
-        if _exists(cache):
-            status = "✅"
-            reason = f"{cache} 존재"
-        else:
-            status = "⏳"
-            reason = "소스 있음 · 아직 실행 X"
+        status, reason = _test_cache()
     return {"status": status, "source": " / ".join(src) or "N/A", "measurable": bool(src), "reason": reason}
 
 
@@ -152,10 +148,11 @@ def check_impact() -> dict:
             if lines:
                 return {"status": "✅", "source": "git diff --stat", "measurable": True,
                         "reason": f"{len(lines)-1} 파일 변경"}
-    except Exception:
-        pass
-    return {"status": "✅", "source": "git diff --stat", "measurable": True,
-            "reason": "변경 없음 (clean)"}
+            return {"status": "✅", "source": "git diff --stat", "measurable": True, "reason": "변경 없음 (clean)"}
+        why = f"git 종료 코드 {r.returncode}"
+    except (OSError, subprocess.SubprocessError) as e:
+        why = type(e).__name__
+    return {"status": "⏳", "source": "git diff --stat", "measurable": True, "reason": f"확인 실패 ({why}) · 미측정"}
 
 
 def check_breaking() -> dict:
@@ -163,23 +160,33 @@ def check_breaking() -> dict:
             "reason": "breaking change 자동 감지 소스 없음 (semver bump + CHANGELOG 수동)"}
 
 
+def _test_cache() -> tuple:
+    """golden-test.py 가 적는 test-cache.json 을 읽어 (표시, 설명) — 7일이 넘었거나 못 읽으면 미측정 (상태줄과 같은 기준)."""
+    try:
+        with open(os.path.join(ROOT, ".claude", "state", "test-cache.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        days = (datetime.now() - datetime.fromisoformat(d["ts"])).total_seconds() / 86400
+        ok, n = int(d["passed"]), int(d["total"])
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        return "⏳", f"결과를 읽지 못함 ({type(e).__name__}) · 미측정"
+    if days >= 7 or n <= 0:
+        return "⏳", f"결과가 {days:.0f}일 전이거나 0건 · 미측정"
+    return ("✅" if ok == n else "❌"), f"{ok}/{n} · {d['ts']}"
+
+
 def check_golden() -> dict:
     if _exists(".claude/scripts/golden-test.py"):
-        cache = ".claude/state/golden-cache.json"
-        if _exists(cache):
-            return {"status": "✅", "source": "golden-test.py + cache", "measurable": True,
-                    "reason": f"{cache} 존재"}
-        return {"status": "⏳", "source": "golden-test.py", "measurable": True,
-                "reason": "스크립트 존재 · 실행 OK (13/13) · cache 없음"}
+        status, reason = _test_cache()
+        return {"status": status, "source": "golden-test.py", "measurable": True, "reason": reason}
     return {"status": "—", "source": "N/A", "measurable": False, "reason": "golden-test.py 없음"}
 
 
 def check_codex_verify() -> dict:
-    db = ".claude/state/orca.db"
+    db = ".claude/state/" + orch_names.state_db_filename()
     if _exists(db):
         return {"status": "⏳", "source": f"{db} tasks 테이블", "measurable": True,
                 "reason": "DB 존재 · 자동 검증 집계 미구현"}
-    return {"status": "?", "source": "N/A", "measurable": False, "reason": "orca.db 없음"}
+    return {"status": "?", "source": "N/A", "measurable": False, "reason": os.path.basename(db) + " 없음"}
 
 
 def check_web_verify() -> dict:

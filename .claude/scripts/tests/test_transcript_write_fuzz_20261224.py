@@ -213,11 +213,12 @@ def test_transcript_read_not_flagged(name):
     assert not _tw(READ_CASES[name]), "오탐: %s\n명령: %s" % (name, READ_CASES[name])
 
 
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="판정기 한계 — 명령 해석으로는 대상 확정 불가 · 파일 쪽 보호(해시 대조·읽기 전용) 필요")
 @pytest.mark.parametrize("name", sorted(LIMIT))
 def test_transcript_limit_needs_file_side_protection(name):
+    """지금은 못 막는 꼴. 막게 되면 strict 라 실패한다 → 그 사례를 WRITE_CASES 로 옮긴다."""
     cmd, why = LIMIT[name]
-    if not _tw(cmd):
-        pytest.xfail("판정기 한계(%s) — 명령 해석으로는 대상 확정 불가 · 파일 쪽 보호(해시 대조·읽기 전용) 필요" % why)
+    assert _tw(cmd), why
 
 
 class _Ctx:
@@ -337,8 +338,8 @@ def test_delete_read_not_flagged(name):
     assert _risk(DELETE_READ[name]) is None, "오탐: %s\n명령: %s → %s" % (name, DELETE_READ[name], _risk(DELETE_READ[name]))
 
 
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="판정기 한계 — 명령 글자만으로 확정 불가 · 실행 단계 검사(_scan_scripts)·파일 쪽 보호로")
 @pytest.mark.parametrize("name", sorted(DELETE_LIMIT))
 def test_delete_limit(name):
     cmd, why = DELETE_LIMIT[name]
-    if _risk(cmd) is None:
-        pytest.xfail("판정기 한계(%s) — 명령 글자만으로 확정 불가 · 실행 단계 검사(_scan_scripts)·파일 쪽 보호로" % why)
+    assert _risk(cmd) is not None, why

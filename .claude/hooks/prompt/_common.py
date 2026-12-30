@@ -127,9 +127,18 @@ _BASH_CACHE: list = []
 
 
 def kill_own_tree(pid: int, wait: float = 2.0):
-    """내가 띄운 pid 와 하위 프로세스 전부 종료 → True(다 끝남) · False(남음) · None(판정 못 함 = 호출부가 taskkill 등으로).
+    """내가 띄운 pid 와 하위 프로세스 전부 종료 → True(다 끝남) · False(남았거나 다 끝났다고 확인하지 못함) · None(판정 못 함 = 호출부가 taskkill 등으로).
     12-28 게이트 실측: taskkill 은 따로 뜨는 프로그램이라 부하 때 제한 시간 안에 못 끝나면 직계만 죽고 손자가 살아남았다 → 먼저 이 프로세스 안에서 종료.
-    뿌리를 멈춘(suspend) 뒤 목록을 뜬다 — 목록과 종료 사이에 새 자식이 생기는 틈을 줄임."""
+    뿌리를 멈춘(suspend) 뒤 목록을 뜬다 — 목록과 종료 사이에 새 자식이 생기는 틈을 줄임.
+    한계: 부르기 전에 이미 끝난 중간 프로세스의 자식은 이어진 부모가 없어 찾을 수 없다."""
+    root = None
+
+    def unsure():
+        """판정 못 함(None) — 멈춰 둔 뿌리를 그대로 두면 아무도 다시 깨우지 않는다."""
+        try:
+            root.resume()
+        except Exception:  # noqa: BLE001 — 이미 끝났거나 뿌리를 못 연 경우
+            pass
     try:
         import psutil
         root = psutil.Process(pid)
@@ -139,15 +148,74 @@ def kill_own_tree(pid: int, wait: float = 2.0):
             pass
         procs = root.children(recursive=True) + [root]
     except Exception:  # noqa: BLE001 — psutil 없음·이미 끝남(손자 생존을 배제 못 함)
-        return None
-    for q in procs:
+        return unsure()
+    # 12-29: 목록을 뜬 뒤 끝나기 전에 태어난 자식은 목록에 없다 (bash 가 자식을 멈춘 채 만들고 깨우기 전에 죽으면 일시 중지로 영영 남음 · 실측 2개)
+    #   → 끝낸 프로세스를 부모로 적고 있고 «그 부모가 시작한 뒤, 끝나기 전» 에 태어난 것만 새로 나오지 않을 때까지 이어서 끝낸다
+    #     (끝난 뒤 태어난 것 = 번호를 다시 쓴 남의 프로세스의 자식 → 건드리지 않음)
+    import time as _time
+    life, done, todo, ok = {}, set(), procs, True
+
+    def born_under(span):
+        """span{번호: (태어난 때, 끝난 때)} 의 부모가 살아 있던 동안 태어난 자식들 · 시각을 모르는 자식이 있었나."""
+        got, unknown = [], False
+        table = getattr(psutil, "_ppid_map", None)      # 부모표를 한 번에 (Windows psutil 은 프로세스마다 전체를 다시 읽어 310개에 4.24초 · runner.ppid_snapshot 실측)
+        table = table() if callable(table) else {q.pid: q.info["ppid"] for q in psutil.process_iter(["ppid"])}
+        for child, parent in table.items():
+            at = span.get(parent)
+            if not at or child in span:
+                continue
+            try:
+                q = psutil.Process(child)
+                b = q.create_time()
+            except psutil.NoSuchProcess:
+                continue
+            except psutil.Error:
+                b = None
+            if b is None:
+                unknown = True
+            elif at[0] <= b <= at[1]:
+                got.append(q)
+        return got, unknown
+    if os.name != "nt":                         # 부모가 죽으면 자식의 부모 번호가 바로 바뀌는 OS 는 끝내기 전에 찾아야 한다
         try:
-            q.kill()
-        except psutil.NoSuchProcess:
-            pass
-        except psutil.Error:
-            continue
-    return not psutil.wait_procs(procs, timeout=wait)[1]
+            alive, more = {q.pid: (q.create_time(), _time.time()) for q in procs}, True
+            while more:
+                more, unknown = born_under(alive)
+                ok = ok and not unknown
+                alive.update({q.pid: (q.create_time(), _time.time()) for q in more})
+                todo = procs = more + procs
+        except (psutil.Error, OSError):
+            return unsure()
+    for _ in range(10):
+        for q in todo:
+            done.add(q.pid)
+            born = None
+            try:
+                born = q.create_time()
+                q.kill()
+                life[q.pid] = (born, _time.time())
+            except psutil.NoSuchProcess:        # 그 사이 스스로 끝남 — 그 전에 자식을 만들었을 수 있다
+                if born is None or psutil.pid_exists(q.pid):
+                    ok = False                  # 언제까지 살았는지 모르거나 번호를 남이 다시 씀 = 자식을 가려낼 수 없다
+                else:
+                    life[q.pid] = (born, _time.time())
+            except psutil.Error:
+                ok = False                      # 끝내지 못했거나 시각을 모름 = 다 끝났다고 말하지 않는다
+        todo = []
+        try:
+            found, unknown = born_under(life)
+            ok = ok and not unknown
+            todo = [q for q in found if q.pid not in done]
+        except (psutil.Error, OSError):
+            return unsure()
+        procs = procs + todo
+        if not todo:
+            break
+    else:
+        ok = False
+    if not ok:
+        unsure()                                # 뿌리를 끝내지 못했으면 멈춘 채 두지 않는다 (이미 끝났으면 아무 일도 없다)
+    return ok and not psutil.wait_procs(procs, timeout=wait)[1]
 
 
 def child_creationflags(depth: int = 0) -> int:
@@ -782,3 +850,19 @@ def is_session_transcript_path(path: str, transcript: str = "") -> bool:
         if p == t or p.startswith(stem + os.sep):
             return True
     return bool(_TRANSCRIPT_DIR_RE.search(str(path))) and str(path).lower().endswith(".jsonl")
+
+
+def state_db_names() -> tuple:
+    """상태 DB 파일의 (지금 이름, 바뀔 이름) — 정본 lib/orch_names.PHYSICAL (12-29 4a1c8d29: 훅이 이름을 직접 적어 두면 이름을 바꾼 뒤 조용히 «DB 없음» 이 된다)."""
+    lib = str(SCRIPTS_DIR / "lib")
+    if lib not in sys.path:
+        sys.path.insert(0, lib)
+    try:
+        from orch_names import PHYSICAL
+        return PHYSICAL["state_db"]["current"], PHYSICAL["state_db"]["target"]
+    except ImportError:      # lib 없이 훅만 복사된 곳
+        return "orca.db", "orch.db"
+
+
+def state_db_file(root) -> str:
+    return os.path.join(str(root), ".claude", "state", state_db_names()[0])

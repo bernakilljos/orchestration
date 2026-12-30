@@ -55,7 +55,7 @@ echo Team: Lead=Claude Impl=Codex Review=Gemini >> docs\release-note.md
 
 ## Git Commit (Windows)
 ```bat
-git add .
+git add <files changed by this task>
 git commit -m "feat: [task title from current-tasks.json]"
 git push origin develop
 ```

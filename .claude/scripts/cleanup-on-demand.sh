@@ -27,8 +27,10 @@ if [ -z "$TARGET" ]; then
 fi
 
 # 보호 목록 (절대 건드림 X)
+# 상태 DB 는 지금 이름과 바뀔 이름을 모두 보호한다 — 이름은 lib/orch_names.py 한 곳에서만 정한다 (4a1c8d29)
+_DB_NAMES="$(sed -n 's/^ *"state_db": *{"current": *"\([^"]*\)", *"target": *"\([^"]*\)".*/\1 \2/p' .claude/scripts/lib/orch_names.py 2>/dev/null)"
 PROTECTED=(
-  ".claude/state/orca.db"
+  $(for n in ${_DB_NAMES:-orca.db orch.db}; do echo ".claude/state/$n"; done)
   ".claude/state/session-snapshot.md"
   ".claude/state/workers"
   ".env"

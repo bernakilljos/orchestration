@@ -18,8 +18,10 @@ INPUT=$(cat 2>/dev/null || echo "")
 #   → agent_transcript_path 의 마지막 assistant 글을 읽는다 (옛 필드는 있으면 우선 · 호환)
 PY=$(command -v python || command -v python3 || echo "")
 [ -z "$PY" ] && exit 0
+# 결함 점검 12-29 영역 2: 10초 제한 초과 재발(09:05·09:43) — 막는 경로에서 python 을 8번 띄웠다 → 판정·표식 이름·출력 문구를 여기 한 번에 만든다
+LIB="$(cd "$(dirname "$0")/../scripts/lib" 2>/dev/null && pwd || echo "")"
 PARSED=$(printf '%s' "$INPUT" | "$PY" -X utf8 -c '
-import json, sys
+import hashlib, json, sys
 try:
     d = json.loads(sys.stdin.read() or "{}")
 except Exception:
@@ -85,12 +87,12 @@ import re
 #   ① 금지 바로 앞 낱말이 대상을 꾸미는 말(«무거운 시험은»·«운영 배포») ② 지시서에 실행 허락(«표적만 실행»·«시험은 돌려»)
 # 67차 D2: «실행·쓰기 금지»·«실행/쓰기 금지»·«실행 및 쓰기 금지»·«실행도 금지» 를 놓침 (스테이징 판은 잡음) → 실행 뒤 나열 1개·«도» 허용
 # 69차 R2: «실행 일절 금지»·«실행·쓰기·수정 금지»(나열 2개+)·«실행 불가» 를 놓침 → 수식어 일절·전혀 · 나열 3개까지 · «실행 불가»
-_BAN = re.compile(r"실행(?:\s*(?:·|/|,|및|와|과|이나)\s*[가-힣A-Za-z]{1,6}){0,3}\s*(?:을|를|은|는|도)?\s*(?:(?:절대|일절|전혀)\s*)?(?:금지|불가)|읽기\s*전용|read-?only|(?:실행|돌리)(?:하지|지)\s*(?:마|말)|repro[^\n]{0,40}금지", re.I)
+_BAN = re.compile(r"실행(?:\s*(?:·|/|,|및|와|과|이나)\s*[가-힣A-Za-z]{1,6}){0,3}\s*(?:을|를|은|는|도)?\s*(?:(?:절대|일절|전혀)\s*)?(?:금지|불가)|읽기\s*전용(?!\s*(?:점검|작업|모드)?\s*(?:이|은|는|가)?\s*(?:아니|아님|아닌))|read-?only|(?:실행|돌리)(?:하지|지)\s*(?:마|말)|실행(?:은|는|을)\s*하지\s*(?:마|말)|(?:실행하|돌리)면\s*안\s*(?:된다|됨|돼|됩니다)|pytest\s*(?:을|를|은|는|도)?\s*(?:쓰|하)지\s*(?:마|말)(?!고\s[^\n.;]{0,80}?(?:돌려|돌리세요|돌려라|실행해|재현해|재현하라)(?!\s*(?:보지|서는|선|도|주지)))|repro[^\n]{0,40}금지", re.I)
 # 67차 D2b: 허락 문구를 «결과는 실행 순서대로»·«메인만 실행»·«판정은 실행 없이» 에서도 찾아 금지 전체를 풀었다 → 시험 대상 낱말 바로 뒤의 실행만
 # 69차 R2: «표적 nodeid 만 실행해도 됨»·«표적 시험은 돌려도 됨»·«pytest 표적 실행은 허용» 을 놓침 → 대상 낱말과 실행 사이 낱말 2개까지 · «도·해도·은 허용»
-_ALLOW = re.compile(r"(?:시험|테스트|pytest|표적|단위)[^\s·,;]*(?:\s+[^\s·,;]+){0,2}?\s*(?:만|은|는|도)?\s*(?:실행|돌려|돌리세요)(?:해도|해|하세요|한다|도|은\s*허용)?(?!\s*(?:금지|하지|말|마|않|안\s*함|불가|없이))(?=\s|$|[·,.;)])")
-_WHOLE = ("절대", "모든", "모두", "아무", "아무것도", "어떤", "어떤것도", "무엇도", "일절", "일체", "전혀", "명령", "명령을", "명령도", "명령은", "코드", "말고", "않고", "그리고")
-_TEST = ("시험", "시험은", "시험도", "시험을", "테스트", "테스트는", "테스트도", "테스트를")
+_ALLOW = re.compile(r"(?:시험|테스트|pytest|표적|단위)[^\s·,;]{0,200}(?:\s+[^\s·,;]{1,200}){0,2}?\s*(?:만|은|는|도)?\s*(?:실행|돌려|돌리세요)(?:해도|해라|하라|해줘|해|하세요|한다|도|은\s*허용)?(?!\s*(?:금지|하지|주지|보지|말|마|않|안\s*(?:함|됨|됩|된|돼)|불가|없이))(?=\s|$|[·,.;)])")
+_WHOLE = ("절대", "모든", "모두", "아무", "아무것도", "어떤", "어떤것도", "무엇도", "일절", "일체", "전혀", "명령", "명령을", "명령도", "명령은", "코드", "python", "python이나", "이나", "말고", "않고", "그리고")
+_TEST = ("시험", "시험은", "시험도", "시험을", "테스트", "테스트는", "테스트도", "테스트를", "pytest", "pytest는", "은", "는", "도", "를", "을")
 def _whole_ban(t, m):
     seg = re.split(r"[·,;\n:|().!?—]", t[max(0, m.start() - 60):m.start()])[-1]
     for w in reversed(seg.split()):
@@ -103,15 +105,75 @@ def _whole_ban(t, m):
         return False
     return True
 forbid = (not _ALLOW.search(first_user)) and any(_whole_ban(first_user, m) for m in _BAN.finditer(first_user))
-print(json.dumps({"id": d.get("agent_id") or d.get("id") or "unknown", "active": bool(d.get("stop_hook_active")), "out": out, "forbid": forbid}, ensure_ascii=False))
-' 2>/dev/null)
-OUTPUT=$(printf '%s' "$PARSED" | "$PY" -X utf8 -c 'import json,sys; print(json.loads(sys.stdin.read() or "{}").get("out",""))' 2>/dev/null)
-# 59차 D8: print 는 Windows 에서 id 안 줄바꿈을 CRLF 로 바꿨다 → 바이트 그대로
-# 결함 점검 12-26 22:23: SubagentStop 10초 제한 초과 3회 — 값 하나 꺼내려고 python 을 따로 띄웠다(4회) → 셋은 한 번에
-#   («금지 활성 id» 순 · id 는 바이트 그대로 · 59차 D8)
-_META=$(printf '%s' "$PARSED" | "$PY" -X utf8 -c 'import json,sys; d=json.loads(sys.stdin.read() or "{}"); sys.stdout.buffer.write(("%d %d " % (1 if d.get("forbid") else 0, 1 if d.get("active") else 0)).encode() + str(d.get("id","unknown")).encode("utf-8"))' 2>/dev/null)
-[ -z "$_META" ] && _META="0 0 unknown"
-FORBID=${_META%% *}; _META=${_META#* }; STOP_ACTIVE=${_META%% *}; AGENT_ID=${_META#* }
+# 결함 점검 12-29 영역 2: 점검 지시서의 «읽기만»·«pytest, 시험 함수 직접 호출 … 금지»·«[금지] … pytest» 를 실행 금지로 못 알아봐
+#   게이트가 도는 중에 재실행을 요구했다 → 구절 맨 앞의 «읽기만» 과, 꾸미는 말(전체·무거운) 없이 pytest 자체를 금지한 구절
+_READ = re.compile(r"(?:^|[\n.:·—(-])[ \t]*\**읽기만(?!\**\s*(?:하지\s*(?:말|마|않)|하는\s*(?:것|게|건)(?:이|은|만|으로는|으론)?\s*(?:아니|아닌|아님|부족|금지|안\s)|하는\s*것(?:으로|에서)(?:만)?\s*(?:끝내|그치|멈추|마치)지\s*(?:마|말|않)|아니|이\s*아니|하면\s*안|해서는\s*안|해선\s*안|으로))(?=\**(?:$|[\s.,)·]|합|하고|한다))")
+#   설계 검증 12-29: «pytest» 와 «금지» 사이를 정규식 하나로 재면 다른 금지를 잡거나 놓치고, 나열이 길면 시간이 폭증했다
+#   → 구절을 잘라 pytest 가 나열의 첫머리이고 그 나열이 «금지» 로 끝나는지 본다. 가운데 항목이 «확인·점검» 으로 끝나면(«pytest, ruff 확인, 커밋 금지») 할 일과 금지가 섞인 줄이라 금지로 보지 않는다
+_MOD = {"은", "는", "도", "를", "을", "이", "이번에는", "이번엔", "이번", "지금은", "지금", "현재", "사용", "실행", "호출", "자체", "직접", "절대", "모두", "전부", "일절", "-q", "-v", "--quiet"}
+def _only_pytest(s):
+    return all(w in _MOD or re.sub(r"(?:은|는|도|를|을|이)$", "", w) in _MOD for w in s.split())
+_LISTSEP = re.compile(r"[,·/]|(?:및|와|과|나|등|등의)(?=\s)")
+_OTHER = re.compile(r"(?:커밋|푸시|수정|편집|쓰기|삭제|변경|배포|건너뛰기|push|commit)\s*(?:은|는)$", re.I)
+_VERB = re.compile(r"(?:고쳐|고치고|고쳐라|돌려|돌리고|해라|하라|하고|해서|하며|하면|해줘|하세요|합니다|한다|실행해|재현해|확인해|보고해)$")
+def _test_ban(t):
+    for ln in re.split(r"[\n.;]", t):
+        for m in list(re.finditer(r"(?<![가-힣A-Za-z_])pytest", ln, re.I))[:20]:
+            rest = ln[m.end():m.end() + 160]
+            k = rest.find("금지")
+            if k < 0 or re.search(r"(?:실패한|깨진|고친|기존|전체|무거운|느린|큰)\s+$", ln[max(0, m.start() - 12):m.start()]):
+                continue
+            if re.match(r"(?:은|는|가|이)?\s*(?:하지\s*않|아님|아니|아닌)", rest[k + 2:]):
+                continue
+            items = _LISTSEP.split(re.sub(r"\([^)]*\)", "", rest[:k]))
+            if not _only_pytest(items[0]) or any(_VERB.search(x.strip()) for x in items[1:]):
+                continue
+            if len(items) > 1 and re.search(r"(?:은|는)\s*(?:실행|사용)$", items[0].strip()):      # «pytest 는 실행, 커밋 금지»
+                continue
+            if len(items) > 1 and _OTHER.search(items[-1].strip()):
+                continue
+            if any(re.search(r"(?:확인|점검|통과)(?:\s*(?:후|뒤|한\s*(?:후|뒤))(?=\s|$)|$)", x.strip()) for x in items[1:]):
+                continue
+            return True
+    return any(re.search(r"(?<![가-힣A-Za-z_])pytest(?=\s*(?:실행|호출)?\s*(?:[,·/.;)]|$))", m[1], re.I) for m in re.finditer(r"\[금지[^\]\n]*\]([^\n]{0,300})", t))
+_STRONG = re.compile(r"(?:만들어|작성해|호출해|실행해)(?:서)?\s[^\n.;]{0,20}?(?:확인|재현|검증)(?:해(?!도)|하라|하세요|한다)|(?:python|스크립트)[^\n.;]{0,20}?실행해(?:서|라)(?!는)|재현\s*(?:스크립트|명령)[을를]?\s*(?:돌려|실행해)(?!\s*(?:보지|주지|서는|선))|(?:시험|테스트|pytest|표적|단위)[^\n·.;]{0,20}?(?:돌려(?!\s*(?:보지|주지|서는|선))|돌리세요|만\s*실행|실행(?:해도(?!\s*안)|하세요|한다|은\s*허용))")
+if not forbid:
+    #   «1단계: 읽기만. 2단계: … 검증을 돌려라» 처럼 뒤 단계에서 실행을 시키면 전체가 실행 금지는 아니다
+    forbid = bool((_READ.search(first_user) and not _ALLOW.search(first_user)
+                   and not re.search(r"(?:시험|테스트|pytest|검증|스크립트|\.py)\s*(?:을|를|도|까지)?\s*(?:돌려(?!\s*(?:보지|주지|서는|선))|돌리세요|돌린다(?![가-힣])|(?:돌린|실행한)\s*(?:뒤|후|다음)(?!에?\s*(?:생긴|나온|남은|만들어진|쌓인))|(?:돌리고|실행하고)(?![^.\n]{0,40}금지)|실행해(?!도|\s*(?:서는|선|주지)))|(?:시험|테스트|pytest)\s*(?:을|를|도|까지)?\s*(?:해라|(?:(?:돌릴|실행할)\s*것(?=\s*(?:$|[.,)\n]))|수행(?=\s*(?:$|[.,)\n]|하라|해라|하세요|할\s*것\s*(?:$|[.,)\n]))))(?![^.,\n]{0,24}(?:금지|없|불가|하지\s*(?:마|말|않)|안\s*(?:된|돼|됨))))|재현(?:해(?=[\s,.]|라|$)|해서(?!는)|하라|할\s*것(?=\s*(?:$|[.,)\n]))|하세요|하고(?!\s*싶))(?!\s*(?:보지|주지|볼))(?![^.,\n]{0,24}(?:금지|없|불가|하지\s*(?:마|말|않)|안\s*(?:된|돼|됨)))", first_user))
+                  or (_test_ban(first_user) and not _STRONG.search(first_user)))
+aid = str(d.get("agent_id") or d.get("id") or "unknown")
+unproven = False
+if out and sys.argv[1:] and sys.argv[1] and not d.get("stop_hook_active"):
+    try:
+        sys.path.insert(0, sys.argv[1])
+        from real_repair_chain import unproven_failure
+        # 59차 D2: «코드 읽기 판단(실행 안 함)» 표기 줄 빼기는 지시서가 실행을 금지한 점검에만 (실행할 수 있으면 표기로 피하지 못함)
+        unproven = bool(unproven_failure(out, static_ok=forbid)["unproven"])
+    except Exception as e:
+        print("[verify-subagent-confidence] 판정 실패: %s: %s" % (type(e).__name__, e), file=sys.stderr)
+emit = json.dumps({"kind": "subagent", "step": "unproven-failure", "status": "fail", "error": "실패 원인 추정만 · 재실행 흔적 없음", "evidence": "agent:" + aid}, ensure_ascii=False)
+if forbid:
+    why = ("실패를 원인 미확인·추정으로만 보고했습니다 — 지시서가 실행을 금지한 점검이므로 다시 돌리지 말고, 실패라고 적은 항목마다 "
+           "«실행함(명령·rc)» / «코드 읽기 판단(실행 안 함 · 지시서 금지)» 으로 나눠 적고 끝내세요 — 메인이 재현합니다.")
+else:
+    why = ("실패를 원인 미확인·추정으로만 보고했습니다 — 끝내기 전에 지금 그 시험(또는 명령)만 단독으로 다시 돌려 재현 여부를 판정하세요: "
+           "python .claude/scripts/lib/real_repair_chain.py repro <작업 폴더> \"<실패한 명령>\" 3 <처음 rc> (시험 종류 무관 · 판정 NORMAL/TRANSIENT/DETERMINISTIC/ENVIRONMENT/UNKNOWN · "
+           "오류 원문은 출력의 raw_path · 브라우저·화면이면 Playwright 로 직접 띄워 스크린샷·console 확인). 판정과 rc 목록·원문 경로를 적고, "
+           "HELD_* 가 나오면 다시 돌리지 말고 재개 조건(next)을 적은 뒤 끝내세요.")
+why += " 마지막 답은 앞 보고를 대신하므로 표와 근거 전문을 다시 넣으세요."
+block = json.dumps({"decision": "block", "reason": why}, ensure_ascii=False)
+# 1행 = 활성 판정 표식이름 id · 2행 = 추적 기록 · 3행 = 차단 출력 · 4행부터 보고 글 (바이트 그대로 = CRLF 바꿈 없음 · 59차 D8)
+head = "%d %d %s %s" % (bool(d.get("stop_hook_active")), unproven, hashlib.sha1(aid.encode("utf-8", "replace")).hexdigest(), re.sub(r"[\x00\r\n]", " ", aid))
+sys.stdout.buffer.write("\n".join((head, emit, block, out)).encode("utf-8", "replace"))
+' "$LIB" 2>>"$LOG") || true
+NL=$'\n'
+case "$PARSED" in *"$NL"*"$NL"*"$NL"*) ;; *) exit 0 ;; esac   # 보고 글이 없거나 판정 스크립트가 죽음(사유는 로그)
+_META=${PARSED%%"$NL"*}; _REST=${PARSED#*"$NL"}
+EMIT=${_REST%%"$NL"*}; _REST=${_REST#*"$NL"}
+BLOCK=${_REST%%"$NL"*}; OUTPUT=${_REST#*"$NL"}
+STOP_ACTIVE=${_META%% *}; _META=${_META#* }; UNPROVEN=${_META%% *}; _META=${_META#* }
+MARK_NAME=${_META%% *}; AGENT_ID=${_META#* }
 
 [ -z "$OUTPUT" ] && exit 0
 
@@ -119,19 +181,15 @@ FORBID=${_META%% *}; _META=${_META#* }; STOP_ACTIVE=${_META%% *}; AGENT_ID=${_ME
 #   1회 종료 차단 → 그 에이전트가 지금 단독 재현·오류 원문 확보 후 다시 보고 (stop_hook_active 면 통과 = 무한 반복 X)
 #   a14ab928: 판정 정본 = lib/real_repair_chain.unproven_failure (Stop 원장 검사와 공용 · 부정문 «재실행은 하지 않았습니다» 는 흔적 아님 ·
 #   시험 종류 무관) · 기록 = subagent-confidence.log + 요청 추적(trace.py emit · 추적번호 있을 때)
-LIB="$(cd "$(dirname "$0")/../scripts/lib" 2>/dev/null && pwd || echo "")"
 if [ "$STOP_ACTIVE" != "1" ] && [ -n "$LIB" ] && [ -f "$LIB/real_repair_chain.py" ]; then
-  # 59차 D2: «코드 읽기 판단(실행 안 함)» 표기 줄 빼기는 지시서가 실행을 금지한 점검에만 (실행할 수 있으면 표기로 피하지 못함)
-  STATIC_OK=""; [ "$FORBID" = "1" ] && STATIC_OK="--static-ok"
-  VERDICT=$(printf '%s' "$OUTPUT" | "$PY" -X utf8 "$LIB/real_repair_chain.py" unproven $STATIC_OK 2>/dev/null || echo "")
   # 58차 결함 2: 첫 차단 뒤 메인이 말을 걸어 재개된 턴은 stop_hook_active=false 로 들어와 같은 에이전트가 또 막혔다
   #   (a6c48c8a·a3e434fa 3분 새 2회) → 같은 agent_id 는 1회만 막는다 (표식 = state 아래 · 하루 지난 표식은 정리)
   MARK_DIR="${PROJECT_ROOT}/.claude/state/subagent-unproven-blocked.d"
   # 59차 D5: 문자 바꾸기·80자 자르기로 다른 에이전트 이름이 겹쳤다 → agent_id 의 sha1
-  MARK="${MARK_DIR}/$(AGENT_ID="$AGENT_ID" "$PY" -X utf8 -c 'import hashlib,os; print(hashlib.sha1(os.environ.get("AGENT_ID","").encode("utf-8")).hexdigest())' 2>/dev/null || echo unknown)"
-  if printf '%s' "$VERDICT" | grep -q '"unproven": true' && [ -e "$MARK" ]; then
+  MARK="${MARK_DIR}/${MARK_NAME}"
+  if [ "$UNPROVEN" = "1" ] && [ -e "$MARK" ]; then
     echo "[$(date +%F_%T)] [UNPROVEN-REPEAT] 이미 1회 막은 에이전트 · 통과 (agent=$AGENT_ID)" >> "$LOG"
-  elif printf '%s' "$VERDICT" | grep -q '"unproven": true'; then
+  elif [ "$UNPROVEN" = "1" ]; then
     # 59차 D6·D7: 표식을 못 쓰면 막지 않는다(Stop 원장 검사와 같은 규칙) · 표식은 «대기 → 차단 출력 성공 → 확정» 순서
     #   (차단 출력 전에 끊기면 대기 표식만 남아 다음 종료가 다시 1회 막는다 = 한 번도 안 막고 통과하는 일 없음)
     # 60차 D1: 정리(find·os.remove) 실패가 set -e 로 훅 전체를 끝내 차단이 안 나갔다 → 정리 실패는 무시
@@ -146,9 +204,9 @@ for p in sys.argv[1:]:
       exit 0
     fi
     echo "[$(date +%F_%T)] [UNPROVEN] 실패 원인 추정만 · 재실행 흔적 없음 (agent=$AGENT_ID)" >> "$LOG"
-    EMIT=$(AGENT_ID="$AGENT_ID" "$PY" -X utf8 -c 'import json,os; print(json.dumps({"kind": "subagent", "step": "unproven-failure", "status": "fail", "error": "실패 원인 추정만 · 재실행 흔적 없음", "evidence": "agent:" + os.environ.get("AGENT_ID", "")}, ensure_ascii=False))' 2>/dev/null || echo "")
-    [ -n "$EMIT" ] && { "$PY" -X utf8 "$LIB/trace.py" emit "$EMIT" >/dev/null 2>&1 || true; }
-    FORBID="$FORBID" "$PY" -X utf8 -c 'import json, os; print(json.dumps({"decision": "block", "reason": "실패를 원인 미확인·추정으로만 보고했습니다 — 끝내기 전에 지금 그 시험(또는 명령)만 단독으로 다시 돌려 재현 여부를 판정하세요: python .claude/scripts/lib/real_repair_chain.py repro <작업 폴더> \"<실패한 명령>\" 3 <처음 rc> (시험 종류 무관 · 판정 NORMAL/TRANSIENT/DETERMINISTIC/ENVIRONMENT/UNKNOWN · 오류 원문은 출력의 raw_path · 브라우저·화면이면 Playwright 로 직접 띄워 스크린샷·console 확인). 판정과 rc 목록·원문 경로를 적고, HELD_* 가 나오면 다시 돌리지 말고 재개 조건(next)을 적은 뒤 끝내세요. "+("지시서가 실행·state 쓰기를 금지한 점검이면 repro 대신: 실패라고 적은 항목이 실제 실행 실패인지 코드 읽기 판단인지 항목마다 «실행함(명령·rc)» / «코드 읽기 판단(실행 안 함 · 지시서 금지)» 으로 나눠 적고 끝내세요 — 메인이 재현합니다." if os.environ.get("FORBID") == "1" else "")}, ensure_ascii=False))' && { mv -f "$MARK.pending" "$MARK" 2>/dev/null || true; }   # 61차 D12: mv 실패가 set -e 로 rc 1 → 차단 무시 방지
+    # 훅이 제한 시간(10초)을 넘기면 이미 낸 출력도 버려진다 → 느려질 수 있는 추적 기록은 떼어 놓고, 차단 출력 → 표식 확정으로 바로 끝낸다
+    ( "$PY" -X utf8 "$LIB/trace.py" emit "$EMIT" </dev/null >/dev/null 2>&1 & ) || true
+    printf '%s\n' "$BLOCK" && { mv -f "$MARK.pending" "$MARK" 2>/dev/null || true; }   # 61차 D12: mv 실패가 set -e 로 rc 1 → 차단 무시 방지
     exit 0
   fi
 fi

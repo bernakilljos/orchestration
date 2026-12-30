@@ -1,7 +1,7 @@
 """protect-critical-files.sh 이식 — config.py · .env 등 핵심 파일 편집 차단 (exit 2)."""
 from __future__ import annotations
 
-from _common import Result, bash_field, bash_read
+from _common import Result, bash_field, bash_read, state_db_names
 
 
 def _in_kit_repo() -> bool:
@@ -42,6 +42,6 @@ def run(ctx):
         return None
     # 2026-11-08: 승인 상태 DB·Ledger 를 Write/Edit 로 직접 고치는 경로 (스크립트 경유만)
     if base in ("config.py", "settings.json", "main.py", ".env", ".env.local", "deploy-config.env",
-                "orca.db", "sessions.db", "request-ledger.json"):
+                *state_db_names(), "sessions.db", "request-ledger.json"):
         return Result(2, "", "BLOCKED: %s is a protected file. Do not modify.\n" % base)
     return None

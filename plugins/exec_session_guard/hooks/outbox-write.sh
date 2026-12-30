@@ -34,13 +34,20 @@ done
 [ -f "$PROJECT/.env" ] && set -a && . "$PROJECT/.env" 2>/dev/null && set +a
 
 # --- 1. 세션 요약 수집 ---
-LAST_COMMITS=$(git -C "$PROJECT" log --oneline -5 2>/dev/null | head -5)
-GIT_STATUS_COUNT=$(git -C "$PROJECT" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
-SESSION_TURNS=0
-if [ -d "$PROJECT/.claude/state/session-turns" ]; then
-  SESSION_TURNS=$(ls "$PROJECT/.claude/state/session-turns" 2>/dev/null | wc -l | tr -d ' ')
+if ! LAST_COMMITS=$(git -C "$PROJECT" log --oneline -5 2>/dev/null); then
+  LAST_COMMITS="확인 못 함"      # 커밋이 하나도 없는 저장소도 log 가 실패로 끝난다
+  if git -C "$PROJECT" symbolic-ref -q HEAD >/dev/null 2>&1 && ! git -C "$PROJECT" rev-parse -q --verify HEAD >/dev/null 2>&1 && [ -z "$(git -C "$PROJECT" for-each-ref --count=1 2>&1)" ]; then LAST_COMMITS="(커밋 없음)"; fi
 fi
-
+if GIT_ST=$(git -C "$PROJECT" status --porcelain 2>/dev/null); then GIT_STATUS_COUNT=$(printf '%s' "$GIT_ST" | grep -c '' || true)개
+else GIT_STATUS_COUNT="확인 못 함"; fi
+# 세션별 카운터(session-turns.d/<세션>.turns)를 읽는다 — 옛 폴더 이름을 봐서 늘 0 으로 적혔다
+SESSION_TURNS="확인 못 함"
+SID=""
+[ -t 0 ] || SID=$({ if command -v timeout >/dev/null 2>&1; then timeout 2 cat; else IFS= read -r -t 2 L || true; printf '%s' "${L:-}"; fi; } 2>/dev/null | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([A-Za-z0-9_-]*\)".*/\1/p' | head -1)
+if [ -n "$SID" ] && [ -f "$PROJECT/.claude/state/session-turns.d/$SID.turns" ]; then
+  SESSION_TURNS=$(tr -cd '0-9' < "$PROJECT/.claude/state/session-turns.d/$SID.turns" 2>/dev/null) || SESSION_TURNS=""
+  [ -n "$SESSION_TURNS" ] || SESSION_TURNS="확인 못 함"      # 다른 훅이 쓰는 순간이면 비어 있다
+fi
 # 63차 B1·B3: 쓰기(cat) 결과를 보지 않고 이름을 바꿔 반쪽 파일이 처리 대상이 됐고, 이름 바꾸기 실패는 기록 없이 사라졌다 →
 #   쓰기 성공일 때만 이름을 바꾸고 · 쓰기 실패 = .part 를 지움 · 이름 바꾸기 실패 = .part 를 남기고 로그·오류 출력에 남김
 _commit_part() {  # $1 = 최종 경로 · $2 = 쓰기 종료 코드
@@ -63,7 +70,7 @@ cat > "$NOTION_FILE.part" <<EOF
 - 시각: $NOW
 - 프로젝트: $(basename "$PROJECT")
 - 이벤트: $EVENT
-- 미커밋 변경 파일: $GIT_STATUS_COUNT 개
+- 미커밋 변경 파일: $GIT_STATUS_COUNT
 - 세션 turn 수: $SESSION_TURNS
 
 ## 최근 commit (5건)

@@ -116,7 +116,7 @@ def main():
         return round(total_7 / total_30 * 100) if total_30 else 0
 
     # recurrence-tracker.py 통합 (2026-10-16 사용자 지시 — 재발률 재정의)
-    rec_stats = None
+    rec_stats, rec_err = None, ""
     try:
         import importlib.util as _ilu
         _spec = _ilu.spec_from_file_location(
@@ -125,8 +125,8 @@ def main():
         _mod = _ilu.module_from_spec(_spec)
         _spec.loader.exec_module(_mod)
         rec_stats = _mod.stats()
-    except Exception:
-        pass
+    except Exception as e:  # noqa: BLE001 — 나머지 집계는 계속 · 이유는 결과에 남긴다
+        rec_err = f"{type(e).__name__}: {e}"[:200]
 
     result = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
@@ -148,6 +148,8 @@ def main():
     # recurrence-tracker SoT 통계 (사용자 정의 재발률)
     if rec_stats:
         result["recurrence"] = rec_stats
+    else:
+        result["recurrence_error"] = rec_err or "재발 통계가 비어 있음"
     OUT.parent.mkdir(parents=True, exist_ok=True)
     # ensure_ascii=True → 한국어 키 \uXXXX escape 로 저장 (Windows cp949 환경 호환)
     OUT.write_text(json.dumps(result, ensure_ascii=True, indent=2), encoding="utf-8")

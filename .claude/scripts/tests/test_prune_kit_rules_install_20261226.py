@@ -2,6 +2,7 @@
 target_scope.prune_kit_rules 가 «키트에서 scope: kit 이고 키트 판과 바이트가 같은» 사본만 지운다 · install.sh 가 복사 뒤 부른다.
 환경 변수 TS_PATH 로 옛 판 지정 (역검증)."""
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -57,3 +58,33 @@ def test_install_sh_copy_block_prunes_kit_only_rules(tmp_path):
                        encoding="utf-8", errors="replace", timeout=120)
     assert r.returncode == 0, r.stdout + r.stderr
     assert (t / ".claude" / "rules" / "common.md").exists() and not (t / ".claude" / "rules" / "kit-only.md").exists()
+
+
+def _with_settings(tmp):
+    k = _kit(tmp)
+    (k / ".claude" / "scripts").mkdir(exist_ok=True)
+    for f in ("settings.json", "scripts/kit-only-hooks.json"):
+        shutil.copy(ROOT / ".claude" / f, k / ".claude" / f)
+    t = tmp / "tgt"
+    shutil.copytree(k / ".claude", t / ".claude")
+    return k, t
+
+
+def test_fresh_copy_loses_only_the_kit_only_start_hooks(tmp_path):
+    """R1149 항목 5: 새 설치는 settings.json 을 통째로 복사해 다음 전파 전까지 11개가 대상에서 돌았다."""
+    k, t = _with_settings(tmp_path)
+    r = subprocess.run([sys.executable, "-X", "utf8", str(LIB / "target_scope.py"), "prune-kit-rules", str(k), str(t)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    want = json.loads((ROOT / ".claude/scripts/kit-only-hooks.json").read_text(encoding="utf-8"))["SessionStart"]
+    old, new = (json.loads((d / ".claude" / "settings.json").read_text(encoding="utf-8")) for d in (k, t))
+    cmds = lambda s: [h["command"] for m in s["hooks"]["SessionStart"] for h in m["hooks"]]
+    assert (r.returncode, "시작 훅 정리 11개" in r.stdout, cmds(new)) == (0, True, [c for c in cmds(old) if not any("/" + w in c for w in want)])
+    old["hooks"].pop("SessionStart"), new["hooks"].pop("SessionStart")
+    assert old == new
+
+
+def test_edited_target_settings_and_the_kit_itself_are_left_alone(tmp_path):
+    k, t = _with_settings(tmp_path)
+    p = t / ".claude" / "settings.json"
+    p.write_bytes(p.read_bytes() + b"\n")
+    before = p.read_bytes()
+    assert (ts.prune_kit_hooks(k, t), ts.prune_kit_hooks(k, k), p.read_bytes() == before) == (0, 0, True)

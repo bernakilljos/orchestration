@@ -186,21 +186,12 @@ def release(fd) -> None:
         pass
 
 
-def kill_tree_on_exit(pid: int):
-    """pid 와 그 뒤에 생기는 자식·손자를 «핸들이 닫히면 전부 종료» 작업 객체에 넣는다 → (핸들, "") · 실패 (None, "단계:오류 코드") · Windows 아님 (None, "").
-    핸들은 닫지 않는다: 부른 프로세스가 정상·예외·강제 종료 어느 쪽으로 끝나도 OS 가 닫으며 안의 프로세스를 끝낸다 (gate-isolated 에서 옮김 · 12-29)."""
-    if os.name != "nt":
-        return None, ""
+def _set_job_limits(job, flags: int) -> bool:
+    """작업 객체의 제한 깃발을 통째로 바꾼다 (Windows)."""
     import ctypes
     from ctypes import wintypes
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    k32.CreateJobObjectW.restype = wintypes.HANDLE
-    k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
     k32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
-    k32.OpenProcess.restype = wintypes.HANDLE
-    k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-    k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
-    k32.CloseHandle.argtypes = [wintypes.HANDLE]
 
     class _IoCounters(ctypes.Structure):
         _fields_ = [(n, ctypes.c_ulonglong) for n in ("r", "w", "o", "rb", "wb", "ob")]
@@ -216,6 +207,32 @@ def kill_tree_on_exit(pid: int):
                     ("JobMemoryLimit", ctypes.c_size_t), ("PeakProcessMemoryUsed", ctypes.c_size_t),
                     ("PeakJobMemoryUsed", ctypes.c_size_t)]
 
+    info = _Ext()
+    info.BasicLimitInformation.LimitFlags = flags
+    ok = bool(k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)))      # 9 = ExtendedLimitInformation
+    return ok
+
+
+def release_tree(job) -> bool:
+    """kill_tree_on_exit 를 푼다 — 할 일을 정상으로 마친 뒤 부르면, 일부러 남긴 뒷작업(훅이 분리 실행한 것)이 이 프로세스와 함께 끝나지 않는다."""
+    return not job or _set_job_limits(job, 0)
+
+
+def kill_tree_on_exit(pid: int, breakaway: bool = False):
+    """pid 와 그 뒤에 생기는 자식·손자를 «핸들이 닫히면 전부 종료» 작업 객체에 넣는다 → (핸들, "") · 실패 (None, "단계:오류 코드") · Windows 아님 (None, "").
+    핸들은 닫지 않는다: 부른 프로세스가 정상·예외·강제 종료 어느 쪽으로 끝나도 OS 가 닫으며 안의 프로세스를 끝낸다 (gate-isolated 에서 옮김 · 12-29)."""
+    if os.name != "nt":
+        return None, ""
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateJobObjectW.restype = wintypes.HANDLE
+    k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    k32.OpenProcess.restype = wintypes.HANDLE
+    k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+
     def _fail(stage, *handles):
         err = ctypes.get_last_error()
         for x in handles:
@@ -225,9 +242,8 @@ def kill_tree_on_exit(pid: int):
     job = k32.CreateJobObjectW(None, None)
     if not job:
         return _fail("CreateJobObject")
-    info = _Ext()
-    info.BasicLimitInformation.LimitFlags = 0x2000          # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-    if not k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):   # 9 = ExtendedLimitInformation
+    # 0x2000 = KILL_ON_JOB_CLOSE · 0x800 = BREAKAWAY_OK (따로 살아남겠다고 명시해 띄운 자식만 밖으로 — 게이트는 새는 시험을 막아야 하므로 쓰지 않음)
+    if not _set_job_limits(job, 0x2000 | (0x800 if breakaway else 0)):
         return _fail("SetInformationJobObject", job)
     h = k32.OpenProcess(0x0001 | 0x0100, False, pid)          # PROCESS_TERMINATE | PROCESS_SET_QUOTA
     if not h:

@@ -32,7 +32,7 @@ if not exist "%USERPROFILE%\.claude\skills\react-best-practices" (
 
 REM 4. /go command (plan-then-build) - kit 안에 이미 있음 · sync 로 복사
 if exist "%CD%\.claude\scripts\sync-plugins.sh" (
-  bash "%CD%\.claude\scripts\sync-plugins.sh" 2>nul
+  bash "%CD%\.claude\scripts\sync-plugins.sh" 2>nul || echo   [WARN] sync 확인 필요 - 12-kit-sync 결과 참고
 )
 
 REM 5. git worktree - built-in EnterWorktree tool · 별도 설치 X

@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-plugin-marketplace.json",
   "name": "orchestration-kit",
   "version": "1.0",
-  "description": "Claude + Codex + Gemini 멀티AI 오케스트레이션 킷 — 14개 플러그인 + 로드맵 26개",
+  "description": "Claude + Codex + Gemini 멀티AI 오케스트레이션 킷",
   "owner": {
     "name": "bernakilljos",
     "url": "https://github.com/bernakilljos/orchestration"

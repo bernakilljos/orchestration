@@ -26,6 +26,8 @@
      "_why": "12-27 97차 #7: audit-install-dryrun.py 가 실행마다 mkdtemp(prefix=_dryrun_sbx_<이름>_) 격리 폴더를 만들고 finally 에서 지우지만 강제 종료·손자 프로세스 잠금이면 남음 · 한 실행은 60초 상한이라 3일은 실행 중 폴더와 겹치지 않음 · 접두가 kit 전용"},
     {"name": "회귀 게이트 실행 기록 (세션이 남긴 로그)", "type": "max_age_days", "base": "TEMP", "glob": "gate*.log", "days": 7, "content_has": "[regression-gate]",
      "_why": "12-26 19시 영역0: 세션이 게이트를 백그라운드로 돌리며 TEMP/gate_*.log 로 남긴 기록 163개(12-18~) 규칙 없음 · 첫 4KB 에 [regression-gate] 가 있는 것만 = 다른 도구의 gate*.log 제외 · 게이트 상한 3시간이라 7일은 쓰는 중 로그와 겹치지 않음"},
+    {"name": "시작 전에 막힌 회귀 게이트 기록 (세션이 남긴 로그)", "type": "max_age_days", "base": "TEMP", "glob": "gate*.log", "days": 7, "content_has": "[gate-isolated]",
+     "_why": "12-29 영역0: 사전 검사에서 멈춘 게이트의 기록에는 [regression-gate] 가 없어 위 규칙에 걸리지 않음(gate39.log·gate55.log 가 8일 넘게 남음) · 첫 4KB 에 [gate-isolated] 가 있는 것만"},
     {"name": "게이트 훅 탐침 옛 폴더", "type": "max_age_days", "base": "TEMP", "glob": "gateprobe_*", "days": 3,
      "_why": "12-26 19시 영역0: 11-08~11-19 게이트 훅 탐침 폴더 4개(안에 .claude/hooks) 잔존 · 지금 코드에는 생성원 없음 · 이름 접두가 kit 전용"},
     {"name": "강제 종료된 시험 임시 폴더 (훅 상태·승인 게이트 사본·계약 시험 목록)", "type": "max_age_days", "base": "TEMP", "glob": "p20-dispatch-state-*", "days": 3,
