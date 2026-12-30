@@ -9,23 +9,23 @@ description: |
 
 nodes:
   - id: draft
-    agent: claude-opus-4-8
+    agent: opus
     prompt: "{input} 에 대한 초안 작성. 모든 측면 포함."
 
   - id: critique-security
-    agent: claude-haiku-4-5
+    agent: haiku
     prompt: "초안을 보안 관점에서 비판. 취약점·위험·OWASP 패턴: {draft}"
 
   - id: critique-performance
-    agent: claude-haiku-4-5
+    agent: haiku
     prompt: "초안을 성능 관점에서 비판. bottleneck·O(n^2)·메모리: {draft}"
 
   - id: critique-readability
-    agent: claude-haiku-4-5
+    agent: haiku
     prompt: "초안을 가독성 관점에서 비판. 변수명·구조·주석·복잡도: {draft}"
 
   - id: synthesize
-    agent: claude-opus-4-8
+    agent: opus
     prompt: "3개 critique 를 통합해 최종안. 초안: {draft}, 비판: {critiques}"
 
 edges:

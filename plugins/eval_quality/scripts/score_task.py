@@ -15,6 +15,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(PROJECT_ROOT / ".claude" / "scripts" / "lib"))
+try:
+    from ai_registry import current_model
+    HAIKU_MODEL = current_model("haiku")
+except ImportError:                      # 키트 라이브러리 없이 복사해 쓰는 경우
+    HAIKU_MODEL = "claude-haiku-5-5"
 EVAL_LOG = PROJECT_ROOT / ".claude" / "state" / "evaluations.jsonl"
 
 SYSTEM_RUBRIC = """You are a strict code/output evaluator. Score 0-10 on 4 dimensions:
@@ -60,6 +66,15 @@ def derive_verdict(scores: dict) -> str:
     return "INCONCLUSIVE"
 
 
+def _cost(tokens_in: int, tokens_out: int, cache_hit: int, cache_write: int):
+    """단가 정본(lib/pricing.py) — 못 읽으면 None (금액을 지어내지 않음)."""
+    try:
+        from pricing import estimate_cost
+        return estimate_cost(HAIKU_MODEL, tokens_in, tokens_out, cache_hit_tokens=cache_hit, cache_write_tokens=cache_write)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def call_haiku(task_md: str, result_md: str) -> dict:
     """Call Haiku via anthropic SDK; cache rubric for 90% savings."""
     api_key = os.environ.get("ANTHROPIC_API_KEY")
@@ -76,8 +91,8 @@ def call_haiku(task_md: str, result_md: str) -> dict:
 
     try:
         resp = client.messages.create(
-            model="claude-haiku-4-5-20251001",
-            max_tokens=512,
+            model=HAIKU_MODEL,
+            max_tokens=4096,      # 생각하는 분량 포함 — 512 면 점수 JSON 이 나오기 전에 끝난다
             system=[{"type": "text", "text": SYSTEM_RUBRIC,
                      "cache_control": {"type": "ephemeral"}}],
             messages=[{"role": "user", "content": user}],
@@ -98,11 +113,11 @@ def call_haiku(task_md: str, result_md: str) -> dict:
     in_tok = usage.input_tokens
     out_tok = usage.output_tokens
     cache_hit = getattr(usage, "cache_read_input_tokens", 0) or 0
-    cost = (in_tok * 0.0008 + out_tok * 0.004 + cache_hit * 0.00008) / 1000
+    cost = _cost(in_tok, out_tok, cache_hit, getattr(usage, "cache_creation_input_tokens", 0) or 0)
     parsed["_meta"] = {
-        "model": "claude-haiku-4-5-20251001",
+        "model": HAIKU_MODEL,
         "tokens_in": in_tok, "tokens_out": out_tok,
-        "cache_hit": cache_hit, "cost_usd": round(cost, 6),
+        "cache_hit": cache_hit, "cost_usd": None if cost is None else round(cost, 6),
     }
     return parsed
 

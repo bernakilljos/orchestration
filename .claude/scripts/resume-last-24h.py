@@ -66,6 +66,8 @@ SNAPSHOT = ROOT / ".claude" / "context-cache" / "session-snapshot.md"
 
 CUTOFF_HOURS = 24
 MAX_CHARS = 3000  # systemMessage 폭주 방지
+BRIEF_CHARS = 1500        # compact·clear 뒤 진행 중 요청 요약 (원장 정본의 일부)
+TOTAL_CHARS = 9900        # 훅 출력이 10,000자를 넘으면 Claude Code 가 파일로 빼고 앞 2,000자만 전달한다 (공식 hooks 문서 12-30 확인)
 
 def _h(title: str) -> str:
     return f"\n## {title}\n"
@@ -207,9 +209,182 @@ def _sot_drift_section() -> str:
         return f"\n## ★ 정본 대조 검사 실행 실패 ({type(e).__name__}) — `python -X utf8 .claude/scripts/sot-drift-check.py` 직접 실행\n"
 
 
+HANDOFF_CHARS = 2600      # 6칸 인계 상한
+_TAIL_BYTES = 4_000_000   # 대화 기록은 끝부분만 읽는다
+_NOT_USER = ("<", "[LOOP]", "[SYSTEM NOTIFICATION", "[10분", "Stop hook feedback", "Another Claude session", "This session is being continued", "Tool loaded", "Caveat:")
+
+
+def _start_event() -> dict:
+    """compact·clear 로 시작했을 때만 {source, session_id, transcript} — clear 는 끝난 세션이 남긴 표식의 번호와 기록을 쓴다."""
+    try:
+        got = json.loads(os.environ.get("ORCH_SESSION_START") or "{}")
+    except ValueError:
+        return {}
+    if not isinstance(got, dict) or got.get("source") not in ("compact", "clear"):
+        return {}
+    ev = {"source": got["source"], "sid": str(got.get("session_id") or ""), "path": str(got.get("transcript_path") or "")}
+    if ev["source"] == "clear":
+        near = []
+        for f in (ROOT / ".claude" / "state").glob("clear-handoff.*.json"):
+            try:
+                d = json.loads(f.read_text(encoding="utf-8"))
+                if 0 <= datetime.now().timestamp() - float(d["at"]) < 120 and d["sid"] != ev["sid"]:
+                    near.append(d)
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+        ev["path"] = ""
+        if len(near) == 1:                            # 둘 이상이면 어느 창의 것인지 알 수 없다 → 이어받지 않는다
+            ev["sid"], ev["path"] = str(near[0]["sid"]), str(near[0].get("transcript_path") or "")
+    return ev
+
+
+def _why(text: str) -> str:
+    """오류 글에서 이유 한 줄 — 훅 차단이면 그 이유, 시험이면 실패 요약, 그 밖은 첫 오류 줄. 못 찾으면 UNKNOWN."""
+    m = re.search(r'"reason":\s*"((?:[^"\\]|\\.)*)"', text)
+    if m:
+        return re.sub(r"\\[nt]", " ", m[1]).strip()
+    lines = [x.strip() for x in text.splitlines() if x.strip()]
+    for rx in (r"^\S*(?:Error|Exception)\b.*:", r"^FAILED ", r"\b\d+ failed\b", r"(?i)\b(?:error|fatal|denied|not found)\b"):
+        hit = next((x for x in reversed(lines) if re.search(rx, x)), None)
+        if hit:
+            return hit.strip("= ")
+    return lines[0] if lines and not lines[0].startswith("Exit code") else "UNKNOWN (" + (lines[0] if lines else "출력 없음") + " · 오류 문구 없음)"
+
+
+def _read_transcript(path: str) -> dict:
+    out = {"asks": [], "files": [], "fails": {}, "last": ""}
+    with open(path, "rb") as f:
+        size = f.seek(0, 2)
+        f.seek(max(0, size - _TAIL_BYTES))
+        rows = f.read().decode("utf-8", "replace").splitlines()[1 if size > _TAIL_BYTES else 0:]
+    calls, names = {}, []
+    for row in rows:
+        try:
+            r = json.loads(row)
+        except ValueError:                            # 쓰다 만 줄
+            continue
+        if not isinstance(r, dict) or r.get("isSidechain"):
+            continue
+        mid = r.get("attachment") if isinstance(r.get("attachment"), dict) else {}
+        if mid.get("type") == "queued_command" and mid.get("commandMode") == "prompt":      # 작업 도중에 사용자가 보낸 말
+            who = mid.get("origin") if isinstance(mid.get("origin"), dict) else {}
+            said = " ".join(str(mid.get("prompt") or "").split())
+            if said and who.get("kind", "human") == "human" and not said.startswith(_NOT_USER):
+                out["asks"].append(said)
+            continue
+        msg = r.get("message") if isinstance(r.get("message"), dict) else {}
+        body = msg.get("content")
+        parts = [{"type": "text", "text": body}] if isinstance(body, str) else [c for c in body or [] if isinstance(c, dict)]
+        for c in parts:
+            kind = c.get("type")
+            if kind == "text" and str(c.get("text") or "").strip():
+                txt = " ".join(c["text"].split())
+                if msg.get("role") == "assistant":
+                    out["last"] = txt
+                elif msg.get("role") == "user" and r.get("promptSource", "typed") == "typed" and not r.get("isMeta") and not r.get("isCompactSummary") and not txt.startswith(_NOT_USER):
+                    out["asks"].append(txt)
+            elif kind == "tool_use":
+                given = c.get("input") if isinstance(c.get("input"), dict) else {}
+                calls[c.get("id")] = (c.get("name"), given)
+                if c.get("name") in ("Read", "Edit", "Write", "MultiEdit"):
+                    names.append(str(given.get("file_path") or ""))
+                elif isinstance(given.get("command"), str):      # 셸로 읽고 고친 파일
+                    names += re.findall(r"[\w./\\-]{1,200}/[\w.-]{1,100}\.\w{1,6}\b", given["command"][:20000])
+            elif kind == "tool_result":
+                name, given = calls.get(c.get("tool_use_id"), ("", {}))
+                what = " ".join(str(given.get("description") or given.get("file_path") or given.get("pattern") or name).split())
+                if not name:
+                    continue
+                if c.get("is_error"):
+                    v = c.get("content")
+                    v = v if isinstance(v, str) else "\n".join(str(x.get("text") or "") for x in v or [] if isinstance(x, dict))
+                    n = out["fails"].pop((name, what), {}).get("n", 0) + 1
+                    out["fails"][(name, what)] = {"n": n, "why": _why(v), "ok": False}
+                elif (name, what) in out["fails"]:
+                    out["fails"][(name, what)]["ok"] = True
+    for n in reversed(names[-300:]):                      # 가장 최근 것부터 · 이 프로젝트에 실제로 있는 파일만
+        try:
+            f = (ROOT / n).resolve()
+            rel = f.relative_to(ROOT).as_posix()
+            if n and rel not in out["files"] and f.is_file():
+                out["files"].append(rel)
+        except (ValueError, OSError):
+            continue
+        if len(out["files"]) >= 8:
+            break
+    return out
+
+
+def section_handoff(ev: dict) -> str:
+    """R799 6칸 인계 — 목표·지금 상태·쓰는 파일·바꾼 것·실패한 것과 이유·다음 할 일. 새로 저장하는 것 없이 대화 기록과 git 에서 읽는다."""
+    if not ev.get("path"):
+        return ""
+    try:
+        got = _read_transcript(ev["path"])
+    except OSError as e:
+        return _h("★ 이어받기 6칸") + f"- 대화 기록을 읽지 못함 ({type(e).__name__}) — 아래 원장과 할 일로 이어간다\n"
+
+    def git(*a):
+        try:
+            r = subprocess.run(["git", *a], cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
+            return r.stdout if r.returncode == 0 else ""
+        except (OSError, subprocess.SubprocessError):
+            return ""
+    dirty = [x[3:].split(" -> ")[-1].strip('"') for x in git("status", "--porcelain").splitlines() if len(x) > 3]
+
+    def when(x):
+        try:
+            return (ROOT / x).stat().st_mtime
+        except OSError:
+            return 0.0
+    recent = sorted(dirty, key=when, reverse=True)[:8]
+    lines = ["- 목표: " + (" / ".join(f"«{a[:160]}»" for a in got["asks"][-3:]) or "UNKNOWN (사용자 말이 기록 끝부분에 없음)"),
+             f"- 지금 상태: HEAD {git('rev-parse', '--short', 'HEAD').strip() or 'UNKNOWN'} · 커밋 안 된 파일 {len(dirty)}개 · 마지막 보고: {got['last'][:240] or 'UNKNOWN'}",
+             "- 쓰는 파일(먼저 다시 읽을 것): " + (", ".join(got["files"]) or "없음"),
+             "- 바꾼 것(최근 순): " + (", ".join(recent) or "없음")]
+    fails = list(got["fails"].items())
+    todo = [x for x in fails if not x[1]["ok"]][-5:]
+    done = [x for x in fails if x[1]["ok"]][-2:]
+    lines.append("- 실패한 것과 이유:" + ("" if todo or done else " 없음"))
+    lines += [f"  · [미해결 {v['n']}회] {k[1][:90]} — {v['why'][:170]} → 같은 방법으로 다시 하지 않는다" for k, v in todo]
+    lines += [f"  · [해결됨] {k[1][:90]} — 처음 이유: {v['why'][:90]}" for k, v in done]
+    lines.append("- 다음 할 일: 아래 «이어서 할 일»")
+    text = "\n".join(lines)
+    try:
+        import redact
+        text = redact.mask(text)
+    except ImportError:                               # 가릴 수 없으면 원문을 싣지 않는다
+        return _h("★ 이어받기 6칸") + "- 가림 도구(lib/redact.py)가 없어 싣지 않음\n"
+    return _h("★ 이어받기 6칸") + text[:HANDOFF_CHARS] + "\n"
+
+
+def section_active_requests(ev: dict) -> str:
+    """compact·clear 직후에만: 이 세션(없으면 최근)의 진행 중 요청 원문·금지·열린 항목.
+    12-30 R799: 같은 요약을 PostCompact 훅이 출력하지만 그 출력은 Claude 에게 전달되지 않는다 → 전달되는 SessionStart 로 연결."""
+    if not ev:
+        return ""
+    try:
+        r = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/request-ledger.py"), "compact-brief",
+                            "--session", ev["sid"], "--max-chars", str(BRIEF_CHARS)],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=6, cwd=str(ROOT))
+        text = r.stdout.strip() if r.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        text = ""
+    if not text:
+        return _h("★ 진행 중 요청 읽기 실패") + "- `python -X utf8 .claude/scripts/request-ledger.py compact-brief` 로 직접 확인\n"
+    if "진행 중 요청 없음" in text:
+        return ""
+    if "세션 일치 없음" in text.splitlines()[0]:      # /clear 는 세션 번호가 바뀐다 — 남의 요청 원문은 싣지 않고 있다는 것만 알린다 (R799 세션 격리)
+        return ("\n[원장] 이 세션 번호로 등록된 요청은 없음 · 다른 세션의 열린 요청은 있음(내용은 싣지 않음) — "
+                "이어서 하려면 `python -X utf8 .claude/scripts/request-ledger.py status` 로 확인\n")
+    return "\n" + text + "\n"
+
+
 def main():
+    ev = _start_event()
+    handoff = section_handoff(ev)
     parts = [
-        section_current_trace(),
+        "" if handoff else section_current_trace(),      # 실패 기록은 6칸에 있다 — 같은 내용을 두 번 싣지 않는다
         section_session_summary(),
         section_pending_tasks(),
         section_recent_commits(),
@@ -219,8 +394,9 @@ def main():
     body = "\n".join(p for p in parts if p).strip()
     # 2026-11-12 (R245): 이력이 비어 있으면(새 DB·다른 머신) next-actions 에 할 일이 있어도 아무것도 주입하지 않고
     #   끝났다 — 이어서 할 일이 있으면 본문이 없어도 진행한다.
+    active = handoff + section_active_requests(ev)                   # 이력이 비어 있어도 진행 중 요청은 전달한다 (12-30 설계 검증 8회차)
     # 8aef8f89 검토: 최초 저장부터 실패해 next-actions.md 가 없어도 미저장 기록이 있으면 경고를 전달해야 한다
-    if (not body and not (ROOT / ".claude" / "state" / "next-actions.md").is_file()
+    if (not body and not active and not (ROOT / ".claude" / "state" / "next-actions.md").is_file()
             and not (ROOT / ".claude" / "logs" / "next-actions-unsaved.log").is_file()):
         return  # 복구할 거 없음
     body = _sanitize(body)[:MAX_CHARS]
@@ -269,7 +445,9 @@ def main():
         top += ("\n## ★ 공식 변경 알림 미처리 — `.claude/state/changelog-new.md` 와 `changelog-cache/` 의 새 내용(.prev 대비)을 읽고 "
                 "영향 있는 것만 반영 후 알림 파일 삭제\n")
     top += _sot_drift_section()
+    top = active + top
     header = header.replace("\n## ★ 이어서 할 일", top + "\n## ★ 이어서 할 일", 1) if top and "\n## ★ 이어서 할 일" in header else header + top
+    body = body[:max(0, TOTAL_CHARS - len(header))]      # 넘치면 뒤쪽 이력부터 줄인다 (할 일·진행 중 요청은 앞)
     # 사용자 지시 '--json' 시 SessionStart hook JSON 직접 반환 (shell escape 우회)
     if "--json" in sys.argv:
         import json as _j

@@ -1,4 +1,7 @@
 ---
+paths:
+  - ".claude/rules/**"
+  - "CLAUDE.md"
 scope: kit
 ---
 

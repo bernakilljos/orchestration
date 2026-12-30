@@ -128,8 +128,7 @@ claude mcp add telegram -s user \
 
 **3주차 활용 예 — 작업 완료 알림**:
 ```bash
-# Claude 가 task 끝날 때 자동 알림 (.claude/hooks/SessionEnd.sh 참조)
-# Hook 안에서 MCP 호출하거나, scripts/notify-telegram.sh 로 직접 curl 도 가능
+# Claude 가 task 끝날 때 자동 알림 (.claude/settings.json 의 hooks.SessionEnd 에 아래 명령을 등록)
 curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
   -d chat_id="${TELEGRAM_CHAT_ID}" \
   -d text=" Claude task 완료: $(date)"

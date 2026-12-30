@@ -30,6 +30,15 @@ sys.path.insert(0, str(Path(__file__).parent))
 from state_db import record_metric, add_spend, check_daily_rollover
 
 
+def _full_name(model: str) -> str:
+    """워커가 넘긴 별칭(sonnet·haiku·opus) → 정본의 모델 이름 (단가표가 이름으로 찾는다) · 그 밖은 그대로."""
+    try:
+        from ai_registry import FAMILY_TIERS, current_model
+        return current_model(model) if model in FAMILY_TIERS else model
+    except ImportError:
+        return model
+
+
 def estimate_cost(model: str, tokens_in: int, tokens_out: int,
                   cache_hit_tokens: int = 0, cache_write_tokens: int = 0):
     """비용 추정 — 정본 lib/pricing.py 에 위임 (12-23 · 자체 예비 표 삭제).
@@ -186,7 +195,7 @@ def main():
 
     cost = record_api_call(
         ai=args.ai,
-        model=args.model,
+        model=_full_name(args.model),
         tokens_in=args.tokens_in,
         tokens_out=args.tokens_out,
         latency_ms=args.latency_ms,

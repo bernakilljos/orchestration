@@ -9,6 +9,7 @@ import importlib.util
 import json
 import os
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -266,7 +267,8 @@ def test_serial_stage_waits_until_the_cpu_is_quiet(tmp_path, monkeypatch, loads,
     (tmp_path / ".claude/config/sandbox-policy.json").write_text(json.dumps({"gate_timing_quiet_cpu_pct": 50, "gate_timing_quiet_wait_sec": limit}), encoding="utf-8")
     clock, seen, seq = [1000.0], [], iter(loads)
     monkeypatch.setattr(time, "monotonic", lambda: clock[0])
-    monkeypatch.setattr(time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    me, real_sleep = threading.get_ident(), time.sleep      # 이 시험 스레드의 sleep 만 — 앞 시험이 남긴 배경 스레드(web-control 5초 주기)까지 가로채면 기록이 섞인다
+    monkeypatch.setattr(time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s) if threading.get_ident() == me else real_sleep(s))
     monkeypatch.setattr(iv, "_isolation_probe", lambda: seen.append(1) or {"others": 0, "cpu_pct": next(seq)})
     p = iv._wait_quiet(tmp_path, 1000.0 + left)
     assert (len(seen), p["cpu_pct"], p["waited_sec"]) == (calls, last, 3.0 * (calls - 1))

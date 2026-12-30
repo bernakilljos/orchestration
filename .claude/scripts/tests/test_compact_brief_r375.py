@@ -66,6 +66,28 @@ def test_hook_appends_brief_only_on_post_compact(tmp_path):
     assert "COMPACT 직전 규칙" in pre and "원장 재주입" not in pre
 
 
+@pytest.mark.skipif(BASH is None, reason="bash 없음")
+@pytest.mark.parametrize("kit", [True, False])
+def test_kit_rules_only_in_the_kit_repo(tmp_path, kit):
+    """12-30 R799: 전파 대상(plugins 있음 · setup/modules 없음 · 전파 기록 있음)에는 키트 커밋 규칙을 내지 않고 요청 요약은 그대로 낸다."""
+    proj = tmp_path / "proj"
+    for d in ("plugins/exec_orch", ".claude/scripts/lib", ".claude/state", ".claude-plugin"):
+        (proj / d).mkdir(parents=True)
+    (proj / ".claude-plugin/plugin.json").write_text("{}", encoding="utf-8")
+    shutil.copytree(SCRIPTS / "lib", proj / ".claude/scripts/lib", dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy2(SCRIPTS / "request-ledger.py", proj / ".claude/scripts/request-ledger.py")
+    (proj / ".claude/state/request-ledger.json").write_text(json.dumps({"requests": REQS}, ensure_ascii=False), encoding="utf-8")
+    if kit:
+        (proj / "setup/modules").mkdir(parents=True)
+    else:
+        (proj / ".claude/state/kit-merge-manifest.json").write_text("{}", encoding="utf-8")
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(proj), "CLAUDE_CODE_SESSION_ID": "S1"}
+    r = subprocess.run([BASH, os.environ.get("KIT_PCR_SRC") or str(HOOK)], input=json.dumps({"hook_event_name": "PostCompact"}),
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=60)
+    assert r.returncode == 0 and "원장 재주입" in r.stdout
+    assert ("COMPACT 직전 규칙" in r.stdout) is kit
+
+
 # ---- R375 개선 3: 요구사항 ↔ 변경 파일 자동 대조 ([추정] 후보) ----
 
 

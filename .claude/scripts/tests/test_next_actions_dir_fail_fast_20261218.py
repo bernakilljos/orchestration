@@ -1,5 +1,7 @@
 """next-actions 자리에 폴더가 있으면 재시도 없이 바로 실패한다 · 파일 공유 위반은 계속 재시도한다 (2026-12-18)."""
 import importlib.util
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -14,7 +16,8 @@ def na(monkeypatch, tmp_path):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     naps = []
-    monkeypatch.setattr(mod.time, "sleep", naps.append)
+    me, real_sleep = threading.get_ident(), time.sleep      # 이 시험 스레드의 sleep 만 — 앞 시험이 남긴 배경 스레드(5초 주기)까지 가로채면 기록이 섞인다
+    monkeypatch.setattr(mod.time, "sleep", lambda s: naps.append(s) if threading.get_ident() == me else real_sleep(s))
     mod.naps = naps
     return mod
 

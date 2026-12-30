@@ -185,6 +185,20 @@ def test_yield_is_held_only_while_work_exists(tmp_path, monkeypatch):
     assert wait_with_work.run(SimpleNamespace(project_dir=str(tmp_path / "none"), raw="{}")) is None   # 판정 실패 = 막지 않음
 
 
+def test_wait_check_speaks_only_to_the_main_session(tmp_path, monkeypatch):
+    """하위 에이전트의 Yield 에는 메인 세션의 남은 작업을 지시하지 않는다 (12-30: 쓰기 금지 점검 에이전트가 막힘)."""
+    from types import SimpleNamespace
+    hooks = Path(LEDGER_PY).resolve().parents[2] / ".claude" / "hooks"
+    monkeypatch.syspath_prepend(str(hooks / "prompt"))
+    monkeypatch.syspath_prepend(str(hooks / "tool"))
+    import wait_with_work
+    (tmp_path / ".claude" / "scripts").mkdir(parents=True)
+    (tmp_path / ".claude" / "scripts" / "request-ledger.py").write_text("def running_gate_tasks(p): return []\ndef independent_next(p): return 'WORK'\n", encoding="utf-8")
+    run = lambda **k: wait_with_work.run(SimpleNamespace(project_dir=str(tmp_path), raw=json.dumps(k)))
+    assert run(tool_name="Yield") is not None
+    assert run(tool_name="Yield", agent_id="a1") is None
+
+
 def test_hold_next_skips_only_constrained_work_for_this_session(tmp_path, monkeypatch):
     """지금만 못 하는 작업(자원·의존성)은 사유를 적고 건너뜀 — 나머지는 계속 · 전부 보류면 대기 허용 · 다른 세션·상태 파일에 영향 없음."""
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SID)

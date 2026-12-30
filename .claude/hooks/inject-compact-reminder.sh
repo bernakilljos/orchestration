@@ -99,7 +99,7 @@ pct = tokens / limit * 100
 
 # 2026-10-06 실측 (이 PC compact 29건): 소요가 토큰에 비례하지 않는다 —
 #   21만 91s · 33만 169s · 56만 211s · 97~100만(자동) 중앙 173s. 50% 조기 compact 는 1회 시간은 같고 횟수만 2배.
-#   → 90%+ 는 «작업 단위가 끝났으면 /clear (0초 · resume-last-24h 가 자동 복구)», 진행 중이면 97% 자동 compact 대기.
+#   → 90%+ 는 «작업 단위가 끝났으면 /clear (0초 · resume-last-24h 가 자동 복구)», 진행 중이면 자동 compact 대기.
 RED = "\033[1;31m"; YEL = "\033[1;33m"; RST = "\033[0m"
 
 # /clear 안전 판정 (ICM·RMS 세션 개선 1006 을 일반화해 역병합)
@@ -117,6 +117,16 @@ def _safe_to_clear(root):
     except Exception as e:
         return (None, "판정 모듈 확인 실패 (%s)" % type(e).__name__)
 
+def _auto_compact():
+    try:
+        import importlib.util as ilu
+        spec = ilu.spec_from_file_location("_icr", os.environ["ICR_PY"])
+        m = ilu.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m._auto_compact()
+    except Exception:
+        return "자동 compact"
+
 if pct >= 75:
     ok, why = _safe_to_clear(cwd)
     if ok is True:
@@ -126,9 +136,9 @@ if pct >= 75:
     else:
         verdict = f"/clear 안전 판정 불가 ({why})."
     if pct >= 90:
-        print(f"{RED}[!!] 토큰 {pct:.0f}% ({tokens:,}/{limit:,}) - ★남은 작업이 있으면 사용자에게 compact·/clear 를 요청하지 말고 그대로 계속한다 (97% 자동 compact 는 작업을 이어 가지만, 사용자가 직접 compact·clear 하면 다음 메시지까지 멈춘다). 작업이 다 끝났을 때만 안내: {verdict}{RST}")
+        print(f"{RED}[!!] 토큰 {pct:.0f}% ({tokens:,}/{limit:,}) - ★남은 작업이 있으면 사용자에게 compact·/clear 를 요청하지 말고 그대로 계속한다 ({_auto_compact()} 는 작업을 이어 가지만, 사용자가 직접 compact·clear 하면 다음 메시지까지 멈춘다). 작업이 다 끝났을 때만 안내: {verdict}{RST}")
     else:
-        print(f"{YEL}[!] 토큰 {pct:.0f}% ({tokens:,}/{limit:,}) - ★남은 작업이 있으면 사용자에게 compact·/clear 를 요청하지 말고 그대로 계속한다 (97% 자동 compact 는 작업을 이어 가지만, 사용자가 직접 compact·clear 하면 다음 메시지까지 멈춘다). 작업이 다 끝났을 때만 안내: {verdict}{RST}")
+        print(f"{YEL}[!] 토큰 {pct:.0f}% ({tokens:,}/{limit:,}) - ★남은 작업이 있으면 사용자에게 compact·/clear 를 요청하지 말고 그대로 계속한다 ({_auto_compact()} 는 작업을 이어 가지만, 사용자가 직접 compact·clear 하면 다음 메시지까지 멈춘다). 작업이 다 끝났을 때만 안내: {verdict}{RST}")
 elif pct >= 60:
     print(f"[i] 토큰 {pct:.0f}% - 큰 파일 read 자제. 남은 작업은 그대로 계속 (compact 를 사용자에게 미루지 않는다).")
 PYEOF

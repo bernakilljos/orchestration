@@ -471,10 +471,48 @@ def _mask_rest(text):
     return _FLOOR.sub(lambda m: _FLOOR_LEFT.sub(put, m.group()) if MASK in m.group() else m.group(), text)
 
 
+# 12-30 결함 50건 37~39번: 텔레그램 봇 토큰, XML 비밀번호, 주민·카드·전화번호가 기록에 그대로 남았다 (가리는 범위만 넓힘)
+_TELEGRAM = re.compile(r"(?:(?<!\d)\d{8,10}|\[MASKED\]):AA[A-Za-z0-9_-]{33}(?![A-Za-z0-9_-])")
+_XML_SECRET = re.compile(r"(<(?:[\w.-]{1,40}:)?([\w.-]{0,40}(?:password|passwd|passphrase|pwd|secret|token|api[_-]?key|비밀번호)(?:value)?)(?:\s[^<>]{0,400})?(?<!/)>(?:\s{0,40}<(?:value|string)>)?)(?!\s*\[MASKED\]\s*<)(\s*(?:<!\[CDATA\[(?:(?!\]\]>).){1,4000}\]\]>|[^<\s][^<]*))(?=<)", re.I | re.S)
+_XML_NOT_NAME = re.compile(r"^(?:is|has|use|show|enable|max|min|num|count)(?=[A-Z_.-])|^(?:max|min|num|is|has)[_-]")
+# 앞뒤 경계는 영문·숫자만 본다 — 파이썬 \w 는 한글을 포함해 «010-…입니다» 를 놓친다
+_L, _R = r"(?:(?<![A-Za-z0-9.-])|(?<=\b[Tt]el-)|(?<=\bTEL-)|(?<=\b[Nn]o\.))", r"(?![A-Za-z0-9-])"
+# 주민번호는 생년월일 자리가 맞고 하이픈이 있을 때만 (붙여 쓴 13자리는 밀리초 시각과 구분되지 않는다)
+_PERSON_NO = re.compile(_L + r"\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\s?[-–]\s?[1-8]\d{6}" + _R)
+# 실제 카드 앞자리만 — 20 으로 시작하는 16자리는 날짜가 든 실행 번호다
+_CARD_NO = re.compile(_L + r"(?:(?:4\d{3}|5[1-5]\d{2}|2[2-7]\d{2}|35\d{2}|6\d{3}|9\d{3})([- .]?)\d{4}\1\d{4}\1\d{4}|3[47]\d{2}([- ]?)\d{6}\2\d{5})" + _R)
+_PHONE_NO = re.compile(_L + r"(?:(?:\+?82[- ]?\(?0?\)?|\(?0)1[016789](?:\)?[-. ]\d{3,4}[-. ]\d{4}|\)\d{3,4}-?\d{4}|\d{8})|\(?0(?:2|[3-6]\d|70)(?:-|\)\s?)\d{3,4}-\d{4})" + _R)
+
+
+def _put_xml(m):
+    """참·거짓·개수·경로처럼 비밀이 아닌 값은 남긴다 — 비밀번호 칸은 가리는 쪽, 토큰·비밀 칸은 숫자가 든 8자 이상만."""
+    name, val = m[2], m[3].strip()
+    if _XML_NOT_NAME.search(name) or val.lower() in ("true", "false", "null", "none", "string"):
+        return m[0]
+    low = name.lower().removesuffix("value")
+    if low == "pwd" and re.fullmatch(r"/[\w./ ~-]*", val):                      # 작업 폴더
+        return m[0]
+    if low.endswith(("token", "secret", "key")) and not (len(val) >= 8 and re.search(r"\d", val)):
+        return m[0]
+    return m[1] + MASK
+
+
+def _card_ok(num) -> bool:
+    """카드 번호 검증 숫자(Luhn) — 실행 번호·시각 같은 16자리 숫자를 가리지 않게."""
+    d = [int(c) for c in num if c.isdigit()][::-1]
+    return (sum(d[0::2]) + sum(sum(divmod(2 * x, 10)) for x in d[1::2])) % 10 == 0
+
+
+def _mask_personal(text):
+    text = _XML_SECRET.sub(_put_xml, _TELEGRAM.sub(MASK, text))
+    text = _CARD_NO.sub(lambda m: MASK if _card_ok(m[0]) else m[0], _PERSON_NO.sub(MASK, text))
+    return _PHONE_NO.sub(MASK, text)
+
+
 def mask(text):
     """문자열의 비밀정보를 [MASKED] 로 바꾼다. 문자열이 아니면 그대로 돌려준다 (None 포함)."""
     if not isinstance(text, str):
         return text
     if "PRIVATE KEY" in text:
         text = _mask_pem(text)
-    return _mask_rest(_mask_curl(_MORE_KEYS.sub(MASK, SECRET_RE.sub(MASK, _mask_named(text)))))      # 접두 키를 먼저 가리면 «password: 접두키 and 값» 의 뒤가 남는다
+    return _mask_personal(_mask_rest(_mask_curl(_MORE_KEYS.sub(MASK, SECRET_RE.sub(MASK, _mask_named(text))))))      # 접두 키를 먼저 가리면 «password: 접두키 and 값» 의 뒤가 남는다

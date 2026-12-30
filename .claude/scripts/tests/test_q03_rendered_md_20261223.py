@@ -24,7 +24,7 @@ import agent_registry as ar  # noqa: E402
 SRC = Path(os.environ.get("Q03_AGENTS_SRC") or KIT / "plugins" / "exec_orch" / "agents")
 DEPLOYED = KIT / ".claude" / "agents"
 MANIFEST = KIT / ".claude" / "config" / "agent-manifest.yaml"
-GEN8 = ["performance", "security", "qa", "dba", "devops", "frontend", "backend", "document"]
+GEN8 = ["performance", "security", "qa", "dba", "devops", "frontend", "backend", "document", "uiux"]      # 12-30 R793: uiux 를 직접 부를 수 있게 생성
 WRITE_TOOLS = {"Edit", "Write", "MultiEdit"}
 
 
@@ -54,15 +54,15 @@ def test_architect_copies_identical_with_frontmatter():
     assert meta["name"] == "architect" and meta["tools"] == "Read, Grep, Glob, Bash"
 
 
-def test_md_agents_23_and_write_tools(monkeypatch):
+def test_md_agents_24_and_write_tools(monkeypatch):
     monkeypatch.setattr(ar, "AGENTS_DIR", DEPLOYED)
     monkeypatch.setattr(ar, "MANIFEST_CANDIDATES", (MANIFEST,))
     monkeypatch.setattr(ar, "MANIFEST_LOCAL_CANDIDATES", (), raising=False)
     ags = ar.load_agents()
     assert ar.MANIFEST_ERRORS == []
     md = [a for a in ags if a["file"].endswith(".md")]
-    assert len(md) == 23
+    assert len(md) == 24
     new9 = {a["name"]: a for a in md if a["name"] in GEN8 + ["architect"]}
-    assert len(new9) == 9
+    assert len(new9) == 10
     assert sorted(n for n, a in new9.items() if WRITE_TOOLS & set(a["tools"])) == ["backend", "document", "frontend"]
     assert all(a.get("opt_in") and a.get("contracts") for a in new9.values())    # 역할 지정 때만 후보 · 계약 붙음

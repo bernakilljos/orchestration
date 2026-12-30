@@ -40,16 +40,8 @@ Step 3 — Verify
 
 ## 3. 자동 적용 (hook-01-pre-task 보강)
 
-`hook-01-pre-task.sh` 가 task-instruction.md 의 12 기법 4개 누락 감지 시:
-
-```bash
-if [ -n "$MISSING_TECH" ]; then
-  # 자동 meta-prompting 트리거
-  python .claude/scripts/meta-rewrite.py "$TASK_INSTR" --rewrite >> "$TASK_INSTR.v2"
-  diff "$TASK_INSTR" "$TASK_INSTR.v2" > "$TASK_INSTR.meta.diff"
-  echo "[META] auto-rewrite 제안: $TASK_INSTR.v2 (diff: $TASK_INSTR.meta.diff)"
-fi
-```
+자동으로 다시 써 주는 스크립트는 없다. task-instruction.md 에 12 기법 중 4개 이상이 빠졌으면 Claude 가 위 Step 1~3 을 직접 하고,
+원본을 덮기 전에 바뀐 부분을 `git diff` 로 확인한다.
 
 ## 4. 무한 재귀 방지
 
@@ -110,4 +102,3 @@ Show CoT before code.
 - `plugins/exec_orch/codex/task-instruction-template.md` § 1~10
 - `plugins/eval_quality/skills/llm-as-judge.md`
 - `plugins/exec_orch/skills/auto-planner.md` (5단계 plan 의 § 2 분석 단계와 연결)
-- `.claude/scripts/meta-rewrite.py` (handler — 미구현 시 task 위임)

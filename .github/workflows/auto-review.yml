@@ -7,16 +7,18 @@ on:
 jobs:
   smoke-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - name: Install deps
-        run: pip install psutil chromadb python-docx PyMuPDF pillow pywin32 || true
+        # 12-30: pywin32 는 Windows 전용이라 리눅스에서 설치 전체가 실패했고, «|| true» 가 그 실패를 가렸다
+        run: pip install psutil chromadb python-docx PyMuPDF pillow "pywin32; sys_platform == 'win32'"
       - name: Validate plugin schemas
         run: python .claude/scripts/validate-plugin-schema.py
       - name: Verify image fit
-        run: python .claude/scripts/verify-image-fit.py docs/screens/arch-kor || true
+        run: python .claude/scripts/verify-image-fit.py docs/screens/arch-kor
       - name: Smoke test
-        run: bash .claude/scripts/smoke-test.sh || true
+        run: bash .claude/scripts/smoke-test.sh

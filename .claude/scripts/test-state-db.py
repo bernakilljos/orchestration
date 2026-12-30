@@ -8,6 +8,8 @@ from pathlib import Path
 # Add lib to path
 script_dir = Path(__file__).parent
 sys.path.insert(0, str(script_dir / "lib"))
+import smoke_env  # noqa: E402
+smoke_env.isolate()      # 운영 DB 를 건드리지 않게 — state_db 보다 먼저
 
 from state_db import (
     init_schema, get_db_path, get_db,
@@ -120,7 +122,7 @@ def test_task_release():
 def test_lock_expiry():
   """Test stale lock expiration."""
   try_lock_task("task-003", "/path/to/task3.md", "worker-1", ttl_sec=1)  # Expires in 1 sec
-  time.sleep(1.5)  # Wait for expiry
+  time.sleep(2.1)  # 만료 시각은 초 단위로 잘려 저장된다 — 1.5초면 실행 시점에 따라 아직 같은 초일 수 있다
 
   count = expire_stale_locks()
   assert count >= 1, f"Stale lock should be expired, got count={count}"

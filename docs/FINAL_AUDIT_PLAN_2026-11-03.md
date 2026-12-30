@@ -996,7 +996,7 @@ T1 결과 브랜치 6 (`repair/t1-*` · `repair-apply/T1-*`) · Evidence · 무�
 | kit 폴더 | Authenticated Users Modify (상속) · **CodexSandboxUsers Modify (명시)** · 미확인 SID Modify | Codex 샌드박스 계정도 승인 저장소 수정 가능 |
 - scratchpad 가짜 저장소 (`acl_sim.py` 8/8 OS PASS): 상속 끊고 SYSTEM·Administrators 만 두면 Agent 의 비밀 파일 읽기·DB 쓰기를 **Windows 가 실제 거부** · Administrators ACE 로도 못 들어감 (거부 전용). 그러나 **저장소 소유자가 Agent 계정이면 Agent 가 스스로 권한 복구** 됨 · 비관리자 토큰으로는 소유자를 다른 주체로 못 넘김.
 - 최소 ACL 설계: 승인 저장소 폴더 = 소유자 브로커 계정 · 상속 끊기 · ACE = 브로커 F · SYSTEM F · Administrators F · **Agent·Authenticated Users·CodexSandboxUsers 없음** (읽기도 없음 — 행 열람은 브로커 API `list/status`). 생성·소유자 지정은 관리자 1회 작업.
-- 남는 경로: Agent 계정이 관리자 그룹이라 UAC 상승 (사용자 클릭) 또는 UAC 우회 시 무력. 완전 분리 = Agent 를 **비관리자 표준 계정** 으로 실행 (또는 <사용자 계정> 를 Administrators 에서 빼고 별도 관리자 계정 사용).
+- 남는 경로: Agent 계정이 관리자 그룹이라 UAC 상승 (사용자 클릭) 또는 UAC 우회 시 무력. 완전 분리 = Agent 를 **비관리자 표준 계정** 으로 실행 (또는 <사용자 계정> 을 Administrators 에서 빼고 별도 관리자 계정 사용).
 
 **3. 승인 채널 [확인·문서]**
 - 현재 `/approve` 프롬프트는 모델에 그대로 전달되고 `prompt-dispatch` 20개 훅이 모두 실행 · `save-user-prompt` (orca.db conversations) · `ledger-auto-register` (request-ledger.json) 이 원문 저장 · 차단 경로 없음.
@@ -1057,7 +1057,7 @@ T1 결과 브랜치 6 (`repair/t1-*` · `repair-apply/T1-*`) · Evidence · 무�
   | Codex·Gemini OAuth | <사용자 계정> 프로필 | 쓰려면 Agent 계정에서 따로 로그인 (유료 호출 경계는 브로커 정책 따름) |
   | worktree 26개 | kit `.repair-sandbox` 21 · `C:\pjt` 1 · **<사용자 계정> 프로필 4** | 프로필 4개는 접근 불가 → 전환 전 목록화·필요 시 재생성 |
   | kit 스크립트 51개 | `Path.home()`·`%USERPROFILE%` 사용 | Agent 프로필 기준으로 자동 전환 (하드 경로 없음) |
-- kit 폴더 ACL 설계: Agent = 개발 트리 Modify · `.claude/hooks`·`.claude/settings.json`·`approval-gate.py`·보호 hook = 읽기·실행만 (변경은 <사용자 계정> 가 검토 후 반영) · 승인 저장소·예산·브로커 비밀 = kit 밖 브로커 소유 폴더 (Agent ACE 없음). 기존 Authenticated Users Modify 상속은 보호 경로에서 끊는다.
+- kit 폴더 ACL 설계: Agent = 개발 트리 Modify · `.claude/hooks`·`.claude/settings.json`·`approval-gate.py`·보호 hook = 읽기·실행만 (변경은 <사용자 계정> 이 검토 후 반영) · 승인 저장소·예산·브로커 비밀 = kit 밖 브로커 소유 폴더 (Agent ACE 없음). 기존 Authenticated Users Modify 상속은 보호 경로에서 끊는다.
 
 **2. 사용자 승인 채널 (프롬프트 TOTP 최종안 제외)**
 - 원칙: 승인 비밀은 Agent 세션 (모델·프롬프트 훅·transcript·history) 에 절대 들어오지 않는다. 같은 데스크톱 입력도 Agent 가 관찰·주입할 수 있으므로 PC 화면 입력도 쓰지 않는다.
@@ -1331,7 +1331,7 @@ T1 결과 브랜치 6 (`repair/t1-*` · `repair-apply/T1-*`) · Evidence · 무�
 | `%USERPROFILE%` (<사용자 계정>) | 없음 (SYSTEM·Administrators·<사용자 계정> 만) | Python·claude.exe·자격 증명은 여기 → orca-agent 접근 불가 |
 - 결론: kit 고유 설정이 아니라 **루트 기본 상속**. orca-agent(Users 구성원 = Authenticated Users) 는 kit 전체 수정 가능 · `BUILTIN\Users RX` 때문에 `orca.db` **읽기도 가능**.
 - `DC`(하위 삭제) 가 있는 명시 ACE 는 하위 파일 권한과 무관하게 삭제·교체를 허용 → 보호 경로는 상속 끊기와 함께 이 명시 ACE 도 정리해야 한다.
-- <사용자 계정> 는 kit 에 명시 ACE 가 없고 평소(비승격 토큰 · Administrators 거부 전용) **Authenticated Users M 으로 쓰고 있다** → AU 를 빼려면 <사용자 계정> 명시 쓰기 ACE 를 먼저 넣어야 개발이 깨지지 않는다.
+- <사용자 계정> 은 kit 에 명시 ACE 가 없고 평소(비승격 토큰 · Administrators 거부 전용) **Authenticated Users M 으로 쓰고 있다** → AU 를 빼려면 <사용자 계정> 명시 쓰기 ACE 를 먼저 넣어야 개발이 깨지지 않는다.
 - 별건 [확인]: 로컬 계정 `rdpuser` = **활성 Administrators + Remote Desktop Users** (마지막 로그인 2026-10-07). orca-agent 격리와 무관하지만 관리자 계정이 하나 더 있다는 사실을 기록 (변경 없음).
 
 **2. 보호 대상 구분 (게이트 실행 경로 기준 · tool-dispatch.py → hooks/tool/*.py·_common.py → hooks/prompt/ → approval-gate.py → scripts/lib/state_db.py → orca.db)**
@@ -1423,7 +1423,7 @@ T1 결과 브랜치 6 (`repair/t1-*` · `repair-apply/T1-*`) · Evidence · 무�
 3. `(Get-FileHash C:\pjt\orchestration_v1\.claude\scripts\stage1-agent-isolation-check.ps1).Hash` 가 기록된 SHA256 과 같은지 확인 — 다르면 실행하지 않는다.
 4. `powershell -NoProfile -ExecutionPolicy Bypass -File C:\pjt\orchestration_v1\.claude\scripts\stage1-agent-isolation-check.ps1`
 5. 로그인·자격 증명 창이 뜨면 입력하지 않고 닫는다.
-6. 끝에 표시되는 결과 파일 경로를 확인하고 <사용자 계정> 로 돌아온다 (kit 사본은 `.claude\state\stage1\`).
+6. 끝에 표시되는 결과 파일 경로를 확인하고 <사용자 계정> 으로 돌아온다 (kit 사본은 `.claude\state\stage1\`).
 - 예상 (실측 전 예측): 프로필 차단 항목 PASS · **5·5s(DB 읽기)·5w·5g·5h FAIL** (kit 상속 권한) · C4 BLOCKED → 판정 FAIL. 이 FAIL 목록이 Broker 분리·A-2 범위를 확정하는 실측 근거다.
 - 검사 추가: `5s` sessions.db 읽기 (토큰 사본이 orca.db 밖에도 있음 [확인]). 현재 스크립트 SHA256 = `CF3A642F7D172E3A917DC441879BF6CC5BAEF74065D9CD547E45D5D1333CD48C` (§62 의 FF1A… 는 대체됨).
 
@@ -1536,7 +1536,7 @@ T1 결과 브랜치 6 (`repair/t1-*` · `repair-apply/T1-*`) · Evidence · 무�
 | S2 | Python 컴퓨터 전체 설치 (Program Files) · `New-LocalUser orca-broker -NoPassword` 대신 강한 암호 + `Users` 그룹만 · 로컬 보안 정책 "로컬 로그온 거부"·"원격 데스크톱 로그온 거부" 에 추가 | `Get-LocalGroupMember Administrators` 에 없음 | `Remove-LocalUser orca-broker` |
 | S3 | `C:\ProgramData\orca-broker` 생성 → `icacls <폴더> /save acl-before.txt` → `icacls <폴더> /inheritance:r /grant:r SYSTEM:(OI)(CI)F Administrators:(OI)(CI)F orca-broker:(OI)(CI)M` → kit 의 `approval-gate.py`·`lib\`(broker·state_db·repair_sandbox·redact) 해시 고정 사본 복사 · 요청 함 `C:\ProgramData\orca-broker-io\inbox` = 상속 끊고 orca-broker M · orca-agent 쓰기(파일 생성)만 · outbox = orca-agent 읽기만 | orca-broker 로 `broker.py preflight` → ok=True · orca-agent 로 Broker 폴더 읽기·쓰기 거부 | 폴더 삭제 · `icacls /restore` |
 | S4 | §63-4 3분할 실제 전환 (백업 → Broker DB 를 Broker 폴더로 · 원본 보관본은 <사용자 계정>·Broker 전용 · Agent 쪽은 가린 사본) | 승인 50행·해시·무결성 · Agent 쪽 토큰 형태 0 | 경로 되돌림 (원본 미삭제) |
-| S6 | orca-broker 로 로그인 1회 → GitHub 쓰기 자격 증명을 그 계정 자격 증명 관리자에만 등록 (Agent·<사용자 계정> 와 분리) · `broker-config.json` 에 저장소·허용 브랜치·원격 주소 | orca-agent 에서 `git credential fill` 반환 없음 (Stage 1 8번) | 자격 증명 삭제 |
+| S6 | orca-broker 로 로그인 1회 → GitHub 쓰기 자격 증명을 그 계정 자격 증명 관리자에만 등록 (Agent·<사용자 계정> 과 분리) · `broker-config.json` 에 저장소·허용 브랜치·원격 주소 | orca-agent 에서 `git credential fill` 반환 없음 (Stage 1 8번) | 자격 증명 삭제 |
 | S7 | (보조) kit 보호 경로 ACL (§62-4 A-2) | preflight 와 무관 · 실수 방지 | `icacls /restore` |
 | S8 | 대역 외 승인 채널 (§53-2) — 그 전까지 승인은 Broker 콘솔(`describe` → `approve <id> <커밋 앞 8자리>`) | 실제 승인 1회 → 1회 실행 · 재사용 거부 | 채널 해제 |
 | 주기 실행 | 작업 스케줄러: orca-broker 로 `"C:\Program Files\Python314\python.exe" -I C:\ProgramData\orca-broker\lib\broker.py process C:\ProgramData\orca-broker` 5분마다 | 실행 기록 · 잠금 | 작업 삭제 |

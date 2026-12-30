@@ -13,7 +13,7 @@ description: tmux 영속 세션 패턴 (claude·worker·main 3 세션) + 폰 친
 | 세션 | 역할 | 시작 명령 |
 |---|---|---|
 | `claude` | Claude Code 인터랙티브 | `tmux new -s claude 'cd ~/orch && claude'` |
-| `worker` | watchdog·codex-auto·gemini-auto | `tmux new -s worker -d 'cd ~/orch && bash .claude/scripts/watchdog-start.sh'` |
+| `worker` | watchdog·codex-auto·gemini-auto | `tmux new -s worker -d 'cd ~/orch && python .claude/scripts/watchdog.py'` |
 | `main` | 셸·git·로그 | `tmux new -s main -d` |
 
 ## 핵심 라이프사이클
@@ -24,7 +24,7 @@ ssh orch-vps
 tmux new -s claude 'cd ~/orch && claude'
 # (Claude 인증 페이지 로컬 브라우저로 → 토큰 입력)
 # Ctrl+b d → detach
-tmux new -s worker -d 'cd ~/orch && bash .claude/scripts/watchdog-start.sh'
+tmux new -s worker -d 'cd ~/orch && python .claude/scripts/watchdog.py'
 tmux new -s main -d
 exit  # ssh 종료해도 세션 살아있음
 ```

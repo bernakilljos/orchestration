@@ -16,6 +16,15 @@ import time
 from datetime import datetime
 
 try:
+    from _common import active_text, has_task_besides_ban, is_tell_only
+except ImportError:          # 파일 경로로 직접 불린 경우(시험·CLI) — 같은 폴더의 정본을 읽는다
+    import importlib.util as _cu
+    _cs = _cu.spec_from_file_location("prompt_common_ledger", os.path.join(os.path.dirname(os.path.abspath(__file__)), "_common.py"))
+    _cm = _cu.module_from_spec(_cs)
+    _cs.loader.exec_module(_cm)
+    active_text, has_task_besides_ban, is_tell_only = _cm.active_text, _cm.has_task_besides_ban, _cm.is_tell_only
+
+try:
     from _common import Ctx  # type: ignore
 except Exception:
     Ctx = None  # type: ignore
@@ -299,6 +308,7 @@ _CANCEL_END_RE = re.compile(r"(?:그만|하지\s*마|안\s*해|안\s*할|취소)
 #   → 마지막 문장 어디든 취소어가 있거나 «하라고» 끝에 «왜» 가 있으면 명령형 분기를 건너뛰고 12-23 이전 판정을 따른다
 _CANCEL_ANY_RE = re.compile(r"그만|하지\s*마|안\s*해|안\s*할|취소|중단|멈춰|멈추라")
 _WHY_RE = re.compile(r"왜")
+_DO_STEM_RE = re.compile(r"(?:고치|만들|바꾸|올리|지우|넣|옮기|돌리|줄이|늘리|합치|나누)(?:고|며|면서)\s")      # «고치고 알려줘» — 위 실행 낱말은 «고쳐» 꼴만 안다
 
 
 def _classify(text: str) -> str:
@@ -310,6 +320,8 @@ def _classify(text: str) -> str:
     low = (text or "").lower().strip()
     if not low:
         return "unknown"
+    if is_tell_only(low):     # 12-30 결함 50건 2번: «구조만 설명해줘, 수정은 하지마» 가 «수정»·«해줘» 로 실행 요청이 됐다
+        return "question"
     # R274 (11-16 실측 미등록 2건): "이것까지 해서 다시 보고해" → report_request · "이거 다하고 한번에 보고하라고 몇번이나 말해"
     #   → status("몇") 로 빠져 원장에 안 올라갔다. «먼저 작업하고 → 보고» 형태와 «다 하라» 는 실행 지시다.
     if _DO_FIRST_RE.search(low) and not _QUESTION_FORM_RE.search(low):   # 리뷰: "다 하고 나면 어떻게 돼?" 는 질문
@@ -330,6 +342,8 @@ def _classify(text: str) -> str:
     if not _lastc.endswith(("?", "？")) and not _CANCEL_END_RE.search(_lastc) and not _CANCEL_ANY_RE.search(_lastc):
         if (_HARAGO_END_RE.search(_lastc) and not _WHY_RE.search(_lastc)) or (_CMD_LAST_END_RE.search(_lastc) and any(k in low for k in _EXEC_KEYWORDS)):
             return "execute"
+    if has_task_besides_ban(low) and (any(k in active_text(low) for k in _EXEC_KEYWORDS) or _DO_STEM_RE.search(active_text(low))):      # 12-30 설계 검증 10회차: «하지 마» 가 든 짧은 지시가 취소로 버려졌다
+        return "execute"
     # 명시적 취소 — 짧은 메시지만. 긴 지시 안의 "삭제하지 마" 같은 제약 문장을 취소로 읽지 않는다 (2026-11-06)
     if len(low) < 60:
         for k in _CANCEL_KEYWORDS:
@@ -514,8 +528,17 @@ _RISK_REGEX = (
 )
 
 
+# 12-30 결함 50건 3번: «배포 버튼 색 바꿔줘» — «배포» 가 뒤 이름을 꾸미고, 고칠 것이 겉모양(색·글자·문구…)인 한 문장만 승인 대상에서 뺀다.
+#   겉모양이 아니면(버전·주소·토큰·서버…) 그대로 승인 대상 — 모르는 말과 «배포하고 …» 처럼 이어지는 말은 안전한 쪽 (표시만 바뀜 · 실제 명령 차단은 별도 게이트)
+_DEPLOY_NOUN_RE = re.compile(r"^(?!.*배포.*배포)\s*배포(?:\s+(?!\S*(?:고|며|나면|하면|되면|서|뒤|후|다음)\s)[가-힣a-z0-9]+){1,3}?"
+                             r"\s*(?:색|색상|색깔|글자|글씨|글꼴|크기|문구|여백|모양|아이콘|정렬|오타)(?:을|를|만|이|가)?\s+"
+                             r"(?:좀\s+|더\s+)?(?:바꿔|고쳐|수정해|변경해|맞춰|다듬어|키워|줄여)\s*(?:줘|주세요|라)?[\s.!~]*$")
+
+
 def _risk_hits(text: str) -> list:
     """위험 패턴 — 문자열 목록 + 정규식 (소문자 입력)."""
+    if _DEPLOY_NOUN_RE.search(text):
+        text = text.replace("배포", "  ")
     hits = [p for p in _APPROVAL_PATTERNS if p in text]
     return hits + [name for name, rx in _RISK_REGEX if name not in hits and rx.search(text)]
 _STATUS_RE = re.compile(r"승인\s*(?:대기|필요|요청|전|여부)|대기\s*중|미확인|보류|blocked|approval_required")

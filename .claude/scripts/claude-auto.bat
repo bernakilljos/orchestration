@@ -171,7 +171,7 @@ for /f "usebackq delims=" %%L in ("%PICKED_TASK%") do (
 rem --- Run Claude non-interactively (Sonnet + Opus advisor, unlimited) ---
 rem Sonnet이 실행, 복잡한 판단은 Opus가 조언 (제한 없음)
 rem call: npm 설치본(claude.cmd)이면 call 이 없을 때 워커가 작업 1건 뒤 끝나고 잠금 파일이 남는다 (12-17 a3137f0e)
-call claude -p "You are a worker agent. Read and implement this task file: %PICKED_TASK%. Follow all rules in CLAUDE.md and context\rules.md. After completion, write a brief report to docs\report-%CHILD_ID%.md. Do not ask questions - make reasonable decisions and proceed." --dangerously-skip-permissions --model claude-sonnet-4-6 --advisor claude-opus-4-6
+call claude -p "You are a worker agent. Read and implement this task file: %PICKED_TASK%. Follow all rules in CLAUDE.md and context\rules.md. After completion, write a brief report to docs\report-%CHILD_ID%.md. Do not ask questions - make reasonable decisions and proceed." --dangerously-skip-permissions --model sonnet --advisor opus
 
 set "CLAUDE_EXIT=!errorlevel!"
 
@@ -190,7 +190,7 @@ if !CLAUDE_EXIT! NEQ 0 (
   )
   echo [Worker-%CHILD_ID%] TOKEN RESTORED — 재실행!
   del "%PROJECT_ROOT%\.claude\claude-token-status" 2>nul
-  call claude -p "You are a worker agent. Read and implement this task file: %PICKED_TASK%. Follow all rules in CLAUDE.md and context\rules.md. After completion, write a brief report to docs\report-%CHILD_ID%.md. Do not ask questions - make reasonable decisions and proceed." --dangerously-skip-permissions --model claude-sonnet-4-6 --advisor claude-opus-4-6
+  call claude -p "You are a worker agent. Read and implement this task file: %PICKED_TASK%. Follow all rules in CLAUDE.md and context\rules.md. After completion, write a brief report to docs\report-%CHILD_ID%.md. Do not ask questions - make reasonable decisions and proceed." --dangerously-skip-permissions --model sonnet --advisor opus
   set "CLAUDE_EXIT=!errorlevel!"
 )
 
@@ -208,7 +208,7 @@ for %%F in ("%PICKED_TASK%") do (
   set /a "TOKENS_IN=%%~zF/4"
   if "!VERIFY_PASS!"=="true" ( set "SUCCESS=1" ) else ( set "SUCCESS=0" )
   python "%PROJECT_ROOT%\.claude\scripts\lib\record_call.py" ^
-    --ai claude --model claude-sonnet-4-6 ^
+    --ai claude --model sonnet ^
     --tokens-in !TOKENS_IN! --tokens-out 0 ^
     --latency-ms 0 --success !SUCCESS! ^
     --task-id "%%~nF" 2>nul

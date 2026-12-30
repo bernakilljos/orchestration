@@ -228,6 +228,6 @@ budget.breaker_tripped = 1  → `.claude/state/budget.json`
 
 - Quota 감시: `.claude/state/quota-check.sh`
 - Budget 관리: `.claude/state/budget-guard.sh`
-- Worker heartbeat: `.claude/scripts/worker-health.py`
+- Worker heartbeat: `.claude/scripts/worker-health.sh`
 - Extended thinking 가이드: `docs/upgrade-analysis-2026-04-19.md`
 - Prompt caching 전략: `docs/architecture-patterns.md` § 패턴 3

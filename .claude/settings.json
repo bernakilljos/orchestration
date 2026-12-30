@@ -245,7 +245,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Edit|MultiEdit|Write|NotebookEdit|Bash|PowerShell|Agent|Yield",
+        "matcher": "Edit|MultiEdit|Write|NotebookEdit|Bash|PowerShell|Agent|Yield|mcp__playwright__browser_run_code|mcp__playwright__browser_run_code_unsafe|mcp__ide__executeCode",
         "hooks": [
           {
             "type": "command",
@@ -453,8 +453,8 @@
     ]
   },
   "fallbackModel": [
-    "claude-sonnet-4-6",
-    "claude-haiku-4-5"
+    "sonnet",
+    "haiku"
   ],
   "language": "Korean",
   "env": {

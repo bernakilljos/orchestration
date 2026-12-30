@@ -69,6 +69,17 @@ RENAME_MAP = {
 LEGACY_SKILL_PATTERNS = ("skill-0", "skill-1", "skill-2", "skill-3", "skill-4")
 
 
+def _files(base: Path, sub: str) -> list[Path]:
+    """동기화 대상 파일 — 평면 *.md 와, 스킬은 «이름/SKILL.md» 폴더 안의 파일까지.
+    12-30 R803: Claude Code 는 폴더형 스킬만 인식하는데 여기서 평면 파일만 옮겨, 폴더형으로 만들어도 .claude/ 로 가지 않았다."""
+    out = sorted(p for p in base.glob("*.md") if p.is_file())
+    if sub == "skills":
+        for head in sorted(base.glob("*/SKILL.md")):
+            out += sorted(p for p in head.parent.rglob("*") if p.is_file() and not p.is_symlink()
+                          and "__pycache__" not in p.parts and not p.name.endswith((".tmp", ".pyc")))
+    return out
+
+
 def md5(path: Path) -> str:
     h = hashlib.md5()
     try:
@@ -127,7 +138,7 @@ def _committed_paths() -> set[str] | None:
     """R351: .claude/{commands,skills,agents} 에서 커밋된 내용과 똑같은 것이 확인된 파일 (git · SVN).
     변경 목록에 없는 것을 «수정 없음» 으로 보면 무시한 파일·중첩 저장소·assume-unchanged·이름 대소문자 차이의 수정본을 덮어쓴다
     → 확인된 것만 돌려준다. None = 형상관리가 없거나 확인 못 함."""
-    files = [f for d in SUBDIRS for f in (REPO_ROOT / ".claude" / d).glob("*.md") if f.is_file() and md5(f)]      # 읽히지 않는 하나가 있으면 git 이 전체를 실패로 끝낸다 → 그것만 뺀다
+    files = [f for d in SUBDIRS for f in _files(REPO_ROOT / ".claude" / d, d) if md5(f)]      # 읽히지 않는 하나가 있으면 git 이 전체를 실패로 끝낸다 → 그것만 뺀다
     rels = [f.relative_to(REPO_ROOT).as_posix() for f in files]
     dirs = [d for d in (".claude/" + s for s in SUBDIRS) if (REPO_ROOT / d).is_dir()]
     if not files:
@@ -282,8 +293,8 @@ def main() -> int:
             sub_dir = plugin_dir / sub
             if not sub_dir.is_dir():
                 continue
-            for src in sorted(sub_dir.glob("*.md")):
-                name = src.name
+            for src in _files(sub_dir, sub):
+                name = src.relative_to(sub_dir).as_posix()
                 if name.lower() in {"readme.md"}:
                     continue
                 key = f"{plugin}/{sub}/{name}"
@@ -351,9 +362,11 @@ def main() -> int:
         sub_dir = REPO_ROOT / ".claude" / sub
         if not sub_dir.is_dir():
             continue
-        for f in sorted(sub_dir.glob("*.md")):
-            dst_key = f"{sub}/{f.name}"
+        for f in _files(sub_dir, sub):
+            dst_key = f"{sub}/{f.relative_to(sub_dir).as_posix()}"
             if dst_key in reverse_map:
+                continue
+            if f.parent != sub_dir and _same_name(f".claude/{dst_key}") not in was:      # 따로 설치한 폴더형 스킬(task-observer 등)은 이 스크립트가 만든 것이 아니다
                 continue
             if is_legacy_skill(f.name):
                 continue

@@ -10,6 +10,19 @@ PY="$(command -v python 2>/dev/null)"
 [ -n "$PY" ] || exit 0
 
 INPUT="$(cat 2>/dev/null || true)"
+# 12-30 R799: /clear 는 세션 번호가 바뀐다 → 끝나는 세션이 번호와 대화 기록 위치를 남겨 새 세션이 그것만 이어받는다 (가장 먼저 · 종료 훅은 오래 기다려 주지 않는다)
+case "$INPUT" in
+  *'"SessionEnd"'*'"clear"'*|*'"clear"'*'"SessionEnd"'*)
+    printf '%s' "$INPUT" | "$PY" -X utf8 -c '
+import json, os, re, sys, time
+d = json.load(sys.stdin)
+if d.get("hook_event_name") == "SessionEnd" and d.get("reason") == "clear" and re.fullmatch(r"[\w-]{1,80}", str(d.get("session_id"))):
+    p = os.path.join(sys.argv[1], "clear-handoff.%s.json" % d["session_id"])
+    with open(p + ".tmp", "w", encoding="utf-8") as f:
+        json.dump({"sid": d["session_id"], "transcript_path": d.get("transcript_path"), "at": time.time()}, f)
+    os.replace(p + ".tmp", p)
+' "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/state" 2>/dev/null || true ;;
+esac
 "$PY" -X utf8 "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/scripts/auto-save-next-actions.py" </dev/null 2>/dev/null || true
 
 # R258: 작업 종료(Stop · 비동기 등록)마다 자기 산출물 정리 + 불필요한 자기 승인 요청 취소 + 남은 승인 요청 기록.

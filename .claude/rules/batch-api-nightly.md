@@ -71,13 +71,9 @@ batch = client.messages.batches.create(
 
 ## Task Scheduler 등록 (예정)
 
-`setup/modules/17-batch-nightly.bat` (신설 예정):
-```batch
-schtasks /create /tn "Orca_BatchNightly" /tr "python C:\pjt\orchestration_v1\.claude\scripts\batch-nightly-run.py" /sc daily /st 03:00
-```
+야간 실행 스크립트와 등록 모듈은 아직 없다. 만들기 전에는 위 예시처럼 필요할 때 직접 부른다.
 
 ## 관련
 
-- `.claude/scripts/batch-nightly-run.py` (예정)
 - `.claude/rules/auto-optimization.md` (야간 스케줄)
 - Anthropic docs: docs.claude.com/en/api/batch-messages

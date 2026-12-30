@@ -101,13 +101,11 @@ EOF
 
 **kit 에서 자동 배포** (SessionStart hook):
 
-- 파이썬 프로젝트 감지 (`setup.py` 또는 `pyproject.toml`) → `"java.enabled": false` 자동 등재
-- Java 프로젝트 감지 (`pom.xml` 또는 `build.gradle`) → `"java.home": null` (auto-discover) 자동 등재
-- 기존 settings.json 있으면 merge (키 충돌 merge strategy: existing 유지, 새 키만 추가)
+- `.vscode/settings.json` 이 없으면 `setup/templates/vscode-settings.template.json` 으로 만든다
+- 있으면 템플릿에만 있는 키를 채우고 그 PC 에서 바꾼 값은 그대로 둔다
+- 언어별(파이썬·Java) 자동 판별은 하지 않는다 — Java 설정은 위 방법으로 직접 넣는다
 
-**Script**: `.claude/scripts/auto-vscode-settings.py`
-- Dry-run: `python auto-vscode-settings.py --dry`
-- 실행: `python auto-vscode-settings.py`
+**Script**: `.claude/hooks/deploy-vscode-settings.sh` (세션 시작 때 자동 실행 · 직접 실행: `bash .claude/hooks/deploy-vscode-settings.sh`)
 
 ---
 

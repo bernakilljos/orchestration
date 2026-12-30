@@ -1,4 +1,10 @@
 ---
+paths:
+  - ".claude/rules/**"
+  - "CLAUDE.md"
+  - ".claude/settings.json"
+  - ".claude/scripts/recurrence-tracker.py"
+  - ".claude/scripts/scope-lock.py"
 scope: kit
 ---
 

@@ -1,4 +1,15 @@
 ---
+paths:
+  - ".ai-collab/**"
+  - ".claude/scripts/request-ledger.py"
+  - ".claude/scripts/route.py"
+  - ".claude/scripts/ai-collab-report.py"
+  - ".claude/scripts/lib/**"
+  - ".claude/hooks/tool-dispatch.py"
+  - ".claude/hooks/stop-*"
+  - ".claude/hooks/prompt/**"
+  - ".claude/orca-workers-config.json"
+  - "plugins/exec_orch/**"
 scope: kit
 ---
 

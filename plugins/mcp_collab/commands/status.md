@@ -40,4 +40,4 @@ echo "TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:+set}"
 **다음 단계**:
 - 모두 ✓: 설치 완료. `/mcp_collab` 또는 각 도구 직접 사용 가능
 - 하나 이상 ✗: `/mcp_collab-install` 실행하여 누락된 것 설치
-- Telegram 알림 hook 까지 원하면: `.claude/hooks/SessionEnd.sh` 에 `notify-telegram.sh` 호출 추가
+- Telegram 알림 hook 까지 원하면: `.claude/settings.json` 의 `hooks.SessionEnd` 에 `/mcp_collab-install` 의 «작업 완료 알림» curl 명령을 등록

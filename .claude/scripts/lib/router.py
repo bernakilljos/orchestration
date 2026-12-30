@@ -42,21 +42,38 @@ class TaskType(str, Enum):
     SIMPLE = "simple"          # Template filling, minor edits
 
 
+# 12-30 결함 50건 21번: 모델 이름이 여기 박혀 있어 registry 가 새 모델을 골라도 옛 이름(opus-4-7·sonnet-4-6·haiku-4-5)으로 되돌아갔다
+#   → 등급마다 ai-registry.yaml 의 첫 활성 모델을 쓴다 (registry 를 못 읽거나 그 등급에 활성 모델이 없으면 종전 이름)
+def _model_now(family: str, legacy: str) -> str:
+    try:
+        from ai_registry import current_model
+        return current_model(family)
+    except Exception:  # noqa: BLE001 — registry 모듈이 없음 = 종전 동작
+        return legacy
+
+
 class AiChoice(str, Enum):
     """Available AI choices.
+
+    Claude 3개는 등급 자리다 — 값은 registry 가 정하고, 이름 뒤의 번호(4_7·4_6·4_5)는 기존 호출자 호환용으로만 남긴다.
 
     P0b H4 (2026-10-29) · 호환 어댑터 패턴:
       - 기존 enum 멤버는 유지 (하위 호환 · 외부 호출자 깨짐 방지)
       - 신규 모델은 ai-registry.yaml 등록 후 _registry_resolve() 로 접근
       - Router 선택 로직은 ai_registry.preferred_for() 참조 (아래 route())
     """
-    CLAUDE_OPUS_4_7 = "claude-opus-4-7"
-    CLAUDE_SONNET_4_6 = "claude-sonnet-4-6"
-    CLAUDE_HAIKU_4_5 = "claude-haiku-4-5"
+    CLAUDE_OPUS_4_7 = _model_now("opus", "claude-opus-5-5")
+    CLAUDE_SONNET_4_6 = _model_now("sonnet", "claude-sonnet-5-5")
+    CLAUDE_HAIKU_4_5 = _model_now("haiku", "claude-haiku-5-5")
     CODEX = "codex"
     GEMINI = "gemini"
     WAIT = "wait"               # Cannot start now
     BREAKER = "breaker"         # Budget exceeded
+
+    @classmethod
+    def _missing_(cls, value):
+        """등록된 다른 모델 이름(기록에 남은 옛 이름 포함) → 같은 등급 자리 · 모르는 이름은 종전처럼 ValueError."""
+        return _registry_resolve(value) if isinstance(value, str) else None
 
 
 def _registry_resolve(name: str) -> Optional[AiChoice]:
@@ -133,14 +150,14 @@ def route(
     2. Check daily rollover (UTC midnight)
     3. Build quota map (check each AI)
     4. Select preferred AI by task type:
-       - DESIGN/REFACTOR/ambiguous -> Opus 4.7 + thinking
-       - IMPLEMENT <200 tokens -> Sonnet 4.6
-       - IMPLEMENT 200-800k -> Opus 4.7
+       - DESIGN/REFACTOR/ambiguous -> Opus 자리 + thinking
+       - IMPLEMENT <200 tokens -> Sonnet 자리
+       - IMPLEMENT 200-800k -> Opus 자리
        - IMPLEMENT >=800k -> Codex (parallel) or Gemini 1M
-       - VERIFY -> Haiku 4.5 (default), Gemini if >500k
-       - DOCUMENT -> Sonnet 4.6
-       - SIMPLE -> Sonnet 4.6
-       - retry_count >0 AND prior_ai=(Sonnet/Haiku) -> Opus 4.7
+       - VERIFY -> Haiku 자리 (default), Gemini if >500k
+       - DOCUMENT -> Sonnet 자리
+       - SIMPLE -> Sonnet 자리
+       - retry_count >0 AND prior_ai=(Sonnet/Haiku) -> Opus 자리
     5. Check preferred AI quota. If exceeded, use fallback_chain.
     6. If all exceeded -> WAIT with backoff
     7. Auto-enable thinking if DESIGN/REFACTOR or ambiguous or retry_count>0
@@ -172,9 +189,9 @@ def route(
 
     # Step 2: Build quota availability map
     quota_map = {
-        AiChoice.CLAUDE_OPUS_4_7: not is_quota_exceeded("claude-opus-4-7"),
-        AiChoice.CLAUDE_SONNET_4_6: not is_quota_exceeded("claude-sonnet-4-6"),
-        AiChoice.CLAUDE_HAIKU_4_5: not is_quota_exceeded("claude-haiku-4-5"),
+        AiChoice.CLAUDE_OPUS_4_7: not is_quota_exceeded(AiChoice.CLAUDE_OPUS_4_7.value),
+        AiChoice.CLAUDE_SONNET_4_6: not is_quota_exceeded(AiChoice.CLAUDE_SONNET_4_6.value),
+        AiChoice.CLAUDE_HAIKU_4_5: not is_quota_exceeded(AiChoice.CLAUDE_HAIKU_4_5.value),
         AiChoice.CODEX: not is_quota_exceeded("codex"),
         AiChoice.GEMINI: not is_quota_exceeded("gemini"),
     }

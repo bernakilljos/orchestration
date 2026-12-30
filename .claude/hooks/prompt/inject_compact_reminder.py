@@ -129,12 +129,19 @@ def run(ctx):
         else:
             verdict = f"/clear 안전 판정 불가 ({why})."
         if pct >= 90:
-            return f"{RED}[!!] 토큰 {pct:.0f}% ({tokens:,}/{limit:,}) - ★남은 작업이 있으면 사용자에게 compact·/clear 를 요청하지 말고 그대로 계속한다 (97% 자동 compact 는 작업을 이어 가지만, 사용자가 직접 compact·clear 하면 다음 메시지까지 멈춘다). 작업이 다 끝났을 때만 안내: {verdict}{RST}\n"
-        return f"{YEL}[!] 토큰 {pct:.0f}% ({tokens:,}/{limit:,}) - ★남은 작업이 있으면 사용자에게 compact·/clear 를 요청하지 말고 그대로 계속한다 (97% 자동 compact 는 작업을 이어 가지만, 사용자가 직접 compact·clear 하면 다음 메시지까지 멈춘다). 작업이 다 끝났을 때만 안내: {verdict}{RST}\n"
+            return f"{RED}[!!] 토큰 {pct:.0f}% ({tokens:,}/{limit:,}) - ★남은 작업이 있으면 사용자에게 compact·/clear 를 요청하지 말고 그대로 계속한다 ({_auto_compact()} 는 작업을 이어 가지만, 사용자가 직접 compact·clear 하면 다음 메시지까지 멈춘다). 작업이 다 끝났을 때만 안내: {verdict}{RST}\n"
+        return f"{YEL}[!] 토큰 {pct:.0f}% ({tokens:,}/{limit:,}) - ★남은 작업이 있으면 사용자에게 compact·/clear 를 요청하지 말고 그대로 계속한다 ({_auto_compact()} 는 작업을 이어 가지만, 사용자가 직접 compact·clear 하면 다음 메시지까지 멈춘다). 작업이 다 끝났을 때만 안내: {verdict}{RST}\n"
     _seen()
     if pct >= 60:
         return f"[i] 토큰 {pct:.0f}% - 큰 파일 read 자제. 남은 작업은 그대로 계속 (compact 를 사용자에게 미루지 않는다).\n"
     return None
+
+
+def _auto_compact() -> str:
+    """안내에 적을 자동 compact 기준 — 실제 적용값(CLAUDE_AUTOCOMPACT_PCT_OVERRIDE)이 있을 때만 숫자를 적는다.
+    12-30 R799: 설정은 80 인데 안내는 97% 로 고정돼 있었다. 값이 없으면 기본값을 짐작해 적지 않는다."""
+    v = (os.environ.get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE") or "").strip()
+    return f"{int(v)}% 자동 compact" if re.fullmatch(r"[0-9]{1,3}", v) and 1 <= int(v) <= 100 else "자동 compact"
 
 
 def _safe_to_clear(root):

@@ -607,6 +607,26 @@ def test_two_callers_open_one_tab(wc, monkeypatch):
     assert len(opened) == 1
 
 
+@pytest.mark.parametrize("dead_record", [False, True], ids=["서버없음", "재시작직후"])
+def test_callers_without_a_server_start_one_and_open_one_tab(wc, monkeypatch, dead_record):
+    """12-30 판정 b4a1da4e: 서버가 없거나 막 죽은 때 동시에 부르면 저마다 서버를 띄워 탭도 저마다 열렸다."""
+    wc.IDLE_S = 60
+    if dead_record:
+        wc.SERVER_FILE.write_text(json.dumps({"pid": 999999, "port": 9, "token": "x" * 32}), encoding="utf-8")
+    spawned, opened = [], []
+
+    def spawn(rid):
+        spawned.append(rid)
+        threading.Timer(0.5, lambda: threading.Thread(target=wc.serve, daemon=True).start()).start()      # 실제로도 뜨는 데 시간이 걸린다
+    monkeypatch.setattr(wc, "_spawn_server", spawn)
+    monkeypatch.setattr(wc, "_pid_alive", lambda pid: pid != 999999)
+    res = []
+    th = [threading.Thread(target=lambda: res.append(wc.open_control("R1", browser=lambda u: opened.append(u) or True))) for _ in range(4)]
+    [x.start() for x in th]
+    [x.join(40) for x in th]
+    assert (len(spawned), len(opened), [r["ok"] for r in res]) == (1, 1, [True] * 4)
+
+
 def _stop(wc, t, info):
     wc.CODE_VER, old = "000000000000", wc.CODE_VER      # 디스크 코드가 바뀐 것처럼 해 스스로 내려가게 한다
     t.join(20)

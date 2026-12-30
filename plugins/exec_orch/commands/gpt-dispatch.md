@@ -25,8 +25,8 @@ python .claude/scripts/route.py --check gpt-5.2
 # 2. 환경변수 확인
 [ -z "$OPENAI_API_KEY" ] && echo "[FAIL] OPENAI_API_KEY 미설정" && exit 1
 
-# 3. token estimate (2M 제한 사전 검증)
-python .claude/scripts/lib/token_count.py <files> --max 2000000
+# 3. 크기 어림 (2M 제한 사전 확인 · 토큰 수는 어림값이고 정확한 값은 응답의 usage)
+cat <files> | wc -m     # 영문은 글자 수 ÷ 4, 한글은 글자 수와 비슷하게 잡는다
 
 # 4. API 호출 (OpenAI 공식 endpoint)
 curl -s https://api.openai.com/v1/chat/completions \

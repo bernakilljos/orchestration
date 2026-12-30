@@ -494,9 +494,10 @@ if exist "!CMD_SRC!" (
 rem --- 토큰 최적화 환경변수 (MCP 토큰 폭발 방지 + 비용 절감) ---
 echo [+] Setting token optimization env vars...
 setx CLAUDE_CODE_MAX_THINKING_TOKENS 10000 >nul 2>&1
-setx CLAUDE_AUTOCOMPACT_THRESHOLD 50 >nul 2>&1
-setx CLAUDE_CODE_SUBAGENT_MODEL claude-haiku-4-5-20251001 >nul 2>&1
-echo       Done ^(MAX_THINKING=10000, AUTOCOMPACT=50%%, SUBAGENT=haiku^)
+rem setup\modules\03-settings.bat 과 같은 결정 (2026-10-30 · 2026-11-11): 하위 에이전트 모델은 고정하지 않고, 없는 변수는 이전 설치가 남긴 값만 지운다
+reg delete HKCU\Environment /v CLAUDE_AUTOCOMPACT_THRESHOLD /f >nul 2>&1
+reg delete HKCU\Environment /v CLAUDE_CODE_SUBAGENT_MODEL /f >nul 2>&1
+echo       Done ^(MAX_THINKING=10000, SUBAGENT=inherit^)
 
 echo [CHECKPOINT 1/3] %TIME% >> "!LOGFILE!"
 echo.

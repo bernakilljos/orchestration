@@ -18,6 +18,8 @@ def run(ctx):
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         payload = json.loads(ctx.raw)
+        if payload.get("agent_id"):   # 하위 에이전트의 대기 — 남은 작업은 메인 세션의 일이라 지시하지 않는다
+            return None
         if "background_tasks" not in payload:      # 도구 호출 입력에는 없음 → 대화 기록의 «도는 중» 작업에서 회귀 게이트를 찾는다
             payload["background_tasks"] = mod.running_gate_tasks(str(payload.get("transcript_path") or ""))
         msg = mod.independent_next(payload)

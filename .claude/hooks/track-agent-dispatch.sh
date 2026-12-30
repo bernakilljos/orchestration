@@ -21,7 +21,7 @@ if [ ! -f "$AGENT_MODEL_MAP" ]; then
 {
   "explore": "inherit",
   "plan": "inherit",
-  "judge": "claude-haiku-4-5",
+  "judge": "haiku",
   "general-purpose": "inherit",
   "code-reviewer": "inherit",
   "test-runner": "inherit",

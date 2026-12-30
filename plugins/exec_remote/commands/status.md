@@ -34,7 +34,7 @@ allowed-tools: Bash(ssh:*), Bash(ping:*), Read
 | ssh 실패 | 보안그룹 22 포트 / fail2ban ban 여부 |
 | RAM <10% | `tmux kill-session` 으로 안 쓰는 세션 정리 |
 | Claude 프로세스 0 | `tmux attach -t claude` → claude 재시작 |
-| Heartbeat 5분 이상 정지 | `bash .claude/scripts/watchdog-start.sh` 재실행 |
+| Heartbeat 5분 이상 정지 | `python .claude/scripts/watchdog.py` 재실행 |
 
 ### 비용 모니터 (Oracle 무료 사용 시)
 

@@ -137,6 +137,25 @@ def select_by_tier(tier: str, availability: str = "active") -> list:
     return out
 
 
+# 계열 이름 → 등급 순서 (앞 등급에 활성 모델이 없으면 다음) · 마지막 값 = 정본을 못 읽거나(파일 없음·손상·PyYAML 없음) 등급을 모를 때만
+FAMILY_TIERS = {"opus": (("default", "fallback", "cost_fallback", "legacy"), "claude-opus-5-5"),
+                "sonnet": (("balanced",), "claude-sonnet-5-5"),
+                "haiku": (("fast_verify",), "claude-haiku-5-5")}
+
+
+def current_model(family: str) -> str:
+    """opus·sonnet·haiku → 정본(ai-registry.yaml)의 현재 활성 모델 이름 — 호출 코드에 버전을 박지 않게 하는 한 곳 (12-30 결함 50건 21~25번)."""
+    tiers, legacy = FAMILY_TIERS[family]
+    try:
+        for t in tiers:
+            names = select_by_tier(t)
+            if names:
+                return names[0]
+    except Exception:  # noqa: BLE001 — 정본 손상 = 종전 이름
+        pass
+    return legacy
+
+
 def select_by_use_case(use_case: str, availability: str = "active") -> list:
     """use_cases 포함 모델 리스트."""
     data = _load()

@@ -30,9 +30,13 @@ if [ -f ".claude/scripts/init-state-db.py" ]; then
 fi
 
 # 3) Watchdog 백그라운드
-if [ -f ".claude/scripts/watchdog-start.sh" ]; then
+# 12-30: 없는 watchdog-start.sh 를 찾아 감시가 한 번도 켜지지 않았다 → 실제 감시 프로그램을 부른다.
+#   이미 돌고 있으면 다시 띄우지 않고(두 개 방지), tmux 가 있으면 아래 6) 이 worker 세션에 띄운다
+watchdog_running() { pgrep -f '[.]claude/scripts/watchdog[.]py' >/dev/null 2>&1; }
+if [ -f ".claude/scripts/watchdog.py" ] && ! command -v tmux &>/dev/null && ! watchdog_running; then
   echo "=== [3/4] watchdog 시작 ==="
-  bash .claude/scripts/watchdog-start.sh &
+  mkdir -p .claude/state
+  nohup python .claude/scripts/watchdog.py >> .claude/state/watchdog.log 2>&1 &
 fi
 
 # 4) .env 템플릿 (있으면 skip)
@@ -66,8 +70,13 @@ fi
 
 # 6) tmux 세션 자동 생성 (worker-main)
 if command -v tmux &>/dev/null; then
-  if ! tmux has-session -t worker 2>/dev/null; then
-    tmux new-session -d -s worker "cd ${PROJECT_ROOT} && bash .claude/scripts/watchdog-start.sh; bash"
+  if watchdog_running; then
+    echo "[=] watchdog 이미 실행 중"
+  elif tmux has-session -t worker 2>/dev/null; then      # 세션만 남고 감시는 꺼진 경우(옛 판이 만든 세션 포함)
+    tmux new-window -d -t worker "cd ${PROJECT_ROOT} && python .claude/scripts/watchdog.py; bash"
+    echo "[+] tmux 'worker' 세션에 watchdog 추가"
+  else
+    tmux new-session -d -s worker "cd ${PROJECT_ROOT} && python .claude/scripts/watchdog.py; bash"
     echo "[+] tmux session 'worker' 시작"
   fi
   if ! tmux has-session -t main 2>/dev/null; then

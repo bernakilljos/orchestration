@@ -3,6 +3,7 @@
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -91,7 +92,8 @@ def test_sharing_violation_still_waits_then_succeeds(tmp_path, monkeypatch):
         return orig(self, target)
     slept = []
     monkeypatch.setattr(Path, "rename", locked_twice)
-    monkeypatch.setattr(flp.time, "sleep", lambda s: slept.append(s))
+    me, real_sleep = threading.get_ident(), flp.time.sleep      # 이 시험 스레드의 sleep 만 — 앞 시험이 남긴 배경 스레드(web-control 5초 주기)까지 가로채면 기록이 섞인다
+    monkeypatch.setattr(flp.time, "sleep", lambda s: slept.append(s) if threading.get_ident() == me else real_sleep(s))
     assert flp.wait_unlock(q, max_sec=10, interval=2) is True
     assert slept[:2] == [2, 2] and q.exists()
 

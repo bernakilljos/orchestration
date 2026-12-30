@@ -19,6 +19,8 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
+import smoke_env  # noqa: E402
+smoke_env.isolate()      # 운영 DB 를 건드리지 않게 — state_db 보다 먼저
 
 from router import route, TaskType, AiChoice, register_outcome
 from pricing import estimate_cost
@@ -54,9 +56,9 @@ def test_design_opus():
     print("Test 2: DESIGN task routes to Opus 4.7 with thinking...")
     init_schema()
     reset_breaker()
-    clear_quota("claude-opus-4-7")
-    clear_quota("claude-sonnet-4-6")
-    clear_quota("claude-haiku-4-5")
+    clear_quota(AiChoice.CLAUDE_OPUS_4_7.value)
+    clear_quota(AiChoice.CLAUDE_SONNET_4_6.value)
+    clear_quota(AiChoice.CLAUDE_HAIKU_4_5.value)
 
     decision = route(TaskType.DESIGN, 5000)
     assert decision.ai == AiChoice.CLAUDE_OPUS_4_7, f"Expected Opus, got {decision.ai}"
@@ -71,18 +73,18 @@ def test_fallback_on_quota():
     print("Test 3: Claude quota exceeded -> fallback...")
     init_schema()
     reset_breaker()
-    clear_quota("claude-opus-4-7")
+    clear_quota(AiChoice.CLAUDE_OPUS_4_7.value)
     clear_quota("codex")
 
     # Exceed Opus quota
     expires_at = int(time.time()) + 3600
-    set_quota_exceeded("claude-opus-4-7", expires_at, "test")
+    set_quota_exceeded(AiChoice.CLAUDE_OPUS_4_7.value, expires_at, "test")
 
     decision = route(TaskType.IMPLEMENT, 100_000)
     # Should fallback to Codex or others since Opus is exceeded
     assert decision.ai != AiChoice.CLAUDE_OPUS_4_7, "Should not use Opus when exceeded"
 
-    clear_quota("claude-opus-4-7")
+    clear_quota(AiChoice.CLAUDE_OPUS_4_7.value)
     print("  [PASS]")
 
 
@@ -93,7 +95,7 @@ def test_all_exceeded_wait():
     reset_breaker()
 
     expires_at = int(time.time()) + 3600
-    for ai in ["claude-opus-4-7", "claude-sonnet-4-6", "claude-haiku-4-5", "codex", "gemini"]:
+    for ai in [AiChoice.CLAUDE_OPUS_4_7.value, AiChoice.CLAUDE_SONNET_4_6.value, AiChoice.CLAUDE_HAIKU_4_5.value, "codex", "gemini"]:
         set_quota_exceeded(ai, expires_at, "test")
 
     decision = route(TaskType.SIMPLE, 100)
@@ -101,7 +103,7 @@ def test_all_exceeded_wait():
     assert decision.wait_seconds > 0
 
     # Cleanup
-    for ai in ["claude-opus-4-7", "claude-sonnet-4-6", "claude-haiku-4-5", "codex", "gemini"]:
+    for ai in [AiChoice.CLAUDE_OPUS_4_7.value, AiChoice.CLAUDE_SONNET_4_6.value, AiChoice.CLAUDE_HAIKU_4_5.value, "codex", "gemini"]:
         clear_quota(ai)
 
     print("  [PASS]")
@@ -113,7 +115,7 @@ def test_pricing():
 
     # Opus: 1000 in + 500 out
     cost = estimate_cost("claude-opus-4-7", 1000, 500)
-    expected = (1000 / 1_000_000 * 15.0) + (500 / 1_000_000 * 75.0)
+    expected = (1000 / 1_000_000 * 5.0) + (500 / 1_000_000 * 25.0)      # 공식 단가 $5/$25
     assert abs(cost - expected) < 0.000001, f"Expected {expected}, got {cost}"
 
     # Sonnet: 1000 in + 500 out
@@ -129,7 +131,7 @@ def test_pricing():
         cache_hit_tokens=500,
     )
     # 500 regular input + 500 cache hit + 500 output
-    expected = (500 / 1_000_000 * 15.0) + (500 / 1_000_000 * 1.5) + (500 / 1_000_000 * 75.0)
+    expected = (500 / 1_000_000 * 5.0) + (500 / 1_000_000 * 0.5) + (500 / 1_000_000 * 25.0)
     assert abs(cost - expected) < 0.000001, f"Cache pricing failed: {cost} vs {expected}"
 
     print("  [PASS]")
@@ -167,7 +169,7 @@ def test_simple_task_routing():
     print("Test 7: SIMPLE task routing...")
     init_schema()
     reset_breaker()
-    clear_quota("claude-sonnet-4-6")
+    clear_quota(AiChoice.CLAUDE_SONNET_4_6.value)
 
     decision = route(TaskType.SIMPLE, 50)
     assert decision.ai in (
@@ -184,7 +186,7 @@ def test_verify_task_routing():
     print("Test 8: VERIFY task routing...")
     init_schema()
     reset_breaker()
-    clear_quota("claude-haiku-4-5")
+    clear_quota(AiChoice.CLAUDE_HAIKU_4_5.value)
 
     decision = route(TaskType.VERIFY, 10_000)
     assert decision.ai == AiChoice.CLAUDE_HAIKU_4_5, f"Expected Haiku, got {decision.ai}"

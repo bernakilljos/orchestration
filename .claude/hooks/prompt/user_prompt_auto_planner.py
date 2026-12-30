@@ -15,6 +15,7 @@ import time
 from _common import (
     HOOKS_DIR,
     bash_strip,
+    is_tell_only,
     load_script,
     msys_path,
     read_text,
@@ -36,28 +37,31 @@ OUTPUT_TEMPLATE = (
     "상세: .claude/rules/direction-first.md - feedback_confirm_target_first.md\\n"
     "\\n"
     "[auto-planner ENFORCED]\\n"
-    "사용자 메시지에 작업 지시-결함 지적-점검 키워드 감지. 5단계 의무 발동:\\n"
-    "1) 전수조사 — 인접 시스템-전역까지 모든 위치 훑기 (단일 후보로 결론 X)\\n"
-    "2) 분석 — diff/md5sum/본문으로 내용 검증 (파일명만 보고 단정 X)\\n"
-    "3) 실행 — 발견한 문제를 코드로 수정\\n"
-    "4) 확인 — 자동 검증 (verify-image-fit / verify-docx-pages / verify-docx-structure / verify-ppt-overflow) 발동-PASS 확인\\n"
-    "5) 보고 — 표-목록으로 결과 + 남은 결정사항\\n"
-    "\\n"
-    "금기:\\n"
-    "- 대상 확정 없이 실행 착수 (0순위 위반)\\n"
-    "- 부분 처리 (한 파일만 보고 답변)\\n"
-    "- 검증 X 하고 완료 보고\\n"
-    "- 사용자에게 결정 떠넘기기 (묻는 일 4가지 외 · complete-output.md)\\n"
-    "- 회피-딴말 (직접 답 -> 부연 -> 행동)\\n"
-    "- 매번 사용자 지시 기다림 (auto-planner 자동 발동)\\n"
-    "\\n"
-    "자동 발동 트리거: auto-planner.md skill\\n"
+    # 12-30 결함 50건 12·13번: 회의 내용 정리·오타 하나에도 «전역까지 전수조사 → 코드로 수정» 을 시켰다 (execution-contract § 3 범위 제한과도 어긋남)
+    "요청한 만큼만 한다 — 질문·정리·설명은 답만 하고, 고치라는 요청일 때만 파일을 바꾼다.\\n"
+    "1) 조사 — 요청 대상과 직접 의존만 (결함 지적이면 같은 종류 전체)\\n"
+    "2) 수정 — 기존 구현 재사용·최소 변경\\n"
+    "3) 확인 — 실행·시험·산출물 검사 통과\\n"
+    "4) 보고 — 결과와 근거 · 묻는 일은 4가지만 (complete-output.md)\\n"
     "\\n"
     "${GUIDE}${SUBAGENT_GUIDE}${MEMORY_GUIDE}${ALARM_GUIDE}${COMPACT_GUIDE}\"}}"
 )
 
 TARGET_DIRECTION = ("[대상] 이 저장소는 키트를 전파받은 프로젝트 — 작업 대상은 이 프로젝트 하나, 제품 개발만 한다 "
                     "(키트의 대상 4갈래·키트 개선은 키트 저장소의 일).\\n\\n")
+
+
+TELL_ONLY = ("[설명 요청] 하지 말라고 한 일은 하지 않는다 — 읽고 확인한 내용으로 답만 한다 (파일 수정·실행 없음).\\n")
+
+
+def _tell_only_template(tpl: str) -> str:
+    """12-30 결함 50건 1번: «설명해줘, 수정은 하지마» 에 코드 수정 5단계가 붙던 것 → 그 블록만 바꾼다."""
+    try:
+        a = tpl.index("[auto-planner ENFORCED]")
+        z = tpl.index("${GUIDE}")
+    except ValueError:
+        return tpl
+    return tpl[:a] + TELL_ONLY + "\\n" + tpl[z:]
 
 
 def _template_for(root) -> str:
@@ -77,8 +81,7 @@ def _template_for(root) -> str:
         z = OUTPUT_TEMPLATE.index("[auto-planner ENFORCED]")
     except ValueError:   # 35차 #17: 표지가 바뀌면 종전 문구 (훅이 예외로 끝나지 않게)
         return OUTPUT_TEMPLATE
-    return (OUTPUT_TEMPLATE[:a] + TARGET_DIRECTION + OUTPUT_TEMPLATE[z:]).replace(
-        "- 대상 확정 없이 실행 착수 (0순위 위반)\\n", "")   # 35차 #17: 지운 블록을 가리키던 금기 줄도 뺌
+    return OUTPUT_TEMPLATE[:a] + TARGET_DIRECTION + OUTPUT_TEMPLATE[z:]
 
 
 # 원본 버그 호환 — 키워드 회상 결과가 0건이면 `grep -c ... || echo 0` 이 "0\n0" 을 만들고
@@ -415,7 +418,7 @@ def run(ctx):
     ctx.mark("auto-goal-register")
 
     out = (
-        _template_for(root).replace("${PROJECT_ROOT}", msys_path(root))
+        (_tell_only_template(_template_for(root)) if is_tell_only(prompt) else _template_for(root)).replace("${PROJECT_ROOT}", msys_path(root))
         .replace("${GUIDE}", guide + auto_goal_guide)
         .replace("${SUBAGENT_GUIDE}", subagent)
         .replace("${MEMORY_GUIDE}", memory_guide)

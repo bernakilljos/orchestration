@@ -39,7 +39,7 @@ ssh orch-vps "cd ~/orch && bash deploy.sh"
 `deploy-kit.sh` 가 하는 일:
 - `bash .claude/scripts/install.sh` (스캐폴드 검증·sync·env)
 - `python .claude/scripts/init-state-db.py` (SQLite 초기화)
-- `bash .claude/scripts/watchdog-start.sh` (워커 heartbeat 백그라운드)
+- `nohup python .claude/scripts/watchdog.py >> .claude/state/watchdog.log 2>&1 &` (워커 heartbeat 백그라운드)
 - claude 인증 안내 (사용자가 토큰 직접 입력 필요 — 자동화 X)
 
 ### 3. 인증 (사용자 액션 필수)

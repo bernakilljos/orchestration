@@ -197,7 +197,7 @@ done
 PYR="$(command -v python 2>/dev/null || command -v python3 2>/dev/null || true)"
 RSTAMP="$PROJECT_ROOT/.claude/state/retention.stamp"
 if [ -n "$PYR" ] && [ -f "$PROJECT_ROOT/.claude/config/retention.json" ] \
-   && { [ ! -f "$RSTAMP" ] || [ -n "$(find "$RSTAMP" -mmin +1440 2>/dev/null)" ] || [ -n "${RETENTION_FORCE:-}" ]; }; then
+   && { [ ! -f "$RSTAMP" ] || [ -n "$(find "$RSTAMP" -mmin +1200 2>/dev/null)" ] || [ -n "${RETENTION_FORCE:-}" ]; }; then
   mkdir -p "$PROJECT_ROOT/.claude/state"
   RES="$("$PYR" -X utf8 - "$PROJECT_ROOT" <<'PYEOF' 2>>"$LOG"
 import fnmatch, glob, json, os, re, shutil, subprocess, sys, tempfile, time

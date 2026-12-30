@@ -54,7 +54,7 @@ paths:
 
 ## 우리 kit 활용
 
-- SessionStart hook: `changelog-check.sh` 는 이미 있음 (Anthropic changelog 자동 감지)
+- SessionStart hook: `notify-changelog-new.sh` 는 이미 있음 (Anthropic changelog 자동 감지)
 - 신설 hook: `.claude/hooks/websearch-trigger-detect.sh` (UserPromptSubmit) — 위 트리거 매치 시 systemMessage 주입
 - Rule 참조: `feedback_official_features_auto_check.md` ( 이상 자율 반영) — WebSearch 로 최신 사양 확인 후 반영
 
@@ -70,5 +70,5 @@ paths:
 - `.claude/rules/failure-mode.md` § 확신 없으면 거절 (WebSearch 로 확신 확보)
 - `.claude/rules/best-practices.md` § Extended Thinking (WebSearch + 추론 병행)
 - `feedback_official_features_auto_check.md` ( 이상 자동 반영)
-- `.claude/hooks/changelog-check.sh` (기존 SessionStart)
+- `.claude/hooks/notify-changelog-new.sh` (기존 SessionStart)
 - `.claude/hooks/websearch-trigger-detect.sh` (신설)

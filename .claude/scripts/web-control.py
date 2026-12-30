@@ -909,7 +909,7 @@ def _snapshot(rid: str | None = None, now: float | None = None, git=_git) -> dic
         and not gate["running"]
 
     stages.append(("요청", DONE, req.get("ts")))
-    stages.append(("수신 확인", DONE if req.get("event_id") else UNK, "원장 등록"))
+    stages.append(("수신 확인", DONE if req.get("event_id") else UNK, "원장 등록" if req.get("event_id") else "접수 기록 없음"))
     stages.append(("해석", DONE if items else NA, f"하위 요구 {items[1]}개" if items else "번호 항목 없음"))
     if status in ("done", "completed"):
         dev = DONE
@@ -1040,19 +1040,20 @@ button{background:#1d4ed8;color:#fff;border:0;border-radius:8px;padding:9px 18px
 button[disabled]{background:#26344b;color:#9fb0c8;cursor:not-allowed}
 .twin{margin-bottom:16px}.twin svg{display:block;width:100%;height:auto;max-height:420px}
 .tw-e{stroke:var(--line);stroke-width:2;fill:none}.tw-e.active{stroke:var(--unk);stroke-width:3;stroke-dasharray:10 6;animation:twflow 1.2s linear infinite}
-.tw-e.unknown{stroke:#3a4a63;stroke-dasharray:3 6}.tw-l{fill:var(--sub);font-size:11px}
+.tw-e.unknown{stroke:#64789a;stroke-dasharray:3 6}.tw-l{fill:var(--sub);font-size:11px;paint-order:stroke;stroke:var(--card);stroke-width:5px;stroke-linejoin:round}
 .tw-n rect{fill:var(--in);stroke:var(--line);stroke-width:1.5}.tw-n{cursor:pointer}.tw-n:focus{outline:none}.tw-n:focus rect,.tw-n.sel rect{stroke:var(--acc);stroke-width:2.5}
 .tw-n.ok rect{stroke:var(--ok)}.tw-n.unk rect{stroke:var(--unk);stroke-dasharray:5 4}.tw-n text{fill:var(--tx);font-size:14px;font-weight:600}.tw-n text.s{fill:var(--sub);font-size:12px;font-weight:400}
 .tw-n.unk text.s{fill:var(--unk)}@keyframes twflow{to{stroke-dashoffset:-32}}@media (prefers-reduced-motion:reduce){.tw-e.active{animation:none}}
 @media (max-width:1280px){.flow{grid-template-columns:repeat(4,minmax(0,1fr))}.st:nth-child(4n)::after{content:''}}
 @media (max-width:1000px){.grid3,.grid2{grid-template-columns:1fr}}
 @media (max-width:760px){body{padding:14px 16px}header{display:block}.right{text-align:left;margin-top:8px;white-space:normal}
-.flow{grid-template-columns:1fr 1fr;gap:10px}.st::after{content:''!important}.ev{grid-template-columns:64px 1fr}.ev em{display:none}.hide{display:none}}
+.flow{grid-template-columns:1fr 1fr;gap:10px}.st::after{content:''!important}.ev{grid-template-columns:64px 1fr}.ev em{display:none}.hide{display:none}
+.card h2{flex-wrap:wrap;word-break:keep-all}.card h2 small{text-align:left}#twin{overflow-x:auto}.twin svg{min-width:860px;max-height:none}}
 </style></head><body>
 <header><div><h1>개발 관제</h1><div class="req" id="req">불러오는 중…</div></div>
 <div class="right sub"><b>로컬 관제</b> · 이 PC 전용<br><span id="head"></span></div></header>
 <section class="flow" id="flow" aria-label="작업 흐름"></section>
-<section class="card twin" id="twin-panel" aria-label="Digital Twin 토폴로지"><h2>Digital Twin · 2D 토폴로지 <small>기록된 상태만 · 흐름 = 최근 10분 실제 이벤트 · 점선 테두리 = UNKNOWN · 노드를 누르면 상세</small></h2>
+<section class="card twin" id="twin-panel" aria-label="Digital Twin 토폴로지"><h2>Digital Twin · 2D 토폴로지 <small>기록된 상태만 · 흐름 = 최근 10분 실제 이벤트 (실행은 열린 요청 기준) · 점선 테두리 = UNKNOWN · 노드를 누르면 상세</small></h2>
 <div id="twin"></div><div class="sub" id="twd">노드를 누르면 근거가 여기 표시됩니다</div></section>
 <section class="grid3">
  <div class="card"><h2>진행률 <small id="pscope"></small></h2><div id="prog"></div></div>
@@ -1127,17 +1128,17 @@ async function tick(){if(document.hidden||busy)return;busy=true;let got=0;const 
    +row('최근 결과',pill(g.last_kind)+' <code>'+esc(g.last_tree)+'</code> '+(g.last_at?tm(g.last_at)+' 시작':''))+row('품질 근거',esc(String(g.last_summary||'미측정'))+(g.last_file?' · <code>'+esc(g.last_file)+'</code>':''))+(g.last_reason?row('사유','<details><summary>펼치기</summary>'+esc(g.last_reason)+'</details>'):'')
    +row('최근 실행',g.runs==null?'미관측 (실행 기록 없음)':g.runs.length?g.runs.map(x=>'<code>'+esc(x.tree)+'</code> '+esc(x.state)+(x.restarted?' · 재시작 '+esc(x.starts-1)+'회':'')).join('<br>'):'없음')
    +((g.stopped||[]).length?row('중단(결과 없음)',g.stopped.map(x=>'<code>'+esc(x.tree)+'</code>').join(', ')):'')+'</dl>'
-   +'<h4>Agent</h4>'+(a.running.length?'<ul>'+a.running.map(x=>'<li><span class="진행">◐</span> '+esc(x.desc)+' <span class="sub">'+iso(x.since)+' 시작</span></li>').join('')+'</ul>':'<div class="sub">실행 중인 Agent 없음</div>')
+   +'<h4>Agent</h4>'+(a.running.length?'<ul>'+a.running.map(x=>'<li><span class="진행">◐</span> '+esc(x.desc)+' <span class="sub">'+iso(x.since)+' 시작</span></li>').join('')+'</ul>':'<div class="sub">'+(a.known?'실행 중인 Agent 없음':'미측정 (Agent 기록 없음)')+'</div>')
    +(a.recent.length?'<details style="margin-top:8px"><summary class="sub">최근 끝난 Agent '+a.recent.length+'개</summary><ul>'+a.recent.map(x=>'<li>'+esc(x.desc)+' <span class="sub">'+(x.sec!=null?Math.round(x.sec)+'초':'')+'</span></li>').join('')+'</ul></details>':'');
- const rs=s.resources,ad=rs.admission||{};$('rsub').textContent=rs.age_s!=null?(rs.age_s+'초 전 측정'+(rs.stale?' (오래됨)':'')):'미측정';
+ const rs=s.resources,ad=rs.admission||{};$('rsub').textContent=rs.age_s!=null?(rs.age_s+'초 전 측정'+(rs.stale?' (오래됨)':'')):'하드웨어 미측정';
  const hw=[...String(rs.hw).matchAll(/([A-Za-z]+):?\s*(\d+(?:\.\d+)?)%\s*(?:\(([^)]*)\))?/g)].map(m=>gauge(m[1].length===1?m[1]+' 드라이브':m[1],+m[2],m[3]||''));
  const cm=String(rs.commit).match(/^(.*?)\s*\((\d+(?:\.\d+)?)%\)/);
  $('res').innerHTML=(hw.length?hw.join(''):'<div class="g"><span>하드웨어</span><span class="미측정">'+esc(rs.hw)+'</span></div>')
   +(cm?gauge('가상 메모리',+cm[2],cm[1]):'<div class="g"><span>가상 메모리</span><span class="미측정">'+esc(rs.commit)+'</span></div>')
-  +'<h4>새 작업 허용</h4><dl class="kv">'+row('단계',esc(String(ad.level))+' · 동시 '+esc(String(ad.max_parallel))+'개 · 작업당 '+esc(String(ad.task_est_gb))+'GB')+row('대기 이유',esc(String(ad.reason)))+row('프로세스',esc(String(rs.procs)))+row('고아 프로세스',esc(String(rs.orphans||'UNKNOWN')))+row('반복 오류',(function(r){r=r||{state:'미측정',rows:[]};if(r.state!=='측정')return esc(String(r.state));return r.rows.length?r.rows.map(function(x){return esc(x.rule)+' '+esc(String(x.count))+'회'}).join(' · '):'없음'})(s.repeat_errors))+row('비용',(function(c){c=c||{state:'미측정',total:0};if(c.state!=='측정')return esc(String(c.state))+' · 기록 '+esc(String(c.total||0))+'건';return '$'+esc(String(c.usd))+' (최근 '+esc(String(c.days))+'일 · 비용 기록 '+esc(String(c.with_cost))+'/'+esc(String(c.total))+'건)'})(s.cost))+row('로컬 LLM',esc(rs.llm))+row('토큰','미측정 (상태줄에서만 표시)')+'</dl>';
+  +'<h4>새 작업 허용</h4><dl class="kv">'+row('단계',esc(String(ad.level))+' · 동시 '+esc(String(ad.max_parallel))+'개 · 작업당 예상 '+esc(String(ad.task_est_gb))+'GB')+row(/^(blocked|constrained)$/.test(ad.level)?'대기 이유':'판정 근거 (여유분 포함)',esc(String(ad.reason)))+row('프로세스',esc(String(rs.procs)))+row('고아 프로세스',esc(String(rs.orphans||'UNKNOWN')))+row('반복 오류',(function(r){r=r||{state:'미측정',rows:[]};if(r.state!=='측정')return esc(String(r.state));return r.rows.length?r.rows.map(function(x){return esc(x.rule)+' '+esc(String(x.count))+'회'}).join(' · '):'없음'})(s.repeat_errors))+row('비용',(function(c){c=c||{state:'미측정',total:0};if(c.state!=='측정')return esc(String(c.state))+' · 기록 '+esc(String(c.total||0))+'건';return '$'+esc(String(c.usd))+' (최근 '+esc(String(c.days))+'일 · 비용 기록 '+esc(String(c.with_cost))+'/'+esc(String(c.total))+'건)'})(s.cost))+row('로컬 LLM',esc(rs.llm))+row('토큰','미측정 (상태줄에서만 표시)')+'</dl>';
  $('col').innerHTML='<tr><th>요청</th><th>상태</th><th>수신 확인</th><th>보고</th><th class="hide">근거</th></tr>'+(s.collab.length?s.collab.map(c=>'<tr><td>'+esc(c.id)+' <span class="sub">'+(String(c.path).includes('/requests/')?'지시':'검토')+' <code>'+esc(c.review_blob)+'</code></span></td><td>'+pill(c.status)+(c.criteria?' <span class="sub">기준 '+esc(String(c.criteria.met))+'/'+esc(String(c.criteria.total))+' 충족'+(c.criteria.user?' · 사용자 결정으로 닫음 '+esc(String(c.criteria.user)):'')+'</span>':'')+'</td><td>'+esc(c.received)+(c.received_at?' <span class="sub">'+iso(c.received_at)+'</span>':'')+'</td><td'+(c.ack.startsWith('새 지시')?' class="진행"':'')+'>'+esc(c.ack)+'</td><td class="hide">'+links(c)+'</td></tr>').join(''):'<tr><td colspan=5 class="sub">협업 기록 없음</td></tr>');
  $('prop').innerHTML='<tr><th>대상</th><th>상태</th><th class="hide">커밋</th><th class="hide">소요</th><th>시각</th></tr>'+(s.propagation.targets.length?s.propagation.targets.map(t=>'<tr><td>'+esc(t.target)+'</td><td>'+pill(t.state)+(t.reason?'<div class="sub">'+esc(t.reason)+'</div>':'')+'</td><td class="hide"><code>'+esc(t.head)+'</code></td><td class="hide">'+(t.sec!=null?esc(t.sec)+'초':'')+'</td><td>'+iso(t.at)+'</td></tr>').join(''):'<tr><td colspan=5 class="sub">전파 기록 없음 (미측정)</td></tr>');
- const fl=s.fleet;$('pcs').innerHTML='<h4>자동 개발 환경 · 정책 <code>'+esc(fl.policy.head)+'</code> '+iso(fl.policy.at)+'</h4><table><tr><th>PC</th><th>정책 적용</th><th>동시 작업</th><th>최근 회귀 자원 (평균 CPU / 최고 메모리)</th></tr>'
+ const fl=s.fleet;$('pcs').innerHTML='<h4>자동 개발 환경 · 정책 '+(/^[\x20-\x7e]+$/.test(fl.policy.head)?'<code>'+esc(fl.policy.head)+'</code>':esc(fl.policy.head))+' '+iso(fl.policy.at)+'</h4><table><tr><th>PC</th><th>정책 적용</th><th>동시 작업</th><th>최근 회귀 자원 (평균 CPU / 최고 메모리)</th></tr>'
   +fl.pcs.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+pill(p.auto_dev)+(p.diff?' <span class="sub">'+esc(p.diff)+'개</span>':'')+'</td><td>'+esc(p.parallel)+'</td><td>'+(p.trend.length?p.trend.map(t=>esc(t.cpu==null?'?':Math.round(t.cpu))+'/'+esc(t.mem==null?'?':Math.round(t.mem))).join(' → ')+' <span class="sub">%</span>':'<span class="미측정">'+(p.auto_dev==='미수신'?'미수신':'미측정')+'</span>')+'</td></tr>').join('')+'</table>';
  $('evl').innerHTML=s.events.length?s.events.map(e=>'<li class="ev"><time>'+tm(e.t)+'</time><em>'+esc(e.src)+'</em><span>'+esc(e.text.replace(/^(\S+) ([a-z_]+)(?= ·|$)/,(m,i,x)=>i+' '+ko(x)))+'</span></li>').join(''):'<li class="sub">기록 없음</li>';
  if(!$('nxt').querySelector('details[open]'))$('nxt').innerHTML=s.next.runnable.length?s.next.runnable.map((n,i)=>{const m=n.text.split(' ');return '<li><details><summary>'+(i+1)+'. '+esc(m.slice(0,9).join(' '))+(m.length>9?' …':'')+'</summary><div class="sub">'+esc(n.text)+'<br><code>'+esc(n.id)+'</code></div></details></li>'}).join(''):'<li class="sub">실행 가능 후보 없음</li>';
@@ -1420,7 +1421,7 @@ def serve(rid: str | None = None) -> int:
     srv.last_hit = time.time()
     STATE.mkdir(parents=True, exist_ok=True)
     info = {"pid": os.getpid(), "port": srv.server_address[1], "token": srv.token, "started": time.time()}
-    tmp = SERVER_FILE.with_suffix(".tmp")
+    tmp = SERVER_FILE.with_name(f"{SERVER_FILE.name}.tmp.{os.getpid()}")      # 동시에 뜬 두 서버가 같은 임시 파일을 쓰지 않게 · 강제 종료로 남으면 보존 규칙(*.tmp.<번호>)이 치움
     tmp.write_text(json.dumps(info), encoding="utf-8")
     os.replace(tmp, SERVER_FILE)
 
@@ -1521,6 +1522,25 @@ def _spawn_server(rid: str | None) -> None:
             continue
 
 
+def _start_lock(wait_s: float):
+    """서버를 띄우는 차례 — 동시에 부른 다른 호출이 띄우는 중이면 끝날 때까지 기다린다. 못 잡으면 None (종전대로 띄운다).
+    OS 잠금이라 띄우던 호출이 죽으면 저절로 풀린다."""
+    try:
+        import proc_lock
+    except ImportError:
+        return None
+    end = time.time() + wait_s
+    while (fd := proc_lock.try_lock(STATE / "web-control.start.lock")) is None and time.time() < end:
+        time.sleep(0.1)
+    return fd
+
+
+def _start_unlock(fd) -> None:
+    if fd is not None:
+        import proc_lock
+        proc_lock.release(fd)
+
+
 def _has_tab(health: dict) -> bool:
     return bool(health.get("tab_open", health.get("tab_age", 1e9) < TAB_ALIVE_S))
 
@@ -1544,16 +1564,29 @@ def open_control(rid: str | None = None, browser=None, wait_s: float = 8.0) -> d
         h = _probe(info)
         return bool(h) and _has_tab(h)
 
-    def _start():
+    def _up(skip=None):
         nonlocal info
-        _spawn_server(rid)
-        deadline = time.time() + wait_s
-        while time.time() < deadline:
-            time.sleep(0.2)
-            info = _read_json(SERVER_FILE, {}) or {}
-            if info.get("port") and info.get("pid") and (h := _probe(info)) and (not CODE_VER or h.get("ver") == CODE_VER):   # 새 서버가 파일을 쓰기 전 옛 서버 응답을 기동 성공으로 보지 않음
-                return h
+        cur = _read_json(SERVER_FILE, {}) or {}
+        if cur.get("port") and cur.get("pid") and cur["pid"] != skip and (h := _probe(cur)) and (not CODE_VER or h.get("ver") == CODE_VER):   # 새 서버가 파일을 쓰기 전 옛 서버 응답을 기동 성공으로 보지 않음
+            info = cur
+            return h
         return None
+
+    def _start(skip=None):
+        """skip = 내려가는 중인 옛 서버 번호. 12-30 판정 b4a1da4e: 서버가 없을 때 동시에 부르면 저마다 서버를 띄워 탭도 저마다 열렸다."""
+        fd = _start_lock(wait_s + 2)
+        try:
+            if h := _up(skip):                             # 차례를 기다리는 사이 다른 호출이 띄웠다
+                return h
+            _spawn_server(rid)
+            deadline = time.time() + wait_s
+            while time.time() < deadline:
+                time.sleep(0.2)
+                if h := _up():
+                    return h
+            return None
+        finally:
+            _start_unlock(fd)
     if not health:
         health, started = _start(), True
     if not health:
@@ -1577,7 +1610,7 @@ def open_control(rid: str | None = None, browser=None, wait_s: float = 8.0) -> d
             end = time.time() + wait_s
             while time.time() < end and _old_up(old_pid):
                 time.sleep(0.1)
-        health, started = _start(), True
+        health, started = _start(old_pid), True
         if not health or _touch(info) is not True:
             return {"ok": False, "reason": "서버 기동 확인 실패", "started": started}
     url = f"http://127.0.0.1:{info['port']}/?t={info['token']}"

@@ -22,6 +22,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "lib"))
+import smoke_env  # noqa: E402
+smoke_env.isolate()      # 운영 DB 를 건드리지 않게 — state_db 보다 먼저
 
 PASS = 0
 FAIL = 0
@@ -64,6 +66,8 @@ def main() -> int:
     # 2) Router 가 Registry 참조하는지 (H1 임계값)
     section("2. H1 · Router 가 Registry 임계값 참조")
     from router import route, TaskType, AiChoice, registry_preferred
+    from state_db import init_schema
+    init_schema()      # 새 임시 DB 에는 표가 없다
 
     # Registry 가 반환하는 preferred 가 Router 출력과 일관
     small_pref = preferred_for("implement", 100)

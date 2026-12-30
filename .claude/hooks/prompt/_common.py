@@ -74,7 +74,9 @@ class Ctx:
 
 # 2026-10-03/05 (69ad9c9): /loop(Cron) 프롬프트("[LOOP] ...") · 배경 작업 알림(<task-notification>) 은 사람 입력이 아니다.
 # stdin JSON 원문에서 "prompt" 값의 시작을 본다 (원본 _LOOP_RE 와 동일).
-LOOP_RE = r'"prompt"\s*:\s*"(\[LOOP\] |<task-notification>)'
+# 12-30 설계 검증 10회차: 하위 에이전트 보고·시스템 알림 속 «안 돼»·«install» 을 사용자 말로 읽어 안내가 붙었다 → 같은 자동 메시지로 본다
+_MACHINE_HEADS = ("<task-notification>", "<agent-message ", "[SYSTEM NOTIFICATION", "Another Claude session sent a message")
+LOOP_RE = r'"prompt"\s*:\s*"(\[LOOP\] |' + "|".join(re.escape(h) for h in _MACHINE_HEADS) + ")"
 
 
 def is_loop_prompt_raw(raw: str) -> bool:
@@ -82,8 +84,8 @@ def is_loop_prompt_raw(raw: str) -> bool:
 
 
 def is_loop_prompt(prompt: str) -> bool:
-    """PROMPT 값 자체가 [LOOP] / <task-notification> 로 시작 (원본 `== "[LOOP]"*` 패턴)."""
-    return prompt.startswith("[LOOP]") or prompt.startswith("<task-notification>")
+    """PROMPT 값 자체가 [LOOP] 또는 자동 메시지(_MACHINE_HEADS) 로 시작 (원본 `== "[LOOP]"*` 패턴)."""
+    return prompt.startswith(("[LOOP]", *_MACHINE_HEADS))
 
 
 def bash_strip(s: str) -> str:
@@ -329,6 +331,65 @@ def bash_exe() -> str:
 def search(pattern: str, text: str, ignorecase: bool = False) -> bool:
     """bash [[ =~ ]] (POSIX ERE · . 가 개행도 매치) 대응 불리언 매치."""
     return re.search(pattern, text, re.S | (re.I if ignorecase else 0)) is not None
+
+
+# 12-30 결함 50건 1·2번: «수정은 하지마» 의 «수정» 을 시킨 일로 읽던 것 — 훅마다 낱말을 더하지 않고 부정된 절을 먼저 덜어 낸다
+_NOT_NOUN_JI = r"(?<!페이)(?<!메시)(?<!이미)(?<!패키)(?<!공)"      # 페이지·메시지·이미지 말고 = 고르기
+_PROHIBIT_RE = re.compile(
+    r"[^,.!?\n;·]*?(?:" + _NOT_NOUN_JI + r"지(?:는|도)?\s*(?:마(?:라|세요|십시오|요)?(?![가-힣])|말(?:고|아\s*(?:줘|주세요|라)?|라|것|\s*것)?(?![가-힣]))"
+    r"|" + _NOT_NOUN_JI + r"지\s*않아도\s*(?:돼|되|됩)[가-힣]*|필요\s*(?:는\s*)?없(?:어요|어|음|다|고|으니)?)")
+# 다음 말로 이어 주는 꼴(«고쳐놓고 …»·«수정한 다음 …») — 그 앞은 금지가 아니라 시킨 일이다 (재고·보고·문서·화면에서 같은 이름은 아님)
+_CHAINED_RE = re.compile(r"(?:(?:[가-힣](?<![재보창광참신최경충권사])고|(?<=[해쳐려와아어여워져꿔춰])서|나면|되면|며|니까|은데|는데)|[가-힣]\s+(?:다음|뒤|후|김)(?:에|엔)?)(?=\s+\S)")
+# 설명·답변만 바라는 끝말 (말하기 동사 · 파일을 바꾸는 동사는 없음)
+_TELL_END_RE = re.compile(r"(?:설명|답|대답|답변|말|얘기)\s*(?:만\s*)?해\s*(?:줘|주세요|봐|라)?[\s.!~]*$|알려\s*(?:줘|주세요|줄래|달라)?[\s.!~]*$")
+
+
+# «고»·«서» 없이 이어 시킨 일 — «오류 수정해 설명해줘»·«버그 고쳐 알려줘» (대해·위해·말해 는 일이 아니고, «만들어 놓은·고쳐 둔» 은 지난 일)
+_DO_THEN_RE = re.compile(r"(?:[가-힣A-Za-z)](?<![대관위통비의인이향])(?<!설명)(?<!답)(?<!말)해|고쳐|바꿔|잡아|만들어|지워|넣어|올려|옮겨|돌려|붙여|채워|맞춰|늘려|줄여|나눠|합쳐)"
+                         r"\s+(?!놓은|놓았|둔|두었|준\s|본\s|온\s|있|야\s|도\s)(?=\S)")
+
+
+# «잊지 말고·걱정하지 말고» 는 금지가 아니라 꼭 하라는 말
+_URGE_RE = re.compile(r"(?:잊|까먹|빼먹|놓치|빠뜨리|빠트리|미루|멈추|망설이|주저하|걱정하|기다리)지\s*(?:말|마)[가-힣]*$")
+
+
+def _drop_prohibited(m) -> str:
+    if _URGE_RE.search(m[0]):
+        return m[0]
+    ends = [c.end() for c in _CHAINED_RE.finditer(m[0])]
+    return (m[0][:ends[-1]] if ends else "") + " "      # «고쳐놓고 삭제는 하지 말고» → «고쳐놓고» 는 남긴다
+
+
+def active_text(prompt: str) -> str:
+    """하지 말라는 절을 덜어 낸 글 — «배포는 하지 말고 코드만 봐줘» → «코드만 봐줘». 부정이 없으면 원문 그대로."""
+    out = _PROHIBIT_RE.sub(_drop_prohibited, prompt or "")
+    return prompt if out == prompt else re.sub(r"^[\s,.;·]+|[\s,;·]+$", "", out)
+
+
+# 마지막으로 시킨 일이 화면·기능 같은 소프트웨어 부품을 만들거나 고치는 것인가 (앞 문장에 나온 것만으로는 아님 — «버튼 추가하고 push 해줘» 는 push 가 시킨 일)
+_BUILD_RE = re.compile(r"(?:화면|페이지|기능|버튼|메뉴|팝업|목록|탭|입력란|컴포넌트|모듈|API|api|앱|서비스|프로그램)\s*(?:을|를|도|좀|하나)?\s*(?:새로\s*|다시\s*)?"
+                       r"(?:만들어|넣어|추가해|구현해|개발해|고쳐|수정해|바꿔|변경해|삭제해|빼)\s*(?:줘|주세요|라|봐)?[\s.!~]*$")
+
+
+def is_product_build(prompt: str) -> bool:
+    """기능 개발 요청인가 — «번역 기능 넣어줘» 는 번역해 달라는 말이 아니다 (명령 추천을 붙이지 않는다)."""
+    return bool(_BUILD_RE.search(active_text(prompt)))
+
+
+def is_tell_only(prompt: str) -> bool:
+    """무언가를 하지 말라고 했고 남은 말이 설명·답변 요청 하나뿐인가 (여러 문장이면 끝 문장만 보지 않고 거짓)."""
+    act = active_text(prompt)
+    if act == prompt or not act or _CHAINED_RE.search(act):      # «버그 고쳐서 알려줘» — 답하기 전에 시킨 일이 있다
+        return False
+    parts = [x for x in re.split(r"[\n.!?;,]+", act) if x.strip()]
+    end = _TELL_END_RE.search(parts[0]) if len(parts) == 1 else None
+    return bool(end) and not _DO_THEN_RE.search(parts[0][:end.start()] + "\0")
+
+
+def has_task_besides_ban(prompt: str) -> bool:
+    """하지 말라는 절을 덜어 내도 이어서 시킨 일이 남는가 — «배포하지 마. 버그 고치고 알려줘» 는 취소가 아니다."""
+    act = active_text(prompt)
+    return act != prompt and bool(_CHAINED_RE.search(act) or _DO_THEN_RE.search(act))
 
 
 def append_text(path, text: str) -> None:

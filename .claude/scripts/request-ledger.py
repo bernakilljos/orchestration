@@ -3170,14 +3170,18 @@ def _log_hold_reject(cid: str, reason: str, blocked: bool, kind: str) -> None:
         pass
 
 
+# 12-30: Stop 안내는 사용자 요청을 번호만(R1166)으로 후보에 올리는데 보류·착수가 그 형식을 거부해 «미착수 종료» 만 4회 남았다
+_CID_RX = re.compile(r"R\d+(?:[@#]\w+)?")
+
+
 def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
     """hold-next <후보 ID> --reason <8자 이상> — 실제 제약이 있는 작업만 잠시 건너뛰고 그다음 후보로 (완료·차단 처리 아님).
     a79db046 기아 방지: 같은 후보를 이 세션에서 starvation_hold_max 번 넘게 보류하면 거부 (rc 3) — 실제 배정(dispatch-start)하거나
     지금 할 수 없는 사유를 --blocked 로 명시(BLOCKED · 재평가 조건 포함)해야 한다. 보류·차단 이력은 dispatch-log 에 남는다."""
     import time as _t
     sid = os.environ.get("CLAUDE_CODE_SESSION_ID") or ""
-    if not sid or not re.fullmatch(r"R\d+[@#]\w+", cid or "") or len((reason or "").strip()) < 8:
-        print("[ledger] hold-next 거부 — 세션 id · 후보 ID(R<n>@<key>) · 사유 8자 이상 필요", file=sys.stderr)
+    if not sid or not _CID_RX.fullmatch(cid or "") or len((reason or "").strip()) < 8:
+        print("[ledger] hold-next 거부 — 세션 id · 후보 ID(R<n> · R<n>@<key> · R<n>#<번호>) · 사유 8자 이상 필요", file=sys.stderr)
         return 2
     # 12-15 실측(16:14~16:17 «미실측·측정 대기» 사유로 6건 BLOCKED → 후보 0 → 게이트 중 개발 정체): 시험·실측 대기는 검증 단계 사유일 뿐
     #   → 개발 단계(측정 코드·호출부·fixture·설계)를 어떻게 했는지/왜 못 하는지 사유에 없으면 거부 (사용자 «개발 단계와 검증 단계를 분리»)
@@ -3807,8 +3811,8 @@ def cmd_dispatch(op: str, cid: str, agent: str = "", lane: str = "", result: str
 def _cmd_dispatch_locked(op: str, cid: str, agent: str, lane: str, result: str, evidence: str, token: str, files: str = "") -> int:
     """a79db046: 실제 실행 기록 — dispatch-start (배정·시작 ACK · 중복 배정 거부 rc 3) · dispatch-beat (heartbeat) ·
     dispatch-end --result done|failed|cancelled --evidence (완료·실패·취소 · 근거 필수). 안내 출력은 실행이 아니다."""
-    if not re.fullmatch(r"R\d+[@#]\w+", cid or ""):
-        print("[ledger] dispatch 거부 — 후보 ID(R<n>@<key>) 형식", file=sys.stderr)
+    if not _CID_RX.fullmatch(cid or ""):
+        print("[ledger] dispatch 거부 — 후보 ID(R<n> · R<n>@<key> · R<n>#<번호>) 형식", file=sys.stderr)
         return 2
     evs, bad = _dispatch_events(with_bad=True)
     run = dispatch_running(evs)
@@ -4490,7 +4494,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
                 "text": f"{r.get('id')} (이 세션의 열린 사용자 요청: {_one_line(r.get('desc'))[:60]}) — 안내만 하고 멈추지 말고 지금 착수 · "
                         f"끝났으면 `request-ledger.py complete {r.get('id')} --verification PASS --evidence <근거>` · "
                         f"지금 못 하면 BLOCKED + 구체 근거(파일 충돌·의존성·자원·승인·실측 조건)"}
-               for r in _tail if r.get("status") in ("pending", "implemented") and str(r.get("id")) not in held
+               for r in _tail if r.get("status") in ("pending", "implemented") and str(r.get("id")) not in held and str(r.get("id")) not in busy
                and not any(re.search(r"\b" + re.escape(k) + r"\b", str(r.get("desc") or "")) for k in _cov)][:4]
     # 12-15 실측(게이트 중 2.5·7·19분 정체): 후보가 0 이 되면 «이 세션이 만들고 아직 커밋·보고 안 한 증거» 를 보지 않고 멈춤 허용
     #   → 보고 초안·증거 정리가 남았는데 대기. 후보가 없을 때만 미전달 작업을 다음 작업으로 (세션 관련성: 게이트 중이거나 내 열린 요청)

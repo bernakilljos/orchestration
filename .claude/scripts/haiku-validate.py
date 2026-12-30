@@ -27,9 +27,13 @@ try:
     from state_db import record_metric, set_quota_exceeded, init_schema
     from prompt_cache import build_cached_system, cache_control_block
     from pricing import estimate_cost
+    from ai_registry import current_model
 except ImportError as e:
     print(f"ERROR: Missing lib module: {e}", file=sys.stderr)
     sys.exit(1)
+
+
+HAIKU_MODEL = current_model("haiku")      # 정본 = .claude/config/ai-registry.yaml
 
 
 def read_file(path: Path) -> str:
@@ -124,8 +128,8 @@ def call_haiku(system: list, messages: list, project_root: Path) -> dict:
 
     try:
         response = client.messages.create(
-            model="claude-haiku-4-5",
-            max_tokens=2048,
+            model=HAIKU_MODEL,
+            max_tokens=8000,      # 생각하는 분량도 이 한도에 들어간다 (Haiku 5.5 이전 문서) — 2048 이면 답이 비거나 잘린다
             system=system,
             messages=messages,
         )
@@ -179,6 +183,12 @@ def call_haiku(system: list, messages: list, project_root: Path) -> dict:
         "cache_creation_tokens": getattr(response.usage, "cache_creation_input_tokens", 0) or 0,  # null 이면 None → 비용 계산 TypeError
         "cache_read_tokens": getattr(response.usage, "cache_read_input_tokens", 0) or 0,
     }
+
+    stop = getattr(response, "stop_reason", None)
+    if stop in ("max_tokens", "refusal", "model_context_window_exceeded") or not content_text.strip():
+        # 잘린·거절된·빈 답을 검증 성공으로 저장하지 않는다
+        return {"success": False, "content": f"답이 완성되지 않음 (stop_reason={stop})", "usage": usage,
+                "latency_ms": latency, "error_class": "incomplete"}
 
     return {
         "success": True,
@@ -237,14 +247,14 @@ def main():
         # Set quota exceeded with 1 hour recovery
         try:
             expires_at = int(time.time()) + 3600
-            set_quota_exceeded("claude-haiku", expires_at, result["content"])
+            set_quota_exceeded(HAIKU_MODEL, expires_at, result["content"])
         except Exception as e:
             print(f"WARN: Could not record quota: {e}", file=sys.stderr)
 
         try:
             record_metric(
                 ai="claude-haiku",
-                model_id="claude-haiku-4-5",
+                model_id=HAIKU_MODEL,
                 tokens_in=0,
                 tokens_out=0,
                 cost_usd=0.0,
@@ -260,13 +270,15 @@ def main():
         sys.exit(3)
 
     if not result["success"]:
+        used = result.get("usage") or {}      # 잘리거나 거절된 답도 사용량은 청구된다
         try:
             record_metric(
                 ai="claude-haiku",
-                model_id="claude-haiku-4-5",
-                tokens_in=0,
-                tokens_out=0,
-                cost_usd=0.0,
+                model_id=HAIKU_MODEL,
+                tokens_in=used.get("input_tokens", 0),
+                tokens_out=used.get("output_tokens", 0),
+                cost_usd=estimate_cost(HAIKU_MODEL, used.get("input_tokens", 0), used.get("output_tokens", 0),
+                                       cache_hit_tokens=used.get("cache_read_tokens", 0), cache_write_tokens=used.get("cache_creation_tokens", 0)),
                 latency_ms=result["latency_ms"],
                 success=False,
                 task_id=task_file.stem,
@@ -297,7 +309,7 @@ def main():
     # Calculate cost
     usage = result.get("usage", {})
     cost = estimate_cost(
-        "claude-haiku-4-5",
+        HAIKU_MODEL,
         usage.get("input_tokens", 0),
         usage.get("output_tokens", 0),
         cache_hit_tokens=usage.get("cache_read_tokens", 0),
@@ -308,7 +320,7 @@ def main():
     try:
         record_metric(
             ai="claude-haiku",
-            model_id="claude-haiku-4-5",
+            model_id=HAIKU_MODEL,
             tokens_in=usage.get("input_tokens", 0),
             tokens_out=usage.get("output_tokens", 0),
             cost_usd=cost,

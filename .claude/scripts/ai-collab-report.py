@@ -2492,7 +2492,7 @@ _KNOWN_LABEL_RX = re.compile(_KNOWN_WORD + r"$", re.I)
 _REJECT_WORD = r"(?:거절|불채택|미채택|반대|가안|rejected|denied|declined|안\s정|안정(?![화적성]|\s?(?:버전|판|동작))|not\s(?:approved|accepted)|반려|취소|철회|폐기|보류|거부|무효|기각|부결|불가|불허|미승인|미결정|미확정|미정|안\s?(?:함|됨)|않(?:음|는다|았음)|표본(?!\s?\d+\s?(?:건|개|줄|종|행|%)\s(?!없|[^()（）\[\]]{0,30}(?:미달|부족|불충분|미만|미확보)(?!\s?(?:해소|없|아님|아니)))[가-힣]))"
 # 12-29 ccbeb1aa: 괄호·콜론 없이 붙은 말(«샘플 <key> 결정: 종결»·«검토 중 <key> …»)도 표지다 → key 와 같은 구절에서 key 앞의 낱말이 모두 아는 것이어야 한다
 #   (결정 필드가 없고 key 가 긴 설명문 가운데 언급된 줄은 표지가 붙은 것이 아니므로 보지 않는다)
-_KNOWN_LEAD_RX = re.compile(_KNOWN_LABEL_RX.pattern + r"|(?:USER-DECISION|USER|DECISION|최신|잔여|남은|해당|위의?|이|그|후보|예외|없음|없이|예정대로|이번|최종|즉시|및|와|과|두|전체|정합화|원장|요구|원문이?|등록된|채팅|대화|\S*[0-9a-f]{8,}에)(?:$|[,:：])", re.I)
+_KNOWN_LEAD_RX = re.compile(_KNOWN_LABEL_RX.pattern + r"|(?:USER-DECISION(?:-[RQPN]?\d\w*)*|USER|DECISION|최신|잔여|남은|해당|위의?|이|그|후보|예외|없음|없이|예정대로|이번|최종|즉시|및|와|과|두|전체|정합화|원장|요구|원문이?|등록된|채팅|대화|\S*[0-9a-f]{8,}에)(?:$|[,:：])", re.I)
 _LEAD_KEY_RX = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{16}(?![0-9a-fA-F])")
 _ANY_KEY_RX = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{8,16}(?![0-9a-fA-F])")
 # 12-29 설계 검증: 표지가 마침표·|·· 로 떨어져 있거나(«샘플. <key> …»·«| 견본 | <key> …») key 뒤에 붙거나 아는 낱말로 시작해도(«결정예시»·«1번샘플») 표본이다
@@ -2524,11 +2524,12 @@ def _sampled_or_rejected(line: str, part: str) -> bool:
     at = max(line.find(part), 0)
     if any(len(p) <= 200 and len(p.split()) <= 3 and _SAMPLE_PART_RX.search(p) for p in re.split(r"[.;。·|]", line[:at])):      # «샘플. <key> 로그 기준 수용» — 구절만 보면 앞의 표지가 사라진다
         return True
-    return _unknown_label(part) or bool(_TAIL_REJECT_RX.search(line[at:]) or _TAIL_PART_RX.search(line[at:]))
+    return _unknown_label(part, short=True) or bool(_TAIL_REJECT_RX.search(line[at:]) or _TAIL_PART_RX.search(line[at:]))
 
 
-def _unknown_label(line: str) -> bool:
-    """key 앞에 모르는 표지가 붙었거나 줄 끝이 표본 표지인가 — 결정문이 아니라 형식 설명·표본일 수 있다."""
+def _unknown_label(line: str, short: bool = False) -> bool:
+    """key 앞에 모르는 표지가 붙었거나 줄 끝이 표본 표지인가 — 결정문이 아니라 형식 설명·표본일 수 있다.
+    short = 줄여 쓴 key(8~15자리)도 key 로 본다 — 호출부가 그 번호를 이 key 의 앞부분으로 이미 확인한 경우만 (12-30 판정 b4a1da4e)."""
     m = _LEAD_LABEL_RX.search(line)
     check = m and re.search(r"\[[ xXvV✓]?\]", m.group(0))            # [ ]·[x] = 체크 표시 · 빈 (…) 는 백틱 안 표지가 인용으로 지워진 자리 = 모르는 표지
     if m and not check and not all(_KNOWN_LEAD_RX.match(w) for w in re.split(r"[\s·,/+&`*_()（）]+", next((g for g in m.groups() if g is not None), "").strip("`*_ ()") or "?") if w):
@@ -2544,7 +2545,7 @@ def _unknown_label(line: str) -> bool:
             at += 1
         if bad <= k.start() or marked(line[cuts[at]:k.start()]) or _SAMPLE_AFTER_KEY_RX.match(line, k.end()):
             return True
-    k = _LEAD_KEY_RX.search(line)
+    k = _LEAD_KEY_RX.search(line) or (_ANY_KEY_RX.search(line) if short else None)
     if k:
         parts = [p for p in re.split(r"[.;。·|]", line[head:k.start()] if k.start() > head else "")]
         lead = parts[-1]

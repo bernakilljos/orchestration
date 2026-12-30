@@ -3,6 +3,9 @@ git commit 앞에 따옴표가 하나라도 있으면 회귀 게이트·문서 �
 import json
 import sys
 from pathlib import Path
+
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests._gitkit
 from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
@@ -13,6 +16,9 @@ sys.path.insert(0, str(HOOKS / "tool"))
 import _common  # noqa: E402
 import pre_commit_full_check  # noqa: E402
 import pre_commit_infra_check  # noqa: E402
+
+# 커밋 전 검사 훅을 bash 로 끝까지 실행한다 (혼자 돌려도 13~16초) — 병렬 단계의 부하에서 제한 60초를 넘겨 전체 실행에서만 실패 (12-30 게이트 52de8240)
+pytestmark = pytest.mark.timing
 
 CMD = 'cd /x; grep -o \'"status": *"[a-z]*"\' a.json | head -1; git commit -q -F - <<\'EOF\'\nmsg "q"\nEOF'
 

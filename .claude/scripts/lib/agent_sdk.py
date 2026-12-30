@@ -200,7 +200,7 @@ def select_agent_v2(task: TaskInput) -> Tuple[Optional[Dict[str, Any]], List[str
     else:
         agent = agent_registry.select_agent(task.needs, task.skills, agents)
     if not agent:
-        why = getattr(agent_registry, "LAST_SELECT_REASON", "") if (task.role or task.specialties) else ""
+        why = getattr(agent_registry, "LAST_SELECT_REASON", "") if (task.role or task.specialties or task.skills) else ""
         return None, [why or f"no agent with capabilities {task.needs}"]
 
     # Return agent + empty error list (no errors = success)

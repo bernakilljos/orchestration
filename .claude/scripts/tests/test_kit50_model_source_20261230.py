@@ -1,0 +1,106 @@
+"""12-30 «키트 결함 50건» 21~25번 — 호출 코드에 모델 버전을 박지 않고 ai-registry.yaml 한 곳에서 읽는다 · Haiku 5.5 규격.
+근거: https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide (2026-12-30 확인 — 생각하는 분량이 max_tokens 에 들어감 · refusal 처리)."""
+import importlib.util
+import re
+import sys
+from pathlib import Path
+from types import ModuleType, SimpleNamespace as NS
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
+S = ROOT / ".claude" / "scripts"
+sys.path.insert(0, str(S / "lib"))
+import ai_registry as reg  # noqa: E402
+
+CALLERS = [".claude/scripts/haiku-validate.py", ".claude/scripts/route.py", ".claude/scripts/claude-auto.bat", ".claude/scripts/haiku-auto.bat",
+           ".claude/hooks/track-agent-dispatch.sh", "plugins/eval_quality/scripts/score_task.py", "plugins/exec_graph/runtime/build_graph.py",
+           "plugins/exec_graph/specs/multi-angle-verify.yaml", "install.bat"]
+
+
+@pytest.mark.parametrize("rel", CALLERS)
+def test_callers_do_not_pin_old_versions(rel):
+    p = ROOT / rel
+    if not p.is_file():
+        pytest.skip("전파 대상에는 이 파일이 없음")
+    code = "\n".join(x for x in p.read_text(encoding="utf-8").splitlines() if not x.lstrip().startswith(("#", "rem ")))
+    pinned = re.findall(r"claude-(?:opus|sonnet|haiku)-[0-9][\w-]*", code)
+    allowed = {"claude-opus-4-8"} if rel.endswith("route.py") else {"claude-haiku-5-5"} if rel.endswith("score_task.py") else set()
+    assert set(pinned) <= allowed      # route.py = 수출 통제 안내 문구 · score_task = 정본을 못 읽을 때의 예비 이름
+
+
+def test_current_model_follows_registry(monkeypatch):
+    assert reg.current_model("haiku") == reg.select_by_tier("fast_verify")[0]
+    monkeypatch.setattr(reg, "_load", lambda: {"models": {"m-new": {"tier": "fast_verify"}, "m-off": {"tier": "balanced", "availability": "unavailable"}}})
+    assert reg.current_model("haiku") == "m-new" and reg.current_model("sonnet") == "claude-sonnet-5-5"
+
+
+def _module(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def _fake_sdk(monkeypatch, resp, seen):
+    a = ModuleType("anthropic")
+    a.RateLimitError = type("RateLimitError", (Exception,), {})
+    a.APIError = type("APIError", (Exception,), {})
+    a.Anthropic = lambda **k: NS(messages=NS(create=lambda **kw: seen.append(kw) or resp))
+    monkeypatch.setitem(sys.modules, "anthropic", a)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-not-a-key")
+
+
+def _resp(text, stop="end_turn"):
+    blocks = [NS(type="thinking", thinking="", signature="s")] + ([NS(type="text", text=text)] if text else [])
+    return NS(content=blocks, stop_reason=stop, usage=NS(input_tokens=1000, output_tokens=100, cache_creation_input_tokens=None, cache_read_input_tokens=None))
+
+
+@pytest.mark.parametrize("text,stop,ok", [("PASS 근거", "end_turn", True), ("", "max_tokens", False), ("앞부분만", "max_tokens", False),
+                                          ("", "refusal", False), ("", "end_turn", False)])
+def test_haiku_validate_rejects_incomplete_answer(monkeypatch, tmp_path, text, stop, ok):
+    m, seen = _module(S / "haiku-validate.py", "hv50"), []
+    _fake_sdk(monkeypatch, _resp(text, stop), seen)
+    r = m.call_haiku([], [{"role": "user", "content": "x"}], tmp_path)
+    assert r["success"] is ok and (ok or r["error_class"] == "incomplete")
+    assert seen[0]["model"] == reg.current_model("haiku") and seen[0]["max_tokens"] >= 4096
+    assert not {"temperature", "top_p", "top_k", "thinking"} & set(seen[0])
+
+
+def test_score_task_uses_registry_model_and_price_table(monkeypatch):
+    from pricing import estimate_cost
+    m, seen = _module(ROOT / "plugins" / "eval_quality" / "scripts" / "score_task.py", "st50"), []
+    _fake_sdk(monkeypatch, _resp('{"correctness": 9}'), seen)
+    r = m.call_haiku("t", "r")
+    assert r["correctness"] == 9 and r["_meta"]["model"] == seen[0]["model"] == reg.current_model("haiku")
+    assert r["_meta"]["cost_usd"] == round(estimate_cost(m.HAIKU_MODEL, 1000, 100), 6) and seen[0]["max_tokens"] >= 4096
+
+
+def test_worker_alias_is_recorded_with_full_name():
+    import record_call as rc
+    assert rc._full_name("sonnet") == reg.current_model("sonnet") and rc._full_name("codex") == "codex"
+    assert rc.estimate_cost(rc._full_name("haiku"), 1000, 100) is not None
+
+
+def test_graph_nodes_resolve_alias():
+    pytest.importorskip("yaml")
+    src = (ROOT / "plugins" / "exec_graph" / "runtime" / "build_graph.py").read_text(encoding="utf-8")
+    ns = {"__file__": str(ROOT / "plugins" / "exec_graph" / "runtime" / "build_graph.py")}
+    exec(src[src.index("def _model_name"):src.index("def make_node_fn")], ns)
+    assert ns["_model_name"]("opus") == reg.current_model("opus") and ns["_model_name"]("gemini") == "gemini"
+
+
+def test_incomplete_answer_is_recorded_with_real_usage(monkeypatch, tmp_path):
+    """잘린 답도 청구된다 — 실패 기록의 토큰·비용이 0 이면 안 된다."""
+    m, seen, rec = _module(S / "haiku-validate.py", "hv50m"), [], []
+    _fake_sdk(monkeypatch, _resp("앞부분만", "max_tokens"), seen)
+    task = tmp_path / "t.md"
+    task.write_text("# 작업", encoding="utf-8")
+    monkeypatch.setattr(m, "record_metric", lambda **k: rec.append(k))
+    monkeypatch.setattr(m, "init_schema", lambda *a, **k: None)
+    monkeypatch.setattr(sys, "argv", ["haiku-validate.py", str(task), "--worker-id", "w", "--project-root", str(tmp_path)])
+    with pytest.raises(SystemExit) as e:
+        m.main()
+    assert e.value.code == 1 and len(rec) == 1 and not (tmp_path / "docs").exists()
+    assert (rec[0]["tokens_in"], rec[0]["tokens_out"], rec[0]["error_class"], rec[0]["success"]) == (1000, 100, "incomplete", False)
+    assert rec[0]["cost_usd"] > 0

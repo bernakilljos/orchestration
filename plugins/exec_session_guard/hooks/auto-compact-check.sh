@@ -90,11 +90,16 @@ echo "$TURNS" > "$COOLDOWN_FILE"
 
 # 6. stdout — 2026-10-14: «다음 턴 첫 동작으로 /compact 자체 실행» 의무를 없앴다.
 #    Claude 는 /compact 를 실행할 수 없다(사용자 명령) → 세션이 "compact 해 주세요" 로 사용자에게 미루고,
-#    사용자가 직접 compact 하면 다음 메시지까지 작업이 멈췄다 (ICM 사례). 자동 compact(97%)는 작업을 이어 간다.
+#    사용자가 직접 compact 하면 다음 메시지까지 작업이 멈췄다 (ICM 사례). 자동 compact 는 작업을 이어 간다.
+# 12-30 R799: 숫자는 실제 적용값이 있을 때만 (설정 80 인데 97% 로 안내하던 것)
+AUTO_COMPACT="자동 compact"
+case "${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE:-}" in
+  [1-9]|[1-9][0-9]|100) AUTO_COMPACT="${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE}% 자동 compact" ;;
+esac
 cat <<EOF
 [컨텍스트 임계치 — $TRIGGER]
 ★ 남은 작업은 그대로 계속한다. 사용자에게 compact·/clear 를 요청하지 않는다
-  (97% 자동 compact 는 작업을 이어 가고, 사용자가 직접 compact·clear 하면 다음 메시지까지 멈춘다).
+  (${AUTO_COMPACT} 는 작업을 이어 가고, 사용자가 직접 compact·clear 하면 다음 메시지까지 멈춘다).
 ★ 큰 파일 read·긴 출력은 자제한다. 작업이 다 끝났을 때만 "끝났으니 /clear 해도 됩니다" 한 줄.
 EOF
 

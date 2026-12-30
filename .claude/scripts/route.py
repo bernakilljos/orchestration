@@ -129,7 +129,7 @@ def cmd_status(args):
         _all = _active + _provisional
     except Exception:
         # fail-closed fallback (ai-registry 로드 실패 시 최소 동작)
-        _all = ["claude-opus-5-5", "claude-sonnet-5", "claude-haiku-4-5", "codex", "gemini"]
+        _all = [a.value for a in AiChoice if a not in (AiChoice.WAIT, AiChoice.BREAKER)]
     for ai_name in _all:
         status = "EXCEEDED" if is_quota_exceeded(ai_name) else "OK"
         _avail = ""

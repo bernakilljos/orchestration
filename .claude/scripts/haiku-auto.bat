@@ -5,7 +5,7 @@ if not "%ORCH_CP65001%"=="1" setlocal & set "ORCH_CP65001=1" & "%ComSpec%" /d /c
 set "ORCH_CP65001="
 setlocal enabledelayedexpansion
 rem =====================================================
-rem haiku-auto — Claude Haiku 4.5 validation parallel worker
+rem haiku-auto — Claude Haiku validation parallel worker
 rem
 rem Usage:
 rem   haiku-auto              Default: read from config (usually 2)
@@ -94,7 +94,7 @@ echo.
 echo ============================================================
 echo   Haiku-Auto Validator #%CHILD_ID%
 echo   Project: %PROJECT_ROOT%
-echo   Model: claude-haiku-4-5
+echo   Model: haiku - .claude\config\ai-registry.yaml
 echo   Ctrl+C or create .claude\tasks\stop to halt
 echo ============================================================
 

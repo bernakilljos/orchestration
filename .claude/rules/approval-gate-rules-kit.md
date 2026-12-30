@@ -1,4 +1,12 @@
 ---
+paths:
+  - ".claude/scripts/approval-gate.py"
+  - ".claude/scripts/migrate-approval-gate.py"
+  - ".claude/hooks/prompt/user_approval.py"
+  - ".claude/hooks/tool/*approval*"
+  - ".claude/hooks/tool/code_tool_gate.py"
+  - ".claude/hooks/pre-dispatch-guard.py"
+  - "plugins/**/*approv*"
 scope: kit
 ---
 

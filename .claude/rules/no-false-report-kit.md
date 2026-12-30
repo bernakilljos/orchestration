@@ -1,4 +1,10 @@
 ---
+paths:
+  - ".claude/scripts/verify-*"
+  - "**/*.docx"
+  - "**/*.pptx"
+  - "**/*.pdf"
+  - "outputs/**"
 scope: kit
 ---
 

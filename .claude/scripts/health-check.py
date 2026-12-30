@@ -216,7 +216,27 @@ def check_recurrence() -> dict:
 
 
 def check_propagation() -> dict:
-    """sync-to-team · install-to-target · merge-to-target 최근 로그."""
+    """sync-to-team · install-to-target · merge-to-target 최근 로그.
+    전파를 받는 쪽에는 이 로그가 생기지 않아 늘 0/3 이었다 → 받은 기록(kit-merge-provenance.json)이 있으면 그것으로 본다.
+    한계: 시작하지 못했거나 되돌린 전파는 대상에 아무것도 쓰지 않으므로 여기서는 마지막으로 «받은» 때만 보인다 — 실패는 키트의 전파 결과에 남는다."""
+    got = os.path.join(ROOT, ".claude", "state", "kit-merge-provenance.json")
+    if os.path.exists(got):
+        try:
+            with open(got, encoding="utf-8") as fp:
+                rec = json.load(fp)
+            days = (time.time() - time.mktime(time.strptime(rec["at"][:19], "%Y-%m-%dT%H:%M:%S"))) / 86400
+            ver = rec.get("verification") or {}
+            # 대상이 일부러 고정한 파일(pinned)만 남은 것은 끝난 전파다
+            pinned = rec.get("status") in ("partial", "all-held") and set(rec["held"]) <= {"pinned", "kit-uncommitted"} and not any(ver.get(k) for k in ("mismatch", "recovery_pending", "recovery_unknown", "record_warnings", "head_moved"))
+            done = rec.get("complete") is True or pinned
+            txn = os.path.join(ROOT, ".claude", "state", "kit-merge-txn")   # 도중에 죽은 전파가 남기는 되돌리기 기록
+            if os.path.isdir(txn) and os.listdir(txn):
+                done = False
+        except (OSError, ValueError, AttributeError, KeyError, TypeError, OverflowError):
+            return {"ok": False, "value": "미측정", "detail": "전파 받은 기록을 읽지 못함"}
+        if done and rec.get("scope") != "all":
+            return {"ok": False, "value": "일부만 받음", "detail": "마지막 전파가 고른 파일만 보냄 — 전체가 최신인지 알 수 없음"}
+        return {"ok": done and -1 <= days <= 7, "value": f"{max(int(days), 0)}일 전 받음" if done else "받다가 끝나지 않음"}
     logs = ["merge-to-target.log", "sync-to-team.log", "install-to-target.log"]
     recent = 0
     for log in logs:
@@ -365,7 +385,7 @@ def check_vscode_extensions(workspace: str = ROOT) -> dict:
                             changed = True
         result[name] = verdict
     if not result:
-        return {"ok": True, "value": "미측정", "detail": "VS Code 확장 목록 없음"}
+        return {"ok": False, "value": "미측정", "detail": "VS Code 확장 목록 없음"}
     unused = {k: sorted(e for e, v in d.items() if v == "미사용 후보") for k, d in result.items()}
     return {"ok": True, "value": " · ".join(f"{k} {len(d)}개 중 미사용 후보 {len(unused[k])}" for k, d in result.items()),
             "detail": result}

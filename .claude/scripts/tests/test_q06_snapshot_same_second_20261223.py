@@ -7,6 +7,7 @@
 import importlib.util
 import subprocess
 import sys
+import threading
 from datetime import datetime as _real_dt
 from pathlib import Path
 
@@ -141,7 +142,8 @@ def test_dir_target_fails_fast_without_retry(tmp_path, monkeypatch):
     (cache / "session-snapshot.md").mkdir()
     m = _load(cache, "D")
     slept = []
-    monkeypatch.setattr(m.time, "sleep", lambda s: slept.append(s))
+    me, real_sleep = threading.get_ident(), m.time.sleep      # 이 시험 스레드의 sleep 만 — 앞 시험이 남긴 배경 스레드(web-control 5초 주기)까지 가로채면 기록이 섞인다
+    monkeypatch.setattr(m.time, "sleep", lambda s: slept.append(s) if threading.get_ident() == me else real_sleep(s))
     with pytest.raises(OSError):
         m.main()
     assert slept == []

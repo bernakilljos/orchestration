@@ -4,7 +4,7 @@
 """
 from __future__ import annotations
 
-from _common import bash_strip, head_bytes, is_loop_prompt, search
+from _common import active_text, bash_strip, head_bytes, is_loop_prompt, is_product_build, search
 
 HEADER = "[감정-상황 자동 매핑]\n"
 FOOTER = "\n★ 매핑 SoT: plugins/exec_orch/skills/user-emotion-auto-response.md\n★ 개별 감지 hook: detect-deflection.sh (회피), detect-repeat-request.sh (반복), detect-asset-creation.sh (자산 생성)"
@@ -75,11 +75,47 @@ TABLE = [
 ]
 
 
+# 12-30 결함 50건 4번: 훅·규칙을 고치라는 안내는 키트 저장소의 일 — 전파 대상에서는 제품을 보게 한다 (표지 = 안내의 머리말)
+TARGET_ACTIONS = {
+    "[짜증 감지]": "[짜증 감지] -> 이 프로젝트 제품의 결함으로 보고 재현 → 원인 → 수정 → 확인. 키트의 훅·규칙은 고치지 않는다.\n",
+    "[design 불만]": "[design 불만] -> 이 프로젝트의 해당 화면을 고친다 (공통 스타일·컴포넌트 우선).\n",
+    "[방향 오해]": "[방향 오해] -> 이 프로젝트 안에서 고칠 화면·파일을 다시 확인하고 그것부터 한다.\n",
+    "[망각 지적]": "[망각 지적] -> 지적받은 내용을 이 프로젝트의 CLAUDE.md 에 한 줄로 남기고 바로 반영한다.\n",
+}
+
+
+def _is_command(txt: str) -> bool:
+    """머리말 바로 뒤가 /명령 추천인 줄."""
+    return " -> /" in txt[:60]
+
+
+def _for_repo(txt: str, root) -> str:
+    """전파 대상이면 키트 개선 안내를 제품 안내로 바꾼다 · 판정 실패 = 종전 문구."""
+    alt = TARGET_ACTIONS.get(txt.split(" ->", 1)[0])
+    if not alt:
+        return txt
+    try:
+        import sys
+        from pathlib import Path
+        lib = str(Path(__file__).resolve().parents[2] / "scripts" / "lib")
+        if lib not in sys.path:
+            sys.path.insert(0, lib)
+        from target_scope import is_target
+        return alt if is_target(root) else txt
+    except Exception:  # noqa: BLE001
+        return txt
+
+
 def run(ctx):
     prompt = bash_strip(head_bytes(ctx.prompt_jq(), 500))
     if not prompt or is_loop_prompt(prompt):  # /loop·배경 알림 제외
         return None
-    actions = "".join(txt for rx, ic, txt in TABLE if search(rx, prompt, ic))
+    # 12-30 결함 50건 5~11번: 감정·지적은 원문 그대로 보고, 명령·절차 추천은 하지 말라고 한 말을 덜어 낸 글로만 고른다 ·
+    #   기능 개발 요청이면 그 이름의 명령(번역·녹음·예약)을 추천하지 않는다
+    act, build = active_text(prompt), is_product_build(prompt)
+    actions = "".join(_for_repo(txt, getattr(ctx, "root", None)) for rx, ic, txt in TABLE
+                      if (search(rx, act, ic) and not (build and _is_command(txt)) if _is_command(txt) or txt.startswith("[install 언급]")
+                          else search(rx, prompt, ic)))
     if not actions:
         return None
     return HEADER + actions + FOOTER

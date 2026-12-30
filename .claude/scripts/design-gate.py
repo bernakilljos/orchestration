@@ -16,6 +16,7 @@ Visual Quality Gate · Anti-Ping-Pong 연결 · 서비스 UI 와 상태줄은 �
 
 디자인 검증 절차 (Q03 W6 · 2026-12-23 · 설계서 Q03_specialist_agents_design_20261223.md § 4.3) — 제품 이름·포트를 모르는 채 인자로만 받는다:
   trigger <제품> [--done N --total M] [--runnable]   시작 판정 (출력만 · 개발을 멈추지 않음): REVIEW_DUE · EARLY_OK · NOT_YET · UNKNOWN(분모 없음)
+  discover <폴더>                      화면 종류 판별 (R800 · 읽기만): FOUND(웹·모바일·PC·문서와 근거·실행 방법·주소) · SKIP(화면 없음) · UNKNOWN(판별 불가 = 3)
   screens-add <제품> --kind <종류> --path <경로> [--url U | --file F]   화면 목록 (ID = <제품>:<종류>:<경로 슬러그>)
   capture-record <제품> <화면ID> <png> --sha <커밋> [--viewport 1440x900] [--state default] [--masked]   캡처 기록 (같은 지문 = 생략)
   review-pack <제품> --sha <커밋>       검토 묶음 (누락 화면 missing · 마스킹 안 된 캡처는 외부 전달 목록에서 제외)
@@ -510,6 +511,307 @@ def trigger_state(done, total, runnable: bool = False, pct: float | None = None)
     return {"state": "NOT_YET", "progress": prog, "reason": f"진행률 {prog}% < {pct}%"}
 
 
+# ── R800 화면 종류 판별 — 폴더 이름·경로·포트가 아니라 파일 내용(의존성·프로젝트 설정·화면 코드)만 근거로 쓴다
+_DISCOVER_MAX_FILES = 20000
+_DISCOVER_MAX_BYTES = 256 * 1024
+_NPM_SURFACE = {   # package.json 의존성 이름 → 화면 종류
+    "mobile": {"react-native", "expo", "@ionic/core", "@capacitor/core"},
+    "pc": {"electron", "@tauri-apps/api", "nw"},
+    "web": {"react-dom", "vue", "svelte", "@angular/core", "next", "nuxt", "preact", "solid-js", "astro", "jquery", "lit"},
+}
+_WEB_SUFFIX = {".cshtml", ".razor", ".aspx", ".ascx", ".jsp", ".vue", ".svelte", ".erb", ".jinja", ".jinja2"}
+_CSS_SUFFIX = {".css", ".scss", ".less"}   # JavaFX 도 쓰므로 다른 화면 근거가 없을 때만 웹으로 본다
+_DOC_SUFFIX = {".docx", ".pptx", ".xlsx", ".pdf"}
+_CODE_SUFFIX = {".py", ".js", ".mjs", ".cjs", ".ts", ".cs", ".vb", ".java", ".php", ".sql", ".sh", ".ps1", ".bat"}
+_NO_RULE_SUFFIX = {".kt", ".go", ".rs", ".rb", ".swift", ".dart", ".cpp", ".c", ".m", ".pas", ".frm", ".scala", ".groovy", ".fs", ".lua", ".r", ".pl", ".clj", ".ex", ".hs", ".erl", ".jl", ".nim", ".zig", ".cob", ".cbl", ".tcl", ".hta"}   # 화면 판별 규칙이 없는 언어 — 화면 근거가 안 보여도 없음으로 단정하지 않는다
+# 화면과 무관하다고 아는 파일 — 이 밖의 종류가 하나라도 있으면 «화면 없음»으로 단정하지 않는다 (모르는 화면 형식을 하나씩 적어 막을 수는 없다)
+_PLAIN_SUFFIX = {".md", ".txt", ".rst", ".json", ".jsonl", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".env", ".properties", ".lock", ".csv", ".tsv", ".log", ".sln", ".pyi", ".pyc",
+                 ".gitignore", ".gitattributes", ".editorconfig", ".dockerignore", ".db", ".sqlite", ".parquet", ".zip", ".gz", ".pem", ".example", ".sample"}
+_PLAIN_NAME = {"dockerfile", "makefile", "license", "notice", "procfile", "readme", "changelog", "codeowners", ".env"}
+_RX_HTML = re.compile(r"<!doctype html|<html[\s>]", re.I)
+_RX_TAG = re.compile(r"</?(?:html|body|div|form|table|h[1-6]|input|button|p|ul|span)\b[^<>]*>", re.I)
+# 화면·문서일 수 있다는 단서 — 이것만으로 종류를 정하지는 않지만, 있으면 «화면 없음»으로 단정하지 않는다
+_RX_HINT = re.compile(r"text/html|\b(?:mshta|wscript|zenity|kdialog|yad|whiptail|osascript|out-gridview|tkinter|pygame|pyglet|arcade|webview|dearpygui|flet|gtk|qt|swing|javafx|swt|winforms|wpf|avalonia|presentationframework|system\.windows|windll|user32|curses|textual|matplotlib"
+                      r"|docx\w*|pptx\w*|xlsx\w*|openpyxl|exceljs|epplus|officeopenxml|openxml|closedxml|npoi|poi|itext\w*|pdf\w*|jspdf|reportlab|puppeteer|jasper\w*)\b", re.I)
+_TEST_DIRS = {"test", "tests", "__tests__", "fixtures", "testdata", "spec"}   # 시험 자료 — 그 안의 화면 파일은 단서로만 쓴다
+_RX_PY_WEB = re.compile(r"(?m)^[ \t]*(?:import|from)\s+(?:flask|fastapi|django|starlette|streamlit|gradio|dash|nicegui|http\.server|aiohttp\.web|bottle|tornado)\b|^[ \t]*from\s+aiohttp\s+import\s+[^\n]*\bweb\b")
+_RX_PY_WEB_UI = re.compile(r"(?m)^[ \t]*(?:import|from)\s+(?:streamlit|gradio|dash|nicegui)\b|\bHTMLResponse\b|\brender_template|\bTemplateResponse\b|text/html|\breturn\s+[fr]{0,2}['\"]{1,3}\s*<[a-zA-Z!]")
+_SRC_RULES = {   # 확장자 → [(화면 종류, 코드 모양)]
+    ".py": [("pc", re.compile(r"(?m)^[ \t]*(?:import|from)\s+(?:tkinter|customtkinter|PyQt[56]|PySide[26]|wx|kivy)\b")),
+            ("document", re.compile(r"(?m)^[ \t]*(?:import|from)\s+(?:reportlab|xlsxwriter|fpdf|weasyprint)\b|(?s:^[ \t]*(?:import|from)\s+(?:docx|pptx)\b.*?([\w.]+)\s*=\s*(?:\w+\.)?(?:Document|Presentation)\(.*\b\1\.save\()|\bopenpyxl\.Workbook\(|import\s+Workbook\b"))],
+    ".java": [("pc", re.compile(r"(?m)^[ \t]*import\s+(?:static\s+)?(?:javax\.swing|java\.awt|javafx)\."))],
+    ".cs": [("pc", re.compile(r"(?m)^[ \t]*using\s+System\.Windows(?:\.Forms|\.Controls)?\s*;|:\s*(?:System\.Windows\.Forms\.)?Form\b"))],
+    ".vb": [("pc", re.compile(r"(?i)\bInherits\s+System\.Windows\.Forms\.Form\b"))],
+    ".php": [("web", _RX_TAG)],
+    ".ps1": [("pc", re.compile(r"(?i)(?:New-Object\s+|\[)(?:System\.)?Windows\.(?:Forms\.Form\b|Window\b)|\bXamlReader\]::"))],
+}
+_SRC_RULES.update({k: [("web", re.compile(r"\bres\.render\(|\bres\.sendFile\([^;\n]*\.html|text/html|\bdocument\.(?:getElementById|querySelector|createElement|body)\b"))] for k in (".js", ".mjs", ".cjs", ".ts")})
+
+
+# 불러오는 부품 — 화면과 무관하다고 아는 것과 폴더 안의 자기 코드 말고 다른 것이 있으면 «화면 없음»으로 단정하지 않는다 (화면 라이브러리를 하나씩 적어 막을 수는 없다)
+_PY_UI_STD = {"tkinter", "turtle", "turtledemo", "curses", "idlelib", "webbrowser"}
+_PY_PLAIN = {"requests", "httpx", "urllib3", "numpy", "pandas", "scipy", "pydantic", "sqlalchemy", "fastapi", "starlette", "uvicorn", "yaml", "dotenv", "pytest", "psycopg2", "pymysql", "pyodbc", "redis", "celery", "boto3", "anthropic", "openai", "tqdm", "dateutil", "pytz", "cryptography", "jwt"}
+_JS_PLAIN = {"fs", "path", "os", "http", "https", "url", "util", "crypto", "events", "stream", "buffer", "child_process", "net", "tls", "zlib", "readline", "assert", "process", "timers", "worker_threads", "querystring", "express", "axios", "dotenv", "pg", "mysql2", "redis", "zod", "lodash", "jest", "vitest", "typescript"}
+_NET_PLAIN = ("System", "Microsoft.Extensions", "Microsoft.EntityFrameworkCore", "Microsoft.Data", "Microsoft.AspNetCore", "Newtonsoft.Json", "Dapper", "Xunit", "Serilog")
+_JAVA_PLAIN = ("java", "javax.sql", "javax.persistence", "jakarta.persistence", "org.slf4j", "org.junit", "com.fasterxml.jackson", "lombok")
+_RX_IMPORT = {
+    ".py": re.compile(r"(?m)^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import|import[ \t]+([^\n#;]+))"),
+    ".cs": re.compile(r"(?m)^[ \t]*(?:global\s+)?using\s+(?:static\s+)?(?:\w+\s*=\s*)?([\w.]+)\s*;"),
+    ".vb": re.compile(r"(?mi)^[ \t]*Imports\s+([\w.]+)"),
+    ".java": re.compile(r"(?m)^[ \t]*import\s+(?:static\s+)?([\w.]+)"),
+    ".php": re.compile(r"(?m)^[ \t]*use\s+([\w\\]+)"),
+}
+_RX_IMPORT.update({k: re.compile(r"(?:\brequire\(\s*|\bfrom\s*|\bimport\s*\(?\s*)['\"]([^'\"\n]+)['\"]") for k in (".js", ".mjs", ".cjs", ".ts")})
+_RX_OWN = {".cs": r"(?m)^[ \t]*namespace\s+([\w.]+)", ".vb": r"(?mi)^[ \t]*Namespace\s+([\w.]+)", ".java": r"(?m)^[ \t]*package\s+([\w.]+)", ".php": r"(?m)^[ \t]*namespace\s+([\w\\]+)"}
+
+
+# 서버나 앱을 띄우는 스크립트 — 설치·빌드만 하는 것은 실행 방법이 아니다
+_RX_LAUNCH = re.compile(r"(?im)^(?![ \t]*(?:#|rem\b|::|echo\b|write-)).*?(?:\s-jar\s|\bnpm(?:\.cmd)?\s+(?:start|run\s+(?:dev|start|serve|preview))\b|\bdotnet\s+run\b|\b(?:uvicorn|gunicorn|waitress-serve|streamlit\s+run|flask\s+run|iisexpress)\b|\bhttp\.server\b|spring-boot:run|\bbootRun\b)")
+_RX_PY_BLOCK = re.compile(r"(\"\"\"|\'\'\')[\s\S]*?\1")   # 여러 줄 글 — 그 안의 import 는 실행되는 코드가 아니다
+_RX_PORT = re.compile(r"(?m)^server\.port\s*[=:]\s*(?:\$\{\w+:)?(\d{2,5})|^server:\s*\n(?:[ \t]+[^\n]*\n)*?[ \t]+port:\s*(?:\$\{\w+:)?(\d{2,5})")   # Spring 설정의 포트 (환경 변수 기본값 포함)
+
+
+# 코드에 적힌 화면 크기 — 화면을 만드는 자리에 적힌 것만 (그림·표의 크기는 보지 않는다)
+_RX_SIZE = re.compile(r"\bviewport\s*[:=]\s*\{\s*['\"]?width['\"]?\s*:\s*(\d{2,5})\s*,\s*['\"]?height['\"]?\s*:\s*(\d{2,5})|\bBrowserWindow\(\s*\{[^{}]*?\bwidth\s*:\s*(\d{2,5})\s*,\s*height\s*:\s*(\d{2,5})"
+                      r"|\bClientSize\s*=\s*new\s+(?:System\.Drawing\.)?Size\(\s*(\d{2,5})\s*,\s*(\d{2,5})|\.geometry\(\s*['\"](\d{2,5})x(\d{2,5})")
+
+
+def _under(name: str, tops) -> bool:
+    return any(name == t or name.startswith((t + ".", t + "\\")) for t in tops)
+
+
+def _unknown_imports(suf: str, text: str) -> list:
+    """화면과 무관하다고 알지 못하는 부품 이름 — 폴더 안의 자기 코드인지는 부르는 쪽이 가린다."""
+    rx = _RX_IMPORT.get(suf)
+    if not rx:
+        return []
+    got = [g for m in rx.finditer(text) for g in m.groups() if g]
+    if suf == ".py":
+        tops = {re.split(r"[.\s]", x.strip())[0] for g in got for x in g.split(",")} - {""}
+        return sorted(t for t in tops if t in _PY_UI_STD or not (t in sys.stdlib_module_names or t in _PY_PLAIN))
+    if suf in (".js", ".mjs", ".cjs", ".ts"):
+        return sorted({g for g in got if not g.startswith((".", "node:")) and g.split("/")[0] not in _JS_PLAIN})
+    plain = _JAVA_PLAIN if suf == ".java" else _NET_PLAIN if suf in (".cs", ".vb") else ()
+    return sorted({g for g in got if not _under(g, plain) or _under(g, ("System.Windows", "java.awt"))})
+
+
+def _read_text(p: Path, cut: list | None = None) -> str:
+    """앞부분을 글로 읽는다 — UTF-16(옛 Visual Studio 프로젝트)은 BOM 으로 알아본다. 다 못 읽었으면 cut 에 남긴다."""
+    with open(p, "rb") as f:
+        raw = f.read(_DISCOVER_MAX_BYTES)
+        if cut is not None and f.read(1):
+            cut.append(p)
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw[:len(raw) // 2 * 2].decode("utf-16", "replace")
+    return raw.decode("utf-8-sig", "replace")
+
+
+def _capture_tool(kind: str, docx: bool = False) -> str:
+    """그 화면을 찍을 기존 도구 — 없으면 BLOCKED (새로 설치하지 않는다)."""
+    import importlib.util
+    if kind == "web":
+        return "playwright" if importlib.util.find_spec("playwright") else "BLOCKED"
+    if kind == "pc":
+        return "capture-window.ps1" if os.name == "nt" and Path(__file__).with_name("capture-window.ps1").is_file() else "BLOCKED"
+    if kind == "document" and docx and os.name == "nt" and Path(__file__).with_name("verify-docx-visual.py").is_file() and importlib.util.find_spec("win32com") and importlib.util.find_spec("fitz"):
+        import winreg
+        try:
+            winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, "Word.Application"))
+            return "verify-docx-visual.py (docx 만)"
+        except OSError:
+            pass
+    return "BLOCKED"
+
+
+def discover_surfaces(folder: str) -> dict:
+    """폴더 안의 실제 파일로 화면 종류를 찾는다 (읽기만 · 실행·접속 없음).
+    FOUND = 하나 이상 찾음 (찾은 것 말고 더 있을 수 있으면 other_surfaces = UNKNOWN) · SKIP = 볼 수 있는 소스를 다 봤는데 화면 근거가 없음 ·
+    UNKNOWN = 폴더 없음 · 소스 없음 · 읽지 못했거나 앞부분만 읽은 파일, 판별 규칙 없는 언어, 종류를 정할 수 없는 화면·문서 단서(hints)나 처음 보는 종류의 파일·부품이 있음, 결과물 폴더를 건너뜀 · 파일이 너무 많아 다 못 봄.
+    run_status·viewport 가 UNKNOWN 이면 실행 방법·화면 크기를 찾지 못한 것이다 (DECLARED = 코드에 적힌 크기 viewport_sizes 만 있음).
+    문서 = 문서를 만드는 코드가 있거나, 소스 없이 문서 파일만 있는 폴더 (자료로 놓인 xlsx·pdf 는 doc_files 로만 알린다)."""
+    root = Path(folder)
+    found: dict = {}
+    run: list = []
+    urls: set = set()
+    sizes: set = set()
+    unread: list = []
+    skipped: list = []
+    hints: list = []
+    tally: list = []
+    docs: list = []
+    jsx: list = []
+    css: list = []
+    own: dict = {}   # 확장자별 자기 코드 이름 — 파이썬 폴더 이름이 다른 언어의 외부 부품을 가리지 않게
+    parts: list = []
+    pkg_kinds: dict = {}
+    responsive = docx = False   # docx = 워드 문서가 근거에 있음 (찍을 도구가 워드용뿐이다)
+    if not root.is_dir():
+        return {"status": "UNKNOWN", "reason": "폴더 없음", "surfaces": {}, "other_surfaces": "UNKNOWN", "capture": {}, "run": [], "run_status": "UNKNOWN", "urls": [], "viewport": "UNKNOWN", "viewport_sizes": [],
+                "unread": [], "hints": [], "skipped_dirs": [], "doc_files": [], "complete": False}
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+    try:
+        from tech_discovery import _SKIP_DIRS, _is_junction
+    finally:
+        sys.path.pop(0)
+
+    def add(kind: str, rel: str) -> None:
+        if _TEST_DIRS & set(Path(rel.lower()).parts[:-1]):
+            hints.append(rel)
+            return
+        tally.append(kind)
+        found.setdefault(kind, [])
+        if len(found[kind]) < 5:
+            found[kind].append(rel)
+
+    seen = code = no_rule = doc_run = 0   # doc_run = 문서만 만드는 실행 (화면을 띄우는 방법이 아니다)
+    truncated = False
+    for dp, dns, fns in os.walk(root, onerror=lambda e: unread.append(str(e.filename))):
+        keep = []
+        for d in sorted(dns):
+            q = Path(dp) / d
+            if d.startswith(".") or d in _SKIP_DIRS or (q / "pyvenv.cfg").exists() or (d == "plugins" and (q / "exec_orch").is_dir()):
+                if d in ("build", "target", "dist", "bin", "obj"):   # 보통 결과물이지만 소스일 수도 있어 건너뛴 사실을 알린다
+                    skipped.append(q.relative_to(root).as_posix())
+            elif not (q.is_symlink() or _is_junction(str(q))):   # 폴더 밖으로 나가는 연결은 이 솔루션이 아님
+                keep.append(d)
+        dns[:] = keep
+        for fn in sorted(fns):
+            seen += 1
+            if seen > _DISCOVER_MAX_FILES:
+                truncated = True
+                break
+            p = Path(dp) / fn
+            rel, suf, low = p.relative_to(root).as_posix(), p.suffix.lower(), fn.lower()
+            code += suf in _CODE_SUFFIX
+            no_rule += suf in _NO_RULE_SUFFIX
+            if suf == ".py":
+                own.setdefault(suf, set()).update((p.stem, *Path(rel).parts[:-1]))
+            if suf in _WEB_SUFFIX:
+                add("web", rel)
+                try:
+                    responsive = responsive or "width=device-width" in _read_text(p).replace(" ", "")
+                except OSError as e:
+                    unread.append(f"{rel}: {type(e).__name__}")
+            elif suf in _CSS_SUFFIX:
+                css.append(rel)
+                try:
+                    responsive = responsive or bool(re.search(r"@media[^{]*\b(?:max|min)-width|@media[^{]*\bwidth\s*[<>]", _read_text(p)))
+                except OSError as e:
+                    unread.append(f"{rel}: {type(e).__name__}")
+            elif suf in _DOC_SUFFIX:
+                docs.append(rel)
+            elif suf in (".tsx", ".jsx"):
+                jsx.append(rel)
+            elif low in ("androidmanifest.xml", "project.pbxproj"):
+                add("mobile", rel)
+            elif re.fullmatch(r"application(-\w+)?\.(?:ya?ml|properties)", low):
+                try:
+                    urls |= {f"http://localhost:{a or b}" for a, b in _RX_PORT.findall(_read_text(p).replace("\r\n", "\n"))}
+                except OSError as e:
+                    unread.append(f"{rel}: {type(e).__name__}")
+            elif low in ("package.json", "launchsettings.json", "pubspec.yaml") or suf in _CODE_SUFFIX or suf in _NO_RULE_SUFFIX or suf in (".html", ".htm", ".xaml", ".csproj", ".vbproj", ".props", ".cmd"):
+                try:
+                    cut: list = []
+                    text = _read_text(p, cut)
+                    before = len(tally)
+                    if low == "package.json":
+                        j = json.loads(text)
+                        deps = {**(j.get("dependencies") or {}), **(j.get("devDependencies") or {})}
+                        kinds = {k for k, names in _NPM_SURFACE.items() if names & set(deps)}
+                        pkg_kinds[Path(rel).parent.as_posix()] = kinds
+                        for kind in kinds:
+                            add(kind, rel)
+                        parts += [(rel, n) for n in sorted(j.get("dependencies") or {}) if n.split("/")[0] not in _JS_PLAIN]   # 코드에서 안 불러도 실행 명령일 수 있다
+                        run += [f"{rel}: npm run {k}" for k in (j.get("scripts") or {}) if k.split(":")[-1] in ("dev", "start", "serve", "preview")]
+                    elif low == "launchsettings.json":
+                        for prof in (json.loads(text).get("profiles") or {}).values():
+                            urls |= {u.strip() for u in str(prof.get("applicationUrl") or "").split(";") if u.strip()}
+                    elif low == "pubspec.yaml":
+                        if re.search(r"(?m)^\s+sdk:\s*flutter\b", text):
+                            add("mobile", rel)
+                            run.append(f"{rel}: flutter run")
+                    elif suf in (".csproj", ".vbproj", ".props"):
+                        maui = re.search(r"<UseMaui>\s*true", text, re.I)
+                        if maui or re.search(r"<UseWPF>\s*true|<UseWindowsForms>\s*true|<OutputType>\s*WinExe|Include=\"(?:System\.Windows\.Forms|PresentationFramework)\b", text, re.I):
+                            add("pc", rel)
+                        if maui:
+                            add("mobile", rel)
+                        if "Microsoft.NET.Sdk.Web" in text or (len(tally) > before and not maui and suf != ".props" and re.search(r"<Project\s[^>]*\bSdk\s*=", text)):   # 옛 형식 프로젝트는 dotnet run 이 안 된다
+                            run.append(f"{rel}: dotnet run --project {rel}")
+                    elif suf == ".xaml":
+                        add("mobile" if "xamarin.com/schemas" in text else "pc", rel)
+                    elif suf in (".html", ".htm"):
+                        if _RX_TAG.search(text) or "{%" in text:
+                            add("web", rel)
+                            responsive = responsive or "width=device-width" in text.replace(" ", "")
+                        else:
+                            hints.append(rel)
+                    else:
+                        sizes |= {"x".join(g for g in m.groups() if g) for m in _RX_SIZE.finditer(text)}
+                        body = _RX_PY_BLOCK.sub("''", text) if suf == ".py" else text
+                        if suf in (".bat", ".cmd", ".ps1", ".sh") and not _TEST_DIRS & set(Path(rel.lower()).parts[:-1]) and _RX_LAUNCH.search(text):
+                            run.append(f"{rel}: {rel}")
+                        for kind, rx in _SRC_RULES.get(suf, ()):
+                            if rx.search(body):
+                                add(kind, rel)
+                                docx = docx or (kind == "document" and bool(re.search(r"(?m)^[ \t]*(?:import|from)\s+docx\b", text)))
+                        if suf == ".py" and _RX_PY_WEB.search(text) and (_RX_HTML.search(text) or _RX_PY_WEB_UI.search(text)):
+                            add("web", rel)
+                            urls |= {f"http://localhost:{n}" for n in re.findall(r"\bport\s*=\s*(\d{2,5})\b", text)}
+                        if suf in (".js", ".mjs", ".cjs", ".ts"):
+                            urls |= {f"http://localhost:{n}" for n in re.findall(r"\.listen\(\s*(\d{2,5})\b" + (r"|\bport\s*:\s*(\d{2,5})\b" if low.startswith(("vite.config", "webpack.config", "vue.config")) else ""), text) for n in ([n] if isinstance(n, str) else n) if n}
+                        if suf == ".py" and len(tally) > before and re.search(r"(?m)^if\s+__name__\s*==", text):
+                            run.append(f"{rel}: python {rel}")
+                            doc_run += set(tally[before:]) == {"document"}
+                        if suf in _RX_OWN:
+                            own.setdefault(suf, set()).update(re.findall(_RX_OWN[suf], text))
+                        parts += [(rel, n) for n in _unknown_imports(suf, text)]
+                        if suf in _NO_RULE_SUFFIX and (_RX_HTML.search(text) or "text/html" in text):
+                            add("web", rel)
+                    if len(tally) == before and suf not in (".html", ".htm") and (_RX_HINT.search(text) or _RX_TAG.search(text)):
+                        hints.append(rel)
+                    if cut and len(tally) == before:
+                        unread.append(f"{rel}: 앞 {_DISCOVER_MAX_BYTES // 1024}KB만 봄")
+                except (OSError, ValueError, AttributeError, TypeError, RecursionError) as e:
+                    unread.append(f"{rel}: {type(e).__name__}")
+            elif suf not in _PLAIN_SUFFIX and low not in _PLAIN_NAME and low not in _PLAIN_SUFFIX:
+                hints.append(rel)   # 처음 보는 종류의 파일
+        if truncated:
+            break
+    for rel in jsx:   # 가장 가까운 package.json 이 모바일이면 그 화면 코드는 웹이 아님
+        near = next((pkg_kinds[q.as_posix()] for q in Path(rel).parents if q.as_posix() in pkg_kinds), set())
+        add("mobile" if "mobile" in near and "web" not in near else "web", rel)
+    if css and not found:
+        for rel in css:
+            add("web", rel)
+    hints += [f"{rel}: {n}" for rel, n in parts if not _under(n, own.get(Path(rel).suffix.lower(), ()))]
+    if docs and not found and not code and not no_rule:
+        for rel in docs:
+            add("document", rel)
+            docx = docx or rel.lower().endswith(".docx")
+    others = "UNKNOWN" if hints or no_rule or skipped or unread or truncated else "NONE"
+    if found:
+        status, reason = "FOUND", "화면 근거 있음" + (" · 다른 종류의 화면이 더 있는지는 단정할 수 없음" if others == "UNKNOWN" else "")
+    elif truncated:
+        status, reason = "UNKNOWN", f"파일 {_DISCOVER_MAX_FILES}개까지만 봄"
+    elif unread:
+        status, reason = "UNKNOWN", "다 읽지 못한 파일이 있어 화면 없음으로 단정할 수 없음"
+    elif hints:
+        status, reason = "UNKNOWN", f"화면이나 문서일 수 있는 단서가 있음: {hints[0]}"
+    elif no_rule:
+        status, reason = "UNKNOWN", "화면 판별 규칙이 없는 언어의 소스가 있음"
+    elif skipped:
+        status, reason = "UNKNOWN", f"결과물로 보고 건너뛴 폴더가 있음: {skipped[0]}"
+    elif not code:
+        status, reason = "UNKNOWN", "소스 파일을 찾지 못함"
+    else:
+        status, reason = "SKIP", "화면 없음"
+    return {"status": status, "reason": reason, "surfaces": found, "other_surfaces": others, "capture": {k: _capture_tool(k, docx) for k in found}, "run": run,
+            "run_status": "FOUND" if len(run) > doc_run or (run and not set(found) - {"document"}) else "UNKNOWN" if set(found) - {"document"} or others == "UNKNOWN" else "NONE", "urls": sorted(urls),
+            "viewport": "responsive" if responsive else "DECLARED" if sizes else "UNKNOWN", "viewport_sizes": sorted(sizes), "unread": unread, "hints": hints[:5], "skipped_dirs": skipped[:10], "doc_files": docs[:5],
+            "complete": not truncated and not unread}
+
+
 def _opt(argv: list, name: str, default=None):
     if name in argv:
         i = argv.index(name)
@@ -526,9 +828,13 @@ def _print(obj) -> None:
 def review_main(argv: list) -> int | None:
     """Q03 W6 명령 · 해당 명령이 아니면 None."""
     cmd = argv[0] if argv else ""
-    if cmd not in ("trigger", "screens-add", "capture-record", "review-pack", "review-record", "score"):
+    if cmd not in ("trigger", "screens-add", "capture-record", "review-pack", "review-record", "score", "discover"):
         return None
     try:
+        if cmd == "discover" and len(argv) >= 2:
+            r = discover_surfaces(argv[1])
+            _print(r)
+            return 3 if r["status"] == "UNKNOWN" else 0
         if cmd == "trigger" and len(argv) >= 2:
             done, total = _opt(argv, "--done"), _opt(argv, "--total")
             pol = design_review_policy() or {}

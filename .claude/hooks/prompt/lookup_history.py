@@ -48,10 +48,15 @@ def run(ctx):
         like = " OR ".join(["content LIKE ?"] * len(kws))
         params = [f"%{k}%" for k in kws]
         skip = " AND ".join(["ltrim(content, ' ' || char(10)) NOT LIKE ?"] * len(MACHINE_PREFIX))
+        # 12-30 결함 50건 14번: 세션 번호가 환경 변수에 없으면 방금 저장한 이 입력이 «관련 이전 대화» 로 나왔다 → 훅 입력의 번호를 먼저 쓰고,
+        #   번호가 아예 없으면 «가장 마지막 줄이면서 이 입력과 같은 글» 한 줄만 뺀다 (다른 세션의 같은 문장은 그대로 검색됨)
+        cur = (getattr(ctx, "payload", None) or {}).get("session_id")
+        cur = cur if isinstance(cur, str) and cur else os.environ.get("CLAUDE_CODE_SESSION_ID", "")
         rows = c.execute(
             f"SELECT session_id, turn, role, substr(content,1,200) FROM conversations WHERE ({like}) AND session_id != ? AND {skip} "
+            "AND NOT (id = (SELECT MAX(id) FROM conversations) AND role = 'user' AND content = ?) "
             "ORDER BY id DESC LIMIT 3",
-            (*params, os.environ.get("CLAUDE_CODE_SESSION_ID", ""), *(p + "%" for p in MACHINE_PREFIX)),
+            (*params, cur, *(p + "%" for p in MACHINE_PREFIX), ctx.field("user_prompt", "prompt")),
         ).fetchall()
         if rows:
             out.append("## 관련 이전 대화 (자동 조회 - DB)")

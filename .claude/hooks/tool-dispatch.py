@@ -68,6 +68,7 @@ PRE = [
     ("secret-scan", "secret_scan", "Bash|PowerShell", 30, None),
     ("pre-commit-secrets", "pre_commit_secrets", "Bash|PowerShell", 30, None),
     ("approval-gate-detect", "approval_gate_detect", "Bash|PowerShell", 5, None),
+    ("code-tool-gate", "code_tool_gate", "mcp__playwright__browser_run_code|mcp__playwright__browser_run_code_unsafe|mcp__ide__executeCode", 5, None),   # 12-30 결함 50건 20번
     ("pre-commit-full-check", "pre_commit_full_check", "Bash|PowerShell", 30, None),
     # R351 F1 (2026-11-20): pre-commit-infra-check 등록 제거 — 판정 경로가 full-check 와 같고 막는 경우가 그 부분 집합
     #   (문서 3종 모두 없음 ⊂ guide.txt 없음) 이라 매 커밋마다 같은 검사를 한 번 더 돌릴 뿐이었다 · 파일은 보존 (test_r351_commit_hooks_dedup)
@@ -118,7 +119,7 @@ TABLE = {"pre": PRE, "post": POST, "sub": SUB}
 #   전부 Bash·PowerShell 쪽만 — 훅 자체가 깨져도 Edit 로 고칠 수 있게 Edit|Write 검사는 넣지 않는다.
 REQUIRED_STOP = frozenset({"stop-request-ledger-gate"})   # 12-15 1521: Stop 쪽 필수 = 원장 게이트 (나머지 2개는 보조)
 REQUIRED_PRE = frozenset({"approval-gate-detect", "secret-scan", "pre-commit-secrets", "pre-commit-full-check",
-                          "block_dangerous_bash", "block-file-deletion"})
+                          "block_dangerous_bash", "block-file-deletion", "code-tool-gate"})
 
 
 def _close_required(results: list, problems: list) -> list:

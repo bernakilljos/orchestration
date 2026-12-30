@@ -26,6 +26,8 @@ if sys.stdout.encoding != 'utf-8':
 
 # Add lib to path
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
+import smoke_env  # noqa: E402
+smoke_env.isolate()      # 운영 DB 를 건드리지 않게 — state_db 보다 먼저
 
 from backoff import compute_backoff, format_duration
 from state_db import (

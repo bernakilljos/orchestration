@@ -1,4 +1,10 @@
 ---
+paths:
+  - ".claude/agents/**"
+  - "plugins/**/agents/**"
+  - "plugins/eval_quality/**"
+  - ".claude/scripts/lib/independent_verifier.py"
+  - ".claude/rules/**"
 scope: kit
 ---
 

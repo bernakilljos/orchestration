@@ -3,7 +3,16 @@
 # 목적: compact 후에도 Claude가 규칙을 잊지 않도록
 [ -d "${CLAUDE_PROJECT_DIR:-$PWD}/plugins" ] || exit 0
 
-cat <<'RULES'
+# 12-30 R799: 아래 7줄은 키트 저장소의 커밋 규칙 — plugins 폴더는 전파 대상에도 있어 대상에도 나왔다 → 정본 판정(paths.py is-kit)
+#   1 = 키트 아님이 확인된 때만 건너뛴다 (파이썬 없음·판정 실패는 종전처럼 출력)
+_R="${CLAUDE_PROJECT_DIR:-$PWD}"
+_P="$(command -v python 2>/dev/null || command -v python3 2>/dev/null || true)"
+IS_KIT=1
+if [ -n "$_P" ] && [ -f "$_R/.claude/scripts/lib/paths.py" ]; then
+  "$_P" -X utf8 "$_R/.claude/scripts/lib/paths.py" is-kit "$_R" >/dev/null 2>&1; [ $? -eq 1 ] && IS_KIT=0
+fi
+
+[ "$IS_KIT" = 1 ] && cat <<'RULES'
 
 [RED] [COMPACT 직전 규칙 리마인드 — 절대 잊지 마]
 

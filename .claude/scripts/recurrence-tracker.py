@@ -418,7 +418,9 @@ def _run_regression_test(nodeid: str) -> tuple:
     sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
     from independent_verifier import _pytest_failures
     fails, summary, rc = _pytest_failures(root, [nodeid.strip()], 600, nopyc=True)
-    return rc == 0 and not fails, f"rc={rc} {summary}"[:200]
+    # 12-30 설계 검증 9회차: 전부 건너뛰거나 «예상된 실패» 뿐이어도 rc=0 이라 해결 확정이 됐다 → 실제로 통과한 시험이 있어야 한다
+    ran = bool(_re.search(r"(?<![\w.])[1-9]\d* passed\b", summary or ""))
+    return rc == 0 and not fails and ran, f"rc={rc} {summary}{'' if ran else ' · 통과한 시험 없음'}"[:200]
 
 
 def _linked_plan(target: str, c=None):

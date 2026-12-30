@@ -15,6 +15,9 @@ import pytest
 from tests._nopython import tools_without_python
 
 KIT = Path(__file__).resolve().parents[3]
+# 훅은 시작부터 약 8초 안에 못 끝내면 기록 대신 «시간 초과» 를 알린다(설계) → python 시작이 2초만 늦어도 기록 시험이 실패한다. 게이트의 병렬 부하 뒤 단독 단계에서 돌린다 (기대값·상한은 그대로)
+pytestmark = pytest.mark.timing
+
 # 65차: HWF_SRC 로 옛 판을 지정해 역검증 (시험이 임시 구조로 복사해 쓰므로 실제 파일 교체 불필요)
 HOOK = Path(os.environ.get("HWF_SRC") or KIT / "plugins" / "exec_learning" / "hooks" / "hook-worker-failure.sh")
 FAKE = "ghp_" + "Z9y8X7w6V5u4T3s2R1q0P9o8"  # 합성 값 (실제 토큰 아님)

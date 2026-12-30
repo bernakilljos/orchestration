@@ -51,7 +51,17 @@ TOOL_CAPS = {
     "web": {"WebSearch", "WebFetch"},
 }
 ALL_TOOLS = set().union(*TOOL_CAPS.values())
-MODEL_ALIAS = {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
+def _model_aliases() -> Dict[str, str]:
+    """별칭 → 모델 이름 — 정본은 ai-registry.yaml (12-30 결함 50건 25번 · 못 읽으면 종전 이름)."""
+    try:
+        from ai_registry import current_model
+        return {k: current_model(k) for k in ("opus", "sonnet", "haiku")}
+    except Exception:  # noqa: BLE001
+        pass
+    return {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5", "haiku": "claude-haiku-5-5"}
+
+
+MODEL_ALIAS = _model_aliases()
 
 
 def _strip_comment(val: str) -> str:
@@ -94,7 +104,7 @@ def _parse_frontmatter(text: str) -> (Dict[str, str], str):
     return meta, text[end + 4:].lstrip("-\n")
 
 
-DEFAULT_MODEL = "claude-opus-5-5"          # .md 에 model 이 없을 때의 종전 기본값 (선언 파일 항목도 같은 값 · 정본 1곳)
+DEFAULT_MODEL = MODEL_ALIAS["opus"]          # .md 에 model 이 없을 때의 종전 기본값 (선언 파일 항목도 같은 값 · 정본 1곳)
 # R794 Q04: 선언 파일(agent_sdk.load_agent_manifest) 소비자 — 이 파일이 있을 때만 읽음 (없으면 종전 동작 그대로 · 새 환경변수 없음)
 MANIFEST_CANDIDATES = (ROOT / ".claude" / "config" / "agent-manifest.yaml", ROOT / ".claude" / "config" / "agent-manifest.json")
 # Q03 W3: 프로젝트 로컬 선언 (perf-budget.local.json 과 같은 방식 · kit 에는 두지 않음) — activation·binding·write_scope 좁히기·새 역할만
@@ -285,6 +295,15 @@ def _words(text: str) -> set:
     return {w for w in re.findall(r"[a-z0-9가-힣]+", (text or "").lower()) if len(w) > 1}
 
 
+# 그 일을 하지 않는다는 문장 — «NOT for code review» · «설계(architect)·서버 감시(monitor) 용도 아님» · «구현에는 부르지 않음»
+_NOT_MY_JOB_RX = re.compile(r"(?i)\bnot for\b[^.\n]*|[^.\n]*(?:용도(?:가|는)?\s*아님|(?:부르|쓰|사용하)지\s*않(?:음|는다))")
+
+
+def _skill_hits(want: set, have: set) -> int:
+    """요청한 기술 낱말 중 설명에 있는 것의 수 — 영어는 하는 사람·하는 일 꼴도 같은 말(review = reviewer) · java 와 javascript 는 다른 말."""
+    return sum(1 for w in want if w in have or (len(w) > 3 and w.isascii() and any(w + e in have for e in ("s", "er", "ers", "ing"))))
+
+
 def _select(needs: List[str], skills: List[str], agents: List[Dict[str, Any]], role: Optional[str] = None,
             specialties: Optional[List[str]] = None) -> (Optional[Dict[str, Any]], str):
     """선택 본체 → (Agent|None, 실패 사유). 역할·전문 capability 를 주지 않으면 opt_in(역할 선언으로 생긴) 항목을 빼고 종전 계산.
@@ -294,12 +313,19 @@ def _select(needs: List[str], skills: List[str], agents: List[Dict[str, Any]], r
 
     def score(a):
         extra = len(set(a["capabilities"]) - set(needs))
-        overlap = len(want & _words(a["name"] + " " + a["description"]))
+        overlap = _skill_hits(want, _words(a["name"] + " " + _NOT_MY_JOB_RX.sub(" ", a["description"])))
         return (extra, -overlap, a["name"])
     if not role and not spec:
         cands = [a for a in agents if not a.get("opt_in") and set(needs) <= set(a["capabilities"])]
         if not cands:
             return None, f"no agent with capabilities {needs}"
+        if any(str(s).strip() for s in skills):   # c#·R 처럼 낱말로 안 잡히는 기술도 «기술을 요청함» 이다 · 12-30 결함 50건 15번: 요청한 기술과 하나도 안 겹치면 이름순 첫 Agent(brainstorming-partner)가 java·sql 작업을 맡았다
+            cands = [a for a in cands if score(a)[1]]
+            if not cands:
+                near = sorted({r for a in agents if a.get("opt_in") and set(needs) <= set(a["capabilities"]) and score(a)[1]
+                               for r in (a.get("roles") or [a["name"]])})
+                return None, (f"기술 {sorted(want) or list(skills)} 에 맞는 Agent 없음 — 메인이 직접 처리"
+                              + (f" (역할을 지정하면 쓸 수 있음: {', '.join(near)})" if near else ""))
         best = sorted(cands, key=score)[0]
         return {**best, "selection": {"extra_caps": score(best)[0], "skill_overlap": -score(best)[1],
                                       "candidates": len(cands)}}, ""
@@ -632,7 +658,7 @@ def run_dag(tasks: List[Dict[str, Any]], cwd: str, max_parallel: Optional[int] =
         ag = select_agent(t.get("needs") or [], t.get("skills") or [], agents, **kw)
         if not ag:   # 역할·전문 capability 지정 실패는 그 사유 (스레드 안전 — 전역 대신 다시 계산) · 종전 작업은 종전 문구
             return {"status": "failed", "reason": _select(t.get("needs") or [], t.get("skills") or [], agents, **kw)[1]
-                    if kw else f"no agent with capabilities {t.get('needs')}"}
+                    if kw or t.get("skills") else f"no agent with capabilities {t.get('needs')}"}
         # 권한 = 작업에 필요한 능력의 도구만 (Agent 선언 도구와 교집합) · 셸은 작업이 execute 를 요구할 때만
         tools = sorted(set(ag["tools"]) & set().union(*(TOOL_CAPS[n] for n in t.get("needs") or [])))
         dep_out = "\n".join(f"[{d}] {results[d].get('result', '')[-800:]}" for d in t.get("depends_on") or [])

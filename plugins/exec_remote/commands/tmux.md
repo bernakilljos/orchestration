@@ -26,7 +26,7 @@ ssh orch-vps
 tmux new -s claude 'cd ~/orch && claude'
 # Ctrl+b d  → detach (claude 는 살아있음)
 
-tmux new -s worker -d 'cd ~/orch && bash .claude/scripts/watchdog-start.sh'
+tmux new -s worker -d 'cd ~/orch && python .claude/scripts/watchdog.py'
 tmux new -s main -d
 ```
 

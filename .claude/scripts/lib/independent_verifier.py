@@ -5962,6 +5962,17 @@ PERF_BUDGET_LOCAL = ".claude/config/perf-budget.local.json"   # 대상 프로젝
 PERF_BASELINE = ".claude/state/perf-baseline.json"
 
 
+_SELF_ROOT = Path(__file__).resolve().parents[3]
+
+
+def _perf_baseline_path(cwd: Path) -> Path:
+    """기준선 파일 자리 — 격리 게이트는 임시 worktree 에서 돌아 기준선이 늘 비었고 새 값도 버려졌다(12-30 · 메인 파일은 12-18 에 멈춤) →
+    게이트가 넘긴 메인 저장소 state(ORCH_GATE_HISTORY_DIR · 일꾼 이력과 같은 자리)를 쓴다 · 없으면 종전대로 cwd.
+    이 파일이 든 저장소를 잴 때만 — 게이트 안에서 도는 시험은 같은 환경 변수를 물려받아 임시 폴더 값을 메인에 적게 된다."""
+    d = os.environ.get("ORCH_GATE_HISTORY_DIR")
+    return Path(d) / Path(PERF_BASELINE).name if d and Path(cwd).resolve() == _SELF_ROOT else cwd / PERF_BASELINE
+
+
 def _perf_items(cwd: Path) -> List[Dict[str, Any]]:
     items: List[Dict[str, Any]] = []
     for rel in (PERF_BUDGET, PERF_BUDGET_LOCAL):
@@ -6115,7 +6126,7 @@ def perf_gate(cwd: Path, staged: List[str], deadline: Optional[float] = None) ->
         finish_execution()
         return out
     try:
-        base = json.loads((cwd / PERF_BASELINE).read_text(encoding="utf-8"))
+        base = json.loads(_perf_baseline_path(cwd).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         base = {}
     for it in items:
@@ -6212,6 +6223,10 @@ def perf_gate(cwd: Path, staged: List[str], deadline: Optional[float] = None) ->
         out["status"] = "perf_unmeasured"
     else:
         import time as _t
+        try:      # 겹쳐 돈 다른 게이트가 그사이 적은 항목을 지우지 않게 저장 직전 값을 다시 읽는다
+            base = json.loads(_perf_baseline_path(cwd).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
         for r in out["items"]:
             # 12-22 결함 찾기 #2: 상한 초과인데 같은 시점 HEAD 대비로 통과한 값(부하 중 측정)은 판정만 통과 · 기준선 표본에 넣지 않음
             #   (gate111: 2413.8ms 가 표본에 들어가 부하 통과가 쌓이면 중앙값 기준선이 부하 값이 됨)
@@ -6223,9 +6238,9 @@ def perf_gate(cwd: Path, staged: List[str], deadline: Optional[float] = None) ->
             samples = (list(prev.get("samples") or ([prev["ms"]] if prev.get("ms") else [])) + [r["ms"]])[-PERF_SAMPLES:]
             base[r["name"]] = {"ms": _perf_baseline_ms({"samples": samples}), "samples": samples, "at": int(_t.time())}
         try:
-            p = cwd / PERF_BASELINE
+            p = _perf_baseline_path(cwd)
             p.parent.mkdir(parents=True, exist_ok=True)
-            tmp = p.with_suffix(".tmp")
+            tmp = p.with_suffix(f".{os.getpid()}.tmp")      # 게이트 둘이 겹쳐도 서로의 임시 파일을 덮지 않게
             tmp.write_text(json.dumps(base, ensure_ascii=False, indent=1), encoding="utf-8")
             os.replace(tmp, p)
         except OSError:

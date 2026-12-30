@@ -42,6 +42,20 @@ def build_state_class(state_def):
     return TypedDict("GraphState", fields)
 
 
+def _model_name(agent):
+    """opus·sonnet·haiku → 정본(ai-registry.yaml)의 현재 모델 이름 (API 는 별칭을 받지 않는다) · 그 밖의 이름은 그대로."""
+    import sys
+    from pathlib import Path
+    lib = str(Path(__file__).resolve().parents[3] / ".claude" / "scripts" / "lib")
+    if lib not in sys.path:
+        sys.path.insert(0, lib)
+    try:
+        from ai_registry import FAMILY_TIERS, current_model
+        return current_model(agent) if agent in FAMILY_TIERS else agent
+    except ImportError:
+        return agent
+
+
 def make_node_fn(node_def):
     """node 정의 -> 실행 함수 (mock — 실제 LLM 호출은 사용자 구현)
 
@@ -51,7 +65,7 @@ def make_node_fn(node_def):
         result = llm.invoke(prompt.format(**state))
     """
     node_id = node_def["id"]
-    agent = node_def.get("agent", "claude-opus-4-8")
+    agent = _model_name(node_def.get("agent", "opus"))
     prompt_tpl = node_def.get("prompt", "")
 
     def node_fn(state):

@@ -3,16 +3,18 @@
 set +e
 PROJECT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$PROJECT_ROOT"
+export PYTHONUTF8=1      # Windows 기본 코드페이지에서 한글·대시 출력이 실패해 정상 도구가 실패로 셈되던 것
 
 PASS=0
 FAIL=0
 
 run_test() {
   local name="$1"; shift
-  if "$@" >/dev/null 2>&1; then
+  local out
+  if out=$("$@" 2>&1); then
     echo "  [OK] $name"; PASS=$((PASS+1))
   else
-    echo "  [X] $name"; FAIL=$((FAIL+1))
+    echo "  [X] $name"; printf '%s\n' "$out" | tail -5 | sed 's/^/      /'; FAIL=$((FAIL+1))      # 실패 이유가 CI 기록에 남게
   fi
 }
 

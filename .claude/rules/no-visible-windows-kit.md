@@ -1,4 +1,9 @@
 ---
+paths:
+  - "**/*.bat"
+  - "**/*.cmd"
+  - "**/*.ps1"
+  - ".claude/hooks/block-visible-windows*"
 scope: kit
 ---
 

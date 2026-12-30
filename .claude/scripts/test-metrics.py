@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
+import smoke_env  # noqa: E402
+smoke_env.isolate()      # 운영 DB 를 건드리지 않게 — state_db 보다 먼저
 
 from state_db import init_schema, get_db, record_metric, get_metrics_summary, add_spend, check_daily_rollover
 from record_call import record_api_call
