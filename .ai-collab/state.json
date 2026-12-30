@@ -282,13 +282,12 @@
       "reported_at": "2026-12-28T01:27:09+00:00",
       "reviewed": false,
       "items_sig": "1e72b2845765",
-      "report_blob": "2d73188a2f60292b107967f2bc12e7d1862d528c",
+      "report_blob": "d0eaff860f895524addb70272bc4fc056fd33cad",
       "report_eps": [],
       "answered": {
         ".ai-collab/reviews/R375.md": "82fc0fc224b23e8d7d1c7909faf7d9511dd730c4"
       },
-      "report_body_updated_at": "2026-12-30T19:29:44+00:00",
-      "report_pushed_at": "2026-12-30T19:32:14+00:00"
+      "report_body_updated_at": "2026-12-30T22:38:31+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -643,7 +642,8 @@
         ".ai-collab/requests/R793.md": "a001de507bccca0146f30ae67e5c56e404b63b97",
         ".ai-collab/reviews/R793.md": "d04923635fe73c48ef81df80e5a0b582f63a8990"
       },
-      "report_body_updated_at": "2026-12-30T21:01:07+00:00"
+      "report_body_updated_at": "2026-12-30T21:01:07+00:00",
+      "report_pushed_at": "2026-12-30T21:02:08+00:00"
     },
     "R794": {
       "head_commit": "86f622e23641744f1e2e31c3dd595e4a895ae5ac",
@@ -809,7 +809,8 @@
       "answered": {
         ".ai-collab/requests/R800.md": "c8761b5a2293267885426c70bc8ce86561b7e0f8"
       },
-      "report_body_updated_at": "2026-12-30T21:01:09+00:00"
+      "report_body_updated_at": "2026-12-30T21:01:09+00:00",
+      "report_pushed_at": "2026-12-30T21:02:08+00:00"
     },
     "R801": {
       "head_commit": "c9221b3c471e4897c928695bd8f4fa1551935705",
@@ -867,7 +868,7 @@
       "reported_at": "2026-12-20T16:32:56+00:00",
       "reviewed": false,
       "items_sig": "665f66b0cf05",
-      "report_blob": "10a442b460a653e022337e639a2c622d89413e6d",
+      "report_blob": "a8e5529acbc00635d96e15d1911312a60239c430",
       "report_eps": [
         {
           "path": ".ai-collab/requests/R803.md",
@@ -879,7 +880,7 @@
       "answered": {
         ".ai-collab/requests/R803.md": "4ad9c52e5e873e53dc9abd8cffa297d0157c9996"
       },
-      "report_body_updated_at": "2026-12-30T21:01:12+00:00"
+      "report_body_updated_at": "2026-12-30T22:39:21+00:00"
     }
   },
   "last_head": "4206028577e977ca6f43a21867facc47e88581a0",
@@ -929,7 +930,7 @@
     ".ai-collab/reviews/R801.md": "e302479144c56381df557f251099a1552a9a4453",
     ".ai-collab/requests/R368.md": "b095c83f2377abfdb8b964cff8e0c9892aac9225"
   },
-  "last_poll_hit": "2026-12-30T16:02:27+00:00",
+  "last_poll_hit": "2026-12-30T22:11:10+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -1006,18 +1007,18 @@
     },
     ".ai-collab/requests/R792.md": {
       "blob": "dad277b4a36b955030f984c9cebc1575c35def94",
-      "at": "2026-12-30T16:02:27+00:00",
-      "n": 5,
+      "at": "2026-12-30T21:23:19+00:00",
+      "n": 6,
       "first": "2026-12-30T05:14:22+00:00",
-      "wh": "60d867c30407a5e42af27e744713bb3ed81139a5",
+      "wh": "274cae30c5bbae2fdd152677e899b61b502f5787",
       "sid": "711e9753c739"
     },
     ".ai-collab/requests/R793.md": {
       "blob": "970fc1cce2fd0c15743b6838e930e988563296d8",
-      "at": "2026-12-30T16:02:27+00:00",
-      "n": 5,
+      "at": "2026-12-30T21:23:19+00:00",
+      "n": 6,
       "first": "2026-12-30T05:14:22+00:00",
-      "wh": "60d867c30407a5e42af27e744713bb3ed81139a5",
+      "wh": "274cae30c5bbae2fdd152677e899b61b502f5787",
       "sid": "711e9753c739"
     },
     ".ai-collab/requests/R797.md": {
@@ -1030,42 +1031,42 @@
     },
     ".ai-collab/requests/R798.md": {
       "blob": "5067e459537e5c1f32cb54065d854cb31a683fb9",
-      "at": "2026-12-30T16:02:27+00:00",
-      "n": 8,
+      "at": "2026-12-30T21:23:19+00:00",
+      "n": 9,
       "first": "2026-12-22T22:37:23+00:00",
-      "wh": "60d867c30407a5e42af27e744713bb3ed81139a5",
+      "wh": "274cae30c5bbae2fdd152677e899b61b502f5787",
       "sid": "711e9753c739"
     },
     ".ai-collab/requests/R799.md": {
       "blob": "b1433f4a57ad0dddd8e5149cfdfddbb48af1c2db",
-      "at": "2026-12-30T16:02:27+00:00",
-      "n": 5,
+      "at": "2026-12-30T21:23:19+00:00",
+      "n": 6,
       "first": "2026-12-30T05:14:22+00:00",
-      "wh": "60d867c30407a5e42af27e744713bb3ed81139a5",
+      "wh": "274cae30c5bbae2fdd152677e899b61b502f5787",
       "sid": "711e9753c739"
     },
     ".ai-collab/requests/R800.md": {
       "blob": "dfe7bc4fcac485ac4e39075038ecaf5cbcfd13d3",
-      "at": "2026-12-30T16:02:27+00:00",
-      "n": 5,
+      "at": "2026-12-30T21:23:19+00:00",
+      "n": 6,
       "first": "2026-12-30T05:14:22+00:00",
-      "wh": "60d867c30407a5e42af27e744713bb3ed81139a5",
+      "wh": "274cae30c5bbae2fdd152677e899b61b502f5787",
       "sid": "711e9753c739"
     },
     ".ai-collab/requests/R801.md": {
       "blob": "eb1464d719aa9de180482016571c745fee38cb8e",
-      "at": "2026-12-30T16:02:27+00:00",
-      "n": 5,
+      "at": "2026-12-30T21:23:19+00:00",
+      "n": 6,
       "first": "2026-12-30T05:14:22+00:00",
-      "wh": "60d867c30407a5e42af27e744713bb3ed81139a5",
+      "wh": "274cae30c5bbae2fdd152677e899b61b502f5787",
       "sid": "711e9753c739"
     },
     ".ai-collab/requests/R803.md": {
       "blob": "2ea27822c8233091311e307bbf7aeba96143c116",
-      "at": "2026-12-30T16:02:27+00:00",
-      "n": 5,
+      "at": "2026-12-30T21:23:19+00:00",
+      "n": 6,
       "first": "2026-12-30T05:14:22+00:00",
-      "wh": "60d867c30407a5e42af27e744713bb3ed81139a5",
+      "wh": "274cae30c5bbae2fdd152677e899b61b502f5787",
       "sid": "711e9753c739"
     },
     ".ai-collab/reviews/R793.md": {
@@ -1086,19 +1087,28 @@
     },
     ".ai-collab/requests/R794.md": {
       "blob": "d37abb935b90c8c9639a1f157d5f83e8fc7f5f04",
-      "at": "2026-12-30T16:02:27+00:00",
-      "n": 5,
+      "at": "2026-12-30T21:23:19+00:00",
+      "n": 6,
       "first": "2026-12-30T05:14:22+00:00",
-      "wh": "60d867c30407a5e42af27e744713bb3ed81139a5",
+      "wh": "274cae30c5bbae2fdd152677e899b61b502f5787",
       "sid": "711e9753c739"
     },
     ".ai-collab/requests/R795.md": {
       "blob": "0ef602655a4f5502e99d131d1dcbbbc8979b9d1a",
-      "at": "2026-12-30T16:02:27+00:00",
-      "n": 5,
+      "at": "2026-12-30T21:23:19+00:00",
+      "n": 6,
       "first": "2026-12-30T05:14:22+00:00",
-      "wh": "60d867c30407a5e42af27e744713bb3ed81139a5",
+      "wh": "274cae30c5bbae2fdd152677e899b61b502f5787",
       "sid": "711e9753c739"
+    },
+    ".ai-collab/reviews/R375.md": {
+      "blob": "0c12953004df8d8dd06a549e79eb51e3546bed22",
+      "at": "2026-12-30T22:11:10+00:00",
+      "n": 0,
+      "first": "2026-12-30T22:11:10+00:00",
+      "wh": "274cae30c5bbae2fdd152677e899b61b502f5787",
+      "sid": "711e9753c739",
+      "frr": true
     }
   },
   "review_items_done": {
@@ -2661,6 +2671,11 @@
       "rid": "R375",
       "evidence": "2cc5598ebc57bd7146bfc2fe67196a426a04b857 USER-DECISION-20261231 «fc9d6559024bb150: 종결» · 기존 verified 보존 · 제외 기준은 user_accepted(미실행 UNKNOWN)",
       "at": "2026-12-30T15:54:41+00:00"
+    },
+    "ccbeb1aae1da5681": {
+      "rid": "R375",
+      "at": "2026-12-30T22:38:23+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 4206028577e977ca6f43a21867facc47e88581a0"
     }
   },
   "review_items_seen": {
@@ -5220,12 +5235,6 @@
   },
   "replan_history": [
     {
-      "at": "2026-12-10T00:12:48+00:00",
-      "from": "R375@0faec58ae2ba3de9",
-      "to": "R375@ce4fcf092c7f898a",
-      "reason": "고착 기한 초과 11시간 (기아 방지 · 차단 가능성 확인 필요)"
-    },
-    {
       "at": "2026-12-10T07:09:14+00:00",
       "from": "R375@ce4fcf092c7f898a",
       "to": "R375@ebd8c22f7646abc9",
@@ -5518,11 +5527,17 @@
       "from": "R375@0c626a65ae75b2e9",
       "to": "R375@7ae27bbd7c3e42b0",
       "reason": "이전 후보 완료·큐에서 사라짐"
+    },
+    {
+      "at": "2026-12-30T22:06:07+00:00",
+      "from": "R375@7ae27bbd7c3e42b0",
+      "to": "R375@d09a97564bf21ec3",
+      "reason": "고착 기한 초과 6시간 (기아 방지 · 차단 가능성 확인 필요)"
     }
   ],
   "next_candidate": {
-    "id": "R375@7ae27bbd7c3e42b0",
-    "since": "2026-12-30T16:02:40+00:00"
+    "id": "R375@d09a97564bf21ec3",
+    "since": "2026-12-30T22:06:07+00:00"
   },
   "claims": {
     "R375@e94a469fed49cb54": "2026-12-28T01:26:02+00:00",
@@ -8385,6 +8400,13 @@
         "evidence": "원격 승인 42060285: 197db9a0 사용자 한정 완료 조건: 시험용 실패→원인→해결→다음 작업 조회→재발 REOPENED. 실제 CLI/훅 E2E test_loop_from_failure_to_next_task_and_recurrence 및 실패·무관·재발 제외 반례 대조. b4a1da4e Linux 100 pass/0 fail 사용자 전달; recurrence a4d0d360, inject a1ce6609, mark a45273df, test ",
         "at": "2026-12-30T15:17:56+00:00"
       }
+    },
+    "ccbeb1aae1da5681": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 42060285: 60d867c3 수정 및 2158f95a 현재 _user_decision_commit~_criteria_gate 사이 동일 본문 확인(전체 blob은 3ba62222→395b6f77, 별도 승인 파서 수정). test_design_checks_20261230.py 71ec1498의 15+9+12 표적 단언 및 test_ccbeb1aa_decision_exclusion_20261228.py b8d5ec38의 실제 Git CLI ",
+        "at": "2026-12-30T22:38:23+00:00"
+      }
     }
   },
   "review_items_history": [
@@ -10903,7 +10925,8 @@
     "R375@52603ca445b6b8d1": "2026-12-25T01:42:52+00:00",
     "R375@fc9d6559024bb150": "2026-12-30T05:14:31+00:00",
     "R375@0c626a65ae75b2e9": "2026-12-30T11:16:47+00:00",
-    "R375@7ae27bbd7c3e42b0": "2026-12-30T16:02:40+00:00"
+    "R375@7ae27bbd7c3e42b0": "2026-12-30T16:02:40+00:00",
+    "R375@d09a97564bf21ec3": "2026-12-30T22:06:07+00:00"
   },
   "review_approvals": [
     {
@@ -11526,16 +11549,25 @@
       "ident": "52df3fc674c512e1",
       "commit": "2f6429f254d9c831ca1822866e091ef37c969108",
       "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "ccbeb1aae1da5681",
+      "evidence_sha": "4206028577e977ca6f43a21867facc47e88581a0",
+      "at": "2026-12-30T22:38:23+00:00",
+      "ident": "819128dff235698a",
+      "commit": "7334e97a798940837e8691d5a3365ba087bb3d73",
+      "gen": 0
     }
   ],
   "runnable": [
     {
-      "id": "R375@7ae27bbd7c3e42b0",
-      "text": "R375@7ae27bbd7c3e42b0 (검토 P1) AI 행동 및 과거 실패 재현: 기존 실제 보고/사용자 요구에서 지시 누락, 하드코딩, 중복 Hook, 승인 오판, 허위 완료, 타 저장소 혼입, 새 리뷰 누락을 비식별 fixture로 재현. 기대 행동 사전 정의,"
-    },
-    {
       "id": "R375@d09a97564bf21ec3",
       "text": "R375@d09a97564bf21ec3 (검토 N4) Skill Distillation (Q04/Q07~09/Q12): 기존 inject_experience / promote-experience / improvement_db / registry / SDK·Skill 재"
+    },
+    {
+      "id": "R375@7ae27bbd7c3e42b0",
+      "text": "R375@7ae27bbd7c3e42b0 (검토 P1) AI 행동 및 과거 실패 재현: 기존 실제 보고/사용자 요구에서 지시 누락, 하드코딩, 중복 Hook, 승인 오판, 허위 완료, 타 저장소 혼입, 새 리뷰 누락을 비식별 fixture로 재현. 기대 행동 사전 정의,"
     },
     {
       "id": "R375@8785569513028f8d",
