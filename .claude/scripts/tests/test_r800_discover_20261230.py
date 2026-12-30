@@ -693,6 +693,25 @@ def test_repeating_the_same_call_does_not_add_a_round(tmp_path, dg, monkeypatch)
     assert again["recorded"] is False and m.compare_captures("p", sid)["rounds"] == 2
 
 
+def test_same_round_recorded_at_the_same_time_is_kept_once(tmp_path, dg, monkeypatch):
+    """기록을 읽은 바로 뒤에 다른 프로세스가 같은 회차를 기록하면 둘 다 남아, 고친 그림이 «진척 없음» 으로 보류됐다."""
+    _policy(tmp_path, monkeypatch)
+    m, _ = dg
+    sid = _loop_of(m, tmp_path, 0)
+    read, rcs, png = m._jsonl, [], _shot(tmp_path, 1)
+
+    def read_then_other_records(p):
+        got = read(p)
+        if not rcs:
+            rcs.append(None)
+            rcs[0] = subprocess.run([sys.executable, "-X", "utf8", str(DG), "capture-record", "p", sid, png, "--sha", "abc1234", "--round", "1",
+                                     "--env", json.dumps(ENV)], capture_output=True, timeout=60).returncode
+        return got
+    monkeypatch.setattr(m, "_jsonl", read_then_other_records)
+    out = m.record_capture("p", sid, png, "abc1234", env=ENV, round=1)
+    assert (rcs, [r.get("round") for r in _captures(tmp_path)], out["compare"]["status"]) == ([3], [None, 1], "COMPARABLE")
+
+
 def test_rounds_recorded_under_one_number_are_still_counted(tmp_path, dg, monkeypatch):
     """회차 번호를 올리지 않고 계속 찍어도 상한을 피하지 못한다."""
     _policy(tmp_path, monkeypatch)

@@ -68,6 +68,15 @@ def test_worktrees_and_backups_untouched(kit):
     assert w.exists() and bk.exists()
 
 
+def test_vendor_clone_is_not_reported_as_stray(kit):
+    """12-31: 플러그인 안내(vendor_voltagent README)대로 받은 저장소 사본의 .claude 를 매번 «남김» 으로 기록하던 것."""
+    c = _stray(kit / ".claude" / "state" / "voltagent-clone")
+    other = _stray(kit / ".claude" / "state" / "voltagent-clone" / "sub", extra="agent.md")
+    _run(kit)
+    log = "".join(p.read_text(encoding="utf-8", errors="replace") for p in (kit / ".claude" / "logs").rglob("*") if p.is_file())
+    assert c.exists() and other.exists() and "voltagent-clone" not in log
+
+
 def test_gate_residue_under_wrong_root_removed(kit):
     """12-25: kit 루트 --help/.claude (게이트 표식·잠금·재사용 로그만) = 지움 · 같은 이름에 다른 파일 섞이면 남김."""
     bad = kit / "--help" / ".claude"

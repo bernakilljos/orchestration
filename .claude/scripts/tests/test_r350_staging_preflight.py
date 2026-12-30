@@ -778,6 +778,15 @@ def test_symbol_first_skips_when_no_gain(tmp_path):
     assert iv.symbol_first_tests(tmp_path, [], ["a.py"]) == []
 
 
+def test_symbol_first_ignores_common_names(tmp_path):
+    """12-31: main·verify 같은 흔한 이름이 시험 파일 대부분에 걸려 «먼저» 단계가 67분이 됐다 → 드문 이름을 쓰는 파일만 먼저."""
+    names = [f"t{i}.py" for i in range(60)]
+    for i, n in enumerate(names):
+        (tmp_path / n).write_text(("main()\n" if i < 25 else "") + ("rare_fn()\n" if i in (3, 40) else ""), encoding="utf-8")
+    assert iv.symbol_first_tests(tmp_path, ["main", "rare_fn"], names) == ["t3.py", "t40.py"]
+    assert iv.symbol_first_tests(tmp_path, ["main"], names) == []
+
+
 def test_changed_symbols_from_staged_diff(tmp_path):
     """스테이징된 코드의 HEAD 대비 바뀐 정의 이름 (시험 파일 제외 · 짧은 이름 제외)."""
     r = init_repo(tmp_path / "r")

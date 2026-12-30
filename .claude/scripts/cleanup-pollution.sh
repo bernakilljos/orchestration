@@ -41,7 +41,7 @@ fi
 #     12-25: 종전엔 .claude/ 아래를 통째로 빼서 .claude/scripts/.claude·.claude/scripts/tests/.claude (상태줄 진단 사본) 가 남았다
 #       → 빼는 곳을 작업 폴더(worktrees)·백업(backups)·수리 사본(.repair-sandbox)으로 좁히고 진단 사본 이름 2개를 허용
 find "$PROJECT_ROOT" -mindepth 2 -maxdepth 7 -type d -name .claude   -not -path "*/node_modules/*" -not -path "*/.git/*" \
-  -not -path "$PROJECT_ROOT/.claude/worktrees/*" -not -path "$PROJECT_ROOT/.claude/backups/*" -not -path "$PROJECT_ROOT/.repair-sandbox/*" \
+  -not -path "$PROJECT_ROOT/.claude/worktrees/*" -not -path "$PROJECT_ROOT/.claude/backups/*" -not -path "$PROJECT_ROOT/.repair-sandbox/*" -not -path "$PROJECT_ROOT/.claude/state/voltagent-clone/*" \
   -not -path "$PROJECT_ROOT/.claude/.claude" 2>/dev/null | while read -r d; do
   other=$(find "$d" -type f ! -name token-usage.jsonl ! -name audit-bat-lines.stamp ! -name statusline-stdin.json ! -name current-tasks.json \
     ! -name last-statusline.txt ! -name last-statusline-cols.txt \

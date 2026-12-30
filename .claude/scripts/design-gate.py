@@ -47,6 +47,7 @@ Visual Quality Gate · Anti-Ping-Pong 연결 · 서비스 UI 와 상태줄은 �
 """
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -388,28 +389,33 @@ def load_screens(product: str) -> dict:
         return {}
 
 
+def _locked(fn):
+    """기록 폴더를 읽고 고쳐 쓰는 함수를 한 번에 하나만 돌린다 (동시에 등록하면 한쪽이 사라지고, 같은 캡처를 동시에 기록하면 같은 회차가 둘 남던 것).
+    5초 안에 잠그지 못하면 쓰지 않고 멈춘다."""
+    @functools.wraps(fn)
+    def run(*a, **k):
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+        try:
+            import proc_lock
+        finally:
+            sys.path.pop(0)
+        lock, end = _review_root() / ".screens.lock", time.monotonic() + 5      # 기록 폴더에 하나 — 임시 폴더에 두면 TEMP 가 다른 프로세스끼리 서로 못 본다
+        while (got := proc_lock.lock_state(lock))[0] != proc_lock.ACQUIRED:
+            if got[0] == proc_lock.UNKNOWN:
+                raise ValueError(f"잠금 파일을 열 수 없음(권한·경로 확인) — 등록하지 않음: {lock}")
+            if time.monotonic() > end:
+                raise ValueError("다른 등록이 진행 중 — 잠시 뒤 다시 등록")
+            time.sleep(0.05)
+        try:
+            return fn(*a, **k)
+        finally:
+            proc_lock.release(got[1])
+    return run
+
+
+@_locked
 def add_screen(product: str, kind: str, path: str, url: str | None = None, file: str | None = None) -> dict:
-    """화면 등록 — 읽고 바꿔 쓰는 동안 잠근다 (동시에 등록하면 한쪽이 사라지던 것). 5초 안에 잠그지 못하면 등록하지 않고 멈춘다."""
-    sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
-    try:
-        import proc_lock
-    finally:
-        sys.path.pop(0)
-    lock, end = _review_root() / ".screens.lock", time.monotonic() + 5      # 기록 폴더에 하나 — 임시 폴더에 두면 TEMP 가 다른 프로세스끼리 서로 못 본다
-    while (got := proc_lock.lock_state(lock))[0] != proc_lock.ACQUIRED:
-        if got[0] == proc_lock.UNKNOWN:
-            raise ValueError(f"잠금 파일을 열 수 없음(권한·경로 확인) — 등록하지 않음: {lock}")
-        if time.monotonic() > end:
-            raise ValueError("다른 등록이 진행 중 — 잠시 뒤 다시 등록")
-        time.sleep(0.05)
-    fd = got[1]
-    try:
-        return _add_screen(product, kind, path, url, file)
-    finally:
-        proc_lock.release(fd)
-
-
-def _add_screen(product: str, kind: str, path: str, url: str | None, file: str | None) -> dict:
+    """화면 등록 — 읽고 바꿔 쓰는 동안 잠근다."""
     sid = screen_id(product, kind, path)
     f, screens = _pdir(product) / "screens.json", {}
     if f.is_file():                  # 한 번만 읽는다 (다시 읽다 실패하면 빈 목록으로 덮었다) · 읽지 못하는 목록을 빈 목록으로 보고 덮으면 등록한 화면이 모두 사라진다
@@ -618,6 +624,7 @@ def compare_captures(product: str, sid: str, sha: str | None = None, resource_sh
     return out
 
 
+@_locked
 def record_capture(product: str, sid: str, png: str, sha: str, viewport: str | None = None, state: str = "default", masked: bool = False,
                    discover: dict | None = None, env: dict | None = None, round: int | None = None, restart: str | None = None, resource_short: bool = False) -> dict:
     """캡처 1건 기록 → {"recorded": bool, "record": …} · 그 화면·viewport·state·커밋의 **가장 최근** 기록과 같은 지문이면 재기록 생략 (비용 제어 ·

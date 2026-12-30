@@ -5184,18 +5184,25 @@ def invariant_tests(cwd: Path) -> List[str]:
     return sorted(set(out))
 
 
+SYMBOL_COMMON_FILES = 20      # 이보다 많은 시험 파일에 나오는 이름은 흔한 낱말로 본다
+
+
 def symbol_first_tests(cwd: Path, names: List[str], narrow: List[str]) -> List[str]:
-    """바뀐 이름을 본문에 직접 쓰는 영향 시험 파일 (단어 경계) · 영향 시험의 절반 이상이면 [] (먼저 돌리는 이득 없음)."""
+    """바뀐 이름을 본문에 직접 쓰는 영향 시험 파일 (단어 경계) · 영향 시험의 절반 이상이면 [] (먼저 돌리는 이득 없음).
+    흔한 이름(main 141·verify 61·build 29 파일)은 고르는 데 쓰지 않는다 — 12-31: 그 이름들 때문에 «먼저» 단계가 4,197건 67분이 됐다.
+    빠진 파일은 영향 단계에서 그대로 돈다."""
     if not names or not narrow:
         return []
     rx = re.compile(r"(?<![\w])(" + "|".join(re.escape(n) for n in names) + r")(?![\w])")
-    hit = []
+    uses: Dict[str, set] = {}
     for t in narrow:
         try:
-            if rx.search((Path(cwd) / t).read_text(encoding="utf-8", errors="replace")):
-                hit.append(t)
+            for n in set(rx.findall((Path(cwd) / t).read_text(encoding="utf-8", errors="replace"))):
+                uses.setdefault(n, set()).add(t)
         except OSError:
             continue
+    picked = {t for files in uses.values() if len(files) <= SYMBOL_COMMON_FILES for t in files}
+    hit = [t for t in narrow if t in picked]
     return hit if 2 * len(hit) < len(narrow) else []
 
 
