@@ -148,7 +148,7 @@ def constitutional_finetune(model, data, constitution):
 
 ## AI Risk Lighthouse 카테고리 #6 (Compliance, 10%)
 
-| 점검 | 우리 자산 |
+| 점검 | 부서에서 만들 것 (키트에는 없음 · approval-gate.py 만 있음) |
 |---|---|
 | 부서 SOP 헌법 명시? | `rules/dept-risk-sop.md` |
 | 법규 자동 추적? | `rules/regulatory-compliance.md` + 주기적 갱신 |

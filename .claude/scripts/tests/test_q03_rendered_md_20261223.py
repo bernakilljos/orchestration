@@ -24,7 +24,8 @@ import agent_registry as ar  # noqa: E402
 SRC = Path(os.environ.get("Q03_AGENTS_SRC") or KIT / "plugins" / "exec_orch" / "agents")
 DEPLOYED = KIT / ".claude" / "agents"
 MANIFEST = KIT / ".claude" / "config" / "agent-manifest.yaml"
-GEN8 = ["performance", "security", "qa", "dba", "devops", "frontend", "backend", "document", "uiux"]      # 12-30 R793: uiux 를 직접 부를 수 있게 생성
+GEN8 = ["performance", "security", "qa", "dba", "devops", "frontend", "backend", "document", "uiux",      # 12-30 R793: uiux 를 직접 부를 수 있게 생성
+        "technology-research"]      # 12-30 R793: 승인된 웹 역할을 직접 부를 수 있게 생성
 WRITE_TOOLS = {"Edit", "Write", "MultiEdit"}
 
 
@@ -61,8 +62,8 @@ def test_md_agents_24_and_write_tools(monkeypatch):
     ags = ar.load_agents()
     assert ar.MANIFEST_ERRORS == []
     md = [a for a in ags if a["file"].endswith(".md")]
-    assert len(md) == 24
+    assert len(md) == 25
     new9 = {a["name"]: a for a in md if a["name"] in GEN8 + ["architect"]}
-    assert len(new9) == 10
+    assert len(new9) == 11
     assert sorted(n for n, a in new9.items() if WRITE_TOOLS & set(a["tools"])) == ["backend", "document", "frontend"]
     assert all(a.get("opt_in") and a.get("contracts") for a in new9.values())    # 역할 지정 때만 후보 · 계약 붙음

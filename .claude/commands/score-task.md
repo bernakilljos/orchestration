@@ -5,7 +5,7 @@ allowed-tools: Bash(python:*), Bash(jq:*), Read
 
 # /score-task
 
-Haiku 4.5 LLM-as-judge 로 결과물 품질을 0~10 점 평가.
+Haiku LLM-as-judge 로 결과물 품질을 0~10 점 평가.
 
 ## 사용
 

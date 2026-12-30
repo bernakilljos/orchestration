@@ -165,6 +165,148 @@ def test_crash_between_ingest_and_rollup_is_resumed(hist):
     assert n == 1 and rows["a"]["n_turns"] == 2
 
 
+@pytest.mark.parametrize("cut", ["half", "inside_korean", "no_newline"])
+def test_line_read_while_being_written_is_kept(hist, cut):
+    """12-30: 쓰는 도중인 마지막 줄을 읽은 것으로 쳐서, 줄이 완성돼도 그 기록이 영영 빠졌다."""
+    m, p = hist
+    f = p / "a.jsonl"
+    _add(f, _asst("a", "u1", 1))
+    rec = _asst("a", "u2", 2)
+    rec["message"]["content"][0]["text"] = "한글 답"
+    line = (json.dumps(rec, ensure_ascii=False) + "\n").encode("utf-8")
+    at = {"half": len(line) // 2, "inside_korean": line.index("글".encode("utf-8")) + 1, "no_newline": len(line) - 1}[cut]
+    with f.open("ab") as w:
+        w.write(line[:at])
+    _ingest(m, p)
+    with f.open("ab") as w:
+        w.write(line[at:])
+    _add(f, _asst("a", "u3", 3))
+    _, rows = _ingest(m, p)
+    assert rows["a"]["n_turns"] == 3
+    _same_as_full(m, p, rows)
+
+
+def test_broken_finished_line_does_not_stop_reading(hist):
+    m, p = hist
+    f = p / "a.jsonl"
+    _add(f, _asst("a", "u1", 1))
+    with f.open("ab") as w:
+        w.write(b'{"type": "assist\n\n')
+    _add(f, _asst("a", "u2", 2))
+    _, rows = _ingest(m, p)
+    assert rows["a"]["n_turns"] == 2
+
+
+def _hook(sid, i, name="Stop"):
+    return {"type": "attachment", "sessionId": sid, "timestamp": f"2026-12-17T01:00:{i:02d}Z", "cwd": "x",
+            "attachment": {"type": "hook_success", "hookName": name}}
+
+
+def _hooks(m):
+    c = m.connect()
+    try:
+        return c.execute("SELECT COUNT(*) FROM hook_events").fetchone()[0]
+    finally:
+        c.close()
+
+
+def test_position_left_inside_a_line_by_old_version_is_recovered(hist):
+    m, p = hist
+    f = p / "a.jsonl"
+    _add(f, _asst("a", "u1", 1), _hook("a", 1))
+    line = json.dumps(_asst("a", "u2", 2)) + "\n"
+    with f.open("a", encoding="utf-8") as w:
+        w.write(line[:40])
+    _ingest(m, p)
+    c = m.connect()
+    c.execute("UPDATE ingest_state SET offset=size")      # 옛 판이 남기던 값
+    c.commit()
+    c.close()
+    with f.open("a", encoding="utf-8") as w:
+        w.write(line[40:])
+    _, rows = _ingest(m, p)
+    assert rows["a"]["n_turns"] == 2 and _hooks(m) == 1
+
+
+def test_new_hook_equal_to_an_earlier_one_is_kept_after_an_old_position(hist):
+    """줄 가운데 위치에서 다시 읽을 때, 앞에 값이 같은 훅 기록이 있으면 아직 저장하지 않은 줄을 이미 있는 것으로 봤다."""
+    m, root = hist
+    f = root / "s.jsonl"
+    same = _hook("s", 1)
+    _add(f, same)
+    _ingest(m, root)
+    before = _hooks(m)
+    c = m.connect()
+    c.execute("UPDATE ingest_state SET offset=offset+20, size=size+20")      # 옛 판: 다음 줄의 앞부분까지 읽은 것으로 침
+    c.commit()
+    c.close()
+    _add(f, same)
+    _ingest(m, root)
+    assert before == 1 and _hooks(m) == 2
+
+
+def test_reading_from_the_start_again_does_not_double_hooks(hist):
+    m, p = hist
+    f = p / "a.jsonl"
+    _add(f, _asst("a", "u1", 1), _hook("a", 1), _hook("a", 1), _hook("a", 2), _hook("a", 3))      # 같은 값 2번은 실제로 2번 돈 것
+    _ingest(m, p)
+    c = m.connect()
+    m.ingest_file(c, f, force=True)
+    c.close()
+    assert _hooks(m) == 4
+    f.write_text("", encoding="utf-8")
+    _add(f, _asst("a", "u1", 1), _hook("a", 1), _hook("a", 1))      # 줄어든 파일
+    _ingest(m, p)
+    assert _hooks(m) == 4
+
+
+def test_non_object_line_does_not_skip_the_file(hist):
+    m, p = hist
+    f = p / "a.jsonl"
+    f.write_text('5\n[1]\n"x"\n', encoding="utf-8")
+    _add(f, _asst("a", "u1", 1))
+    assert _ingest(m, p)[1]["a"]["n_turns"] == 1
+
+
+def test_failure_in_the_middle_leaves_nothing(hist, monkeypatch):
+    m, p = hist
+    f = p / "a.jsonl"
+    _add(f, _hook("a", 1), {"type": "queue-operation", "sessionId": "a", "timestamp": "t", "content": "말"})
+    c = m.connect()
+    with monkeypatch.context() as mp:
+        mp.setattr(m, "brief", lambda *a, **k: 1 / 0)
+        with pytest.raises(ZeroDivisionError):
+            m.ingest_file(c, f)
+    c.commit()                                        # 다음 파일의 확정
+    c.close()
+    assert _hooks(m) == 0
+    _ingest(m, p)
+    assert _hooks(m) == 1
+
+
+def test_two_readers_at_once_store_hooks_once(hist):
+    import threading
+    m, p = hist
+    f = p / "a.jsonl"
+    _add(f, *[_hook("a", i % 60, f"h{i}") for i in range(1500)])
+    m.connect().close()
+    go, errs = threading.Barrier(2), []
+
+    def work():
+        c = m.connect()
+        try:
+            go.wait()
+            m.ingest_file(c, f)
+        except Exception as e:  # noqa: BLE001
+            errs.append(e)
+        finally:
+            c.close()
+    ts = [threading.Thread(target=work) for _ in range(2)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert not errs and _hooks(m) == 1500
+
+
 def test_rule_version_change_recounts_everything(hist, monkeypatch):
     m, p = hist
     for i in range(3):

@@ -494,6 +494,11 @@ def scan_and_save() -> dict:
     return {"score": score, "checks": checks, "ts": now}
 
 
+#: 보고서에 적는 이름 (상태 파일·상태줄의 키는 그대로)
+_LABEL = {"orphan": "원본 없는 자산", "drift": "기준선과 달라진 설정", "golden": "기준 시험", "request": "요청 원장", "codex": "Codex 작업 실패",
+          "stop_gate": "종료 전 검사", "standing": "상시 요구"}
+
+
 def gen_report(scan_result: dict) -> str:
     """ORCHESTRATION_HEALTH_YYYY-MM-DD.md 생성."""
     date = datetime.now().strftime("%Y-%m-%d")
@@ -506,12 +511,12 @@ def gen_report(scan_result: dict) -> str:
              f"**점수**: {score}/100 · **판정**: {verdict} · **조치**: {action}" + (f" · **미측정**: {blind}개 (점수에서 빠진 {blind * 100 // len(scan_result['checks'])}점은 결함이 아니라 재지 못한 것)" if blind else ""), ""]
     for name, result in scan_result["checks"].items():
         mark = "정상" if result.get("ok") else ("미측정" if result.get("value") in ("?", "미측정") else "확인 필요")
-        lines.append(f"- {name}: {result.get('value', '?')} ({mark})")
+        lines.append(f"- {_LABEL.get(name, name)}: {result.get('value', '?')} ({mark})")
     if score < 90:
         lines.extend(["", "## 개선 후보 (자동으로 고치지 않음)", ""])
         for name, result in scan_result["checks"].items():
             if not result.get("ok"):
-                lines.append(f"- {name}: {result.get('detail', '점검 필요')}")
+                lines.append(f"- {_LABEL.get(name, name)}: {result.get('detail', '점검 필요')}")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")

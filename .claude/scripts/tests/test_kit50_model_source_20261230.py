@@ -16,17 +16,37 @@ import ai_registry as reg  # noqa: E402
 CALLERS = [".claude/scripts/haiku-validate.py", ".claude/scripts/route.py", ".claude/scripts/claude-auto.bat", ".claude/scripts/haiku-auto.bat",
            ".claude/hooks/track-agent-dispatch.sh", "plugins/eval_quality/scripts/score_task.py", "plugins/exec_graph/runtime/build_graph.py",
            "plugins/exec_graph/specs/multi-angle-verify.yaml", "install.bat"]
+# 역할·스킬 설명 글 — 실제 모델은 정본이 정하므로 글에도 버전을 적지 않는다 («Haiku 4.5» 같은 표기 포함 · 제목 줄도 본다)
+DESCRIBERS = ["plugins/eval_quality/agents/agent-01-judge.md", "plugins/eval_quality/skills/llm-as-judge.md",
+              "plugins/review_qa/skills/haiku-validator.md",
+              "plugins/eval_quality/commands/score-task.md", "plugins/eval_quality/README.md"]      # 같은 채점 기능의 명령·안내
 
 
-@pytest.mark.parametrize("rel", CALLERS)
+@pytest.mark.parametrize("rel", CALLERS + DESCRIBERS)
 def test_callers_do_not_pin_old_versions(rel):
     p = ROOT / rel
     if not p.is_file():
         pytest.skip("전파 대상에는 이 파일이 없음")
-    code = "\n".join(x for x in p.read_text(encoding="utf-8").splitlines() if not x.lstrip().startswith(("#", "rem ")))
+    text = p.read_text(encoding="utf-8")
+    code = text if rel in DESCRIBERS else "\n".join(x for x in text.splitlines() if not x.lstrip().startswith(("#", "rem ")))
     pinned = re.findall(r"claude-(?:opus|sonnet|haiku)-[0-9][\w-]*", code)
     allowed = {"claude-opus-4-8"} if rel.endswith("route.py") else {"claude-haiku-5-5"} if rel.endswith("score_task.py") else set()
     assert set(pinned) <= allowed      # route.py = 수출 통제 안내 문구 · score_task = 정본을 못 읽을 때의 예비 이름
+    if rel in DESCRIBERS:
+        assert re.findall(r"(?i)\b(?:opus|sonnet|haiku)\s?[0-9]+(?:\.[0-9]+)?", code) == []
+
+
+# 안내 글·도움말에 남아 있던 «Haiku 4.5» — 다른 계열의 옛 이름(호환·과거 기록 포함)은 이 시험이 보지 않는다
+OLD_HAIKU_TEXT = [".claude/scripts/haiku-validate.py", "plugins/exec_orch/skills/route_dispatch.md",
+                  "plugins/exec_orch/skills/prompt-techniques.md", "plugins/exec_orch/commands/effort-mythos.md"]
+
+
+@pytest.mark.parametrize("rel", OLD_HAIKU_TEXT)
+def test_guides_do_not_name_the_old_haiku(rel):
+    p = ROOT / rel
+    if not p.is_file():
+        pytest.skip("전파 대상에는 이 파일이 없음")
+    assert re.findall(r"(?i)haiku[ -]?4[.-]5", p.read_text(encoding="utf-8")) == []
 
 
 def test_current_model_follows_registry(monkeypatch):

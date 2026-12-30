@@ -51,8 +51,9 @@ def area(name, fn):
     try:
         bad, note = fn()
         was = items.get(name, {})
-        items[name] = {k: was.get(k, 0) + 1 for k in bad}
         new = [k for k in bad if k not in was]
+        # 보여 주지 못한 새 항목은 «봤음» 으로 적지 않는다 → 다음 회에 이어서 보인다 (defect-scan-area 와 같은 규칙)
+        items[name] = {k: was.get(k, 0) + 1 for k in bad if k in was or k in new[:12]}
         o.update(status="fail" if bad else "pass", count=len(bad), evidence=[bad[k] for k in new][:12] + ([f"외 {len(new) - 12}건"] if len(new) > 12 else []))      # 새로 실패한 것만 · 이어진 것은 횟수만
         if bad:
             o.update(new=len(new), repeat=max(items[name].values()))

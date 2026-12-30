@@ -12,7 +12,7 @@ codex / gemini 워커의 로컬 큐 + **전역 큐** 관리.
 - **로컬 모드:** 프로젝트 단위 큐 (`.claude/tasks/`). 단일 프로젝트 작업용. 기존 동작.
 - **글로벌 모드 (신규):** 전역 큐 (`~/.claude/orca/tasks/`). 여러 프로젝트가 워커 풀을 공유. `/exec_orch` 가 기본으로 사용.
 
-세션 시작 시 CLAUDE.md Step 1에서 자동 호출.
+자동으로 켜지 않는다 — Claude CLI 가 힘에 부칠 때 사용자에게 먼저 묻고 켠다 (`execution-contract-kit.md` 의 워커 절).
 
 ---
 

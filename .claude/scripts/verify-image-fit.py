@@ -24,7 +24,7 @@ except ImportError:
     sys.exit(0)
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-TARGET = ROOT / "docs" / "screens" / "arch-kor"
+TARGET = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs" / "screens" / "arch-kor"      # 파일 하나 또는 폴더 · 안 주면 종전 폴더
 
 # 산출물별 페이지 비율 (margin 제외, h/w) — 확장 가능
 RATIOS = {
@@ -102,6 +102,9 @@ def auto_register_ratio(name: str, width: int, height: int) -> None:
         json.dump(cur, f, ensure_ascii=False, indent=2)
 
 if not TARGET.exists():
+    if len(sys.argv) > 1:
+        print(f"[ERROR] 검사할 대상이 없음: {TARGET}")
+        sys.exit(1)
     print(f"[SKIP] {TARGET} 없음")
     sys.exit(0)
 
@@ -109,7 +112,11 @@ problems = []
 warnings = []
 ok = 0
 total = 0
-for png in sorted(TARGET.glob("*.png")):
+files = [TARGET] if TARGET.is_file() else sorted(TARGET.glob("*.png"))
+if not files and len(sys.argv) > 1:
+    print(f"[ERROR] 검사할 PNG 0건: {TARGET}")
+    sys.exit(1)
+for png in files:
     total += 1
     try:
         with Image.open(png) as im:
@@ -134,6 +141,10 @@ for png in sorted(TARGET.glob("*.png")):
         warnings.append((png.name, f"width {w}px 과대 — docx 박힐 때 화면 글씨 작음"))
 
     ok += 1
+
+if problems and len(sys.argv) > 1 and not os.environ.get("FIT_TARGET") and not any("PIL 오류" in msg for _, msg in problems):
+    print(f"[UNKNOWN] 어디에 넣을 그림인지 몰라 비율을 판정하지 못함 {len(problems)}/{total} — FIT_TARGET 으로 지정 (예: FIT_TARGET=video-16:9)")
+    sys.exit(1)
 
 if problems:
     print(f"[FAIL] image-fit 검증 — {len(problems)}/{total} 비율 불일치")

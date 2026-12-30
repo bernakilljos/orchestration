@@ -44,6 +44,18 @@ def test_new_failure_is_listed_once_then_counted(tmp_path):
     assert [(x["status"], x["new"], x["repeat"], x["evidence"]) for x in seen] == [("fail", 1, 1, ["b.txt:1 (2시간)"]), ("fail", 0, 2, [])]
 
 
+def test_failures_not_listed_yet_are_listed_next_time(tmp_path):
+    """한 번에 12건까지만 보여 주는데 나머지도 «이미 봄» 으로 적어 이름이 끝내 나오지 않았다."""
+    r, last = _repo(tmp_path), tmp_path / "last.json"
+    for i in range(20):
+        f = r / f"f{i:02}.txt"
+        f.write_text("1", encoding="utf-8")
+        os.utime(f, (time.time() - 7200,) * 2)
+    runs = [_scan(r, last)["갇힌 코드"] for _ in range(3)]
+    named = [{e.split(":")[0] for e in x["evidence"] if ":1 (" in e} for x in runs]
+    assert named[0] | named[1] == {f"f{i:02}.txt" for i in range(20)} and named[2] == set() and [x["count"] for x in runs] == [20] * 3
+
+
 def test_ci_ignore_baseline_survives_a_broken_record(tmp_path):
     """기록이 깨졌을 때 늘어난 값이 새 기준이 되면 늘어난 것을 놓친다."""
     r, last = _repo(tmp_path), tmp_path / "last.json"

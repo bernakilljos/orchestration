@@ -8,6 +8,7 @@ on:
       - 'requirements.txt'
       - '.claude/scripts/**/*.py'
       - 'plugins/**/*.py'
+      - '.claude/hooks/**/*.py'
       - '.github/workflows/test-matrix.yml'
   pull_request:
     branches: [main]
@@ -16,6 +17,7 @@ on:
       - 'requirements.txt'
       - '.claude/scripts/**/*.py'
       - 'plugins/**/*.py'
+      - '.claude/hooks/**/*.py'
       - '.github/workflows/test-matrix.yml'
 
 jobs:
@@ -44,13 +46,13 @@ jobs:
       - name: Lint with ruff
         run: |
           pip install ruff
-          ruff check .claude/scripts plugins || true
-          ruff format --check .claude/scripts plugins || true
+          ruff check .claude/scripts plugins || [ $? -eq 1 ]
+          ruff format --check .claude/scripts plugins || [ $? -eq 1 ]
 
       - name: Type check with mypy
         run: |
           pip install mypy types-PyYAML types-requests
-          mypy .claude/scripts/lib/ plugins/exec_orch/skills/ --ignore-missing-imports || true
+          mypy .claude/scripts/lib/ --ignore-missing-imports || [ $? -eq 1 ]   # 1 = 지적 있음(참고) · 2 이상 = 검사 자체가 안 됨 → 실패
 
       # R346: 종전 pytest 뒤 «|| echo» 가 실패·수집 0건·없는 경로(rc 4)를 전부 success 로 덮었다
       #   ('Run pytest' 1초 실측) · ubuntu 는 사용자 실행 환경(Windows)이 아니라 참고용 — 결과는 그대로 보이되 이 job 실패로 막지 않음
@@ -95,7 +97,7 @@ jobs:
         run: python .claude/scripts/validate-plugin-schema.py --strict
 
       - name: Dry-run install check
-        run: bash .claude/scripts/smoke-test.sh || echo "⚠ Smoke test partial"
+        run: bash .claude/scripts/smoke-test.sh
 
   test-windows:
     # R346 필수 검사: 사용자 실제 환경(Windows 11 · Python 3.14) 과 같은 조건 — 시험 실패·수집 0건·사용 오류는 그대로 실패
@@ -155,13 +157,16 @@ jobs:
           python -m pip install --upgrade pip
           pip install ruff mypy black isort pylint
 
+      - name: 문법 오류 (필수 · 지적은 아래에서 참고로만)
+        run: ruff check --select E9 --no-cache .claude/scripts .claude/hooks plugins
+
       - name: Check with ruff
-        run: ruff check .claude/scripts plugins || true
+        run: ruff check .claude/scripts plugins || [ $? -eq 1 ]
 
       - name: Format check
         run: |
-          ruff format --check .claude/scripts plugins || true
-          isort --check-only .claude/scripts plugins || true
+          ruff format --check .claude/scripts plugins || [ $? -eq 1 ]
+          isort --check-only .claude/scripts plugins || [ $? -eq 1 ]
 
       - name: Comment on PR
         if: failure()

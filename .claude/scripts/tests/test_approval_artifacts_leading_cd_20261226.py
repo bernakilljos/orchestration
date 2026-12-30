@@ -228,3 +228,91 @@ def test_leading_tilde_cd_still_refused(tmp_path):
 def test_lead_cd_absolute_path_form_per_os(posix, cmd, ok):
     """R375#4: Linux 의 절대 경로(/tmp·/home)는 한 글자 드라이브 꼴이 아니라서 늘 거부되던 것 · 변수·펼침·상대 경로는 어느 OS 든 거부."""
     assert bool(agd._lead_cd_head_rx(posix).match(cmd)) is ok
+
+
+@pytest.mark.parametrize("tpl", ["export R={f}; bash $R", "R={f} bash $R", "python x --file={f}", "bash --rcfile={f}"])
+def test_absolute_path_after_equals_is_also_fingerprinted(tmp_path, tpl):
+    """`이름=절대 경로` 를 통째로 파일 이름으로만 봐 = 뒤 파일의 내용을 못 본 채 missing 으로 적었다."""
+    _, f = _tree(tmp_path)
+    want = (os.path.normcase(os.path.abspath(str(f))), hashlib.sha256(b"echo hi\n").hexdigest())
+    cmd = tpl.format(f=f.as_posix())
+    assert want in agd._artifacts(cmd, str(tmp_path)).items()
+
+
+@pytest.mark.parametrize("arg", ["R=s/run.sh", "--file=s/run.sh"])
+def test_relative_path_after_equals_is_still_refused_with_cd(tmp_path, arg):
+    d, _ = _tree(tmp_path)
+    with pytest.raises(agd._ArtifactRefused):
+        agd._artifacts(f"echo a; cd {d.as_posix()}; bash {arg}", str(tmp_path))
+
+
+def _two_files(tmp_path):
+    """작업 폴더의 «d=» 폴더 아래에 같은 절대 경로 꼴로 놓인 다른 파일 — bash d=/…/ok.sh 가 실제로 실행하는 쪽."""
+    _, f = _tree(tmp_path)
+    tail = f.as_posix().split(":", 1)[-1].lstrip("/")
+    real = tmp_path / "d=" / tail
+    real.parent.mkdir(parents=True)
+    real.write_bytes(b"echo other\n")
+    return "/" + tail, real
+
+
+def test_file_under_a_folder_named_like_an_assignment_is_fingerprinted(tmp_path):
+    """`bash d=/x.sh` 는 «d=» 폴더 아래 파일을 실행한다 — = 뒤 파일만 보면 실행 파일이 승인 뒤 바뀌어도 모른다."""
+    arg, real = _two_files(tmp_path)
+    before = agd._artifacts(f"bash d={arg}", str(tmp_path))
+    real.write_bytes(b"echo changed\n")
+    assert agd._artifacts(f"bash d={arg}", str(tmp_path)) != before
+
+
+@pytest.mark.parametrize("tpl", ["bash d={a}", "bash -x d={a}", "bash -- --f={a}", "bash - --f={a}", 'bash "--" --f={a}', "bash \\-- --f={a}", "bash.exe `\r\n d={a}", "bash --rcfile={a}", "export R={a}; bash $R", "bash \\\n d={a}", "R=1 bash d={a}", "bash 'x; d={a} y'"])
+def test_name_equals_path_is_refused_when_the_folder_is_unknown(tmp_path, tpl):
+    """cd 로 실행 위치를 모르면 «d=»·«--f=» 폴더 아래 파일일 수 있어 지문을 확정할 수 없다."""
+    d, f = _tree(tmp_path)
+    with pytest.raises(agd._ArtifactRefused):
+        agd._artifacts(f"echo a; cd {d.as_posix()}; " + tpl.format(a=f.as_posix()), str(tmp_path))
+
+
+@pytest.mark.parametrize("cmd", ["export R=s/run.sh; bash $R", "R=./s/run.sh bash $R", "bash --rcfile=s/run.sh", "$R=s/run.sh; bash $R",
+                                 "env --x=R=s/run.sh bash", "export R=$T42/s/run.sh; bash $R"])
+def test_relative_path_after_equals_is_also_fingerprinted(tmp_path, monkeypatch, cmd):
+    """승인한 뒤 스크립트 내용을 바꿔도 지문이 그대로라 다시 승인받지 않았다."""
+    d, f = _tree(tmp_path)
+    base = next(p for p in f.parents if (p / "s" / "run.sh") == f)
+    monkeypatch.setenv("T42", base.as_posix())
+    before = agd._artifacts(cmd, str(base))
+    f.write_bytes(b"echo changed\n")
+    assert agd._artifacts(cmd, str(base)) != before
+
+
+@pytest.mark.parametrize("cmd", ["bash --a.b=s/run.sh", "A[0]=s/run.sh; bash ${A[0]}", "make x.y=s/run.sh"])
+def test_any_name_before_equals_is_fingerprinted(tmp_path, cmd):
+    d, f = _tree(tmp_path)
+    before = agd._artifacts(cmd, str(d))
+    f.write_bytes(b"echo changed\n")
+    assert agd._artifacts(cmd, str(d)) != before
+
+
+def test_file_limit_counts_what_the_command_names(tmp_path):
+    """= 뒤까지 세면 옵션 11개짜리 명령이 «22개» 로 막혔다 — 상한 20 은 명령에 적힌 수다."""
+    args = [f"--ignore=t/a{i}.py" for i in range(21)]
+    assert len(agd._artifacts("python -m pytest " + " ".join(args[:20]), str(tmp_path))) == 40
+    with pytest.raises(agd._ArtifactRefused):
+        agd._artifacts("python -m pytest " + " ".join(args), str(tmp_path))
+
+
+@pytest.mark.parametrize("path", ["{d}/a=b/run.sh", "$T43/a=b/run.sh"])
+def test_equals_inside_an_absolute_folder_name_is_not_split(tmp_path, monkeypatch, path):
+    """절대 경로는 cd 가 있어도 어느 파일인지 확정된다 — 폴더 이름의 = 를 나누면 상대 경로로 보여 거부된다."""
+    (tmp_path / "a=b").mkdir()
+    f = tmp_path / "a=b" / "run.sh"
+    f.write_bytes(b"echo hi\n")
+    monkeypatch.setenv("T43", tmp_path.as_posix())
+    arts = agd._artifacts("echo a; cd x; bash " + path.format(d=tmp_path.as_posix()), str(tmp_path))
+    assert arts == {os.path.normcase(os.path.abspath(str(f))): hashlib.sha256(b"echo hi\n").hexdigest()}
+
+
+def test_very_many_equals_are_refused_before_touching_files(tmp_path):
+    """= 2만 개짜리 낱말 하나가 경로 2만 개가 돼 훅이 21초 걸렸다."""
+    with pytest.raises(agd._ArtifactRefused, match="= 가 200개"):
+        agd._artifacts("bash " + "a=" * 201 + "x.sh", str(tmp_path))
+    assert len(agd._artifacts("bash " + "a=" * 200 + "x.sh", str(tmp_path))) == 201

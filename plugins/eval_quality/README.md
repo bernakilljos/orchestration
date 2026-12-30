@@ -1,13 +1,13 @@
 # eval_quality — Haiku LLM-as-judge 자동 평가
 
-> **목적**: Codex/Gemini/Claude 가 만든 결과물 품질을 **Haiku 4.5 가 0~10 점**으로 평가.
+> **목적**: Codex/Gemini/Claude 가 만든 결과물 품질을 **Haiku 가 0~10 점**으로 평가.
 > **이미지 #3 의 #6 "Eval Blindness"** 대응.
 
 ## WHAT
 
 - 입력: task-instruction.md + 결과 파일 경로
 - 출력: 0~10 점수 + 4개 차원(correctness·completeness·style·safety) + 사유 + JSONL 저장
-- 모델: `claude-haiku-4-5-20251001` (저비용 + Prompt caching 90% 절감)
+- 모델: `ai-registry.yaml` 이 정한 현재 Haiku (저비용 + Prompt caching 90% 절감)
 
 ## WHY
 

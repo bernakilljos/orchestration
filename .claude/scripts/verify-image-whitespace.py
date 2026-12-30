@@ -72,21 +72,23 @@ def detect_cutoff(png_path: Path, edge_band: int = 5) -> bool:
 def verify(target: Path, threshold: float = 0.05) -> int:
     """target 디렉토리/파일 검사. 5% 초과 띠 = WARN."""
     pngs = []
-    if target.is_file() and target.suffix == ".png":
+    if target.is_file() and target.suffix.lower() in (".png", ".jpg", ".jpeg"):
         pngs = [target]
     elif target.is_dir():
-        pngs = sorted(target.glob("*.png"))
+        pngs = sorted(p for p in target.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg"))
     if not pngs:
         print(f"[INFO] {target} — PNG 없음")
-        return 0
+        return 0 if target.is_dir() else 2      # 지정한 것이 없거나 볼 수 없는 형식 = 검사 못 함 (통과 아님)
 
     warns = []
     cuts = []
+    unread = 0
     for p in pngs:
         try:
             d = detect_whitespace(p)
         except Exception as e:
             print(f"[ERR] {p.name}: {e}")
+            unread += 1
             continue
         flags = []
         if d["top_ratio"] >= threshold:
@@ -113,6 +115,9 @@ def verify(target: Path, threshold: float = 0.05) -> int:
         return 1
     if cuts:
         return 1
+    if unread:
+        print(f"[ERROR] 열지 못한 그림 {unread}/{len(pngs)} — 검사 못 함 (통과 아님)")
+        return 2
     print(f"[PASS] 흰 여백 + 잘림 검증 — {len(pngs)}/{len(pngs)} 모두 통과")
     return 0
 

@@ -1,13 +1,13 @@
 ---
 name: haiku-validator
-description: Claude Haiku 4.5 격리 검증 워커. Gemini 대비 2x 빠름·11x 저렴, prompt caching 90% 절감. task-review-*.md 우선, 범용 task-*.md 가능.
+description: Claude Haiku 격리 검증 워커 (실제 모델은 ai-registry.yaml). Gemini 대비 2x 빠름·11x 저렴, prompt caching 90% 절감. task-review-*.md 우선, 범용 task-*.md 가능.
 ---
 
-# Haiku 4.5 Validator Worker
+# Haiku Validator Worker
 
 ## 개요
 
-Claude Haiku 4.5 를 기본 검증 워커로 사용. 작은 태스크(< 200k tokens), 빠른 응답이 필요할 때 최적.
+Claude Haiku(현재 판은 `ai-registry.yaml` 이 정함)를 기본 검증 워커로 사용. 작은 태스크(< 200k tokens), 빠른 응답이 필요할 때 최적.
 
 ### 주요 특징
 
@@ -107,7 +107,7 @@ SQLite `.claude/state/orca.db` 에 자동 기록:
 
 ```sql
 metrics (
-  task_id, ai="claude-haiku", model_id="claude-haiku-4-5",
+  task_id, ai="claude-haiku", model_id=<ai-registry.yaml 의 현재 Haiku>,
   tokens_in, tokens_out,
   cost_usd, latency_ms, success, cache_hit, error_class
 )
@@ -198,7 +198,7 @@ rm .claude/tasks/locks/task-*.lock
 
 ## 참고
 
-- 모델 가격 (최신): `pricing.py` § claude-haiku-4-5
+- 모델 가격 (최신): `pricing.py` (모델 이름은 `ai_registry.current_model("haiku")`)
 - Prompt caching: `prompt_cache.py`
 - Task locking: `state_db.py` § try_lock_task
 - Route logic: `route_dispatch.md` (Phase 3에서 Haiku → Gemini 순서 정의)

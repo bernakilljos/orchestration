@@ -75,6 +75,29 @@ def test_there_are_folder_skills():
     assert len(HEADS) >= 5
 
 
+# 12-30 R803 2단계: 폴더형으로 내놓기로 한 기존 스킬 (이름 → 원본 플러그인) — 빠지거나 다른 플러그인으로 옮겨지면 실패
+EXPECTED = {"pdf-design-system": "design_pdf", "llm-as-judge": "eval_quality", "haiku-validator": "review_qa",
+            "auto-detail": "design_ppt", "ag-grid-recommend": "exec_orch", "vscode-java-lsp-fix": "exec_orch"}
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED))
+def test_chosen_skill_has_a_folder_head(name):
+    assert (ROOT / "plugins" / EXPECTED[name] / "skills" / name / "SKILL.md").is_file()
+    assert (ROOT / ".claude/skills" / name / "SKILL.md").is_file()
+
+
 def test_creator_makes_the_recognised_form():
     t = (ROOT / ".claude/skills/skill-19-skill-creator.md").read_text(encoding="utf-8")
     assert "skills/{이름}/SKILL.md" in t and "Loading Order에 새" not in t and ".claude/skills/skill-{" not in t
+
+
+def test_token_audit_sees_folder_skills():
+    """크기 감사(R4 «CLAUDE.md/SKILL.md»)가 평면 파일만 세어 실제로 읽히는 폴더형 SKILL.md 를 빠뜨렸다 (task-observer 524줄이 목록에 없었음)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("audit_tokens_r803", ROOT / ".claude/scripts/audit-tokens.py")
+    at = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = at          # dataclass 가 모듈을 이름으로 찾는다
+    spec.loader.exec_module(at)
+    found = {p.relative_to(ROOT).as_posix() for p in at.discover_skills()}
+    want = {h.relative_to(ROOT).as_posix() for h in HEADS} | {f".claude/skills/{h.parent.name}/SKILL.md" for h in HEADS}
+    assert want <= found and ".claude/skills/route_dispatch.md" in found      # 폴더형을 더하고 평면은 그대로

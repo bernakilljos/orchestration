@@ -682,7 +682,7 @@ def run(repo: Path, runner=None, _shared: bool = False, snap: dict | None = None
                 running.unlink()
         except (OSError, ValueError, AttributeError):
             pass
-        _gate_run_log(repo, tree, _run_t0, _finished)
+        _gate_run_log(repo, tree, _run_t0, _finished, locals().get("res") if _finished else None)
         if _raised:           # 예외 종료: 표식은 남기되(중단 판정용) 이미 기록했음을 적어 다음 실행이 중단을 두 번 세지 않게
             #   (12-24: 종전 조건 «not _finished» 는 검증 거부 조기 종료(return 1)까지 중단으로 셌다 — 게이트 4차 bf79640b 표식 잔존)
             try:
@@ -1046,16 +1046,23 @@ def _sweep_old_locks(state: Path, pl, days: float = _OLD_LOCK_DAYS) -> list:
     return gone
 
 
-def _gate_run_log(repo: Path, tree: str, t0: float, finished: bool) -> None:
-    """12-24 A1: 게이트 1회 = 1줄 append (트리·시작·끝·초·정상 종료 여부) — 같은 트리를 다시 돌려도 덮어쓰지 않음 · 실패해도 게이트 결과에 영향 없음."""
+def _gate_run_log(repo: Path, tree: str, t0: float, finished: bool, res: dict | None = None) -> None:
+    """12-24 A1: 게이트 1회 = 1줄 append (트리·시작·끝·초·정상 종료 여부) — 같은 트리를 다시 돌려도 덮어쓰지 않음 · 실패해도 게이트 결과에 영향 없음.
+    결과가 있으면 실행한 시험 수·pytest 실행별 일꾼 수·평균 CPU 도 적는다 — 시간만으로는 느려진 까닭(시험 증가·일꾼 감소·부하)을 가를 수 없다. 재지 못한 값은 null."""
     import time as _t
+    more = {}
+    if isinstance(res, dict):
+        part = lambda k: v if isinstance(v := res.get(k), dict) else {}      # noqa: E731
+        runs = res.get("slowest_by_run") if isinstance(res.get("slowest_by_run"), list) else []
+        more = {"status": res.get("status"), "tests": part("node_sets").get("executed"),
+                "workers": [x.get("workers") for x in runs if isinstance(x, dict)] or None, "cpu_avg": part("memory_during").get("cpu_avg")}
     try:
         f = repo / GATE_RUNS_LOG
         f.parent.mkdir(parents=True, exist_ok=True)
         end = _t.time()
         with f.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps({"tree": tree[:12], "start": int(t0), "end": int(end), "sec": round(end - t0, 1),
-                                 "finished": bool(finished), "day": _t.strftime("%Y-%m-%d", _t.localtime(t0))}) + "\n")
+                                 "finished": bool(finished), "day": _t.strftime("%Y-%m-%d", _t.localtime(t0)), **more}) + "\n")
     except OSError:
         pass
 

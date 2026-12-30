@@ -437,7 +437,16 @@ def _same_as_head(rel: str, kw: dict) -> bool:
     head = subprocess.run(["git", "rev-parse", "HEAD:" + rel], **kw).stdout.strip()
     if not head:
         return False
-    for args in (["hash-object", rel], ["hash-object", "--no-filters", rel]):
+    # 12-30: 원본 바이트 해시는 git 을 부르지 않고 계산 (hash-object --no-filters 와 같은 값) — 스크립트 여러 개를 읽는 조회 명령이
+    #   파일마다 git 3번씩 불러 검사 5초를 넘기던 것. 해시 형식이 다르면(sha256 저장소) 종전대로 git 에 묻는다
+    plain = [["hash-object", "--no-filters", rel]]
+    if len(head) == 40:
+        with open(os.path.join(kw["cwd"], rel), "rb") as f:
+            data = f.read()
+        if hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest() == head:
+            return True
+        plain = []
+    for args in [["hash-object", rel]] + plain:
         if subprocess.run(["git", *args], **kw).stdout.strip() == head:
             return True
     return False
@@ -528,6 +537,7 @@ class _ArtifactRefused(Exception):
 
 _RX_CHDIR = _LazyRe(r"(?:^|[;&|\n(]\s*)(?:cd|pushd|chdir|set-location|push-location|sl)\b|-workingdirectory\b", re.I)
 _ART_MAX_FILES = 20
+_ART_MAX_SPLITS = 200      # `=` 를 나눠 보는 총횟수 — 넘으면 파일을 하나씩 확인하느라 훅이 수십 초 걸린다
 _ART_TIMEOUT_SEC = 2.5
 
 
@@ -553,8 +563,8 @@ def _artifacts(cmd: str, raw_cwd: str) -> dict:
         lead = ""
     if lead:
         chdir, raw_cwd = False, lead
-    for m in _RX_SCRIPT.finditer(cmd):
-        raw = next(g for g in m.groups() if g).strip()
+
+    def _add(raw):
         expanded = os.path.expandvars(os.path.expanduser(raw))
         if expanded.startswith(("\\\\", "//")):  # UNC·\\?\·\\.\ 장치 경로 모두 여기 해당 — 열지 않는다
             raise _ArtifactRefused("네트워크·장치 경로 스크립트(%s)는 내용을 확정할 수 없음" % raw)
@@ -563,8 +573,31 @@ def _artifacts(cmd: str, raw_cwd: str) -> dict:
         p = os.path.normcase(os.path.abspath(bom._norm(raw, raw_cwd or os.getcwd())))
         if p not in paths:
             paths.append(p)
-    if len(paths) > _ART_MAX_FILES:
-        raise _ArtifactRefused("실행 스크립트가 %d개로 상한 %d개 초과" % (len(paths), _ART_MAX_FILES))
+
+    def _is_abs(s):
+        s = os.path.expandvars(os.path.expanduser(s))
+        return os.path.isabs(s) or bool(re.match(r"^(?:[a-zA-Z]:[\\/]|/|\\\\)", s))
+
+    splits = 0
+    names = 0            # 상한은 명령에 적힌 스크립트 수로 센다 (= 뒤를 함께 보는 것까지 세어 11개짜리가 막히던 것)
+    for m in _RX_SCRIPT.finditer(cmd):
+        raw = next(g for g in m.groups() if g).strip()
+        had = len(paths)
+        _add(raw)        # 글자 그대로의 경로 — cd 로 위치를 모르면 여기서 거부
+        # `이름=경로`·`--옵션=경로`·`$이름=경로` 는 = 뒤 파일의 내용도 함께 본다. = 뒤만 보면 안 된다: `bash d=/x.sh`·`bash - --f=/x.sh` 는
+        #   «d=»·«--f=» 폴더 아래 파일을 실행한다 (12-30 설계 검증 40·41회차 — 대입·옵션인 경우만 가려내려던 판정은 `-`·"--"·줄 잇기로 뚫렸다)
+        #   상대 경로도 본다 (42회차: `R=s/run.sh bash $R` 의 내용이 바뀌어도 지문이 그대로였다) · 지문을 더할 뿐이라 허용이 넓어지지 않는다
+        #   이름의 모양은 가리지 않는다 (A[0]=·--a.b=·x.y= 도 같은 꼴) · 절대 경로 안의 = 는 폴더 이름이라 나누지 않는다
+        names += len(paths) > had
+        while "=" in raw and not _is_abs(raw):
+            splits += 1
+            if splits > _ART_MAX_SPLITS:
+                raise _ArtifactRefused("스크립트 경로 앞의 = 가 %d개를 넘어 내용을 확정할 수 없음" % _ART_MAX_SPLITS)
+            raw = raw.split("=", 1)[1]
+            if raw:
+                _add(raw)
+    if names > _ART_MAX_FILES:
+        raise _ArtifactRefused("실행 스크립트가 %d개로 상한 %d개 초과" % (names, _ART_MAX_FILES))
     out: dict = {}
 
     def _hash_all():
@@ -667,15 +700,11 @@ def _non_exec_operand(text: str, pos: int) -> bool:
     if prefix.count("`") % 2 == 1:
         return False   # 백틱 안
     depth = 0
-    i = 0
-    while i < len(prefix):
-        if prefix.startswith("$(", i):
+    for _m in re.finditer(r"\$\(|\)", prefix):   # 12-30: 한 글자씩 돌던 것 — 긴 스크립트에서 검사 시간(5초) 초과로 조회 명령이 막힘 (판정 같음)
+        if _m.group(0) == "$(":
             depth += 1
-            i += 2
-            continue
-        if prefix[i] == ")" and depth:
+        elif depth:
             depth -= 1
-        i += 1
     if depth:
         return False   # $( … ) 안 — 출력이 실행될 수 있음
     starts = [text.rfind(c, 0, pos) for c in ";&|\n("]

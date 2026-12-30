@@ -52,7 +52,7 @@ jobs:
       - name: Check for hardcoded secrets
         run: |
           python .claude/scripts/audit-hardcoded.py || true
-          python .claude/scripts/audit-mojibake.py || true
+          python .claude/scripts/audit-mojibake.py
 
       - name: Upload reports
         uses: actions/upload-artifact@v4

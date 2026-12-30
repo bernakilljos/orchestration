@@ -180,7 +180,7 @@ def test_kit_prefixes_match_kit_code():
     for p in list((KIT / ".claude/scripts").rglob("*.py")):
         if "__pycache__" in str(p):
             continue
-        found |= set(re.findall(r"mkdtemp\(prefix=[\"']([^\"']+)", p.read_text(encoding="utf-8", errors="replace")))
+        found |= set(re.findall(r"(?:mkdtemp|TemporaryDirectory)\(prefix=[\"']([^\"']+)", p.read_text(encoding="utf-8", errors="replace")))
     assert set(oc.KIT_TEMP_PREFIXES) <= found, set(oc.KIT_TEMP_PREFIXES) - found
 
 

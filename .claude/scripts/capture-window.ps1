@@ -4,12 +4,12 @@
 #     PrintWindow(PW_RENDERFULLCONTENT) 는 창이 자기 내용만 그려 주므로, 다른 창이 위에 있어도 섞이지 않는다.
 # 사용:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .claude\scripts\capture-window.ps1 -Title "Visual Studio Code" -Out <경로.png>
-#   -Title 은 창 제목의 일부 (대소문자 무시) · 맞는 창이 여러 개면 -Index 로 고른다 (기본 0) · -List 는 후보만 출력
+#   -Title 은 창 제목의 일부 (대소문자 무시) · 맞는 창이 여러 개면 찍지 않고 멈춘다(5) → -Index 로 고른다 · -List 는 후보만 출력
 # 화면 전체·여러 모니터는 찍지 않는다. 최소화된 창은 내용이 없어 실패로 끝낸다 (빈 이미지를 성공으로 내지 않음).
 param(
     [string]$Title = "Visual Studio Code",
     [string]$Out = "",
-    [int]$Index = 0,
+    [int]$Index = -1,
     [switch]$List
 )
 $ErrorActionPreference = "Stop"
@@ -29,6 +29,11 @@ $cands = @(Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWi
     Sort-Object Id | ForEach-Object { [pscustomobject]@{ Id = $_.Id; Name = $_.ProcessName; Title = $_.MainWindowTitle; Handle = $_.MainWindowHandle } })
 if ($List) { $cands | Format-Table -AutoSize; exit 0 }
 if ($cands.Count -eq 0) { Write-Error "창 없음: 제목에 '$Title' 이 든 창을 찾지 못함 (-List 로 후보 확인)"; exit 2 }
+if ($Index -lt 0 -and $cands.Count -gt 1) {
+    [Console]::Error.WriteLine("맞는 창이 $($cands.Count)개라 캡처하지 않음 — -List 로 확인하고 -Index 로 고르거나 -Title 을 더 자세히")
+    exit 5
+}
+if ($Index -lt 0) { $Index = 0 }
 if ($Index -ge $cands.Count) { Write-Error "Index $Index 범위 밖 (후보 $($cands.Count)개)"; exit 2 }
 $w = $cands[$Index]
 if ([OrcaWin]::IsIconic($w.Handle)) { Write-Error "최소화된 창은 내용이 없어 캡처하지 않음: $($w.Title)"; exit 3 }

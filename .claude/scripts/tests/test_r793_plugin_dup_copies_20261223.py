@@ -10,25 +10,24 @@ from pathlib import Path
 KIT = Path(__file__).resolve().parents[3]
 
 
-def _rename_map():
+def _sync():
     spec = importlib.util.spec_from_file_location("sync_plugins_r793", KIT / ".claude" / "scripts" / "sync-plugins.py")
     m = importlib.util.module_from_spec(spec)
-    try:
-        spec.loader.exec_module(m)
-    except SystemExit:
-        return {}
-    return getattr(m, "RENAME_MAP", {}) or {}
+    spec.loader.exec_module(m)
+    return m
 
 
 def _groups(root: Path):
-    rm = _rename_map()
+    m = _sync()
     out = {}
     for sub in ("commands", "skills", "agents"):
-        for p in sorted(root.glob(f"*/{sub}/*.md")):
-            if p.name.lower() == "readme.md":
-                continue
-            target = rm.get(f"{p.parent.parent.name}/{sub}/{p.name}", p.name)
-            out.setdefault((sub, target), {}).setdefault(hashlib.sha1(p.read_bytes()).hexdigest(), []).append(p.parent.parent.name)
+        for base in sorted(root.glob(f"*/{sub}")):
+            for p in m._files(base, sub):              # 폴더형 스킬(이름/SKILL.md)까지 동기화가 옮기는 파일 그대로
+                name, plug = p.relative_to(base).as_posix(), base.parent.name
+                if name.lower() == "readme.md":
+                    continue
+                target = m.RENAME_MAP.get(f"{plug}/{sub}/{name}", name)
+                out.setdefault((sub, target), {}).setdefault(hashlib.sha1(p.read_bytes()).hexdigest(), []).append(plug)
     return out
 
 
@@ -38,3 +37,11 @@ def test_same_deploy_name_copies_are_identical():
     assert len(groups) > 50, "원본 수집이 비었음 (경로 확인)"
     bad = {f"{s}/{t}": sorted(v.values()) for (s, t), v in groups.items() if len(v) > 1}
     assert not bad, f"같은 배포 이름인데 내용이 다른 원본 사본 (sync 가 순서대로 덮어씀): {bad}"
+
+
+def test_folder_skill_conflict_is_seen(tmp_path):
+    """평면 *.md 만 봐서 두 플러그인이 같은 이름의 폴더형 스킬을 다르게 가져도 지나쳤다."""
+    for plug, text in (("a", "하나"), ("b", "둘")):
+        (tmp_path / plug / "skills" / "same").mkdir(parents=True)
+        (tmp_path / plug / "skills" / "same" / "SKILL.md").write_text(text, encoding="utf-8")
+    assert [k for k, v in _groups(tmp_path).items() if len(v) > 1] == [("skills", "same/SKILL.md")]

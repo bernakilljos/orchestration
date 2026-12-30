@@ -68,7 +68,10 @@ TABLE = [
     ("리뷰해|코드 리뷰|review|PR 리뷰|점검해", False, "[리뷰] -> code-reviewer agent 자동 dispatch (격리 · 구조화 반환).\n"),
     ("스크린샷|캡처|screenshot|화면 찍|screen capture", False, "[스크린샷] -> /screenshot 자동 (Playwright headless).\n"),
     ("번역|translate|영어로|한글로|일본어로|중국어로", False, "[번역] -> /translate 자동.\n"),
-    ("녹음|음성|회의|meeting|회의록|STT", False, "[회의/녹음] -> /meeting·/transcribe 자동 (Whisper STT).\n"),
+    # 12-30 결함 50건 12번: «회의» 글자만으로 붙이지 않는다 — 글로 된 회의 내용 정리에 녹음 받아쓰기를 권하던 것
+    ("녹음|녹취|받아(?:쓰기|쓴|썼|써|적)(?!도|서|용)|받아 (?:써|적어) ?(?:줘|주)|전사(?:해|하|본(?!부)|록| ?부탁)|meeting|회의록|(?<![a-z])stt(?![a-z])"
+     "|회의.*(?:녹화|속기|음원|오디오|mp3|m4a|wav|음성|동영상|타이핑|글로(?![가-힣]))|(?:녹화|음원|오디오|mp3|m4a|wav|음성).*(?:회의|텍스트(?:로| ?변환| ?추출)|글로(?![가-힣])|글자로)"
+     r"|(?:음성|오디오) ?(?:파일|메모)\S* ?(?:정리|요약)", True, "[회의/녹음] -> /meeting·/transcribe 자동 (Whisper STT).\n"),
     ("말로|읽어줘|speak|TTS|음성 출력", False, "[TTS] -> /speak 자동 (edge-tts).\n"),
     ("예시 보여|artifact|바로 쓸|샘플|즉시 실행", False, "[예시] -> /artifacts 자동 (실행 가능 산출물).\n"),
     ("데모|mock|가짜|시연용|dummy", False, "[목업 트리거] -> 사용자 명시 (목업·mock·demo) 있는지 재확인. 없으면 feedback_no_mock_default 룰 적용 (실전 강제 · DB 연결 요구).\n"),
@@ -82,6 +85,20 @@ TARGET_ACTIONS = {
     "[방향 오해]": "[방향 오해] -> 이 프로젝트 안에서 고칠 화면·파일을 다시 확인하고 그것부터 한다.\n",
     "[망각 지적]": "[망각 지적] -> 지적받은 내용을 이 프로젝트의 CLAUDE.md 에 한 줄로 남기고 바로 반영한다.\n",
 }
+
+
+# 12-30 결함 50건 13번: 요청 전체가 «(대상 이름) 오타 고쳐줘» 한 마디면 지적이 아니라 단순 수정 — «같은 종류 전체» 와 5단계 증명 안내를 붙이지 않는다.
+#   대상은 두 낱말까지, 활용한 말(고치고·틀리는·누락된)이나 되풀이를 뜻하는 말(또·다시)이 끼면 다른 일이나 지적일 수 있어 안내를 그대로 둔다 (헷갈리면 붙이는 쪽)
+_TYPO_TARGET = (r"(?!(?:니가|네가|너가|또|다시|왜|왜케|맨날|매번|같은|안|못|모든|전부|다|아직|계속|자꾸)\s)(?!\S*(?:고|는|은|던|된|한|진|린|난|운|줘|며|지만|히|도|시|번|째|[아어여해쳐꿔]서)\s)(?:[^\s,.!?]|\.(?=\w))+\s+")
+#   바로 앞 낱말은 고칠 곳의 이름이어야 한다 («맨날 오타», «방금 만든 오타» 처럼 이름이 아니면 지적으로 본다)
+_TYPO_PLACE = (r"(?:[^\s,]*(?:화면|문서|파일|페이지|제목|문구|메뉴|버튼|안내|안내문|메시지|주석|본문|표|설명|문장|글|이름|README|CHANGELOG)|[^\s,]*\.\w+)"
+               r"\s*(?:의|에\s*있는)?\s+")
+_TYPO = (r"^\s*(?:(?:" + _TYPO_TARGET + r")?" + _TYPO_PLACE + r")?(?:오타|오탈자|맞춤법|띄어쓰기|철자)(?:를|을|만|도)?\s*(?:(?:하나|한\s*(?:개|곳|군데))(?:만)?\s*)?(?:좀\s*)?(?:고쳐|수정해|바꿔)\s*(?:줘요?|주세요|줄래요?)?\s*[.!?~]*\s*$")
+_NOT_FOR_TYPO = ("[결함 지적", "[수정 지시]")
+
+
+def _is_plain_typo_fix(prompt: str) -> bool:
+    return search(_TYPO, prompt, False)
 
 
 def _is_command(txt: str) -> bool:
@@ -113,9 +130,10 @@ def run(ctx):
     # 12-30 결함 50건 5~11번: 감정·지적은 원문 그대로 보고, 명령·절차 추천은 하지 말라고 한 말을 덜어 낸 글로만 고른다 ·
     #   기능 개발 요청이면 그 이름의 명령(번역·녹음·예약)을 추천하지 않는다
     act, build = active_text(prompt), is_product_build(prompt)
+    typo_fix = _is_plain_typo_fix(prompt)
     actions = "".join(_for_repo(txt, getattr(ctx, "root", None)) for rx, ic, txt in TABLE
                       if (search(rx, act, ic) and not (build and _is_command(txt)) if _is_command(txt) or txt.startswith("[install 언급]")
-                          else search(rx, prompt, ic)))
+                          else search(rx, prompt, ic) and not (typo_fix and txt.startswith(_NOT_FOR_TYPO))))
     if not actions:
         return None
     return HEADER + actions + FOOTER

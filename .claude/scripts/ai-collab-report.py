@@ -2692,9 +2692,53 @@ _APPROVAL_RX = re.compile(r"(?ms)^```ai-collab-approval[ \t]*\n(.*?)^```[ \t]*$"
 _SHORT_VERDICT_RX = re.compile(r'(?m)^\{"request_id":"([^"]+)","key":"([0-9a-f]{16})","verdict":"([a-z_]+)"\}[ \t]*$')
 
 
+# 짧은 판정 줄이 받는 낱말 전부 — 여기 없는 낱말이 하나라도 있으면 거부하고 기준별 승인 블록을 쓴다.
+_MET_WORD = "(?:(?:확인|대조|충족|통과|일치|인정)(?:함|됨|했다|됐다|했음|됐음)?|(?i:verified|passed|pass))"
+_PROOF_WORD = "(?:(?i:diff|png|sha256|sha|gpg|pytest)|해시|서명|시험|로그|캡처|코드|커밋|원문|출력|재게시|[0-9a-f]{7,40})"
+_SHORT_TITLE = r"### (?:\[?(?:FINAL|LATER|OWN|REVIEW)-)?`?([0-9a-f]{4,16})`?\]?(?: (?:검토|재검토|독립 검토|최종 검토|승인))?"
+
+
+_ANY_NAME = r"[^\s:：|·;]{1,60}"      # 뒤따르는 절의 기준명 — 띄어쓰기 없는 이름만 (문장을 이름 자리에 넣지 못하게)
+
+
+def _short_body(name: str) -> str:
+    """«기준명: <근거 낱말…> 확인» 이 한 번 이상 이어지는 절 본문 정규식."""
+    seg = (rf"[ \t|*`-]*(?:{name})[`*]*[ \t]*[:：|][ \t]*(?:{_PROOF_WORD}[ \t]+)*{_MET_WORD}"
+           rf"(?:[ \t]*\({_PROOF_WORD}\))?[ \t.。`*|]*")
+    return rf"{seg}(?:[\n·;]+{seg})*"
+
+
+def _short_not_met(names: list, title: str, body: str, key: str, rec: dict) -> list:
+    """짧은 판정 줄로 통과시킬 수 없는 기준. 짧은 줄은 기준을 모두 verified 로 채우므로 절 전체가 정해진 꼴일 때만 받는다(fail-closed):
+    제목은 _SHORT_TITLE · 본문은 «기준명: <근거 낱말…> 확인» 의 나열뿐이고 낱말은 전부 _PROOF_WORD·_MET_WORD 안에 있어야 한다.
+    요구 기준이 없는 항목은 «독립판정: 확인» 으로 적는다. 부정어를 골라 막는 방식은 고칠 때마다 다른 표현이 샜다 (12-31 설계 검증 52~56회차)."""
+    want = names or ["독립판정"]
+    name = "|".join(re.escape(n) for n in sorted(want, key=len, reverse=True))
+    head = re.fullmatch(_SHORT_TITLE, title.strip())
+    if not (head and key.startswith(head.group(1))) or not re.fullmatch(_short_body(name), body.strip()):
+        return list(want)
+    said = set(re.findall(rf"(?:^|[\n·;])[ \t|*`-]*({name})[`*]*[ \t]*[:：|]", body.strip()))
+    return [n for n in want if n not in said or (rec.get(n) or {}).get("state") == "external_blocked"]
+
+
+def _in_fence(before: str) -> bool:
+    """글 끝이 코드 블록 안인가 — 울타리는 같은 글자·같거나 긴 길이로만 닫힌다."""
+    opened = ""
+    for m in re.finditer(r"(?m)^[ \t]*(`{3,}|~{3,})[ \t]*(.*)$", before):
+        if not opened:
+            opened = "" if m.group(1)[0] == "`" and "`" in m.group(2) else m.group(1)     # ```글``` 한 줄은 울타리가 아니다
+        elif m.group(1)[0] == opened[0] and len(m.group(1)) >= len(opened) and not m.group(2):
+            opened = ""
+    return bool(opened)
+
+
 def _short_verdicts(text: str, rid: str) -> list:
-    """원격 검토 본문의 짧은 판정 줄 → [(key, verdict, 절 제목, 절 본문, 줄 원문)] (같은 절·줄 중복은 하나로)."""
+    """원격 검토 본문의 짧은 판정 줄 → [(key, verdict, 절 제목, 절 본문, 줄 원문, 단독 여부, 출처 글)] (같은 절·줄 중복은 하나로).
+    단독 = 코드 블록 안이 아니고 · 줄 뒤부터 파일 끝까지 같은 꼴의 검토 절(제목·본문·판정 줄)뿐. 뒤에 오는 글이 승인을 거두는지 뜻으로 가리지 않는다 —
+    인용·주석·코드 블록의 닫는 줄도 «다른 글» 이라 함께 걸린다 (12-31 설계 검증 57·58회차). 뒤에 글이 더 있으면 기준별 승인 블록을 쓴다.
+    출처 글 = 절 본문 끝부터 판정 줄까지 — 본문은 «구현: 확인» 처럼 key 마다 같을 수 있어 key 가 든 줄까지 묶어 넣은 커밋을 찾는다."""
     out, seen = [], set()
+    more = re.compile(rf"(?:\s*{_SHORT_TITLE}[ \t]*\n\s*{_short_body(_ANY_NAME)}\s*\n{_SHORT_VERDICT_RX.pattern[5:-1]}(?=\n|\Z))*\s*")
     for m in _SHORT_VERDICT_RX.finditer(text):
         if m.group(1) != rid:
             continue
@@ -2705,7 +2749,8 @@ def _short_verdicts(text: str, rid: str) -> list:
         if sig in seen:
             continue
         seen.add(sig)
-        out.append((*sig, m.group(0).strip()))
+        alone = not _in_fence(before) and bool(more.fullmatch(text, m.end()))
+        out.append((*sig, m.group(0).strip(), alone, text[max(h + 1, m.start() - 120):m.end()].strip()))
     return out
 
 
@@ -2757,13 +2802,13 @@ def _approval_signals(rid: str, st: dict) -> list:
     verd = {}
     for k, v, *_r in shorts:
         verd.setdefault(k, set()).add(v)
-    for k, v, htitle, body, raw in shorts:
+    for k, v, htitle, body, raw, alone, src in shorts:
         if v != "approved" or k in key_n:
             continue
         names = sorted(set((crit_all.get(k) or {}).keys()) | set((req_all.get(k) or {}).get("names") or []))
         crit = {n: {"verdict": "verified", "evidence": f"{htitle[4:]}: {body}"[:600]} for n in (names or ["독립판정"])}
         items.append((raw, {"request_id": rid, "key": k, "verdict": v, "criteria": crit,
-                            "_short": {"title": htitle, "body": body, "names": names, "conflict": len(verd[k]) > 1}}))
+                            "_short": {"title": htitle, "body": body, "names": names, "conflict": len(verd[k]) > 1, "alone": alone, "src": src}}))
     out = []
     for raw, pre in items:
         try:
@@ -2786,7 +2831,7 @@ def _approval_signals(rid: str, st: dict) -> list:
         # 어차피 거부될 블록(중복·사용됨·완료)은 커밋 출처를 찾지 않는다 — git log -S 는 블록마다 이력 전체를 훑어
         # 매 조회 76~129초 동안 상태 잠금을 쥐었다 (12-17 실측 · 거부 판정은 그대로 · 통과 후보는 종전대로 전부 검사)
         settled = key_n[key] > 1 or ident in used or key in (st.get("review_items_done") or {})
-        intro = "" if settled else _git("log", "--reverse", "--format=%H%x1f%ae", "-S", ((short["body"][-200:] if short is not None else "") or raw.strip()[:200]), ref, "--", rel).split("\n")[0]
+        intro = "" if settled else _git("log", "--reverse", "--format=%H%x1f%ae", "-S", (short["src"] if short is not None else raw.strip()[:200]), ref, "--", rel).split("\n")[0]
         ih, _, iemail = intro.partition("\x1f")
         if short is not None and ih:
             sig["evidence_sha"] = ev = ih.lower()     # 짧은 줄 = 그 줄을 넣은 원격 커밋 (head 이후 검사는 아래)
@@ -2816,6 +2861,11 @@ def _approval_signals(rid: str, st: dict) -> list:
             why = "짧은 판정 줄 바로 위에 이 key 의 검토 절(### …key…) 근거가 없음"
         elif short is not None and [n for n in short["names"] if n not in short["body"]]:
             why = "검토 절에 기준명 없음: " + ", ".join([n for n in short["names"] if n not in short["body"]][:5])
+        elif short is not None and not short["alone"]:
+            why = "짧은 판정 줄이 코드 블록 안에 있거나 줄 뒤에 다른 글이 이어짐(파일 끝까지) — 기준별 승인 블록 필요"
+        elif short is not None and (left := _short_not_met(short["names"], short["title"], short["body"], key, rec)):
+            why = ("짧은 판정 줄로 통과시킬 수 없는 기준 (외부 대기로 기록됐거나, 검토 절이 «기준명: 해시 확인» 꼴의 나열이 아님 · "
+                   "기준별 승인 블록 필요): ") + ", ".join(left[:5])
         elif short is not None and any(h.lower() in local_made or (my_email and e.strip().lower() == my_email)
                                        for h, _s, e in (x.partition("\x1f") for x in _git(
                                            "log", "--format=%H%x1f%ae", f"{ih}..{ref}", "--", rel).split("\n") if x)):

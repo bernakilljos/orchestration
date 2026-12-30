@@ -107,3 +107,12 @@ def test_growth_after_growth_and_hidden_items_are_shown(tmp_path):
         seen.append(len(_scan(r, last, 11)[11]["evidence"]))
     seen.append(len(_scan(r, last, 11)[11]["evidence"]))
     assert seen == [1, 13, 2]
+
+
+def test_folder_skill_with_the_same_name_is_a_twin(tmp_path):
+    """폴더형 스킬(이름/SKILL.md)은 사본 충돌 검사에 들어가지 않아 다른 내용이 서로 덮어도 통과로 나왔다."""
+    r = _repo(tmp_path)
+    for p, text in (("p1", "하나"), ("p2", "둘")):
+        _w(r / f"plugins/{p}/skills/same/SKILL.md", text)
+    got = _scan(r, tmp_path / "last", 7)[7]
+    assert got["status"] == "fail" and "same/SKILL.md" in json.dumps(got, ensure_ascii=False), got

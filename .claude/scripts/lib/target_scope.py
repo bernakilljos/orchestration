@@ -672,6 +672,8 @@ def prune_kit_hooks(kit, target) -> int:
     대상 설정이 키트 판과 바이트가 같을 때(방금 복사한 것)만 목록의 훅을 뺀다. 고친 설정은 전파 병합이 처리한다. 뺀 수를 돌려준다."""
     k, t = Path(kit), Path(target)
     src, dst = k / ".claude" / "settings.json", t / ".claude" / "settings.json"
+    if not dst.is_file():            # 설정이 없는 대상 = 뺄 것도 없다
+        return 0
     try:
         if _paths_real(str(k)) == _paths_real(str(t)) or is_kit_repo(t) or os.path.samefile(src, dst):
             return 0
@@ -699,7 +701,8 @@ def prune_kit_hooks(kit, target) -> int:
             finally:
                 tmp.unlink(missing_ok=True)
         return n
-    except Exception:  # noqa: BLE001 — 못 읽으면 그대로 둔다 (다음 전파가 뺀다)
+    except Exception as e:  # noqa: BLE001 — 못 읽으면 그대로 둔다 (다음 전파가 뺀다) · «뺄 것 없음» 과 구분되게 알린다
+        print("키트 전용 시작 훅을 정리하지 못함 (%s: %s) — 대상 설정은 그대로" % (type(e).__name__, e), file=sys.stderr)
         return 0
 
 

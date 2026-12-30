@@ -768,6 +768,23 @@ def test_failure_path_forced_kill_marker_recorded_as_interrupted(tmp_path, monke
     assert rows[-1]["finished"] is True and not (st / "gate-isolated.running.json").exists()
 
 
+def test_run_log_says_how_much_was_run(tmp_path, monkeypatch):
+    """시간만 적혀 있어 게이트가 느려진 까닭(시험 증가·일꾼 감소·부하)을 가를 수 없었다 · 재지 못한 값은 0 이 아니라 null."""
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("ORCH_GATE_WORKTREE", str(tmp_path / "wt"))
+
+    def full(wt):
+        rc = _fake("regression", 2, [])(wt)
+        p = wt / ".claude" / "state" / "regression-gate.json"
+        p.write_text(json.dumps({**json.loads(p.read_text(encoding="utf-8")), "node_sets": {"executed": 11739}, "memory_during": {"cpu_avg": 71.9},
+                                 "slowest_by_run": [{"workers": 0}, {"workers": 5}]}), encoding="utf-8")
+        return rc
+    gi.run(repo, full)
+    gi.run(repo, _fake("regression", 2, []))
+    got = [[r[k] for k in ("status", "tests", "workers", "cpu_avg")] for r in _runs(repo)]
+    assert got == [["regression", 11739, [0, 5], 71.9], ["regression", None, None, None]]
+
+
 def test_failure_path_exception_logged_once(tmp_path, monkeypatch):
     """실패 경로 표 «예외»: 표식은 남기고(중단 판정) 그 실행이 1번 기록 · 다음 실행이 같은 중단을 다시 세지 않음."""
     repo = _repo(tmp_path)

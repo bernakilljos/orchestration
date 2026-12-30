@@ -189,30 +189,76 @@ def _detect_project_signals(project_path: Path) -> Dict[str, List[str]]:
     return signals
 
 
-def analyze_project(project_path: str) -> Dict[str, Any]:
-    """1. Project Discovery → 관련 도메인 자동 추정."""
+# 12-30 4단계 Discovery: 끝나지 않은 실행이 «running» 으로 영영 남던 것 (끝난 시각 없음).
+#   분석(analyze·trigger) = 그 자리에서 끝나는 일 → 정상으로 끝나면 completed 로 마감한다.
+#   조사(discover) = 분석 뒤 Agent 호출까지가 한 실행 → 시작할 때 표식 파일을 두고, 끝나면(성공·실패·예외) 마감하고 표식을 지운다.
+#   강제 종료로 마감하지 못한 조사만 표식이 남는다 → 조사 1회 상한(AGENT_TIMEOUT_SEC)의 두 배가 지나면 다음 실행 때 failed.
+#   표식이 없는 옛 «running» 은 무엇이었는지 알 수 없으므로 건드리지 않는다 (근거 없이 실패로 기록하지 않음).
+AGENT_TIMEOUT_SEC = 900
+RUN_STALE_SEC = AGENT_TIMEOUT_SEC * 2
+
+
+def _save_json(path: Path, obj) -> None:
+    """임시 이름에 다 쓴 뒤 바꿔 끼운다 — 끊겨도 반쪽 결과가 정식 이름으로 남지 않는다."""
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def _marker(run_id: int) -> Path:
+    return STATE_DIR / f"discover-{int(run_id)}.running"
+
+
+def _close_run(run_id: int, status: str = "failed") -> None:
+    with sqlite3.connect(str(DB), timeout=10) as c:
+        c.execute("UPDATE tech_discovery_runs SET status=?, ended_at=? WHERE run_id=? AND status='running'",
+                  (status, int(time.time()), run_id))
+
+
+def _close_stale_runs() -> int:
+    """표식이 남은(끊긴 조사) «running» 중 상한이 지난 것만 failed 로 마감 → 마감한 수."""
+    now = int(time.time())
+    with sqlite3.connect(str(DB), timeout=10) as c:
+        old = [r[0] for r in c.execute("SELECT run_id FROM tech_discovery_runs WHERE status='running' AND started_at < ?",
+                                       (now - RUN_STALE_SEC,))]
+    n = 0
+    for rid in old:
+        if _marker(rid).is_file():
+            _close_run(rid)
+            _marker(rid).unlink(missing_ok=True)
+            n += 1
+    return n
+
+
+def analyze_project(project_path: str, keep_open: bool = False) -> Dict[str, Any]:
+    """1. Project Discovery → 관련 도메인 자동 추정. keep_open = 조사(run_discovery)가 이어서 쓰는 실행 (마감은 그쪽이 한다)."""
     _ensure_schema()
     pp = Path(project_path).resolve()
     if not pp.exists():
         return {"ok": False, "reason": f"path 없음: {pp}"}
 
     signals = _detect_project_signals(pp)
+    _close_stale_runs()
+    now = int(time.time())
+    # 행·표식·결과 파일을 한 트랜잭션 안에서 만든다 — 도중에 죽으면 행이 확정되지 않아 표식 없는 «running» 이 남지 않는다
     with sqlite3.connect(str(DB), timeout=10) as c:
-        cur = c.execute(
+        run_id = c.execute(
             "INSERT INTO tech_discovery_runs "
             "(project_path, domains_scanned, evidence_count, gaps_found, innovations_proposed, "
-            " started_at, status) VALUES (?, ?, 0, 0, 0, ?, 'running')",
-            (str(pp), len(signals), int(time.time()))
-        )
-        run_id = cur.lastrowid
-
-    out_file = STATE_DIR / f"analyze-{run_id}.json"
-    out_file.write_text(
-        json.dumps({"project_path": str(pp), "signals": signals, "run_id": run_id,
-                    "ts": datetime.now().isoformat(timespec='seconds')},
-                   ensure_ascii=False, indent=2),
-        encoding="utf-8"
-    )
+            " started_at, ended_at, status) VALUES (?, ?, 0, 0, 0, ?, ?, ?)",
+            (str(pp), len(signals), now, None if keep_open else now, "running" if keep_open else "completed")
+        ).lastrowid
+        if keep_open:
+            _marker(run_id).write_text(str(now), encoding="utf-8")
+        else:
+            _marker(run_id).unlink(missing_ok=True)      # 확정 전에 죽은 조사가 같은 번호로 남긴 표식
+        _save_json(STATE_DIR / f"analyze-{run_id}.json",
+                   {"project_path": str(pp), "signals": signals, "run_id": run_id,
+                    "ts": datetime.now().isoformat(timespec='seconds')})
     return {"ok": True, "run_id": run_id, "signals": signals, "detected_domains": list(signals.keys()),
             "next": "research <domain> for each detected domain"}
 
@@ -279,10 +325,10 @@ def trigger_discovery_prompt(project_path: str, max_queries: int = 5) -> Dict[st
         }
     """
     analysis = analyze_project(project_path)
+    if not analysis.get("ok"):
+        return analysis
     queries = []
-    for d in analysis.get("domains", []):
-        did = d.get("id") if isinstance(d, dict) else d
-        did = did or "unknown"
+    for did in analysis["detected_domains"]:
         queries.append({
             "domain_id": did,
             "queries": [
@@ -369,10 +415,24 @@ def run_discovery(project_path: str, max_items: int = 5, model: str = "claude-so
         import real_repair_chain as _rc
         dispatch = _rc.dispatch_agent
     _ensure_candidate_schema()
-    an = analyze_project(project_path)
+    an = analyze_project(project_path, keep_open=True)
     if not an.get("ok"):
         return an
     run_id = an["run_id"]
+    try:
+        result = _discover(project_path, run_id, an, max_items, model, dispatch)
+    except BaseException:            # Agent 호출·결과 처리 어디서 죽든 이 실행을 failed 로 마감하고 그대로 올린다
+        try:
+            _close_run(run_id)
+            _marker(run_id).unlink(missing_ok=True)
+        except (sqlite3.Error, OSError):
+            pass                     # 마감을 못 했으면 표식을 남긴다 → 상한이 지난 뒤 다음 실행이 failed 로 마감
+        raise
+    _marker(run_id).unlink(missing_ok=True)
+    return result
+
+
+def _discover(project_path: str, run_id: int, an: Dict[str, Any], max_items: int, model: str, dispatch) -> Dict[str, Any]:
     inv = project_inventory(project_path)
     today = datetime.now().strftime("%Y-%m-%d")
     prompt = (
@@ -392,7 +452,7 @@ def run_discovery(project_path: str, max_items: int = 5, model: str = "claude-so
         '"evidence_urls":["<must be source_url values from findings>"]}]}'
     )
     ag = dispatch(prompt, str(ROOT), model, ["WebSearch", "WebFetch"], role="discovery",
-                  timeout=900, max_budget_usd=3.0)
+                  timeout=AGENT_TIMEOUT_SEC, max_budget_usd=3.0)
     m = __import__("re").search(r"\{.*\}", ag.get("result") or "", __import__("re").S)
     try:
         data = json.loads(m.group(0)) if m else {}
@@ -427,15 +487,14 @@ def run_discovery(project_path: str, max_items: int = 5, model: str = "claude-so
                             "status, created_at) VALUES (?,?,?,?,?,?, 'proposed', ?)",
                             (run_id, gid, title, g.get("description", ""), json.dumps(ev), pr, now)).lastrowid
         candidates.append({"candidate_id": cid, "gap_id": gid, "title": title, "priority": pr})
-    with sqlite3.connect(str(DB), timeout=10) as c:
-        c.execute("UPDATE tech_discovery_runs SET evidence_count=?, gaps_found=?, ended_at=?, status=? WHERE run_id=?",
-                  (len(saved), len(candidates), int(time.time()), "completed" if ag.get("ok") else "failed", run_id))
     result = {"ok": bool(ag.get("ok")) and bool(saved), "run_id": run_id, "inventory_size": len(inv),
               "agent_session_id": ag.get("agent_session_id"), "invocation": ag.get("invocation"),
               "cost_usd": ag.get("cost_usd"), "num_turns": ag.get("num_turns"), "evidence": saved,
               "candidates": candidates, "rejected": rejected, "agent_result_tail": (ag.get("result") or "")[-1500:]}
-    (STATE_DIR / f"discovery-{run_id}.json").write_text(json.dumps(result, ensure_ascii=False, indent=2),
-                                                        encoding="utf-8")
+    _save_json(STATE_DIR / f"discovery-{run_id}.json", result)      # 결과를 남긴 뒤에만 «완료» 로 적는다
+    with sqlite3.connect(str(DB), timeout=10) as c:
+        c.execute("UPDATE tech_discovery_runs SET evidence_count=?, gaps_found=?, ended_at=?, status=? WHERE run_id=?",
+                  (len(saved), len(candidates), int(time.time()), "completed" if ag.get("ok") else "failed", run_id))
     return result
 
 
@@ -1162,8 +1221,9 @@ def main(argv):
             i = argv.index("--max-queries")
             if i + 1 < len(argv):
                 max_q = int(argv[i + 1])
-        print(json.dumps(trigger_discovery_prompt(argv[2], max_q), ensure_ascii=False, indent=2))
-        return 0
+        r = trigger_discovery_prompt(argv[2], max_q)
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+        return 1 if r.get("ok") is False else 0
     if cmd == "domain-list":
         print(json.dumps(list_domains(), ensure_ascii=False, indent=2))
         return 0

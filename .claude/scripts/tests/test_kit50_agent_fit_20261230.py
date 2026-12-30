@@ -68,3 +68,24 @@ def test_run_dag_reports_reason_and_does_not_dispatch(tmp_path, monkeypatch):
     r = ar.run_dag([{"id": "j", "needs": ["read"], "skills": ["java"], "prompt": "x"}], str(tmp_path),
                    dispatch=lambda *a, **k: calls.append(1) or {"ok": True, "result": "{}"})
     assert calls == [] and r["results"]["j"]["status"] == "failed" and "맞는 Agent 없음" in r["results"]["j"]["reason"]
+
+
+def test_only_technology_research_has_web(monkeypatch):
+    """18번: web 능력을 가진 역할은 사용자가 승인한 technology-research 하나뿐 (다른 역할로 번지지 않음).
+    ① 선언 파일만 읽어 단언 — 정의 파일(.md)은 보지 않는다. 대상 선언 = 환경 변수 KIT50_MANIFEST
+      (역검증: 고치기 전 선언에는 web 역할이 없어 여기서 실패해야 함 · 정의 파일이 이미 있어도 영향 없음)
+    ② 실제 정의 폴더(.claude/agents)와 합쳐 읽어도 web 도구를 가진 것은 그 하나."""
+    import os
+    import agent_sdk
+    kit = Path(__file__).resolve().parents[3]
+    manifest = Path(os.environ.get("KIT50_MANIFEST") or kit / ".claude" / "config" / "agent-manifest.yaml")
+    web_tools = {"WebSearch", "WebFetch"}
+    recs, errs = agent_sdk.load_agent_manifest(str(manifest))
+    assert errs == []
+    declared = {r["name"]: r for r in recs if "web" in (r.get("capabilities") or []) or web_tools & set(r.get("tools") or [])}
+    assert sorted(declared) == ["technology-research"]
+    assert sorted(declared["technology-research"]["tools"]) == ["Bash", "Glob", "Grep", "Read", "WebFetch", "WebSearch"]      # 쓰기 도구 없음
+    monkeypatch.setattr(ar, "AGENTS_DIR", kit / ".claude" / "agents")
+    monkeypatch.setattr(ar, "MANIFEST_CANDIDATES", (manifest,))
+    monkeypatch.setattr(ar, "MANIFEST_LOCAL_CANDIDATES", (), raising=False)
+    assert sorted(a["name"] for a in ar.load_agents() if "web" in a["capabilities"] or web_tools & set(a["tools"])) == ["technology-research"]

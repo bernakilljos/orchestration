@@ -15,5 +15,5 @@ Claude + Codex + Gemini 멀티AI 파이프라인.
 - `/loop-stop` — 실행 중 루프 즉시 중단
 
 ## 기본 실행
-세션 시작 시 `exec_orca-auto` 스킬이 자동으로 워커 띄움 (별도 커맨드 불필요).
+워커는 자동으로 켜지지 않는다 — 필요할 때 사용자에게 먼저 묻고 `/orcauto-start` 로 켠다.
 추가 태스크 투입은 `orca-dispatch <task_file> [codex|gemini|claude]` (전역 큐) 또는 `.claude/tasks/task-*.md` 작성 (로컬).

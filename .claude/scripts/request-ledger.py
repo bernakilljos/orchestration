@@ -4746,8 +4746,24 @@ def _false_completion_block(payload: dict, data) -> int:
               + "\n→ 다음 응답에서 완료된 범위와 남은 일(상태·재개 조건)을 구분해 정정 · 실행 가능한 일이 있으면 계속 · "
               "Stop 허용과 개발 완료는 다른 상태 (이미 출력된 문장은 되돌릴 수 없음)", file=sys.stderr)
         return 2
-    except Exception:  # noqa: BLE001
-        return 0
+    except Exception as e:  # noqa: BLE001
+        return _stop_check_failed("완료 주장", e)
+
+
+def _stop_check_failed(name: str, e: Exception) -> int:
+    """Stop 직전 검사가 오류로 돌지 못함 — 막지는 않되(반복 방지) 통과와 구분되게 남긴다 (검사가 계속 꺼져 있어도 모르던 것)."""
+    msg = f"[request-ledger] {name} 검사를 돌리지 못함 ({type(e).__name__}: {str(e)[:200]}) — 확인 없이 통과"
+    msg = msg.encode("utf-8", "backslashreplace").decode("utf-8")      # 오류 문구에 짝 없는 문자가 있어도 여기서 다시 죽지 않게
+    print(msg, file=sys.stderr)
+    try:
+        import time as _t
+        log = LEDGER.parent.parent / "logs" / "stop-gate-loop.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(_t.strftime("%Y-%m-%d %H:%M:%S ") + " ".join(msg.split()) + "\n")
+    except OSError:
+        pass
+    return 0
 
 
 def cmd_gate() -> int:
@@ -4759,8 +4775,8 @@ def cmd_gate() -> int:
             pl = _stop_hook_payload()
             if pl.get("last_assistant_message"):
                 return _false_completion_block(pl, None) or _unproven_failure_block(pl)
-        except Exception:  # noqa: BLE001
-            return 0
+        except Exception as e:  # noqa: BLE001
+            return _stop_check_failed("마지막 응답", e)
     return rc
 
 
@@ -4800,8 +4816,8 @@ def _unproven_failure_block(payload: dict) -> int:
               "→ 판정(NORMAL·TRANSIENT·DETERMINISTIC·ENVIRONMENT·UNKNOWN)·rc 목록·원문 경로(raw_path)를 근거로 원인 또는 보류·재개 조건을 다시 보고 · "
               "HELD_* 면 다시 돌리지 말고 재개 조건(next)을 적는다 · 다른 독립 작업은 계속 (같은 글로는 다시 막지 않음)", file=sys.stderr)
         return 2
-    except Exception:  # noqa: BLE001
-        return 0
+    except Exception as e:  # noqa: BLE001
+        return _stop_check_failed("원인 미증명", e)
 
 
 def _gate_covered_pending(cp: dict) -> list:

@@ -556,3 +556,27 @@ def test_orphan_count_does_not_hold_the_status_page(wc, monkeypatch):
         if t is not threading.current_thread() and t.daemon and "work" in t.name:
             t.join(10)
     assert (first, wc._orphans_cached(), len(n)) == ([f"{wc.UNK} (재는 중)"] * 2, "고아 0", 1)
+
+
+@pytest.mark.parametrize("base,state,reason", [("aaaa1111", "완료", "이 PC 보다 새 커밋"), ("0000ffff", "구버전 적용", ""), (None, "구버전 적용", "")])
+def test_target_with_a_newer_commit_is_not_called_old(wc, base, state, reason):
+    """이 PC 가 pull 하기 전이면 더 새 판을 받은 대상이 «구버전 적용» 으로 보였다 · 갈라졌거나 모르는 커밋은 종전대로."""
+    _runs(wc, [{"target": "/x/a", "head": "bbbb2222", "status": "ok"}])
+    t, = wc._propagation("aaaa1111", lambda *a: base if a[0] == "merge-base" else None)["targets"]
+    assert (t["state"], t["reason"]) == (state, reason)
+
+
+def test_old_paused_list_is_ignored_when_the_real_list_exists(wc):
+    (wc.STATE / "merge-targets.txt").write_text("/x/a\n", encoding="utf-8")
+    (wc.STATE / "merge-targets.paused-until-R1.txt").write_text("/x/a\n/x/gone\n", encoding="utf-8")
+    _runs(wc, [{"target": t, "head": "aaaa1111", "status": "ok"} for t in ("/x/a", "/x/gone")])
+    assert [t["target"] for t in wc._propagation("aaaa1111")["targets"]] == ["a"]
+
+
+@pytest.mark.parametrize("head,want", [("aaaa1111", "1개 대상 현재 HEAD 적용"), ("bbbb2222", "1개 대상 현재 HEAD 적용 (1개는 이 PC 보다 새 커밋)")])
+def test_summary_says_when_a_target_is_ahead_of_this_pc(wc, head, want):
+    _ledger(wc, [_req(status="done", verification="PASS")])
+    _runs(wc, [{"target": "/x/a", "head": head, "status": "ok"}])
+    g = _git()
+    s = wc.snapshot(git=lambda *a: "aaaa1111" if a[0] == "merge-base" else g(*a))
+    assert next(x for x in s["stages"] if x["name"] == "전파")["detail"] == want

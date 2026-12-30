@@ -165,3 +165,15 @@ def test_health_propagation_on_the_receiving_side(tmp_path, monkeypatch, rec, ag
         (st / "kit-merge-provenance.json").write_text(rec if isinstance(rec, str) else json.dumps(rec), encoding="utf-8")
     r = m.check_propagation()
     assert (r["ok"], r["value"]) == want
+
+
+def test_health_report_names_every_axis_in_korean(tmp_path, monkeypatch):
+    """보고서에 stop_gate·golden 같은 내부 키가 그대로 나왔다 (상태 파일의 키는 그대로 둔다)."""
+    import re
+    m = _load("health-check")
+    monkeypatch.setattr(m, "ROOT", str(tmp_path))
+    for name in [n for n in dir(m) if n.startswith("check_")]:
+        monkeypatch.setattr(m, name, lambda *a, **k: {"ok": False, "value": "0", "detail": "내용"})
+    text = open(m.gen_report({"score": 0, "checks": m.run_all_checks()}), encoding="utf-8").read()
+    names = re.findall(r"^- (.+?): ", text, re.M)
+    assert len(names) == 20 and [n for n in names if not re.search("[가-힣]", n)] == []

@@ -88,3 +88,12 @@ def test_edited_target_settings_and_the_kit_itself_are_left_alone(tmp_path):
     p.write_bytes(p.read_bytes() + b"\n")
     before = p.read_bytes()
     assert (ts.prune_kit_hooks(k, t), ts.prune_kit_hooks(k, k), p.read_bytes() == before) == (0, 0, True)
+
+
+def test_failed_prune_is_told_apart_from_nothing_to_do(tmp_path, capsys):
+    """목록을 못 읽어도 «정리 0개» 만 나와 키트 전용 훅이 대상에 남은 것을 알 수 없었다."""
+    k, t = _with_settings(tmp_path)
+    (k / ".claude/scripts/kit-only-hooks.json").unlink()
+    assert (ts.prune_kit_hooks(k, t), "FileNotFoundError" in capsys.readouterr().err) == (0, True)
+    (t / ".claude/settings.json").unlink()
+    assert (ts.prune_kit_hooks(k, t), capsys.readouterr().err) == (0, "")

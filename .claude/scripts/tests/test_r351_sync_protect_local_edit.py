@@ -87,7 +87,7 @@ def _hook_rc(r, name):
 
 def test_full_check_covers_every_infra_block(tmp_path):
     if not shutil.which("bash"):
-        return
+        pytest.skip("bash 없음")
     import itertools
     r = tmp_path / "hk"
     (r / "plugins").mkdir(parents=True)
@@ -150,7 +150,7 @@ def _run_full(r, preflight):
 
 def test_commit_check_is_read_only_and_preflight_updates(tmp_path):
     if not shutil.which("bash"):
-        return
+        pytest.skip("bash 없음")
     r = _stats_repo(tmp_path)
     before = (r / "CLAUDE.md").read_bytes()
     rc, err = _run_full(r, preflight=False)

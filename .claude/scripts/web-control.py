@@ -429,7 +429,7 @@ def _collab(head_tree_reader=_git) -> list[dict]:
     return out
 
 
-def _propagation(kit_head: str | None) -> dict:
+def _propagation(kit_head: str | None, git=_git) -> dict:
     p = ROOT / ".claude" / "logs" / "merge-to-target-runs.jsonl"
     import paths
     norm = lambda t: paths.canon(str(t))
@@ -455,6 +455,9 @@ def _propagation(kit_head: str | None) -> dict:
     for key, d in latest.items():
         t = d["target"]
         same = bool(kit_head) and d.get("head") == kit_head
+        # 이 PC 가 아직 받지 않은 더 새 커밋을 적용한 대상 — 지금 HEAD 를 포함하므로 구버전이 아니다
+        newer = bool(kit_head and d.get("head")) and not same and git("merge-base", kit_head, str(d["head"])) == kit_head
+        same = same or newer
         if d.get("status") == "ok":
             state = DONE if same else "구버전 적용"
         elif d.get("status") in ("failed", "rolled_back"):
@@ -470,7 +473,7 @@ def _propagation(kit_head: str | None) -> dict:
         else:
             state = str(d.get("status") or UNK)
         targets.append({"target": Path(t).name or t, "state": state, "head": str(d.get("head", ""))[:8],
-                        "reason": str(d.get("reason") or "") if state in (FAIL, HELD) else "",
+                        "reason": str(d.get("reason") or "") if state in (FAIL, HELD) else "이 PC 보다 새 커밋" if newer and state == DONE else "",
                         "at": d.get("at"), "sec": d.get("sec")})
     # 3fec6744 (12-17): 등록돼 있는데 적용 기록이 한 번도 없는 대상도 보인다 — 종전에는 목록에서 아예 빠져 전부 적용된 것처럼 보였다
     have = set(latest)
@@ -486,11 +489,12 @@ HELD = "보류"
 
 
 def _registered_targets() -> "list[str] | None":
-    """전파 대상 정본(state/merge-targets.txt · 전파 보류 중이면 이름을 바꿔 둔 파일)의 경로 — 읽기만.
+    """전파 대상 정본(state/merge-targets.txt · 그 파일이 없으면 = 전파 보류 중이면 이름을 바꿔 둔 파일)의 경로 — 읽기만.
     목록 파일이 없거나 읽지 못하면 None (0개와 구분). 경로 표기는 전파 도구처럼 Git Bash 꼴도 실제 경로로."""
     import paths
     out, seen = [], False
-    for f in sorted(STATE.glob("merge-targets*.txt")):
+    main = STATE / "merge-targets.txt"      # 정본이 있으면 예전에 보류하며 남긴 파일은 섞지 않는다 (목록에서 뺀 대상이 계속 보이던 것)
+    for f in [main] if main.exists() else sorted(STATE.glob("merge-targets*.txt")):
         try:
             rows = f.read_text(encoding="utf-8-sig", errors="replace").splitlines()
         except OSError:
@@ -891,7 +895,7 @@ def _snapshot(rid: str | None = None, now: float | None = None, git=_git) -> dic
     kit_head = git("rev-parse", "HEAD")
     dirty = git("status", "--porcelain", "--untracked-files=no")
     gate = _gate()
-    prop = _propagation(kit_head)
+    prop = _propagation(kit_head, git)
     collab = _collab(git)
 
     stages = []
@@ -940,7 +944,8 @@ def _snapshot(rid: str | None = None, now: float | None = None, git=_git) -> dic
     elif not prop["known"]:
         p, pd = UNK, "전파 기록 없음"
     elif all(t["state"] == DONE for t in prop["targets"]):
-        p, pd = DONE, f"{len(prop['targets'])}개 대상 현재 HEAD 적용"
+        newer = sum(bool(t.get("reason")) for t in prop["targets"])      # 완료인데 사유가 있으면 이 PC 보다 새 커밋을 받은 것
+        p, pd = DONE, f"{len(prop['targets'])}개 대상 현재 HEAD 적용" + (f" ({newer}개는 이 PC 보다 새 커밋)" if newer else "")
     elif any(t["state"] == FAIL for t in prop["targets"]):
         p, pd = FAIL, "실패 대상 있음"
     else:

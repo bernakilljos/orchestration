@@ -118,14 +118,19 @@ def discover_agents() -> list[Path]:
     return paths
 
 
+def _skill_files(skills_dir: Path) -> list[Path]:
+    """평면 이름.md + 폴더형 이름/SKILL.md (12-30 R803: Claude Code 가 실제로 읽는 것은 폴더형인데 평면만 세어 빠졌다)."""
+    return sorted(skills_dir.glob("*.md")) + sorted(skills_dir.glob("*/SKILL.md"))
+
+
 def discover_skills() -> list[Path]:
     paths = []
-    paths.extend(sorted((ROOT / ".claude" / "skills").glob("*.md")))
+    paths.extend(_skill_files(ROOT / ".claude" / "skills"))
     for plug in sorted((ROOT / "plugins").iterdir()):
         if plug.is_dir():
             skills_dir = plug / "skills"
             if skills_dir.is_dir():
-                paths.extend(sorted(skills_dir.glob("*.md")))
+                paths.extend(_skill_files(skills_dir))
     return paths
 
 

@@ -18,13 +18,31 @@ Visual Quality Gate · Anti-Ping-Pong 연결 · 서비스 UI 와 상태줄은 �
   trigger <제품> [--done N --total M] [--runnable]   시작 판정 (출력만 · 개발을 멈추지 않음): REVIEW_DUE · EARLY_OK · NOT_YET · UNKNOWN(분모 없음)
   discover <폴더>                      화면 종류 판별 (R800 · 읽기만): FOUND(웹·모바일·PC·문서와 근거·실행 방법·주소) · SKIP(화면 없음) · UNKNOWN(판별 불가 = 3)
   screens-add <제품> --kind <종류> --path <경로> [--url U | --file F]   화면 목록 (ID = <제품>:<종류>:<경로 슬러그>)
-  capture-record <제품> <화면ID> <png> --sha <커밋> [--viewport 1440x900] [--state default] [--masked]   캡처 기록 (같은 지문 = 생략)
+  capture-record <제품> <화면ID> <png> --sha <커밋> [--viewport 1440x900] [--state default] [--masked] [--env <json 또는 k=v;k=v>] [--round N [--resource-short] | --restart <이유>]
+                                       캡처 기록 (그 화면·viewport·state·커밋의 가장 최근 기록과 같은 지문 = 생략)
+                                       --env = 렌더 환경 (data·font·dpi·renderer·theme·scroll·loading 중 아는 것만 · 안 준 항목은 모름 · 도구가 채우지 않음)
+                                       --viewport 생략 = 이미지의 실제 크기 (전체 페이지 캡처처럼 고치면 높이가 바뀌는 그림은 화면 크기를 직접 준다)
+                                       --resource-short = 자원이 모자라 더 고치지 못함 — 이 회차를 보완 대기로 남긴다 (score 도 합격으로 세지 않음)
+                                       --round N = 수정 뒤 N번째 재캡처 (없으면 «수정 전» 기준 캡처 · 그림이 그대로여도 회차로 기록)
+                                       --restart <이유> = 재캡처가 있는 화면에서 «수정 전» 을 새로 잡아 횟수를 0 으로 (이유 없이는 거부 · 기록에 남음)
+  discover-record <제품> <폴더> <화면ID> <png> --surface <web|mobile|pc|document> --sha <커밋> [--viewport …] [--state …] [--masked] [--env …] [--round N | --restart <이유>]
+                                       판별 뒤 캡처 기록 — 판별이 FOUND 이고 그 종류를 찍을 도구가 있고 화면 목록의 --file 이 그 폴더에 있을 때만 기록 ·
+                                       아니면 기록 없이 3 (찍지는 않음 · --viewport 생략 = 이미지의 실제 크기)
   review-pack <제품> --sha <커밋>       검토 묶음 (누락 화면 missing · 마스킹 안 된 캡처는 외부 전달 목록에서 제외)
-  review-record <제품> <화면ID> --sha <커밋> --by <평가자> --scores <json> [--notes …] [--asset-kind …]   평가 (평가자별 회차 추가 · 덮지 않음)
+  review-record <제품> <화면ID> --sha <커밋> --by <평가자> --scores <json> [--viewport …] [--state …] [--notes …] [--asset-kind …]   평가 (평가자별 회차 추가 · 덮지 않음)
+                                       한 화면을 여러 크기·상태로 찍었으면 --viewport·--state 로 어느 것인지 밝힌다 (생략 = 그 커밋의 마지막 캡처)
   score <제품> --sha <커밋>             점수 — 범위 100% + 평가자 수 충족 + 캡처 지문 일치일 때만 점수·PASS/FAIL · 그 전 PARTIAL · 캡처 0 = UNMEASURED(3)
+                                       찍은 크기·상태마다 평가가 있어야 그 화면이 평가된 것 (없는 것 = unverified_views) · 화면 점수 = 가장 낮은 크기·상태의 점수
+                                       빈 그림(blank) 캡처는 평가로 세지 않음(PARTIAL) · 수정 반복이 보완 대기이거나 전후 조건이 다르면 HOLD(1 · 합격 아님) · 조건을 모르면 compare_unknown 에 적음
+  capture-compare <제품> <화면ID> [--sha <커밋>] [--viewport …] [--state …] [--resource-short]
+                                       전(--round 없는 마지막 캡처)·후(그 뒤 마지막 --round 캡처) 비교 조건과 반복 판정 (기록만 읽음 · 품질 판정 아님)
+                                       --viewport·--state = 볼 크기·상태 (생략 = 마지막 캡처의 것 · 기록에 없으면 3)
+                                       COMPARABLE(0) 조건 같음 · HOLD(1) 보완 대기 = 반복 상한 초과·진척 없음·자원 부족(호출자가 알림 · 여기서 준 것은 이 답에만 쓰이고 남지 않음 → 남기려면 capture-record 에) ·
+                                       NOT_COMPARABLE(3) viewport·state·렌더 환경이 다름 · UNKNOWN(3) 모르는 항목·빈 그림·전후 캡처 없음
   기록: <DESIGN_REVIEW_ROOT 또는 .ai-collab/evidence/design>/<제품>/screens.json·captures.jsonl·reviews.jsonl (추가만 · PNG 없음)
   PNG: <DESIGN_REVIEW_PNG_ROOT 또는 .claude/state/design-review>/<제품>/<커밋>/ (git 미추적)
   평가 기준: 선언 파일 design_review (rubric·min_reviewers·pass_score·trigger_pct) — 없으면 종료 코드 3 (미측정)
+  반복 상한: 선언 파일 design_review.max_rounds (없으면 3)
   실제 캡처·외부 게시는 하지 않는다 (사용자 승인 뒤 · 설계서 § 8 1~3 «승인 대기»).
 """
 from __future__ import annotations
@@ -302,6 +320,22 @@ def design_review_policy() -> dict | None:
     return None
 
 
+def _who(by) -> str:
+    """평가자를 가리는 이름 — 대소문자·공백·제어 문자·플러그인 앞이름(exec_orch:uiux)만 다르면 같은 사람."""
+    import unicodedata
+    s = unicodedata.normalize("NFKC", str(by))
+    return "".join(c for c in s if unicodedata.category(c)[0] not in "CZ").casefold().rsplit(":", 1)[-1]
+
+
+def _makers() -> set:
+    """화면을 만들고 고치는 역할 이름 (선언 design_review.makers · 소문자) — 자기 화면을 스스로 합격시키지 못하게.
+    선언이 없으면 빈 집합(종전대로) · 형식이 틀리면 ValueError (글자 하나로 적으면 말없이 차단이 꺼지던 것)."""
+    makers = (design_review_policy() or {}).get("makers", [])
+    if not isinstance(makers, list) or not all(isinstance(m, str) and _who(m) for m in makers):
+        raise ValueError(f"design_review.makers 는 역할 이름 목록 (got {makers!r})")
+    return {_who(m) for m in makers}
+
+
 def rubric_errors(rubric) -> list:
     if not isinstance(rubric, dict) or not rubric:
         return ["design_review.rubric 없음"]
@@ -328,7 +362,7 @@ def _jsonl(p: Path) -> list:
     if not p.is_file():
         return []
     out = []
-    for ln in p.read_text(encoding="utf-8", errors="replace").splitlines():
+    for ln in p.read_text(encoding="utf-8", errors="replace").split("\n"):      # splitlines 는 값 안의 U+2028·U+0085 에서도 끊어 그 기록을 잃는다
         try:
             rec = json.loads(ln)
         except ValueError:
@@ -340,8 +374,9 @@ def _jsonl(p: Path) -> list:
 
 def _append(p: Path, rec: dict) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
-    with open(p, "a", encoding="utf-8") as f:
-        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    with open(p, "ab+") as f:
+        torn = f.seek(0, 2) and f.seek(-1, 2) >= 0 and f.read(1) != b"\n"      # 쓰다 끊긴 반쪽 줄에 이어 붙이면 이 기록까지 못 읽는다
+        f.write((("\n" if torn else "") + json.dumps(rec, ensure_ascii=False) + "\n").encode("utf-8"))
 
 
 def load_screens(product: str) -> dict:
@@ -354,13 +389,55 @@ def load_screens(product: str) -> dict:
 
 
 def add_screen(product: str, kind: str, path: str, url: str | None = None, file: str | None = None) -> dict:
+    """화면 등록 — 읽고 바꿔 쓰는 동안 잠근다 (동시에 등록하면 한쪽이 사라지던 것). 5초 안에 잠그지 못하면 등록하지 않고 멈춘다."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+    try:
+        import proc_lock
+    finally:
+        sys.path.pop(0)
+    lock, end = _review_root() / ".screens.lock", time.monotonic() + 5      # 기록 폴더에 하나 — 임시 폴더에 두면 TEMP 가 다른 프로세스끼리 서로 못 본다
+    while (got := proc_lock.lock_state(lock))[0] != proc_lock.ACQUIRED:
+        if got[0] == proc_lock.UNKNOWN:
+            raise ValueError(f"잠금 파일을 열 수 없음(권한·경로 확인) — 등록하지 않음: {lock}")
+        if time.monotonic() > end:
+            raise ValueError("다른 등록이 진행 중 — 잠시 뒤 다시 등록")
+        time.sleep(0.05)
+    fd = got[1]
+    try:
+        return _add_screen(product, kind, path, url, file)
+    finally:
+        proc_lock.release(fd)
+
+
+def _add_screen(product: str, kind: str, path: str, url: str | None, file: str | None) -> dict:
     sid = screen_id(product, kind, path)
-    screens = load_screens(product)
+    f, screens = _pdir(product) / "screens.json", {}
+    if f.is_file():                  # 한 번만 읽는다 (다시 읽다 실패하면 빈 목록으로 덮었다) · 읽지 못하는 목록을 빈 목록으로 보고 덮으면 등록한 화면이 모두 사라진다
+        try:
+            screens = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError:
+            screens = None
+        if not isinstance(screens, dict):
+            raise ValueError(f"화면 목록 파일이 깨져 있음 — 고치거나 치운 뒤 다시 등록: {f}")
     screens[sid] = {"id": sid, "kind": kind, "path": path, "url": url, "file": file,
                     "added_at": screens.get(sid, {}).get("added_at") or time.strftime("%Y-%m-%d %H:%M:%S")}
     d = _pdir(product)
     d.mkdir(parents=True, exist_ok=True)
-    (d / "screens.json").write_text(json.dumps(screens, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(json.dumps(screens, ensure_ascii=False, indent=1), encoding="utf-8")
+        end = time.monotonic() + 3
+        while True:
+            try:
+                os.replace(tmp, f)
+                break
+            except PermissionError:          # Windows 는 다른 쪽이 읽는 동안 바꾸지 못한다 — 읽기는 금방 끝난다
+                if time.monotonic() > end:
+                    raise
+                time.sleep(0.05)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
     return screens[sid]
 
 
@@ -373,28 +450,284 @@ def _sha256_file(p: str) -> str:
     return h.hexdigest()
 
 
-def record_capture(product: str, sid: str, png: str, sha: str, viewport: str = "1440x900", state: str = "default",
-                   masked: bool = False) -> dict:
-    """캡처 1건 기록 → {"recorded": bool, "record": …} · 같은 화면·viewport·state·커밋에 같은 지문이면 재기록 생략 (비용 제어)."""
+def _png_size(png: str) -> tuple:
+    """PNG 의 (폭, 높이) — 빈 파일·PNG 가 아닌 파일·크기 0·쓰다 끊기거나 깨진 파일은 ValueError (12-30: 그런 파일도 캡처로 기록되던 것)."""
+    import struct
+    import zlib
+    raw = Path(png).read_bytes()
+    head = raw[:24]
+    if len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+        raise ValueError(f"PNG 이미지가 아님 (빈 파일이거나 다른 형식): {png}")
+    w, h = struct.unpack(">II", head[16:24])
+    if not w or not h:
+        raise ValueError(f"크기가 0 인 PNG: {png}")
+    at, kind, data = 8, b"", b""
+    while kind != b"IEND":           # 조각마다 길이와 검사값을 맞춰 끝까지 온전한지 본다
+        size = int.from_bytes(raw[at:at + 4], "big")
+        kind, end = raw[at + 4:at + 8], at + 12 + size
+        if len(raw) < end or zlib.crc32(raw[at + 4:end - 4]) != int.from_bytes(raw[end - 4:end], "big"):
+            raise ValueError(f"쓰다 끊기거나 깨진 PNG: {png}")
+        at, data = end, data + (raw[at + 8:end - 4] if kind == b"IDAT" else b"")
+    try:
+        pixels = zlib.decompress(data)
+    except zlib.error:
+        pixels = b""
+    if not pixels:
+        raise ValueError(f"그림 내용이 없거나 풀 수 없는 PNG: {png}")
+    per = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(raw[25])                 # 색 형식별 화소당 값의 수
+    if per and not raw[28] and len(pixels) < h * (1 + (w * per * raw[24] + 7) // 8):      # 겹쳐 그리는(interlace) 그림은 줄 수 계산이 달라 보지 않는다
+        raise ValueError(f"픽셀이 모자란 PNG (쓰다 끊긴 그림): {png}")
+    return w, h
+
+
+def _is_blank(png: str) -> bool | str:
+    """한 가지 색뿐인 그림인가 (아직 그려지지 않은 화면) · 그림 부품(Pillow)이 없으면 UNMEASURED."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return "UNMEASURED"
+    try:
+        with Image.open(png) as im:
+            im = im.convert("RGBA")                 # 투명한 그림은 흰 바탕·검은 바탕 어디에 놓아도 한 색일 때만 빈 그림이다
+            return all(lo == hi for bg in ("white", "black")
+                       for lo, hi in Image.alpha_composite(Image.new("RGBA", im.size, bg), im).getextrema())
+    except (OSError, SyntaxError, EOFError, IndexError, Image.DecompressionBombError) as e:      # 조각은 온전한데 픽셀이 모자란 그림 · 지나치게 큰 그림 등
+        raise ValueError(f"그림 내용을 읽을 수 없는 PNG: {png} ({type(e).__name__})") from e
+
+
+def _is_other_kind(p: Path, surface: str) -> bool:
+    """화면 목록의 파일이 찍었다는 종류의 화면이 **아님**이 분명한가 — 설명 글이거나, 그 파일만 판별했을 때 다른 종류로 나오는 것.
+    그 파일만으로 종류를 모르는 소스(부품 파일)는 False: 폴더 판별을 따른다."""
+    import shutil
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="orch-surface-") as d:
+        shutil.copyfile(p, Path(d) / p.name)
+        r = discover_surfaces(d)
+    if r["status"] != "FOUND" and p.suffix.lower() in ("", ".md", ".txt", ".rst", ".log", ".csv", ".json", ".yml", ".yaml", ".toml", ".ini", ".lock"):
+        return surface != "document"             # 설명 글·설정 파일은 화면이 아니다
+    return r["status"] == "FOUND" and surface not in r["surfaces"] and set(r["surfaces"]) != {"web"}      # 앱·PC 화면도 웹 기술로 그린다 (React Native·Electron) → 웹으로만 보이는 파일은 반증이 아니다
+
+
+ENV_KEYS = ("data", "font", "dpi", "renderer", "theme", "scroll", "loading")   # 렌더 환경 항목 (R800 «같은 데이터·폰트·DPI·브라우저/렌더 버전·테마·스크롤·로딩 상태로 비교»)
+MAX_ROUNDS = 3                       # 수정→재캡처→재평가 반복 상한 기본값 (선언 파일 design_review.max_rounds 로 바꾼다)
+
+
+def _render_env(env) -> dict | None:
+    """렌더 환경 입력 확인 — 준 항목만 글자로 적는다. 안 준 항목과 UNKNOWN 은 적지 않는다 (= 모름 · 도구가 짐작해 채우지 않음)."""
+    if env is None or env == {}:
+        return None
+    if not isinstance(env, dict):
+        raise ValueError("렌더 환경(--env)은 JSON 객체 또는 k=v;k=v")
+    bad = sorted(str(k) for k in env if k not in ENV_KEYS)
+    if bad:
+        raise ValueError(f"알 수 없는 렌더 환경 항목 {bad} (허용 {list(ENV_KEYS)})")
+    out = {}
+    for k in ENV_KEYS:
+        if k not in env:
+            continue
+        v = env[k]
+        if isinstance(v, bool) or not isinstance(v, (str, int, float)) or not str(v).strip() or len(str(v)) > 200:
+            raise ValueError(f"렌더 환경 {k} 값은 비어 있지 않은 200자 이하 글자·숫자 (got {v!r})")
+        if str(v).strip().upper() != "UNKNOWN":
+            out[k] = str(v).strip()
+    return out or None
+
+
+def _max_rounds() -> int:
+    v = (design_review_policy() or {}).get("max_rounds", MAX_ROUNDS)
+    if isinstance(v, bool) or not isinstance(v, int) or v < 1:
+        raise ValueError(f"design_review.max_rounds 는 1 이상의 정수 (got {v!r})")
+    return v
+
+
+def _view(r: dict) -> tuple:
+    return r.get("viewport"), r.get("state")
+
+
+def _loop(recs: list, sid: str, sha: str | None = None, view: tuple | None = None) -> tuple:
+    """화면의 수정 반복 묶음 → (전 캡처, [재캡처 …]). 전 = round 없는 마지막 기록 · 그 뒤 기록이 재캡처 · 전이 없으면 (None, []).
+    sha 를 주면 그 커밋의 마지막 기록까지만 본다. round 없는 옛 기록은 저마다 «전» 일 뿐이라 재캡처가 0건이다.
+    크기·상태(view = viewport·state)마다 따로 센다 — 안 주면 마지막 기록의 것 · 그 view 의 «전» 이 없으면 화면 전체로 본다(조건이 다름을 드러내려고)."""
+    mine = [r for r in recs if r.get("screen_id") == sid]
+    if sha is not None:
+        at = [i for i, r in enumerate(mine) if r.get("commit_sha") == sha]
+        mine = mine[:at[-1] + 1] if at else []
+    view = view or (_view(mine[-1]) if mine else None)
+    if any("round" not in r and _view(r) == view for r in mine):
+        mine = [r for r in mine if _view(r) == view]
+    elif mine:                       # 화면 전체로 볼 때도 «후» 는 물어본 크기·상태의 마지막 기록이다
+        mine = mine[:max((i for i, r in enumerate(mine) if _view(r) == view), default=-1) + 1]
+    start = max((i for i, r in enumerate(mine) if "round" not in r), default=None)
+    if start is None:
+        return None, []
+    tries = mine[start + 1:]         # 같은 회차·같은 그림에 자원 부족 표시만 더한 기록은 새 회차가 아니다 → 앞의 것을 뺀다
+    return mine[start], [r for r, nxt in zip(tries, tries[1:] + [{}])
+                         if not (nxt.get("resource_short") and (r.get("round"), r.get("png_sha256"), _view(r)) == (nxt.get("round"), nxt.get("png_sha256"), _view(nxt)))]
+
+
+def _pick_view(recs: list, sid: str, sha: str | None, viewport: str | None, state: str | None) -> tuple | None:
+    """--viewport·--state 로 고른 크기·상태 (하나만 주면 그 조건의 마지막 기록) · 둘 다 없으면 None · 맞는 기록이 없으면 ValueError."""
+    if viewport is None and state is None:
+        return None
+    hit = [r for r in recs if r.get("screen_id") == sid and (sha is None or r.get("commit_sha") == sha)
+           and viewport in (None, r.get("viewport")) and state in (None, r.get("state"))]
+    if not hit:
+        raise ValueError(f"{sid} 에 그 크기·상태의 캡처 기록 없음 (viewport {viewport or '아무거나'} · state {state or '아무거나'})")
+    return _view(hit[-1])
+
+
+def _last_before(recs: list, sid: str, view: tuple) -> int:
+    """그 화면·크기·상태의 마지막 «전»(round 없는 기록) 위치 · 없으면 0."""
+    return max((i for i, r in enumerate(recs) if r.get("screen_id") == sid and _view(r) == view and "round" not in r), default=0)
+
+
+def compare_captures(product: str, sid: str, sha: str | None = None, resource_short: bool = False, view: tuple | None = None) -> dict:
+    """전·후 캡처의 비교 조건과 수정 반복 판정 — 기록만 읽는다 · 그림의 품질 판정이 아니다 (품질 = review-record·score).
+    HOLD(보완 대기) = 반복이 상한을 넘음 · 후 그림이 직전 또는 수정 전 그림과 같음(진척 없음) · 호출자가 자원 부족을 알림.
+    NOT_COMPARABLE = viewport·state·렌더 환경 중 다른 항목이 있음 (differs) · UNKNOWN = 한쪽이라도 모르는 항목이 있음 (unknown · «같음» 아님),
+    빈 그림, 전 또는 후 캡처가 없음 · COMPARABLE = 모든 항목을 알고 같음."""
+    limit = _max_rounds()
+    before, tries = _loop(_jsonl(_pdir(product) / "captures.jsonl"), sid, sha, view)
+    out = {"screen_id": sid, "status": "UNKNOWN", "quality": "NOT_JUDGED", "rounds": len(tries), "max_rounds": limit,
+           "hold": ["자원 부족 (호출자가 알림)"] if resource_short else [], "differs": [], "unknown": []}
+    if before is None or not tries:
+        out["reason"] = "수정 전 캡처(--round 없는 기록) 없음" if before is None else "수정 후 캡처(--round 기록) 없음"
+        out["status"] = "HOLD" if out["hold"] else "UNKNOWN"
+        return out
+    after, prev = tries[-1], ([before] + tries)[-2]
+    if after.get("resource_short") and not out["hold"]:
+        out["hold"].append("자원 부족 (캡처 기록에 남음)")
+    out["rounds"] = max([len(tries)] + [r["round"] for r in tries if isinstance(r.get("round"), int) and not isinstance(r["round"], bool)])
+    envs = [r.get("render_env") if isinstance(r.get("render_env"), dict) else {} for r in (before, after)]
+    for k in ("viewport", "state") + ENV_KEYS:
+        a, b = (before.get(k), after.get(k)) if k in ("viewport", "state") else (envs[0].get(k), envs[1].get(k))
+        if not a or not b:
+            out["unknown"].append(k)
+        elif a != b:
+            out["differs"].append(k)
+    if before.get("blank") or after.get("blank"):
+        out["unknown"].append("image")            # 빈 그림·확인 못 한 그림은 판독할 것이 없다
+    if out["rounds"] > limit:
+        out["hold"].append(f"반복 상한 {limit}회 초과 ({out['rounds']}회)")
+    if not after.get("png_sha256") or after.get("png_sha256") in (prev.get("png_sha256"), before.get("png_sha256")):
+        out["hold"].append("진척 없음 — 후 그림이 직전 또는 수정 전 그림과 같음")
+    out["status"] = "HOLD" if out["hold"] else "NOT_COMPARABLE" if out["differs"] else "UNKNOWN" if out["unknown"] else "COMPARABLE"
+    out["rounds_left"] = max(0, limit - out["rounds"])
+    for name, r in (("before", before), ("after", after)):
+        out[name] = {k: r.get(k) for k in ("ts", "commit_sha", "png_sha256", "viewport", "state", "round", "render_env", "png") if r.get(k) is not None}
+    return out
+
+
+def record_capture(product: str, sid: str, png: str, sha: str, viewport: str | None = None, state: str = "default", masked: bool = False,
+                   discover: dict | None = None, env: dict | None = None, round: int | None = None, restart: str | None = None, resource_short: bool = False) -> dict:
+    """캡처 1건 기록 → {"recorded": bool, "record": …} · 그 화면·viewport·state·커밋의 **가장 최근** 기록과 같은 지문이면 재기록 생략 (비용 제어 ·
+    12-30: 앞선 아무 기록과 같아도 생략해 A→B→A 로 되돌린 그림이 빠지고 최신이 B 로 남던 것).
+    discover = 판별을 거쳐 온 기록일 때 그 판별 요약 (record_discovered_capture 가 넘김 · 없으면 종전 기록 그대로).
+    env = 렌더 환경 (ENV_KEYS 중 아는 것만) · round = 수정 뒤 N번째 재캡처 (없으면 «수정 전» 기준 캡처) — 둘 다 준 때만 기록에 적는다.
+    round 를 주면 그림이 직전과 같아도 회차로 남긴다 (진척 없음을 기록에서 알 수 있게) · 결과에 compare(compare_captures) 를 붙인다.
+    그 크기·상태에 재캡처가 이미 있으면 round 없는 기록은 거부한다 — 횟수와 보완 대기가 말없이 0 으로 돌아가던 것 · restart(이유)를 준 때만 새 반복.
+    viewport 를 주지 않으면 이미지의 실제 크기 (1440x900 으로 적어 크기가 다른 그림이 «같은 조건» 이 되던 것).
+    수정 반복 중인 화면에 크기를 밝히지 않은 다른 크기의 그림을 round 없이 기록하면 거부한다 — 그림 높이만 바뀌어도 횟수가 0 부터 다시 세어지던 것.
+    resource_short = 자원이 모자라 이 회차에서 멈춤 (round 와 함께만 · 기록에 남아 compare·score 가 보완 대기로 본다)."""
     if sid not in load_screens(product):
         raise ValueError(f"화면 목록에 없는 ID {sid!r} — screens-add 먼저")
+    guessed = viewport is None
+    if guessed:
+        viewport = "%dx%d" % _png_size(png)[:2]
     if not re.fullmatch(r"\d{2,5}x\d{2,5}", viewport or ""):
         raise ValueError(f"viewport 는 <폭>x<높이> (got {viewport!r})")
+    env = _render_env(env)
+    if round is not None:
+        _max_rounds()                # 상한 선언이 틀렸으면 기록하기 전에 멈춘다 (기록은 남고 «입력 오류» 로 끝나던 것)
+    if round is not None and (isinstance(round, bool) or not isinstance(round, int) or not 1 <= round <= 99):
+        raise ValueError(f"--round 는 1~99 의 정수 (got {round!r})")
+    if restart is not None and (round is not None or not isinstance(restart, str) or not restart.strip()):
+        raise ValueError("--restart 는 이유를 적고 --round 없이 쓴다")
+    if resource_short and round is None:
+        raise ValueError("--resource-short 는 --round 와 함께 쓴다")
+    _png_size(png)
+    blank = _is_blank(png)           # 복사 전에 본다 — 읽지 못하는 그림이 기록 없이 PNG 폴더에 남던 것
     digest = _sha256_file(png)
     cap = _pdir(product) / "captures.jsonl"
-    for r in _jsonl(cap):
-        if (r.get("screen_id"), r.get("viewport"), r.get("state"), r.get("commit_sha"), r.get("png_sha256")) == \
-                (sid, viewport, state, sha, digest):
-            return {"recorded": False, "record": r, "reason": "같은 지문 — 재기록 생략"}
+    recs = _jsonl(cap)
+    same = [r for r in recs if (r.get("screen_id"), r.get("viewport"), r.get("state"), r.get("commit_sha")) == (sid, viewport, state, sha)]
+    if restart is None and same and (same[-1].get("png_sha256"), same[-1].get("round"), same[-1].get("render_env"), bool(same[-1].get("resource_short"))) == (digest, round, env, bool(resource_short)):
+        return {"recorded": False, "record": same[-1], "reason": "같은 지문 — 재기록 생략"}
+    if round is not None:
+        if _loop(recs, sid)[0] is None:
+            raise ValueError(f"{sid} 의 수정 전 캡처가 없음 — --round 없이 먼저 기록")
+    elif restart is None and guessed and any(_view(r) != (viewport, state) and r.get("state") == state and "round" in r and i > _last_before(recs, sid, _view(r))
+                                             for i, r in enumerate(recs) if r.get("screen_id") == sid):
+        raise ValueError(f"{sid} 는 다른 크기로 수정 반복 중 — 고친 뒤의 그림이면 --round N, 다른 크기를 새로 찍은 것이면 --viewport {viewport} 로 밝힌다")
+    elif restart is None and any(r.get("screen_id") == sid and _view(r) == (viewport, state) and "round" in r for r in recs[_last_before(recs, sid, (viewport, state)):]):
+        raise ValueError(f"{sid} ({viewport}·{state}) 는 수정 반복 중 — 재캡처면 --round N, 새 반복이면 --restart <이유>")
     dst_dir = _png_root() / _safe(product) / _safe(sha)
     dst_dir.mkdir(parents=True, exist_ok=True)
-    dst = dst_dir / f"{_safe(sid.replace(':', '_'))}__{_safe(viewport)}__{_safe(state)}.png"
+    dst = dst_dir / f"{_safe(sid.replace(':', '_'))}__{_safe(viewport)}__{_safe(state)}__{digest[:12]}.png"      # 지문을 넣어 같은 커밋의 수정 전·후 그림이 서로 덮지 않게
     import shutil
-    shutil.copyfile(png, dst)
+    tmp = dst.with_name(f"{dst.name}.{os.getpid()}.tmp")
+    try:
+        shutil.copyfile(png, tmp)
+        os.replace(tmp, dst)         # 복사하다 끊겨도 반쪽 그림이 정식 이름으로 남지 않는다
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
     rec = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "screen_id": sid, "png_sha256": digest, "viewport": viewport,
            "state": state, "commit_sha": sha, "masked": bool(masked), "png": str(dst)}
+    if blank:                        # 한 가지 색뿐인 그림 — 판독할 것이 없음을 기록에 남긴다
+        rec["blank"] = blank
+    if discover:
+        rec["discover"] = discover
+    if env:
+        rec["render_env"] = env
+    if round is not None:
+        rec["round"] = round
+    if resource_short:
+        rec["resource_short"] = True
+    if restart is not None:
+        rec["restart"] = restart.strip()
     _append(cap, rec)
-    return {"recorded": True, "record": rec}
+    return {"recorded": True, "record": rec, "compare": compare_captures(product, sid)} if round is not None else {"recorded": True, "record": rec}
+
+
+def record_discovered_capture(product: str, folder: str, sid: str, png: str, surface: str, sha: str,
+                              viewport: str | None = None, state: str = "default", masked: bool = False,
+                              env: dict | None = None, round: int | None = None, restart: str | None = None, resource_short: bool = False) -> dict:
+    """판별(discover) → 캡처 기록(capture-record) 을 한 번에 (12-30 R800 잔여 «판별이 캡처·판독과 이어지지 않음»).
+    기록하는 경우는 하나뿐: 판별이 FOUND 이고, 찍었다는 종류(surface)가 판별 결과에 있고, 그 종류를 찍을 기존 도구가 있고,
+    화면 목록에 적힌 그 화면의 파일(file)이 판별한 폴더 안에 실제로 있을 때.
+    그 밖은 아무것도 쓰지 않고 stopped 로 이유를 돌려준다: 판별 UNKNOWN · SKIP · NOT_FOUND(판별에 없는 종류) · BLOCKED(도구 없음) ·
+    UNKNOWN(화면 목록에 파일 정보가 없어 대조할 수 없음 · 한 가지 색뿐인 빈 그림) · MISMATCH(그 파일이 이 폴더에 없거나 다른 종류의 화면임).
+    화면 목록에 없는 ID 와 PNG 가 아닌 파일은 ValueError (목록 등록 = 찍어도 되는 대상 · 여기서 자동 등록하지 않음).
+    크기(viewport)를 주지 않으면 짐작하지 않고 이미지의 실제 크기를 적는다. 이 함수는 화면을 찍지 않는다 — 이미 있는 PNG 를 기록할 뿐이다."""
+    screens = load_screens(product)
+    if sid not in screens:
+        raise ValueError(f"화면 목록에 없는 ID {sid!r} — screens-add 먼저")
+    _png_size(png)
+    d = discover_surfaces(folder)
+    tool = (d.get("capture") or {}).get(surface)
+    file = screens[sid].get("file")
+    seen = {"surface": surface, "status": d["status"], "other_surfaces": d["other_surfaces"], "capture": tool,
+            "viewport": d["viewport"], "run_status": d["run_status"], "screen_file": file,
+            "viewport_source": "given" if viewport else "png_size"}
+    blank = _is_blank(png)
+    if blank:                       # 빈 그림(True)이거나 확인하지 못했을 때(UNMEASURED)만 적는다
+        seen["blank"] = blank
+    stopped = (d["status"] if d["status"] != "FOUND" else "NOT_FOUND" if surface not in d["surfaces"]
+               else "BLOCKED" if not tool or tool == "BLOCKED" else "")
+    if not stopped:
+        if not file or blank is True:
+            stopped = "UNKNOWN"
+        else:
+            root = Path(folder).resolve()
+            q = (Path(file) if Path(file).is_absolute() else root / file).resolve()
+            if not q.is_file() or root not in q.parents or _is_other_kind(q, surface):
+                stopped = "MISMATCH"
+    if stopped:
+        return {"recorded": False, "stopped": stopped, "discover": {**seen, "reason": d["reason"], "surfaces": sorted(d["surfaces"])}}
+    out = record_capture(product, sid, png, sha, viewport or None, state, masked, discover=seen, env=env, round=round, restart=restart, resource_short=resource_short)
+    out["discover"] = seen
+    return out
 
 
 def _captures_for(product: str, sha: str) -> dict:
@@ -406,28 +739,42 @@ def _captures_for(product: str, sha: str) -> dict:
     return out
 
 
+def _views_for(product: str, sha: str) -> dict:
+    """커밋 sha 의 화면별 {(viewport, state): 그 크기·상태의 마지막 캡처}."""
+    out: dict = {}
+    for r in _jsonl(_pdir(product) / "captures.jsonl"):
+        if r.get("commit_sha") == sha and r.get("screen_id"):
+            out.setdefault(r["screen_id"], {})[_view(r)] = r
+    return out
+
+
 def build_pack(product: str, sha: str) -> dict:
     """검토 묶음 — 목록 대비 캡처 누락(missing) · 외부 전달 후보는 masked=True 캡처만 (masked=False 제외 목록 따로)."""
     screens = load_screens(product)
-    caps = _captures_for(product, sha)
+    caps = _views_for(product, sha)
+    shots = [(k, r) for k in sorted(caps) for r in caps[k].values()]          # 크기·상태마다 1건 — 마지막에 찍은 크기만 싣던 것
     pol = design_review_policy() or {}
     return {"product": product, "commit_sha": sha, "screens": sorted(screens),
             "captured": sorted(caps), "missing": sorted(s for s in screens if s not in caps),
             "external": [{"screen_id": k, "png_sha256": v["png_sha256"], "viewport": v["viewport"], "state": v["state"]}
-                         for k, v in sorted(caps.items()) if v.get("masked")],
-            "excluded_unmasked": sorted(k for k, v in caps.items() if not v.get("masked")),
+                         for k, v in shots if v.get("masked")],
+            "excluded_unmasked": sorted({k for k, v in shots if not v.get("masked")}),
+            "views": [{"screen_id": k, "viewport": v.get("viewport"), "state": v.get("state")} for k, v in shots],
             "reference": pol.get("reference", "UNKNOWN"), "rubric": pol.get("rubric"),
             "external_publish": "승인 대기 — 원격 게시·ChatGPT 전달은 사용자 승인 뒤 (설계서 § 8-2)"}
 
 
 def record_review(product: str, sid: str, sha: str, by: str, scores: dict, rubric: dict, notes: str = "",
-                  asset_kind: str | None = None) -> dict:
-    """평가 1건 — 평가자별 회차 추가 (덮지 않음) · 점수 키는 rubric 항목 · 0~가중치 · 그 커밋 캡처 지문에 묶음."""
+                  asset_kind: str | None = None, viewport: str | None = None, state: str | None = None) -> dict:
+    """평가 1건 — 평가자별 회차 추가 (덮지 않음) · 점수 키는 rubric 항목 · 0~가중치 · 그 커밋 캡처 지문에 묶음.
+    viewport·state = 평가한 그림의 크기·상태 (없으면 그 커밋의 마지막 캡처)."""
     errs = rubric_errors(rubric)
     if errs:
         raise ValueError("; ".join(errs))
-    if not by or not str(by).strip():
+    if not by or not _who(by):
         raise ValueError("--by 평가자 필요")
+    if _who(by) in _makers():
+        raise ValueError(f"{str(by).strip()} 은 화면을 만드는 역할 — 자기 화면을 평가할 수 없음 (uiux 등 다른 평가자가 한다)")
     bad = sorted(set(scores) - set(rubric))
     if bad:
         raise ValueError(f"rubric 에 없는 항목 {bad}")
@@ -435,54 +782,107 @@ def record_review(product: str, sid: str, sha: str, by: str, scores: dict, rubri
     missing = sorted(set(rubric) - set(scores))
     if missing:
         raise ValueError(f"rubric 항목 누락 {missing} — 모든 항목 점수 필요 (빠진 항목을 0점으로 세지 않음)")
-    over = sorted(k for k, v in scores.items() if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0 or v > rubric[k])
+    over = sorted(k for k, v in scores.items() if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= rubric[k])      # NaN 은 어느 쪽 비교도 거짓이라 뒤집어 본다
     if over:
         raise ValueError(f"점수 범위(0~가중치) 밖 {over}")
     cap = _captures_for(product, sha).get(sid)
     if cap is None:
         raise ValueError(f"커밋 {sha} 에 {sid} 캡처 기록 없음 — capture-record 먼저")
+    view = _pick_view(_jsonl(_pdir(product) / "captures.jsonl"), sid, sha, viewport, state)
+    if view is not None:
+        cap = _views_for(product, sha)[sid][view]
     p = _pdir(product) / "reviews.jsonl"
-    rnd = 1 + sum(1 for r in _jsonl(p) if r.get("screen_id") == sid and r.get("by") == by and r.get("commit_sha") == sha)
+    rnd = 1 + sum(1 for r in _jsonl(p) if r.get("screen_id") == sid and _who(r.get("by")) == _who(by) and r.get("commit_sha") == sha)
     rec = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "screen_id": sid, "commit_sha": sha, "by": str(by).strip(),
-           "round": rnd, "scores": scores, "png_sha256": cap["png_sha256"], "notes": notes[:2000], "asset_kind": asset_kind}
+           "round": rnd, "scores": scores, "png_sha256": cap["png_sha256"], "notes": notes[:2000], "asset_kind": asset_kind,
+           "viewport": cap.get("viewport"), "state": cap.get("state")}
+    if "round" in cap:               # 수정 반복 중의 캡처를 평가한 것이면 그 회차를 잇는다
+        rec["capture_round"] = cap["round"]
     _append(p, rec)
     return rec
 
 
 def score_product(product: str, sha: str, rubric: dict, min_reviewers: int) -> dict:
     """화면별·제품별 점수 + 검증 범위. 캡처 0 = UNMEASURED · 평가자 수 미달·범위 100% 미만·지문 불일치 = PARTIAL(점수 판정 없음) ·
-    전부 충족일 때만 score·verdict(PASS/FAIL · pass_score 는 선언 파일)."""
+    전부 충족일 때만 score·verdict(PASS/FAIL · pass_score 는 선언 파일).
+    빈 그림(blank = True·UNMEASURED)으로 기록된 캡처의 화면은 평가가 있어도 미검증 (blank 항목 없는 옛 기록은 종전대로) ·
+    찍은 크기·상태마다 평가가 있어야 그 화면이 평가된 것이다 (없는 것 = unverified_views · 화면 점수 = 가장 낮은 크기·상태의 점수) ·
+    수정 반복(round) 중인 화면이 보완 대기(compare_captures HOLD)면 점수는 내되 판정은 HOLD (합격으로 세지 않음) ·
+    앞 커밋에서 보완 대기로 멈춘 크기·상태는 이 커밋에서 다시 찍을 때까지 남는다(다른 크기로 찍어 합격이 되던 것) · 전후 조건이 다른 것(NOT_COMPARABLE)도 HOLD · 조건을 다 알지 못하면 compare_unknown 에 적기만 한다(환경을 안 적은 옛 기록은 종전대로 점수)."""
     errs = rubric_errors(rubric)
     if errs:
         return {"status": "ERROR", "errors": errs}
+    try:
+        _max_rounds()
+        makers = _makers()
+    except ValueError as e:
+        return {"status": "ERROR", "errors": [str(e)]}
     screens = load_screens(product)
-    caps = _captures_for(product, sha)
+    caps = _views_for(product, sha)
     if not caps:
         return {"status": "UNMEASURED", "reason": f"커밋 {sha} 캡처 0건", "discovered": len(screens)}
     latest: dict = {}
     for r in _jsonl(_pdir(product) / "reviews.jsonl"):
-        if r.get("commit_sha") == sha and r.get("screen_id") in screens:
-            latest.setdefault(r["screen_id"], {})[r.get("by")] = r     # 평가자별 마지막 회차
-    per, unverified, mismatch = {}, [], []
+        if r.get("commit_sha") == sha and r.get("screen_id") in screens and _who(r.get("by")) not in makers:
+            for v, cap in caps.get(r["screen_id"], {}).items():
+                # 크기·상태를 적지 않은 옛 평가는 그림 지문이 같은 것의 평가로 본다 (한 가지로만 찍었으면 그것)
+                if v == _view(r) or ("viewport" not in r and (len(caps[r["screen_id"]]) == 1 or r.get("png_sha256") == cap.get("png_sha256"))):
+                    latest.setdefault((r["screen_id"], v), {})[_who(r.get("by"))] = r     # 크기·상태와 평가자별 마지막 회차
+    per, unverified, mismatch, blank, hold, no_view, unknown = {}, [], [], [], {}, [], {}
+    shots = _jsonl(_pdir(product) / "captures.jsonl")
     for sid in sorted(screens):
-        revs = latest.get(sid, {})
-        cap = caps.get(sid)
-        ok_revs = {b: r for b, r in revs.items() if cap and r.get("png_sha256") == cap.get("png_sha256")}
-        # 12-24 검토 A 8: 항목이 빠진 옛 기록은 평가로 세지 않는다 (빠진 항목 = 미측정 · 0점 아님)
-        ok_revs = {b: r for b, r in ok_revs.items() if set(rubric) <= set((r.get("scores") or {}))}
-        if cap and len(ok_revs) < len(revs):
-            mismatch.append(sid)
-        if not cap or len(ok_revs) < int(min_reviewers):
+        last = caps.get(sid, {})     # 크기·상태마다 마지막 — 다른 크기의 정상 그림이 빈 그림을 가리지 않게
+        if any(r.get("blank") for r in last.values()):                 # 판독할 것이 없는 그림에 매긴 점수는 화면의 점수가 아니다
+            blank.append(sid)
             unverified.append(sid)
             continue
-        totals = [sum(float(v) for v in r.get("scores", {}).values()) for r in ok_revs.values()]
-        per[sid] = {"score": round(sum(totals) / len(totals), 2), "reviewers": sorted(ok_revs)}
+        for view in {_view(r) for r in shots if r.get("screen_id") == sid and r.get("commit_sha") == sha and "round" in r}:      # 크기·상태마다 — 한쪽의 보완 대기를 다른 쪽이 가리지 않게
+            c = compare_captures(product, sid, sha, view=view)
+            if c["status"] == "HOLD":
+                hold[sid] = hold.get(sid, []) + c["hold"]
+            elif c["status"] == "NOT_COMPARABLE":
+                hold[sid] = hold.get(sid, []) + [f"전후 조건이 다름 {c['differs']} ({view[0]}·{view[1]})"]
+            elif c["status"] == "UNKNOWN":
+                unknown[sid] = sorted(set(unknown.get(sid, [])) | set(c["unknown"] or [c.get("reason", "")]))
+        mine = [r for r in shots if r.get("screen_id") == sid]
+        mine = mine[:max((i for i, r in enumerate(mine) if r.get("commit_sha") == sha), default=-1) + 1]
+        for view, r in {_view(r): r for r in mine}.items():             # 앞 커밋에서 보완 대기로 멈춘 크기를 이 커밋에서 다시 찍지 않은 것
+            if view not in last and "round" in r and r.get("commit_sha"):
+                c = compare_captures(product, sid, r["commit_sha"], view=view)
+                if c["status"] in ("HOLD", "NOT_COMPARABLE"):
+                    why = ", ".join(c["hold"]) or f"전후 조건이 다름 {c['differs']}"
+                    hold[sid] = hold.get(sid, []) + [f"{view[0]}·{view[1]} 보완 대기가 남음 (커밋 {r['commit_sha']}: {why})"]
+        scored, short = [], []
+        for view, cap in last.items():
+            revs = latest.get((sid, view), {})
+            # 12-24 검토 A 8: 항목이 빠진 옛 기록은 평가로 세지 않는다 (빠진 항목 = 미측정 · 0점 아님)
+            ok_revs = {b: r for b, r in revs.items() if r.get("png_sha256") == cap.get("png_sha256") and set(rubric) <= set(r.get("scores") or {})}
+            if len(ok_revs) < len(revs) and sid not in mismatch:
+                mismatch.append(sid)
+            if len(ok_revs) < int(min_reviewers):
+                short.append({"screen_id": sid, "viewport": view[0], "state": view[1]})
+                continue
+            totals = [sum(float(v) for v in r.get("scores", {}).values()) for r in ok_revs.values()]
+            scored.append({"score": round(sum(totals) / len(totals), 2), "reviewers": sorted(ok_revs)})
+        no_view += short
+        if short or not scored:
+            unverified.append(sid)
+            continue
+        per[sid] = min(scored, key=lambda s: s["score"])
     coverage = {"evaluated": len(per), "discovered": len(screens),
                 "pct": round(100.0 * len(per) / len(screens), 1) if screens else 0.0}
     out = {"product": product, "commit_sha": sha, "screens": per, "coverage": coverage, "unverified": unverified,
            "fingerprint_mismatch": mismatch, "min_reviewers": int(min_reviewers)}
+    if blank:
+        out["blank"] = blank
+    if hold:
+        out["hold"] = hold
+    if unknown:
+        out["compare_unknown"] = unknown
+    if no_view:
+        out["unverified_views"] = no_view
     if unverified or not screens:
-        out["status"] = "PARTIAL"
+        out["status"] = "HOLD" if hold else "PARTIAL"
         return out
     pol = design_review_policy() or {}
     total = round(sum(v["score"] for v in per.values()) / len(per), 2)
@@ -492,6 +892,8 @@ def score_product(product: str, sha: str, rubric: dict, min_reviewers: int) -> d
         out["status"] = "PASS" if total >= pass_score else "FAIL"
     else:
         out["status"] = "SCORED"   # 합격선 미선언 = 판정 없음
+    if hold:
+        out["status"] = "HOLD"       # 보완 대기 — 반복 상한·진척 없음은 점수와 무관하게 합격이 아니다
     out["rubric_status"] = pol.get("approval") or ""
     return out
 
@@ -821,6 +1223,52 @@ def _opt(argv: list, name: str, default=None):
     return default
 
 
+#: 디자인 검증 명령의 옵션 — 값이 있는 것 · 없는 것. 여기 없는 것은 거부한다 (`--round=1`·`--rounds 1` 이 무시돼 «수정 전» 으로 적히던 것)
+_VALUE_OPTS = {"--sha", "--viewport", "--state", "--env", "--round", "--restart", "--surface", "--kind", "--path", "--url", "--file",
+               "--done", "--total", "--by", "--scores", "--notes", "--asset-kind"}
+_FLAG_OPTS = {"--masked", "--runnable", "--resource-short"}
+#: 명령마다 실제로 읽는 옵션 — 다른 명령의 옵션을 주면 말없이 무시하지 않고 거부한다 (capture-compare 가 --viewport 를 무시하고 다른 크기를 답하던 것)
+_CAPTURE_OPTS = {"--sha", "--viewport", "--state", "--masked", "--env", "--round", "--restart", "--resource-short"}
+_CMD_OPTS = {"discover": set(), "trigger": {"--done", "--total", "--runnable"}, "screens-add": {"--kind", "--path", "--url", "--file"},
+             "capture-record": _CAPTURE_OPTS, "discover-record": _CAPTURE_OPTS | {"--surface"},
+             "capture-compare": {"--sha", "--viewport", "--state", "--resource-short"}, "review-pack": {"--sha"}, "score": {"--sha"},
+             "review-record": {"--sha", "--by", "--scores", "--notes", "--asset-kind", "--viewport", "--state"}}
+
+
+def _check_opts(argv: list) -> None:
+    seen, i = set(), 1
+    while i < len(argv):
+        a = argv[i]
+        if a.startswith("--"):
+            if a not in _VALUE_OPTS and a not in _FLAG_OPTS:
+                raise ValueError(f"모르는 옵션 {a!r} (값은 «--옵션 값» 처럼 띄어 쓴다)")
+            if a not in _CMD_OPTS[argv[0]]:
+                raise ValueError(f"{argv[0]} 에서 쓰지 않는 옵션 {a!r}")
+            if a in seen:
+                raise ValueError(f"{a} 를 두 번 줌")
+            seen.add(a)
+            i += a in _VALUE_OPTS
+        i += 1
+
+
+def _env_opt(argv: list):
+    """--env — JSON 객체 또는 k=v;k=v (PowerShell 이 따옴표를 떼는 환경용)."""
+    raw = _opt(argv, "--env")
+    if raw is None:
+        return None
+    if raw.lstrip().startswith("{"):
+        return json.loads(raw)
+    pairs = [p.split("=", 1) for p in raw.split(";") if p.strip()]
+    if not pairs or any(len(p) != 2 for p in pairs):
+        raise ValueError("--env 는 JSON 객체 또는 k=v;k=v")
+    return {k.strip(): v for k, v in pairs}
+
+
+def _round_opt(argv: list):
+    raw = _opt(argv, "--round")
+    return None if raw is None else int(raw)
+
+
 def _print(obj) -> None:
     print(json.dumps(obj, ensure_ascii=False, indent=1))
 
@@ -828,9 +1276,10 @@ def _print(obj) -> None:
 def review_main(argv: list) -> int | None:
     """Q03 W6 명령 · 해당 명령이 아니면 None."""
     cmd = argv[0] if argv else ""
-    if cmd not in ("trigger", "screens-add", "capture-record", "review-pack", "review-record", "score", "discover"):
+    if cmd not in ("trigger", "screens-add", "capture-record", "review-pack", "review-record", "score", "discover", "discover-record", "capture-compare"):
         return None
     try:
+        _check_opts(argv)
         if cmd == "discover" and len(argv) >= 2:
             r = discover_surfaces(argv[1])
             _print(r)
@@ -851,9 +1300,22 @@ def review_main(argv: list) -> int | None:
             sha = _opt(argv, "--sha")
             if not sha:
                 raise ValueError("--sha <커밋> 필요")
-            _print(record_capture(argv[1], argv[2], argv[3], sha, _opt(argv, "--viewport", "1440x900"),
-                                  _opt(argv, "--state", "default"), "--masked" in argv))
+            _print(record_capture(argv[1], argv[2], argv[3], sha, _opt(argv, "--viewport"),
+                                  _opt(argv, "--state", "default"), "--masked" in argv, env=_env_opt(argv), round=_round_opt(argv), restart=_opt(argv, "--restart"), resource_short="--resource-short" in argv))
             return 0
+        if cmd == "capture-compare" and len(argv) >= 3:
+            sha, vp, st = _opt(argv, "--sha"), _opt(argv, "--viewport"), _opt(argv, "--state")
+            r = compare_captures(argv[1], argv[2], sha, "--resource-short" in argv, _pick_view(_jsonl(_pdir(argv[1]) / "captures.jsonl"), argv[2], sha, vp, st))
+            _print(r)
+            return {"COMPARABLE": 0, "HOLD": 1}.get(r["status"], 3)
+        if cmd == "discover-record" and len(argv) >= 5:
+            sha, surface = _opt(argv, "--sha"), _opt(argv, "--surface")
+            if not sha or not surface:
+                raise ValueError("--surface <종류> 와 --sha <커밋> 필요")
+            r = record_discovered_capture(argv[1], argv[2], argv[3], argv[4], surface, sha, _opt(argv, "--viewport"),
+                                          _opt(argv, "--state", "default"), "--masked" in argv, env=_env_opt(argv), round=_round_opt(argv), restart=_opt(argv, "--restart"), resource_short="--resource-short" in argv)
+            _print(r)
+            return 3 if r.get("stopped") else 0
         if cmd == "review-pack" and len(argv) >= 2:
             sha = _opt(argv, "--sha")
             if not sha:
@@ -881,7 +1343,7 @@ def review_main(argv: list) -> int | None:
                 if not isinstance(scores, dict):
                     raise ValueError("--scores 는 JSON 객체")
                 _print(record_review(argv[1], argv[2], sha, _opt(argv, "--by") or "", scores, pol["rubric"],
-                                     _opt(argv, "--notes", "") or "", _opt(argv, "--asset-kind")))
+                                     _opt(argv, "--notes", "") or "", _opt(argv, "--asset-kind"), _opt(argv, "--viewport"), _opt(argv, "--state")))
                 return 0
             if cmd == "score" and len(argv) >= 2:
                 r = score_product(argv[1], sha, pol["rubric"], int(pol.get("min_reviewers") or 1))

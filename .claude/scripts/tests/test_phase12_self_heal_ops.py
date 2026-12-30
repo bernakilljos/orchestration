@@ -196,6 +196,7 @@ def test_discovery_rejects_unsourced_and_requires_approval(tmp_path, monkeypatch
     import tech_discovery as td
     db = tmp_path / "orca.db"
     monkeypatch.setattr(td, "DB", db)
+    monkeypatch.setattr(td, "STATE_DIR", tmp_path / "tech-discovery")      # 12-30: DB 만 격리해 analyze-1.json·discovery-1.json 을 운영 상태 폴더에 덮어쓰고 있었다
     monkeypatch.setattr(supervisor, "DB", db)
     supervisor.ensure_schema()                     # 임시 DB 에 goals 표 (운영은 진입점마다 같은 함수)
     (tmp_path / "requirements.txt").write_text("somepkg>=1.0\n", encoding="utf-8")

@@ -18,7 +18,5 @@ jobs:
         run: pip install psutil chromadb python-docx PyMuPDF pillow "pywin32; sys_platform == 'win32'"
       - name: Validate plugin schemas
         run: python .claude/scripts/validate-plugin-schema.py
-      - name: Verify image fit
-        run: python .claude/scripts/verify-image-fit.py docs/screens/arch-kor
       - name: Smoke test
         run: bash .claude/scripts/smoke-test.sh

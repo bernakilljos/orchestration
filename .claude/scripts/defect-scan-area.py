@@ -135,14 +135,15 @@ def twins(root: Path, last: dict) -> tuple[dict, str]:
     p = root / ".claude" / "scripts" / "sync-plugins.py"
     if not p.is_file() or not (root / "plugins").is_dir():
         raise Unmeasured("동기화 스크립트나 plugins 폴더 없음")
-    rename = runpy.run_path(str(p), run_name="defect_scan")["RENAME_MAP"]
+    sync = runpy.run_path(str(p), run_name="defect_scan")
+    rename, files = sync["RENAME_MAP"], sync["_files"]      # 폴더형 스킬(이름/SKILL.md)까지 실제로 옮기는 파일 그대로 본다
     seen: dict = {}
     for sub in ("commands", "skills", "agents"):
-        for f in sorted((root / "plugins").glob(f"*/{sub}/*.md")):
-            plug = f.parts[-3]
-            if plug == "_template" or f.name.lower() == "readme.md":
+        for f, base in ((f, d) for d in sorted((root / "plugins").glob(f"*/{sub}")) for f in files(d, sub)):
+            plug, name = base.parent.name, f.relative_to(base).as_posix()
+            if plug == "_template" or name.lower() == "readme.md":
                 continue
-            to = f"{sub}/{rename.get(f'{plug}/{sub}/{f.name}', f.name)}"
+            to = f"{sub}/{rename.get(f'{plug}/{sub}/{name}', name)}"
             seen.setdefault(to, {}).setdefault(hashlib.sha1(f.read_bytes().replace(b"\r\n", b"\n")).hexdigest(), []).append(plug)
     if not seen:
         raise Unmeasured("원본 0개")

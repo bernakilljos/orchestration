@@ -111,8 +111,8 @@ cat <<'REMINDER'
 첫 응답 첫 줄 형식: 대상: <path> (kit/설정/target/글로벌) — 바로 진행 (틀리면 사용자가 정정 · 확인 기다리지 않음 D6).
 
 4갈래 후보:
- 1) C:\pjt\orchestration_v1\               (kit 자체 감사-룰-hook)
- 2) C:\pjt\orchestration_v1\setup\templates\ (install 배포용 template)
+ 1) <이 저장소>/                           (kit 자체 감사-룰-hook)
+ 2) <이 저장소>/setup/templates/           (install 배포용 template)
  3) install 대상 실운영 프로젝트           (경로 물어봐 — "실운영/하드코딩 실측/재발 방지 헌장" 시)
  4) ~/.claude/                              (글로벌 설정)
 

@@ -85,7 +85,8 @@ if [ -f "$VERIFY_WS" ] && echo "$CMD" | grep -qiE '(build|generate|render)-[a-z0
   # render-*.py 는 출력 디렉토리 자동 감지 (스크립트와 같은 폴더의 *.jpg/*.png)
   RENDER_DIR="$(echo "$CMD" | grep -oiE '[^ ]*render-[a-z0-9-]+\.py' | head -1 | xargs dirname 2>/dev/null || echo '')"
   [ -z "$RENDER_DIR" ] && RENDER_DIR="$PROJECT_ROOT/docs/screens/arch-kor"
-  _R="$(_run_check python "$VERIFY_WS" "$RENDER_DIR")"; WS_RESULT="$(_check_out "$_R")"; _crash_msg whitespace "$_R" 'WARN|FAIL'
+  WS_RESULT=""   # 볼 폴더가 없으면(기본 폴더를 쓰지 않는 프로젝트) 검사하지 않는다
+  if [ -d "$RENDER_DIR" ]; then _R="$(_run_check python "$VERIFY_WS" "$RENDER_DIR")"; WS_RESULT="$(_check_out "$_R")"; _crash_msg whitespace "$_R" 'WARN|FAIL'; fi
   if echo "$WS_RESULT" | grep -q 'WARN'; then
     cat <<EOF
 {"systemMessage": "[hook-09 whitespace] PNG 흰 여백 감지 (≥5%) — 사용자 'docx 안 이미지 여백' 호소 방지:\n$WS_RESULT"}

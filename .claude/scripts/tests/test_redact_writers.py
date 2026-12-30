@@ -52,6 +52,20 @@ def test_session_history_brief_masks():
     assert TOKEN not in sh.brief(TEXT) and TOKEN not in sh.brief({"command": TEXT})
 
 
+def test_session_history_brief_keeps_short_fields_when_cut():
+    """긴 prompt 뒤에 온 subagent_type 이 2,000자에서 잘려 어느 역할을 불렀는지 기록에 남지 않았다 (12-30 실기록 Agent 호출 169건)."""
+    sh = _load(SCRIPTS / "session-history-db.py", "sh_t2")
+    long = {"description": "검토", "prompt": "가" * 5000, "subagent_type": "code-reviewer", "run_in_background": True}
+    got = sh.brief(long)
+    assert len(got) <= sh.TEXT_CAP and '"subagent_type": "code-reviewer"' in got and '"run_in_background": true' in got
+    assert got.index('"description"') < got.index('"subagent_type"') < got.index('"prompt"')      # 짧은 값 먼저(원래 순서) · 긴 값은 뒤에서 잘림
+    short = {"prompt": "나" * 50, "subagent_type": "qa"}
+    assert sh.brief(short) == json.dumps(short, ensure_ascii=False)      # 잘리지 않는 입력은 종전 그대로
+    cmd = {"command": "x" * 1830 + " abc1234 " + "y" * 900, "description": "긴 명령 " * 36}
+    assert sh.brief(cmd) == json.dumps(cmd, ensure_ascii=False)[:sh.TEXT_CAP]      # 다른 도구는 순서를 바꾸지 않아 명령이 더 잘리지 않음
+    assert TOKEN not in sh.brief({"prompt": TEXT * 400, "subagent_type": TEXT})      # 순서를 바꿔도 가림은 그대로
+
+
 def test_bash_command_log_masks(tmp_path, monkeypatch):
     lb = _load(HOOKS / "tool" / "log_bash_command.py", "lb_t", HOOKS / "tool")
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))

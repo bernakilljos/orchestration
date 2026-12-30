@@ -198,6 +198,10 @@ def brief(obj, cap=TEXT_CAP):
     else:
         try:
             s = json.dumps(obj, ensure_ascii=False)
+            if len(s) > cap and isinstance(obj, dict) and "subagent_type" in obj:
+                # 하위 에이전트 호출이 잘릴 때만: 긴 prompt 를 맨 뒤로 보내 역할 이름·백그라운드 여부를 남긴다.
+                # 12-30: prompt 뒤의 subagent_type 이 잘려 Agent 호출 169건의 역할을 알 수 없었다. 다른 도구는 원래 순서 그대로(명령 뒷부분을 더 자르지 않게).
+                s = json.dumps({k: obj[k] for k in sorted(obj, key=lambda k: k == "prompt")}, ensure_ascii=False)
         except Exception:
             s = str(obj)
     return _mask(s)[:cap]
@@ -214,8 +218,44 @@ def full_len(obj):
         return len(str(obj))
 
 
+def _unchanged(conn, path):
+    row = conn.execute("SELECT * FROM ingest_state WHERE file=?", (str(path),)).fetchone()
+    st = path.stat()
+    return bool(row) and st.st_size == row["size"] and abs(st.st_mtime - row["mtime"]) < 1
+
+
 def ingest_file(conn, path, force=False):
-    """한 jsonl 파일을 증분 적재. 이미 읽은 바이트는 건너뛴다.
+    """한 jsonl 파일을 적재한다. 쓰기 잠금을 먼저 잡고 «어디까지 읽었나» 를 본다.
+    12-30: 잠금 전에 위치를 읽어 두 세션이 함께 적재하면 훅 기록이 두 배가 됐고, 도중 예외 때 넣은 행이 다음 파일의 commit 에 섞였다."""
+    if not force and _unchanged(conn, path):
+        return 0
+    if conn.in_transaction:
+        conn.commit()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        n = _ingest_locked(conn, path, force)
+        conn.commit()
+        return n
+    except BaseException:
+        conn.rollback()
+        raise
+
+
+def _line_start(f, offset):
+    """offset 이 줄 가운데면 그 줄의 처음 (옛 판이 쓰는 도중인 줄까지 읽은 것으로 남긴 위치)."""
+    pos = offset
+    while pos > 0:
+        n = min(65536, pos)
+        f.seek(pos - n)
+        i = f.read(n).rfind(b"\n")
+        if i >= 0:
+            return pos - n + i + 1
+        pos -= n
+    return 0
+
+
+def _ingest_locked(conn, path, force=False):
+    """증분 적재 본체. 이미 읽은 바이트는 건너뛴다.
     영향받은 세션은 같은 트랜잭션에서 updated_at 을 비운다 = «다시 집계할 세션» 표시 (집계 전에 죽어도 다음 실행이 이어서 집계)."""
     st = path.stat()
     row = conn.execute("SELECT * FROM ingest_state WHERE file=?", (str(path),)).fetchone()
@@ -243,16 +283,36 @@ def ingest_file(conn, path, force=False):
         if o and o[0]:
             dirty.add(o[0])
 
-    with open(path, "r", encoding="utf-8", errors="replace") as f:
+    if offset > st.st_size:      # 옛 판이 글자 중간에서 남긴 위치 값은 바이트 수가 아니다 → 처음부터
+        offset = lines_done = 0
+    seen_hooks = {}
+
+    def hook_known(key):
+        """다시 읽는 줄의 훅 기록이 이미 있나 — 같은 값이 정말 여러 번일 수 있어 «파일에서 n번째 ≤ DB 의 개수» 로 본다."""
+        seen_hooks[key] = seen_hooks.get(key, 0) + 1
+        return conn.execute("SELECT COUNT(*) FROM hook_events WHERE session_id IS ? AND ts IS ? AND hook_name IS ? AND status IS ?",
+                            key).fetchone()[0] >= seen_hooks[key]
+
+    with open(path, "rb") as f:
+        if _line_start(f, offset) < offset:      # 줄 가운데 위치는 어디까지 저장됐는지 알 수 없다 → 처음부터 (훅은 아래에서 순번으로 거른다)
+            offset = lines_done = 0
+        again = st.st_size if row and not offset else 0      # 처음부터 다시 읽으면 모든 줄이 이미 저장됐을 수 있다
         f.seek(offset)
-        for raw in f:
-            raw = raw.strip()
+        end_offset = offset
+        for line in f:
+            raw = line.decode("utf-8", errors="replace").strip()
+            try:
+                r = json.loads(raw) if raw else None
+            except Exception:
+                if not line.endswith(b"\n"):      # 12-30: 쓰는 도중인 마지막 줄 — 읽은 것으로 치면 완성돼도 다시 읽지 않아 그 줄이 사라졌다
+                    break
+                r = None
+            reread = end_offset < again
+            end_offset += len(line)
             if not raw:
                 continue
             lines_done += 1
-            try:
-                r = json.loads(raw)
-            except Exception:
+            if not isinstance(r, dict):      # 깨진 줄이나 객체가 아닌 줄 하나 때문에 파일 전체를 건너뛰지 않는다
                 continue
             n_new += 1
             t = r.get("type")
@@ -333,10 +393,11 @@ def ingest_file(conn, path, force=False):
 
             elif t == "attachment":
                 a = r.get("attachment") or {}
-                if isinstance(a, dict) and str(a.get("type", "")).startswith("hook_"):
+                hk = (sid, ts, a.get("hookName"), a.get("type")) if isinstance(a, dict) else None
+                if hk and str(a.get("type", "")).startswith("hook_") and not (reread and hook_known(hk)):
                     conn.execute(
                         "INSERT INTO hook_events(session_id,ts,hook_name,status) VALUES(?,?,?,?)",
-                        (sid, ts, a.get("hookName"), a.get("type")),
+                        hk,
                     )
 
             elif t == "queue-operation":
@@ -364,8 +425,6 @@ def ingest_file(conn, path, force=False):
                     (sid, project, str(path), st.st_size),
                 )
 
-        end_offset = f.tell()
-
     # 종료 표지(cost-state)처럼 sessionId 없는 줄만 늘어도 종료 사유가 바뀔 수 있어, 이 파일을 쓰는 세션도 표시
     conn.execute("UPDATE sessions SET updated_at=NULL WHERE file=?", (str(path),))
     conn.executemany("UPDATE sessions SET updated_at=NULL WHERE session_id=?", [(x,) for x in dirty])
@@ -376,7 +435,6 @@ def ingest_file(conn, path, force=False):
         (str(path), st.st_size, st.st_mtime, end_offset, lines_done,
          datetime.now(timezone.utc).isoformat(timespec="seconds")),
     )
-    conn.commit()
     return n_new
 
 

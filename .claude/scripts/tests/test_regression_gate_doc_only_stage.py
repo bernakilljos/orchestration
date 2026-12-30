@@ -10,6 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[3]
 HOOK = ROOT / ".claude" / "hooks" / "pre-commit-full-check.sh"
 sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "lib"))
@@ -58,7 +60,7 @@ def test_code_ext_lists_match():
 
 def test_doc_only_extra_stage_keeps_gate(tmp_path):
     if not BASH:
-        return
+        pytest.skip("bash 없음")
     r = _repo(tmp_path)
     (r / "engine" / "a.py").write_text("x = 2\n", encoding="utf-8")
     _git(r, "add", "engine/a.py")
@@ -79,7 +81,7 @@ def test_doc_only_extra_stage_keeps_gate(tmp_path):
 
 def test_old_stamp_without_code_tree_is_stale(tmp_path):
     if not BASH:
-        return
+        pytest.skip("bash 없음")
     r = _repo(tmp_path)
     (r / "engine" / "a.py").write_text("x = 2\n", encoding="utf-8")
     _git(r, "add", "engine/a.py")

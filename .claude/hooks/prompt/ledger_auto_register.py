@@ -308,6 +308,11 @@ _CANCEL_END_RE = re.compile(r"(?:그만|하지\s*마|안\s*해|안\s*할|취소)
 #   → 마지막 문장 어디든 취소어가 있거나 «하라고» 끝에 «왜» 가 있으면 명령형 분기를 건너뛰고 12-23 이전 판정을 따른다
 _CANCEL_ANY_RE = re.compile(r"그만|하지\s*마|안\s*해|안\s*할|취소|중단|멈춰|멈추라")
 _WHY_RE = re.compile(r"왜")
+# 12-31 결함 점검: «15건도 종결부탁하고»·«push하고»·«확인해서 해결하고» 처럼 이어 말하는 꼴로 끝난 지시가 unknown·status 로 빠져
+#   원장에 안 올라갔다 (ledger-raw 9238·9239 행 · 같은 꼴 20여 건) → 마지막 문장이 «~하고·~해주고·~부탁(하고)» 로 끝나면 실행 지시.
+#   멈추라는 말(중지·정지·보류)·안 했다는 말(안하고·못하고)·남이 한 말(라고 하고)·묻는 말(왜·뭐·어떻게)은 뺀다
+_LINK_END_RE = re.compile(r"(?:하고|[해려어아여워겨켜춰줘]\s*주고|부탁(?:해|해요|해\s*줘|드려|드려요|드립니다|드릴게|드릴게요|할게|할게요)?)\s*[~ㅎ]*$")
+_LINK_NOT_RE = re.compile(r"(?:중지|정지|보류|스톱|stop|안|못|라고|다고|냐고|자고|생각|말|궁금)\s*하고\s*[~ㅎ]*$|왜|뭐|뭘|어떻게|어째서|누가|언제")
 _DO_STEM_RE = re.compile(r"(?:고치|만들|바꾸|올리|지우|넣|옮기|돌리|줄이|늘리|합치|나누)(?:고|며|면서)\s")      # «고치고 알려줘» — 위 실행 낱말은 «고쳐» 꼴만 안다
 
 
@@ -341,6 +346,8 @@ def _classify(text: str) -> str:
     _lastc = _lastc[-1] if _lastc else low
     if not _lastc.endswith(("?", "？")) and not _CANCEL_END_RE.search(_lastc) and not _CANCEL_ANY_RE.search(_lastc):
         if (_HARAGO_END_RE.search(_lastc) and not _WHY_RE.search(_lastc)) or (_CMD_LAST_END_RE.search(_lastc) and any(k in low for k in _EXEC_KEYWORDS)):
+            return "execute"
+        if _LINK_END_RE.search(_lastc) and not _LINK_NOT_RE.search(_lastc):
             return "execute"
     if has_task_besides_ban(low) and (any(k in active_text(low) for k in _EXEC_KEYWORDS) or _DO_STEM_RE.search(active_text(low))):      # 12-30 설계 검증 10회차: «하지 마» 가 든 짧은 지시가 취소로 버려졌다
         return "execute"

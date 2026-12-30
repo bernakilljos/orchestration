@@ -177,3 +177,15 @@ def test_a3_7_loop_state_guard_error_not_swallowed(tmp_path, monkeypatch):
     with pytest.raises(m.LedgerError):
         m._gate_loop_exceeded([{"id": "R1", "status": "pending"}])
     assert not op.exists()
+
+
+@pytest.mark.parametrize("broken,name", [("_completion_claim", "완료 주장"), ("_stop_reentry_file", "원인 미증명"), ("_false_completion_block", "마지막 응답")])
+def test_check_that_cannot_run_passes_but_leaves_a_trace(rl, tmp_path, monkeypatch, capsys, broken, name):
+    """검사가 오류로 돌지 못하면 흔적 없이 통과해 계속 꺼져 있어도 몰랐다 — 막지는 않는다."""
+    def boom(*a):
+        raise RuntimeError("시험 오류 \udcff")
+    monkeypatch.setattr(rl, broken, boom)
+    msg = "시험 1건이 실패했습니다. 원인은 미확인이며 일시적인 문제로 추정합니다." if broken == "_stop_reentry_file" else LEFT_KO
+    assert _gate(rl, [], msg) == 0
+    err, log = capsys.readouterr().err, tmp_path / ".claude/logs/stop-gate-loop.log"
+    assert f"{name} 검사를 돌리지 못함" in err and f"{name} 검사를 돌리지 못함" in log.read_text(encoding="utf-8")

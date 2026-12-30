@@ -25,6 +25,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / ".claude" / "scripts" / "lib"))
+import smoke_env  # noqa: E402
+SMOKE_ROOT = smoke_env.isolate()      # 운영 DB 에 목표·작업을 등록하지 않게 — state_db·supervisor 보다 먼저 (12-30 결함 50건 50번)
+os.environ["CLAUDE_PROJECT_DIR"] = str(SMOKE_ROOT)      # supervisor 는 이 값으로 DB 위치를 정한다 (ROOT 는 아래에서 소스 읽기에만 쓴다)
 try:
   import orch_names as _orch_names
 except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib/orch_names 와 같은 값 (R375 1c068c37)
@@ -74,11 +77,18 @@ def _random_requests(n: int) -> list:
 
 
 def main() -> int:
+    from state_db import init_schema
+    import supervisor
     from supervisor import decompose_goal
 
-    db = _orch_names.state_db_path(ROOT)
+    db = _orch_names.state_db_path(SMOKE_ROOT)
+    if Path(supervisor.DB).resolve() != db.resolve() or ROOT.resolve() in db.resolve().parents:      # 저장소 안의 DB 면 운영 DB 다
+        print(f"[FAIL] 격리 안 됨 — 실행하지 않음: supervisor.DB={supervisor.DB} · 시험 DB={db}")
+        return 1
+    init_schema()                # tasks 표 (임시 루트)
+    supervisor.ensure_schema()   # goals·goal_tasks 표 (임시 루트)
     if not db.exists():
-        print(f"[FAIL] orca.db 없음: {db}")
+        print(f"[FAIL] 시험 DB 를 만들지 못함: {db}")
         return 1
 
     section("1. 가변 N 요청 생성 (N ∈ {3, 5, 7})")

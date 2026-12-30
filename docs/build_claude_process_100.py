@@ -275,7 +275,7 @@ STAGES = [
         "strength": "최신 신기능 전부 활용 · 운영 grade · 조직 배포 가능.",
         "weakness": "모델·feature·plugin 신기능 추적 지속 필요 (매주 changelog).",
         "when": "조직 전사 적용 · SaaS 제품화 · 교육 과정 운영.",
-        "check": "매주 changelog-new.md 알림이 autom 자율 반영되는가 ( feedback_official_features_auto_check.md)?",
+        "check": "매주 changelog-new.md 알림이 자동 반영되는가 ( feedback_official_features_auto_check.md)?",
     },
 ]
 
@@ -369,7 +369,7 @@ def build(out_path: Path = OUT) -> Path:
         f"CLAUDE.md § 3.2 (Opus 5.5 default) 반영."
     )
     _p(doc, "")
-    _p(doc, "이 교재는 사용자가 보내준 'Claude 과정 전체' 인포그래픽 (10 단계 100 토픽) 을 ")
+    _p(doc, "이 교재는 사용자 제공 'Claude 과정 전체' 인포그래픽 (10 단계 100 토픽) 을 ")
     _p(doc, "orchestration_v1 공통 kit 과 1:1 매핑한 결과물입니다. 각 챕터는 teaching-doc.md ")
     _p(doc, "8 섹션 규칙 (핵심·토픽·우리 kit 매핑·강점·약점·강추·점검) 을 따릅니다.")
     _p(doc, "")

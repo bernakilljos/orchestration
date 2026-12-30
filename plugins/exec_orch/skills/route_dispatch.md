@@ -59,8 +59,8 @@ sqlite3 .claude/state/metrics.db "SELECT quota_exceeded FROM quota WHERE ai='cla
 | **"fable 5", "mythos", "최고 모델"** | **MYTHOS** | **Fable 5 직통** |
 | **Dynamic Workflows orchestrator (수십~수백 subagent)** | **MYTHOS** | **Fable 5** |
 | **8h+ long-running autonomy / vision-heavy** | **MYTHOS** | **Fable 5** |
-| <200줄 구현, 버그 수정 | **SMALL** | Sonnet 4.6 또는 Haiku 4.5 |
-| 검증·리뷰·요약 | **VERIFY** | Haiku 4.5 (기본) |
+| <200줄 구현, 버그 수정 | **SMALL** | Sonnet 4.6 또는 Haiku |
+| 검증·리뷰·요약 | **VERIFY** | Haiku (기본) |
 | 1M+ 문서 리서치 | **RESEARCH** | Gemini 2.0 Flash |
 
 ---
@@ -94,7 +94,7 @@ IF token_estimate >= 800k (프로젝트 분할 필요 · 1M 창 한도 — 위�
   IF USER_NAMED_CODEX AND quota.codex_ok:   # R337: Codex 는 사용자 명시 때만 · 아니면 Opus 로 나눠 처리
     task-instruction.md → codex-auto (워커 최대 2 · orca-workers-config)
     THEN Opus 5 보완
-    THEN Haiku 4.5 검증
+    THEN Haiku 검증
   ELIF quota.gemini_ok:
     Gemini 2.0 Flash (1M+ 네이티브)
     THEN Opus 5 최종 검증
@@ -120,8 +120,8 @@ IF SMALL:
   IF quota.sonnet_ok:
     Claude Sonnet 4.6
   ELSE:
-    Haiku 4.5
-  THEN Haiku 4.5 기본 검증
+    Haiku
+  THEN Haiku 기본 검증
 
 DEFAULT (ambiguous):
   CLAUDE_OPUS_5 (판단 역할)

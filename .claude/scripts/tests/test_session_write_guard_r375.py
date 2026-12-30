@@ -124,7 +124,7 @@ def test_explicit_release_hands_off(tmp_path, monkeypatch):
     assert m.run_action(_ctx("SESSION-B", f), "pre").rc == 2
     assert m.release(str(f)) is True
     assert m.run_action(_ctx("SESSION-B", f), "pre") is None
-    assert m.release(str(f)) is False or True                   # 두 번째는 B 예약이 남아 있을 수 있음 (오류 아님)
+    assert m.release(str(r / "none.py")) is False               # 기록이 없는 파일은 인계할 것이 없다
 
 
 def test_path_alias_same_key(tmp_path, monkeypatch):

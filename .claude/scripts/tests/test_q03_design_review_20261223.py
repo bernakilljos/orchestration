@@ -41,7 +41,9 @@ def dg(tmp_path, monkeypatch):
 def _png(tmp_path, name, color):
     from PIL import Image
     p = tmp_path / name
-    Image.new("RGB", (32, 24), color).save(p)
+    im = Image.new("RGB", (32, 24), color)
+    im.putpixel((3, 3), (255 - color[0], 0, 0))       # 한 가지 색뿐인 그림은 빈 화면(blank)으로 기록돼 점수에 들지 않는다 (12-30)
+    im.save(p)
     return str(p)
 
 

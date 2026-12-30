@@ -1,7 +1,7 @@
 ---
 name: judge
 description: |
-  Haiku 4.5 격리 채점관. task 결과를 4차원 0~10 점수화하고 JSON 만 반환.
+  격리 채점관 (빠른 검증 모델). task 결과를 4차원 0~10 점수화하고 JSON 만 반환.
   메인 컨텍스트를 더럽히지 않고 평가만 수행. /score-task 가 우회 호출 가능.
 tools: Read, Bash
 model: haiku  # 12-25 사용자 최신 규칙 «Fable 은 지시서 6건에만 · 그 밖 하위 에이전트는 난도별(설계·복잡 = Opus · 구현 = Sonnet · 단순 확인 = Haiku)» — 12-04 «Fable 활용» 대체 · 4차원 채점 = 단순 확인

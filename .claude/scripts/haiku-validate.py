@@ -2,7 +2,7 @@
 """
 haiku-validate.py <task_file> --worker-id <worker_id> --project-root <root>
 
-Validate a task with Claude Haiku 4.5.
+Validate a task with Claude Haiku.
 - Reads task from .claude/tasks/task-*.md
 - Uses prompt caching for CLAUDE.md + system context
 - Saves result to docs/YYYY-MM-DD/haiku-review-{task_name}.md
@@ -88,7 +88,7 @@ def build_validation_prompt(task_content: str, claude_md: str) -> tuple[list, li
 
 def call_haiku(system: list, messages: list, project_root: Path) -> dict:
     """
-    Call Claude Haiku 4.5 API.
+    Call Claude Haiku API.
 
     Returns:
         {
@@ -201,7 +201,7 @@ def call_haiku(system: list, messages: list, project_root: Path) -> dict:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Validate task with Claude Haiku 4.5"
+        description="Validate task with Claude Haiku"
     )
     parser.add_argument("task_file", help="Path to task .md file")
     parser.add_argument("--worker-id", required=True, help="Worker identifier (e.g., haiku-1)")

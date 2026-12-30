@@ -37,6 +37,9 @@ import tempfile
 import time
 from pathlib import Path
 
+for _k in [k for k in os.environ if k.upper().startswith("GIT_")]:      # git 훅이 물려준 GIT_DIR 등이 실제 저장소를 가리키지 않게
+    del os.environ[_k]
+
 ROOT = Path(__file__).resolve().parent.parent.parent
 PY = sys.executable
 PASS = 0
@@ -114,7 +117,8 @@ def natural_language_to_contract(nl: str, cwd: str) -> dict:
 
 def main() -> int:
     section("1. tempdir 격리 git repo 생성")
-    tmpdir = tempfile.mkdtemp(prefix="orca-vertical-")
+    hold = tempfile.TemporaryDirectory(prefix="orca-vertical-", ignore_cleanup_errors=True)      # 읽기 전용 git 객체도 지우고, 도중에 예외가 나도 끝날 때 지운다
+    tmpdir = hold.name
     tmp = Path(tmpdir)
     # init git
     subprocess.run(["git", "init", "-q"], cwd=tmp, check=True, env={**os.environ, "ALLOW_VISIBLE_WINDOW": "1"})
@@ -167,11 +171,7 @@ def main() -> int:
     check(bad_contract["kind"] == "unknown", f"kind=unknown (안전 default)")
 
     # cleanup
-    import shutil
-    try:
-        shutil.rmtree(tmp, ignore_errors=True)
-    except Exception:
-        pass
+    hold.cleanup()
 
     print("\n" + "=" * 60)
     print(f"PASS: {PASS}  FAIL: {FAIL}  TOTAL: {PASS + FAIL}")

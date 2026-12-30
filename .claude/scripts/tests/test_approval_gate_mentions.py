@@ -304,6 +304,21 @@ def test_r375_same_as_head_crlf_file_and_changes(tmp_path):
     assert not agd._same_as_head("n.py", kw)
 
 
+def test_same_as_head_asks_git_once_for_identical_file(tmp_path, monkeypatch):
+    """12-30: 조회 명령 하나가 스크립트 12개를 읽을 때 git 을 24~36번 불러 검사 5초를 넘겨 막히던 것 — 같은 파일은 한 번만 묻는다."""
+    import subprocess
+    g = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false"]
+    subprocess.run(g + ["init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / "s.sh").write_bytes(b"echo 1\r\n")
+    subprocess.run(g + ["add", "s.sh"], cwd=tmp_path, check=True)
+    subprocess.run(g + ["commit", "-qm", "c"], cwd=tmp_path, check=True, capture_output=True)
+    subprocess.run(["git", "config", "core.autocrlf", "true"], cwd=tmp_path, check=True)
+    kw = dict(cwd=str(tmp_path), capture_output=True, text=True, timeout=5)
+    calls, real = [], subprocess.run
+    monkeypatch.setattr(subprocess, "run", lambda a, **k: calls.append(a) or real(a, **k))
+    assert agd._same_as_head("s.sh", kw) and len(calls) == 1
+
+
 def test_r375_data_python_heredoc_report_text_not_flagged_nor_artifact_refused():
     """12-06 R375 85107b6e 재현: 보고서를 쓰는 데이터 전용 python heredoc 본문 속 권한 상승 명령·.ps1 이름 = 실행 아님 ·
     cd 가 같이 있어도 «상대 경로 스크립트 확정 불가» 로 막지 않음 · 프로세스를 띄우는 본문은 그대로 위험."""

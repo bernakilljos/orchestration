@@ -17,7 +17,7 @@
 
 Windows 예약 작업(감시, 10분 반복, 야간 최적화, 주간 감사, 공식 기능 점검)이 직접 부르는 파일은 이 목록에 없다. 이름을 조합해 부르는 경우는 놓칠 수 있다.
 
-- 한 번 쓰고 끝난 것으로 보이는 것: `classify-illustration-clip-v2.py`, `classify-illustration-etc-v3.py`, `classify-ui-categories.py`, `crawl-collectui-v6.py`, `download-getdesign-md.py`, `download-getdesign-preview.py`, `add-timeouts-to-http.py`, `generate-new-plugins.py`, `generate-music-plugin.py`, `generate-offline-cowork.py`, `generate-isds-ppt.py`, `inject-lecturer-intros.py`, `reorder-chapters.py`, `rollback-skill-frontmatter.py`, `fix-bat-crlf.ps1`, `demo-brand-illustration.py`, `build-intro-evolution-diagram.py`, `build-korean-diagrams.py`, `plugin-overview.py`
+- 한 번 쓰고 끝난 것으로 추정: `classify-illustration-clip-v2.py`, `classify-illustration-etc-v3.py`, `classify-ui-categories.py`, `crawl-collectui-v6.py`, `download-getdesign-md.py`, `download-getdesign-preview.py`, `add-timeouts-to-http.py`, `generate-new-plugins.py`, `generate-music-plugin.py`, `generate-offline-cowork.py`, `generate-isds-ppt.py`, `inject-lecturer-intros.py`, `reorder-chapters.py`, `rollback-skill-frontmatter.py`, `fix-bat-crlf.ps1`, `demo-brand-illustration.py`, `build-intro-evolution-diagram.py`, `build-korean-diagrams.py`, `plugin-overview.py`
 - 손으로 쓰는 점검 도구로 보이는 것: `audit-15-axes.py`, `final-verification.py`, `inspect-office-docs.py`, `scan-mojibake.py`, `fix_mojibake.py`, `scheduler-event-log.ps1`, `expire-stale.py`, `promote-solutions.py`, `rag-auto-index.sh`, `notify_desktop.py`, `statusline_user_spec.py`, `web-cli-auto-bridge.py`, `defender-exclude-pjt.vbs`, `limit-defender.vbs`, `test-10min-loop.sh`
 - 이번에 자동 시험에 연결했거나 이유를 적은 것: `test-haiku.py`, `test-metrics.py`, `test-router.py`, `test-statusline-widths.py`, `test-watchdog.py`, `test-workflow-run-e2e.py`
 

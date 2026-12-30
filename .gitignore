@@ -186,3 +186,6 @@ outputs/
 .claude/config/sandbox-policy.local.json
 # 12-26 영역0: Playwright MCP 가 kit 루트에 남기는 캡처·로그 (사람이 볼 수 있어 지우지 않고 추적만 제외)
 .playwright-mcp/
+
+# 화면 등록 잠금 파일 (design-gate.py)
+.ai-collab/evidence/design/.screens.lock

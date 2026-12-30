@@ -40,3 +40,19 @@ def test_counterexamples_unchanged():
     assert m._classify("몇개야 agent?") != "execute"
     assert m._classify("지금 뭐하는거야?") != "execute"
     assert m._classify("현황 보여줘") == "status"
+
+
+def test_linking_ending_is_execute():
+    """12-31: ledger-raw 9238·9239 행 등 실제 문구 — 이어 말하는 꼴로 끝난 지시가 원장에 안 올라갔다."""
+    m = _m()
+    for t in ("15건도 종결부탁하고", "chatgpt지시서도 얼로 확인해서 해결하고", "push하고", "전파하고", "10분마다 3개 하고",
+              "판정도 올렸으니 확인해서 올려주고", "종결 지시서좀 보고 원장에 반영하고", "지금 긴급 지시서 확인해봐 결함 수정도하고",
+              "나머지 건도 종결 부탁해", "이것도 종결 부탁드립니다."):
+        assert m._classify(t) == "execute", t
+
+
+def test_linking_ending_counterexamples():
+    m = _m()
+    for t in ("이거 우선 중지하고", "실험은 잠깐 보류하고", "그건 그만하고", "그건 아직 못하고", "아까 된다고 하고",
+              "왜 자꾸 멈추고 이상하게 하고", "뭐 하고", "push하고?", "서버가 두 개고"):
+        assert m._classify(t) != "execute", t

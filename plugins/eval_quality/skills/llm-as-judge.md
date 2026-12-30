@@ -1,6 +1,6 @@
 ---
 name: llm-as-judge
-description: Haiku 4.5 격리 채점관. 4차원 (Correctness·Completeness·Style·Safety) 0~10 점수화. post-impl·PR 직전·회귀 감지·라우팅 검증 시. Prompt caching 90% 절감.
+description: 격리 채점관 (빠른 검증 모델 · 실제 모델은 ai-registry.yaml). 4차원 (Correctness·Completeness·Style·Safety) 0~10 점수화. post-impl·PR 직전·회귀 감지·라우팅 검증 시. Prompt caching 90% 절감.
 ---
 
 # LLM-as-judge (Haiku Scoring)
@@ -65,7 +65,7 @@ INCONCLUSIVE: 그 외
 
 `.claude/state/evaluations.jsonl`:
 ```jsonl
-{"ts":"2026-05-07T17:30:00","task_id":"task-042","scores":{"correctness":8,"completeness":7,"style":9,"safety":10},"verdict":"PASS","reason":"요구사항 충족, edge case 일부 미커버","model":"claude-haiku-4-5-20251001","cost_usd":0.0012}
+{"ts":"2026-05-07T17:30:00","task_id":"task-042","scores":{"correctness":8,"completeness":7,"style":9,"safety":10},"verdict":"PASS","reason":"요구사항 충족, edge case 일부 미커버","model":"<채점에 쓴 모델 이름>","cost_usd":0.0012}
 ```
 
 ## 실패 모드

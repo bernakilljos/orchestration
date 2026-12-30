@@ -989,3 +989,75 @@ def test_20261215_same_rank_small_remaining_first(monkeypatch):
     assert m._remaining_size(big)[0] == "M"
     monkeypatch.setenv("ORCH_REVIEW_SIZE_S_MAX", "x")
     assert m._size_bounds()[0] == 1
+
+
+@pytest.mark.parametrize("text,state,ok", [(f"구현: diff 대조.\n출처검증{s}", "pending", False) for s in (
+    " 은 미인증.", ": UNKNOWN", " 은 인증하지 못했다.", " 은 미달.", ": FAIL", " 은 아직 안 됐다.", " 은 인증한 적이 없다.", " | 대기 |", " 도 보았다.",
+    ": 통과하지 않았다", ": 불일치", ": 해시 불일치", ": 확인할 수 없다", ": 확인 안 돼", ": 확인 실패", ": 확인이 필요하다", ": 확인 전", ": 확인 예정", ": 확인 아님",
+    ": not verified", ": did not pass", ": NOT MET, 대조만 함", ": 해시 대조. 둘 다 미인증.", " 확인",
+    ": 해시 확인 · 서명 실패", " | 해시 대조 | 실패 |", ": 해시 대조\n서명 검증은 실패했다", ": 서명 없이 해시만 확인", ": 서명 없음. 해시 확인", ": 추후 확인", ": 나중에 확인", ": ❌ 확인", ": 해시 확인, 서명은 남음")] + [
+    ("구현은 확인했고 출처검증 은 보지 않았다", "pending", False), ("구현: diff 대조 · 출처검증: 해시 확인", "external_blocked", False),
+    ("구현: diff 대조 · 출처검증: 해시 확인.", "pending", True), ("- 구현: diff 대조함\n- `출처검증`: 서명 일치 (gpg)", "pending", True),
+    ("| 구현 | diff 대조 |\n| 출처검증 | verified |", "pending", True)] + [
+    (f"구현: diff 대조\n출처검증: {s}", "pending", False) for s in (
+        "해시 부분 확인", "일부 확인", "절반만 확인", "서명 누락 확인", "서명 미적용 확인", "서명 거부됨, 해시 확인", "partial, 해시 확인",
+        "UNVERIFIABLE 확인", "해시 확인\n서명 검증은 거절", "해시 확인 (partial)")] + [
+    ("구현: diff 대조\n> 출처검증: 해시 확인\n위는 제출자 주장이며 반려한다", "pending", False),
+    ("```\n구현: diff 대조\n출처검증: 해시 확인\n```\n전체 승인은 유보", "pending", False), ("구현: diff 대조", "pending", False)])
+def test_short_verdict_does_not_turn_an_unmet_criterion_into_verified(tmp_path, monkeypatch, text, state, ok):
+    """12-31 설계 검증: 짧은 승인 줄은 기준을 모두 verified 로 채워, 절에 «미인증» 이라고 적힌 기준까지 통과했다."""
+    r = _short_signal(tmp_path, monkeypatch, text, state)
+    assert r["ok"] is ok, r["why"]
+
+
+_NEXT = '### ffff 검토\n\n독립판정: 로그 확인\n\n{"request_id":"R1","key":"ffff000011112222","verdict":"approved"}'
+
+
+@pytest.mark.parametrize("kw,ok", [
+    ({}, True), ({"title": "e94a 검토 — 미충족 · 전체 보류"}, False), ({"title": "PENDING-e94a"}, False),
+    ({"tail": "위는 제출자 주장이며 반려한다"}, False), ({"head": "```", "tail": "```"}, False), ({"tail": "### ffff 검토\n\n본문"}, False), ({"tail": _NEXT}, True), ({"tail": _NEXT.replace("독립판정", "위 e94a 승인은 반려한다")}, False), ({"head": "```verdict``` 줄 안내"}, True), ({"tail": _NEXT + "\n위 두 승인은 반려한다"}, False),
+    ({"tail": "### 20261231 정정\n위 e94a 승인은 반려한다"}, False), ({"tail": "### added: 위 승인 반려"}, False),
+    ({"head": "<!--", "tail": "### ffff 검토 -->"}, False), ({"head": "<pre>", "tail": "</pre>"}, False), ({"head": "```\n    ```", "tail": "```"}, False),
+    ({"head": "~~~\n```", "tail": "```\n~~~"}, False), ({"head": "````\n```", "tail": "```\n````"}, False), ({"head": "```\n예\n```"}, True),
+    ({"tail": "#위는 반려"}, False), ({"tail": "### 정정\n위 승인은 반려한다"}, False), ({"tail": "### e94a 정정\n반려"}, False),
+    ({"title": "e94a0000 검토"}, False), ({"title": "e94a469f 검토"}, True),
+    ({"names": [], "text": "전체 미충족. 승인 보류."}, False), ({"names": [], "text": "독립판정: 확인"}, True)])
+def test_short_verdict_section_is_a_closed_form(tmp_path, monkeypatch, kw, ok):
+    """12-31 설계 검증 56회차: 제목의 «미충족», 인용·코드 블록 안의 판정, 요구 기준이 없는 항목의 «승인 보류» 가 통과했다."""
+    r = _short_signal(tmp_path, monkeypatch, **{"text": "구현: diff 대조\n출처검증: 해시 확인", **kw})
+    assert r["ok"] is ok, r["why"]
+
+
+def test_short_verdict_origin_is_searched_with_its_key(tmp_path, monkeypatch):
+    """본문은 key 마다 같을 수 있어(«구현: 확인») 본문만으로 찾으면 같은 본문을 먼저 쓴 옛 커밋이 출처로 잡힌다."""
+    looked, = _short_signal(tmp_path, monkeypatch, "구현: diff 대조\n출처검증: 해시 확인")["looked"]
+    assert "e94a469fed49cb54" in looked and "해시 확인" in looked
+    looked, = _short_signal(tmp_path / "b", monkeypatch, "구현: 확인", head="앞 절의 글", names=("구현",))["looked"]
+    assert "앞 절의 글" not in looked                        # 앞 절을 고친 커밋이 이 판정의 출처로 잡히지 않게
+
+
+def _short_signal(tmp_path, monkeypatch, text, state="pending", title="e94a 검토", head="", tail="", names=("구현", "출처검증")):
+    m = _acr("acr_short_unmet")
+    looked = []
+    k = "e94a469fed49cb54"
+    body = f'# R1\n\n{head}\n### {title}\n\n{text}\n\n{{"request_id":"R1","key":"{k}","verdict":"approved"}}\n{tail}\n'
+    (tmp_path / ".ai-collab" / "reviews").mkdir(parents=True)
+    (tmp_path / ".ai-collab" / "reviews" / "R1.md").write_text(body, encoding="utf-8")
+
+    def git(*a):
+        if a[0] == "log":
+            if "-S" in a:
+                looked.append(a[a.index("-S") + 1])
+                return "b" * 40 + "\x1fother@x"
+            return ""
+        return {"show": body, "rev-parse": "c" * 40, "ls-remote": "c" * 40 + "\tx", "config": "me@x"}.get(a[0], "")
+    monkeypatch.setattr(m, "ROOT", tmp_path)
+    monkeypatch.setattr(m, "_git", git)
+    monkeypatch.setattr(m, "_git_ok", lambda *a: True)
+    monkeypatch.setattr(m, "_remote_ref", lambda: "origin/main")
+    monkeypatch.setattr(m, "_local_commits", lambda: [("d" * 40, 0)])
+    monkeypatch.setattr(m, "_active_review_item", lambda *a: {"needs_independent": True})
+    st = {"requests": {"R1": {"head_commit": "a" * 40}}, "review_items_required": {k: {"names": list(names)}} if names else {},
+          "review_items_criteria": {k: {n: {"state": state if n == "출처검증" else "verified"} for n in names}} if names else {}}
+    r, = [x for x in m._approval_signals("R1", st) if x["key"] == k]
+    return {**r, "looked": looked}

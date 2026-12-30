@@ -9,10 +9,14 @@ install.bat calls this automatically.
 .claude\scripts\init.bat [project-path]
 ```
 
+SessionStart hook (`hook-00-init.sh`) does Step 1·4·5 in bash builtins with the same output as init.bat
+(2026-12-03: cmd.exe + 6x where.exe took 10.7s under parallel SessionStart load and the hook was dropped 3 times).
+`HOOK00_USE_INIT_BAT=1` restores the old init.bat call.
+
 ## Steps
 
 ### Step 1 — Create folders
-```
+```text
 docs\adr\
 docs\deploy-history\
 docs\screens\         (UI reference screenshots)
@@ -36,7 +40,7 @@ docs\screens\         (UI reference screenshots)
 Result saved to `.claude\tasks\task-memory.json` under `project_stack`.
 
 ### Step 3 — Generate file list
-```
+```text
 docs\file-list.txt         Full source file list
 docs\large-files.txt       Files over 500 lines
 docs\project-structure.md  Project structure summary

@@ -73,8 +73,13 @@ def check_docx(path):
     }
 
 
-targets = sorted(DOCX_DIR.glob("*.docx"))
-targets = [t for t in targets if not t.name.endswith(".bak")]
+if len(sys.argv) > 1:                 # 받은 파일만 · 안 주면 종전대로 docs/ 전체
+    targets = [Path(sys.argv[1])]
+    if not targets[0].is_file():
+        print(f"[ERROR] 검사할 파일이 없음: {targets[0]}")
+        sys.exit(1)
+else:                                 # «~$…» = Word 가 여는 동안 만드는 잠금 파일 (문서가 아니라 열면 오류)
+    targets = [t for t in sorted(DOCX_DIR.glob("*.docx")) if not t.name.startswith("~$")]
 
 if not targets:
     print("[SKIP] docs/*.docx 없음")
