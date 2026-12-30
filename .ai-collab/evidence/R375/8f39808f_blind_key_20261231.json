@@ -1,0 +1,62 @@
+{
+ "n01": {
+  "A": "bm25",
+  "B": "baseline"
+ },
+ "n02": {
+  "A": "bm25",
+  "B": "baseline"
+ },
+ "n03": {
+  "A": "bm25",
+  "B": "baseline"
+ },
+ "n04": {
+  "A": "baseline",
+  "B": "bm25"
+ },
+ "n05": {
+  "A": "baseline",
+  "B": "bm25"
+ },
+ "n06": {
+  "A": "bm25",
+  "B": "baseline"
+ },
+ "n07": {
+  "A": "bm25",
+  "B": "baseline"
+ },
+ "n08": {
+  "A": "bm25",
+  "B": "baseline"
+ },
+ "n09": {
+  "A": "baseline",
+  "B": "bm25"
+ },
+ "n10": {
+  "A": "bm25",
+  "B": "baseline"
+ },
+ "n11": {
+  "A": "bm25",
+  "B": "baseline"
+ },
+ "n12": {
+  "A": "bm25",
+  "B": "baseline"
+ },
+ "o01": {
+  "A": "baseline",
+  "B": "bm25"
+ },
+ "o02": {
+  "A": "baseline",
+  "B": "bm25"
+ },
+ "o06": {
+  "A": "bm25",
+  "B": "baseline"
+ }
+}

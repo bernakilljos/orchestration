@@ -12,16 +12,21 @@
 
 ## 지금 규칙으로 닫을 수 있는지
 
-닫을 수 없다. 길 네 가지를 `ai-collab-report.py`(blob 3ba62222)에서 확인했다.
+사실대로 닫을 수는 없다. 길 다섯 가지를 `ai-collab-report.py`(blob 3ba62222)에서 확인했다.
 
 | 길 | 결과 | 막는 곳 |
 |---|---|---|
 | 사용자 결정으로 두 기준을 user_accepted 로 기록 | 거부 | `cmd_review_item_criterion`: 독립 승인 필수 key 는 user_accepted 불가. 기준 이름에 «독립» 이 들어가도 거부 |
 | `review-item-done` 으로 직접 완료 | 거부 | `cmd_review_item_done`: 독립 승인 필수 key 는 수동 완료 거부 |
 | 구조화 승인 블록 | 두 기준까지 모두 `verified` 라고 적어야 통과 | `_approval_signals`: verified 가 아니거나 빠진 기준이 있으면 거부. 인증한 적이 없으므로 이렇게 적으면 사실과 다르다 |
+| 짧은 판정 줄 `{"request_id","key","verdict":"approved"}` | **게시 판(3ba62222)에서는 통과한다. 결함이다** | `_approval_signals` 가 기준을 모두 verified 로 채운다. 검토 절에 두 기준이 «미인증» 이라고 적혀 있어도 통과했다(반례로 재현). 다음 게시에서 거부하게 고친다 |
 | 요구 기준 목록에서 두 기준을 빼고 다시 선언 | 통과 못 함 | `_approval_signals` 와 `_criteria_gate` 가 이미 기록된 기준도 함께 요구한다 |
 
 2cc5598e 의 결정문도 이 key 를 포함하지 않는다고 적었고, 실제로 넣어 보면 거부된다(`ccbeb1aa_final_evidence_20261231.md`).
+
+## 알림: 고친 판이 게시되기 전에는 이 key 에 짧은 판정 줄을 쓰지 말 것
+
+첫 게시(e90f5ec1)에는 짧은 판정 줄이 빠져 있었다. 지금 이 줄을 쓰면 인증한 적 없는 두 기준이 verified 로 바뀐다. 고친 판은 짧은 줄을 확실할 때만 받는다. 외부 대기로 기록된 기준이 있거나, 절 안에 미인증·미달·대기 같은 표현이 있거나, 기준 이름이 든 문장에 확인·대조·충족 같은 말이 없으면 거부한다. 열거한 낱말로 판정하므로 모든 문장을 증명하지는 못한다. 시험은 `test_review_queue_r375.py::test_short_verdict_does_not_turn_an_unmet_criterion_into_verified` 이고 고치기 전 판은 4건 실패한다. 기준별로 적는 승인 블록은 그대로다.
 
 ## 처리안
 

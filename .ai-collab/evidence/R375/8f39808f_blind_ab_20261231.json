@@ -1,0 +1,377 @@
+[
+ {
+  "qid": "n01",
+  "question": "항목 해시 번호만 쓰면 뭔지 모르겠어 옆에 풀이 좀 달아줘",
+  "gold": "memory:feedback_explain_ids_in_parentheses",
+  "A": {
+   "rank_all": 1,
+   "top5": [
+    "memory:feedback_explain_ids_in_parentheses",
+    "hook:websearch-trigger-detect",
+    "memory:feedback_ask_questions_proactively",
+    "memory:feedback_self_source_defects_when_idle",
+    "memory:project_r375_propagation_authority"
+   ]
+  },
+  "B": {
+   "rank_all": 1,
+   "top5": [
+    "memory:feedback_explain_ids_in_parentheses",
+    "script:build-korean-diagrams",
+    "script:adaptive-audit",
+    "memory:feedback_hourly_design_collection",
+    "script:fix_bom"
+   ]
+  }
+ },
+ {
+  "qid": "n02",
+  "question": "원인도 모르면서 짐작으로 코드 바꾸지 말고 재현부터 해",
+  "gold": "memory:feedback_prove_cause_before_fix",
+  "A": {
+   "rank_all": 1,
+   "top5": [
+    "memory:feedback_prove_cause_before_fix",
+    "memory:feedback_split_gate_vs_nogate_dev",
+    "memory:feedback_browser_tests_proactive",
+    "memory:feedback_design_review_30min",
+    "memory:project_ram_90_only_20261223"
+   ]
+  },
+  "B": {
+   "rank_all": 42,
+   "top5": [
+    "script:build-100-areas-v2",
+    "memory:feedback_split_gate_vs_nogate_dev",
+    "memory:feedback_report_request_closure_explicitly",
+    "memory:feedback_idle_measure_solo_not_defer",
+    "memory:feedback_closure_push_during_gate"
+   ]
+  }
+ },
+ {
+  "qid": "n03",
+  "question": "for 문으로 여러 건 한꺼번에 덮어쓰기 전에 몇 건인지 먼저 봐",
+  "gold": "memory:feedback_bulk_write_check_targets",
+  "A": {
+   "rank_all": 2,
+   "top5": [
+    "memory:feedback_no_version_suffix",
+    "memory:feedback_bulk_write_check_targets",
+    "rule:artifact-freshness-check",
+    "memory:project_propagation_and_memory_policy",
+    "memory:feedback_ask_questions_proactively"
+   ]
+  },
+  "B": {
+   "rank_all": 12,
+   "top5": [
+    "memory:feedback_history_before_hypothesis",
+    "memory:feedback_check_before_reporting_numbers",
+    "memory:feedback_pull_review_before_push",
+    "memory:feedback_run_before_handing_commands",
+    "hook:force-restart-stale-watchdog"
+   ]
+  }
+ },
+ {
+  "qid": "n04",
+  "question": "다 됐다고 하기 전에 프로세스 살아있는지 로그부터 확인해",
+  "gold": "memory:feedback_check_before_reporting_numbers",
+  "A": {
+   "rank_all": 3,
+   "top5": [
+    "memory:project_next_session_tasks",
+    "memory:feedback_template_kit_principle",
+    "memory:feedback_check_before_reporting_numbers",
+    "hook:block-visible-windows",
+    "rule:investigation-discipline"
+   ]
+  },
+  "B": {
+   "rank_all": 1,
+   "top5": [
+    "memory:feedback_check_before_reporting_numbers",
+    "script:external-watchdog",
+    "script:mcp-direct-launch",
+    "hook:secret-scan",
+    "memory:feedback_git_auth_probe_erases_login"
+   ]
+  }
+ },
+ {
+  "qid": "n05",
+  "question": "깃허브 토큰 만료 교체 얘기 그만해 내가 알아서 할게",
+  "gold": "memory:feedback_token_scope_user_handles",
+  "A": {
+   "rank_all": 2,
+   "top5": [
+    "memory:reference_audit_tokens",
+    "memory:feedback_token_scope_user_handles",
+    "memory:feedback_token_rotation_user_owned",
+    "script:dashboard",
+    "script:statusline_context"
+   ]
+  },
+  "B": {
+   "rank_all": 1,
+   "top5": [
+    "memory:feedback_token_scope_user_handles",
+    "memory:project_autonomous_until_20261224",
+    "memory:feedback_auto_cleanup_own_artifacts",
+    "memory:feedback_daily_toolkit_gap_check",
+    "memory:feedback_public_repo_owner_decision"
+   ]
+  }
+ },
+ {
+  "qid": "n06",
+  "question": "비공개 저장소 clone 시험했더니 로그인이 날아가서 push 가 안 돼",
+  "gold": "memory:feedback_git_auth_probe_erases_login",
+  "A": {
+   "rank_all": 1,
+   "top5": [
+    "memory:feedback_git_auth_probe_erases_login",
+    "memory:reference_aitokendash_collab",
+    "memory:feedback_public_repo_owner_decision",
+    "memory:feedback_approved_propagation_no_stop",
+    "memory:feedback_dynamic_not_pc_local"
+   ]
+  },
+  "B": {
+   "rank_all": 9,
+   "top5": [
+    "memory:feedback_push_after_each_dev",
+    "memory:feedback_pull_review_before_push",
+    "memory:feedback_git_push_autonomous",
+    "memory:feedback_user_gives_category_i_fill_details",
+    "script:verify-fresh-clone"
+   ]
+  }
+ },
+ {
+  "qid": "n07",
+  "question": "테스트 타임아웃은 일단 길게 잡고 한 달 뒤에 줄이자",
+  "gold": "memory:project_test_time_limit_generous",
+  "A": {
+   "rank_all": 10,
+   "top5": [
+    "memory:feedback_measurement_two_deaths",
+    "hook:inject-compact-reminder",
+    "rule:no-visible-windows",
+    "rule:complete-output",
+    "hook:block-visible-windows"
+   ]
+  },
+  "B": {
+   "rank_all": 42,
+   "top5": [
+    "memory:feedback_template_kit_principle",
+    "memory:feedback_third_person_humble",
+    "script:resolve-plugin-order",
+    "script:context-usage-pct",
+    "script:test-workflow-run-e2e"
+   ]
+  }
+ },
+ {
+  "qid": "n08",
+  "question": "고치기 전 버전에서 실패하고 고친 뒤 통과하는 걸 꼭 보여줘",
+  "gold": "memory:feedback_reverse_verify_mandatory",
+  "A": {
+   "rank_all": 2,
+   "top5": [
+    "memory:feedback_prove_cause_before_fix",
+    "memory:feedback_reverse_verify_mandatory",
+    "memory:feedback_statusline_problems_fix_first",
+    "memory:feedback_explain_ids_in_parentheses",
+    "rule:model-release-notes"
+   ]
+  },
+  "B": {
+   "rank_all": 8,
+   "top5": [
+    "memory:feedback_page_fit_verification",
+    "memory:feedback_approve_before_apply",
+    "memory:feedback_verify_before_report",
+    "memory:feedback_full_page_content_fit",
+    "memory:feedback_nongttaengi_means_full_survey"
+   ]
+  }
+ },
+ {
+  "qid": "n09",
+  "question": "playwright 화면 시험 깨지면 시키지 않아도 직접 띄워서 봐",
+  "gold": "memory:feedback_browser_tests_proactive",
+  "A": {
+   "rank_all": 2,
+   "top5": [
+    "memory:feedback_no_deflection",
+    "memory:feedback_browser_tests_proactive",
+    "memory:feedback_screen_verify_required",
+    "script:crawl-collectui-v6",
+    "script:ci_tracked_tests"
+   ]
+  },
+  "B": {
+   "rank_all": 1,
+   "top5": [
+    "memory:feedback_browser_tests_proactive",
+    "memory:feedback_screen_verify_required",
+    "script:quality-self-check",
+    "script:render-motion",
+    "memory:feedback_zero_touch_automation"
+   ]
+  }
+ },
+ {
+  "qid": "n10",
+  "question": "다른 창이 잠가 둔 파일 때문에 기다리지 말고 넘겨받아 써",
+  "gold": "memory:feedback_dont_wait_on_other_session",
+  "A": {
+   "rank_all": 2,
+   "top5": [
+    "memory:feedback_low_ram_conservative",
+    "memory:feedback_dont_wait_on_other_session",
+    "memory:feedback_auto_pull_on_behind",
+    "memory:feedback_split_gate_vs_nogate_dev",
+    "rule:no-visible-windows"
+   ]
+  },
+  "B": {
+   "rank_all": 66,
+   "top5": [
+    "memory:feedback_template_kit_principle",
+    "memory:feedback_no_version_suffix",
+    "script:audit_file_write",
+    "script:weekly-audit",
+    "rule:file-locking-policy"
+   ]
+  }
+ },
+ {
+  "qid": "n11",
+  "question": "ChatGPT 검토 판정 종류가 몇 가지였지 번호로 요청해",
+  "gold": "memory:feedback_review_verdict_8types",
+  "A": {
+   "rank_all": 1,
+   "top5": [
+    "memory:feedback_review_verdict_8types",
+    "memory:project_temp_claude_reviewer_20261224",
+    "memory:feedback_report_request_closure_explicitly",
+    "memory:feedback_explain_ids_in_parentheses",
+    "memory:feedback_collab_report_evidence_upfront"
+   ]
+  },
+  "B": {
+   "rank_all": 1,
+   "top5": [
+    "memory:feedback_review_verdict_8types",
+    "memory:project_temp_claude_reviewer_20261224",
+    "memory:feedback_collab_report_evidence_upfront",
+    "memory:feedback_report_request_closure_explicitly",
+    "memory:feedback_report_commit_include_ledger"
+   ]
+  }
+ },
+ {
+  "qid": "n12",
+  "question": "게이트 워커 수를 환경변수로 박아두지 마",
+  "gold": "memory:feedback_gate_workers_auto",
+  "A": {
+   "rank_all": 2,
+   "top5": [
+    "script:install",
+    "memory:feedback_gate_workers_auto",
+    "memory:feedback_auto_compact_must_fire",
+    "script:web-cli-auto-bridge",
+    "memory:feedback_push_after_each_dev"
+   ]
+  },
+  "B": {
+   "rank_all": 5,
+   "top5": [
+    "memory:feedback_no_user_stop",
+    "memory:feedback_no_version_suffix",
+    "script:orca-status",
+    "script:dashboard",
+    "memory:feedback_gate_workers_auto"
+   ]
+  }
+ },
+ {
+  "qid": "o01",
+  "question": "내가 만든 임시 파일이랑 백업은 확인 끝나면 스스로 정리해",
+  "gold": "memory:feedback_auto_cleanup_own_artifacts",
+  "A": {
+   "rank_all": 3,
+   "top5": [
+    "memory:feedback_verify_before_report",
+    "memory:feedback_nongttaengi_means_full_survey",
+    "memory:feedback_auto_cleanup_own_artifacts",
+    "memory:feedback_run_before_handing_commands",
+    "rule:failure-mode"
+   ]
+  },
+  "B": {
+   "rank_all": 1,
+   "top5": [
+    "memory:feedback_auto_cleanup_own_artifacts",
+    "memory:feedback_stash_push_pop_trap",
+    "script:own-cleanup",
+    "memory:feedback_git_push_autonomous",
+    "rule:cleanup-policy"
+   ]
+  }
+ },
+ {
+  "qid": "o02",
+  "question": "훅이 불러오는 라이브러리 고치다 문법 오류 나면 셸이 다 막혀",
+  "gold": "memory:feedback_hook_lib_patch_safety",
+  "A": {
+   "rank_all": 3,
+   "top5": [
+    "memory:project_next_session_tasks",
+    "memory:feedback_template_kit_principle",
+    "memory:feedback_hook_lib_patch_safety",
+    "rule:ui-component-matrix",
+    "memory:feedback_low_ram_conservative"
+   ]
+  },
+  "B": {
+   "rank_all": 6,
+   "top5": [
+    "rule:ui-component-matrix",
+    "script:statusline_context",
+    "script:statusline_user_spec",
+    "rule:ui-component-matrix",
+    "memory:feedback_daily_toolkit_gap_check"
+   ]
+  }
+ },
+ {
+  "qid": "o06",
+  "question": "명령은 파워셸 기준으로 줘 리눅스 말고",
+  "gold": "memory:feedback_windows_first_commands",
+  "A": {
+   "rank_all": 1,
+   "top5": [
+    "memory:feedback_windows_first_commands",
+    "memory:feedback_low_ram_conservative",
+    "memory:feedback_collab_report_evidence_upfront",
+    "memory:feedback_no_whitespace_design",
+    "memory:feedback_no_mock_default"
+   ]
+  },
+  "B": {
+   "rank_all": 18,
+   "top5": [
+    "script:build-100-areas-v2",
+    "memory:feedback_idle_measure_solo_not_defer",
+    "memory:feedback_auto_install_no_ask",
+    "memory:feedback_statusline_problems_fix_first",
+    "memory:feedback_no_user_stop"
+   ]
+  }
+ }
+]
