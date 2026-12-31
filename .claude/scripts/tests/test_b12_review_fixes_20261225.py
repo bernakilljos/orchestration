@@ -74,7 +74,7 @@ def test_regression_gate_light_only_for_targets(tmp_path, monkeypatch):
 # ── D2 · D2b ──
 def _g(r, *a, check=True):
     p = subprocess.run(["git", "-C", str(r), "-c", "user.email=t@example.invalid", "-c", "user.name=t", *a],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     if check and p.returncode:
         raise AssertionError(p.stderr)
     return p

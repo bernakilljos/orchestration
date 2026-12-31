@@ -980,30 +980,20 @@
     용도: 스케줄 태스크·워치독이 필요 없는 머신 (노트북·임시 환경·CI) 에서
           세션 시작 부하와 schtasks 오염을 0 으로.
 
-  [라우팅 정책 — Opus 5.5 default (2026-09-22) · Fable 5.1/Mythos 5.1 (2026-09-01) · Sonnet 5]
-    기본 라우터가 4.8 중심·Fable 5 신중 승격·Sonnet 5 비용 검토 중으로 설계됨:
-      설계·리팩토링·애매한 태스크 → Opus 4.8 + Extended Thinking + /effort xhigh (1M context, 128k 출력)
-      초난도·다각 검증 → Opus 4.8 + ultracode (Dynamic Workflows) — v2.1.206 에서 findings quality 개선
-      Mythos-class (Opus 2회 fail / long-running / vision-heavy) → Fable 5 + /effort mythos
-      균형형 (신규 티어) → Sonnet 5 (2026-07-02 출시, Opus 4.7 계열 tokenizer)
-      단순 구현 < 200줄 → Sonnet 4.6 (저비용, Sonnet 5 승격 검토 중 — 토큰 30%↑)
+  [라우팅 정책 — 모델 이름·단가 정본 = .claude/config/ai-registry.yaml (여기에 버전·가격을 옮겨 적지 않음)]
+      설계·리팩토링·애매한 태스크 → Opus (기본)
+      초난도·다각 검증 → Opus + ultracode (Dynamic Workflows)
+      Mythos-class (Opus 2회 fail / long-running / vision-heavy) → Fable + /effort mythos
+      균형형·단순 구현 < 200줄 → Sonnet
       대량 구현 > 800k 토큰 → Codex (사용자 명시 때 · 워커 최대 2)
-      검증 → Haiku 4.5 (기본), 500k+ 초장문/멀티모달만 Gemini Flash
+      검증 → Haiku (기본), 500k+ 초장문/멀티모달만 Gemini Flash
       보안 패턴 검사 → security-guidance plugin (Anthropic 공식, 모델 호출 0회)
-      데이터 시각화·차트 → /dataviz (v2.1.198 built-in, color-palette validator)
+      데이터 시각화·차트 → /dataviz (color-palette validator)
 
-    가격 (2026-07-01 기준):
-      Opus 4.8 (default): $5/$25 per MTok · Fast $10/$50 (2.5x 속도)
-      Fable 5 (Mythos-class, 2026-07-01 RESTORED): $10/$50 per MTok · 128k 출력
-        model ID: claude-fable-5
-        일일 budget 20% 게이트 (route.py --check claude-fable-5)
-        30-day data retention 요구 (zero-data-retention 환경 불가)
-        단발 $5+ 예상 시 사용자 사전 승인 (cost critical)
-        cyber/bio/chem/distillation → Anthropic 자동 Opus fallback (5% 미만 trigger)
-      Sonnet 5 (2026-07-02 신규): 새 tokenizer → 텍스트당 ~30% 토큰 증가
-        model ID: claude-sonnet-5
-        비용 재산정 필요 (겉보기 요금표 같아도 실효 비용 ↑)
-        v2.1.201+ 에서 mid-conversation harness reminder 제거
+    Fable 을 쓸 때:
+      주간 Fable 비중 50% 게이트 (route.py --check <모델>) · 단발 $5+ 예상 시 사용자 사전 승인
+      30-day data retention 요구 (zero-data-retention 환경 불가)
+      cyber/bio/chem/distillation → Anthropic 자동 Opus fallback
 
     비용 계산 (2026-07-13 pricing.py 갱신):
       .claude/scripts/lib/pricing.py 에 tokenizer_factor 도입
@@ -1013,13 +1003,13 @@
 
     자동 fallback:
       Claude quota 소진 → Codex
-      Fable 5 일일 20% cap 도달 → Opus 4.8 + 사용자 알림
-      Fable 5 재-suspend (Anthropic 공지 시) → route.py SUSPEND_MODELS 추가 → Opus 4.8 자동 fallback
+      주간 Fable 비중 50% 도달 → Opus + 사용자 알림
+      Fable 사용 중단 (Anthropic 공지 시) → route.py SUSPEND_MODELS 추가 → Opus 자동 fallback
       모든 quota 소진 → WAIT (가장 빠른 복구까지 지수 backoff)
 
-    게이트 확인:
-      python .claude/scripts/route.py --check claude-fable-5
-      python .claude/scripts/route.py --check claude-opus-4-8
+    게이트 확인 (모델 이름은 정본에서 읽음):
+      python -X utf8 -c "import sys; sys.path.insert(0, '.claude/scripts/lib'); import ai_registry as r; print(r.select_by_tier('mythos_class')[0])"
+      python .claude/scripts/route.py --check <위에서 나온 이름>
 
   [Claude Code v2.1.166+ fallbackModel cascade (settings.json 자동 등록)]
     .claude/settings.json 의 root level "fallbackModel" 필드:
@@ -3403,3 +3393,5 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2026-12-31 웹 관제 3D 를 관제실 모양으로 바꿈 (R375 사용자 확정 시안): 구역마다 책상·서버·저장 장치가 있고 연결선은 바닥을 따라간다 · Agent·전파 대상은 기록된 수만큼 책상·작업대가 생기고 7개째부터 «+N» · 기록 없는 구역은 화면이 꺼진 점선 · 8단계 흐름은 위쪽에서 3D 오른쪽으로 옮기고 범례를 더함 · 2D 전환·클릭 상세는 그대로
 - 2026-12-31 화면 캡처 개인정보 차단 (R800): design-gate.py 의 capture-record·discover-record·image-baseline 이 그림에서 전화·주민·카드번호를 읽으면 저장하지 않음(글자 인식 = 설치된 Tesseract, 패턴 = lib/redact.py) · Tesseract 가 없으면 personal_check=unknown 으로 남고 review-pack 의 personal_unchecked 에 나옴 · 이름·주소·이메일은 못 가리므로 시험 데이터로 찍을 것
 - 2026-12-31 협업 검토 항목 중복 등록: 종결된 항목에 이미 붙어 있던 번호 줄이 새 항목으로 다시 열리지 않음(ai-collab-report.py) · 종결된 항목에 대한 새로운 글은 전처럼 새 항목으로 등록
+- 2026-12-31 /effort mythos·auto-planner 안내의 옛 모델 이름 정리: 실행할 Fable 모델은 ai-registry.yaml 의 mythos_class 첫 모델에서 읽는다 · 문서에 버전·단가를 적지 않음 (전에는 더 비싼 옛 모델 Fable 5 를 부르라고 안내)
+- 2026-12-31 웹 관제 보완 (R375 독립 판정): 2D 구역·연결선 색을 3D·범례와 같게 함 · 키보드(Enter·Space)로 구역을 골라도 선택 위치가 유지되고 화면이 밀리지 않음 · 토폴로지 기록이 비면 이전 상세를 지움 · 전파 대상과 Agent 자리에 기록된 이름을 표시하고 불은 그 대상의 상태를 따름 (새 수집 없음)

@@ -33,19 +33,20 @@ description: 사용자 요청·결함 지적 받으면 즉시 자동 활성. 5�
 - 사용자가 Codex 를 명시하면 task-instruction.md 로 위임 (R337 · 그 밖엔 메인 직접 기본 · 5축 판단)
 - 메타 분석 (우리 시스템 매핑 등) 은 Claude 직접
 
-#### Path 2 — Mythos-class 자동 승격 (Opus 5 fail 시)
-같은 task 에서 Opus 5 가 2회 연속 fail (post-codex-verify hallucination 또는 INCONCLUSIVE) → **3회차는 Fable 5 자동 승격**.
+#### Path 2 — Mythos-class 자동 승격 (Opus fail 시)
+같은 task 에서 Opus 가 2회 연속 fail (post-codex-verify hallucination 또는 INCONCLUSIVE) → **3회차는 Fable 자동 승격**.
 
-> **sub-agent depth**: v2.1.172~224 는 depth 5, **v2.1.225+ (2026-07-24) 부터 default depth 3** (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1` 로 nesting 비활성). Fable 5 orchestrator 가 Dynamic Workflows 안에서 깊은 위임 chain 가능 — Opus 5 가 표면 task 만 검증하다 fail 할 때 Fable 5 는 task 를 더 깊게 분해해서 재공략. Dynamic workflow 는 medium (≤15 agents) default (`workflowSizeGuideline` 설정 으로 조정).
+> **sub-agent depth**: v2.1.172~224 는 depth 5, **v2.1.225+ (2026-07-24) 부터 default depth 3** (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1` 로 nesting 비활성). Fable orchestrator 가 Dynamic Workflows 안에서 깊은 위임 chain 가능 — Opus 가 표면 task 만 검증하다 fail 할 때 Fable 은 task 를 더 깊게 분해해서 재공략. Dynamic workflow 는 medium (≤15 agents) default (`workflowSizeGuideline` 설정 으로 조정).
 
 ```bash
 # 1. 게이트 확인
-python .claude/scripts/route.py --check claude-fable-5
+M=$(python -X utf8 -c "import sys; sys.path.insert(0, '.claude/scripts/lib'); import ai_registry as r; print(r.select_by_tier('mythos_class')[0])")
+python .claude/scripts/route.py --check "$M"
 # exit 0 = 사용 가능 / exit 1 = budget·quota 차단
 
 # 2. 사용 가능 → /effort mythos 모드로 재시도
 #  단발 예상 $5+ 시 사용자 승인 (cost critical)
-# 3. 차단 → Opus 4.8 재시도 (지수 backoff) 또는 사용자 결정 위임
+# 3. 차단 → Opus 재시도 (지수 backoff) 또는 사용자 결정 위임
 ```
 
 상세: `plugins/exec_orch/commands/effort-mythos.md` · CLAUDE.md § 3.2 Mythos-class 행

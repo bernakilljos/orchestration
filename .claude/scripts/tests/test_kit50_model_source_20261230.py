@@ -141,6 +141,14 @@ def test_auto_compact_guide_matches_the_hook_defaults():
         assert re.search(rf"`{name}`\s*\((?:기본 )?{value}%?\)", guide), (name, value)
 
 
+# 12-31: «/effort mythos» 가 옛 Fable 이름과 단가를 안내해, 그대로 따르면 더 비싼 옛 모델을 불렀다 — 이름은 정본의 mythos_class 첫 모델에서 읽는다
+@pytest.mark.parametrize("rel", ["exec_orch/commands/effort-mythos.md", "exec_orch/skills/auto-planner.md"])
+def test_mythos_guides_take_the_model_from_registry(rel):
+    text = (ROOT / "plugins" / rel).read_text(encoding="utf-8")
+    assert re.findall(r"(?:Opus|Sonnet|Haiku|Fable|Mythos) ?[0-9]|claude-(?:opus|sonnet|haiku|fable|mythos)-[0-9]|[$][0-9]+/[$][0-9]+", text) == []
+    assert "select_by_tier('mythos_class')[0]" in text
+
+
 @pytest.mark.parametrize("rel", ["exec_orch/skills/route_dispatch.md", "exec_orch/skills/prompt-techniques.md", "review_qa/skills/haiku-validator.md"])
 def test_routing_guides_do_not_copy_prices_or_versions(rel):
     """가격·모델 판 번호는 pricing.py·ai-registry.yaml 이 정본 · 없는 상태 파일을 안내하지 않는다."""

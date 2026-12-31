@@ -152,15 +152,18 @@ def test_served_page_and_state_include_topology(wc):
 _STUB = r"""
 const fs=require('fs');const cfg=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const els={};let writes=0;
 function el(){let h='';return {attrs:{},textContent:'',setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]},addEventListener(){},
- querySelectorAll(){return []},set innerHTML(v){h=v;writes++},get innerHTML(){return h}}}
-global.document={hidden:true,getElementById:i=>els[i]||(els[i]=el()),addEventListener(){}};global.window=global;global.addEventListener=()=>{};
+ nodes:[],querySelectorAll(){return this.nodes},contains(x){return this.nodes.includes(x)},
+ set innerHTML(v){h=v;writes++;if(this.nodes.includes(document.activeElement))document.activeElement=null;
+  this.nodes=[...v.matchAll(/data-id="([^"]*)"/g)].map(m=>({getAttribute:()=>m[1],focus(){document.activeElement=this}}))},get innerHTML(){return h}}}
+global.document={hidden:true,activeElement:null,getElementById:i=>els[i]||(els[i]=el()),addEventListener(){}};global.window=global;global.addEventListener=()=>{};
 const store=Object.assign({},cfg.store);
 Object.defineProperty(global,'localStorage',{configurable:true,get(){if(cfg.blocked)throw new Error('blocked');return {getItem:k=>k in store?store[k]:null,setItem:(k,v)=>{store[k]=v}}}});
 global.matchMedia=()=>({matches:!!cfg.calm});global.setInterval=()=>0;global.fetch=()=>new Promise(()=>{});
 Object.defineProperty(global,'navigator',{configurable:true,value:{sendBeacon(){return true}}});
 (0,eval)(cfg.js+"\n;globalThis.__twin=twin;");
-const out=[];for(const st of cfg.steps){if(st.click)els[st.click].onclick();else{writes=0;__twin(st.t)}
- out.push({html:els.twin?els.twin.innerHTML:'',writes,store:Object.assign({},store),pressed:els.tw3b.ariaPressed})}
+const out=[];for(const st of cfg.steps){let stopped=false;if(st.click)els[st.click].onclick();
+ else if(st.key){const g=els.twin.nodes.find(x=>x.getAttribute()===st.on);g.focus();g.onkeydown({key:st.key,preventDefault(){stopped=true}})}else{writes=0;__twin(st.t)}
+ out.push({stopped,focus:document.activeElement?document.activeElement.getAttribute():null,detail:els.twd?els.twd.innerHTML:'',html:els.twin?els.twin.innerHTML:'',writes,store:Object.assign({},store),pressed:els.tw3b.ariaPressed})}
 fs.writeFileSync(process.argv[3],JSON.stringify(out));process.exit(0);
 """
 
@@ -331,3 +334,55 @@ def test_topology_carries_counts(wc):
     (wc.STATE / "active-agents.json").write_text(json.dumps([{"description": "a", "type": "E", "start_ts": "x"}]), encoding="utf-8")
     n = _nodes(wc.snapshot(git=_git("abc"))["topology"])
     assert n["agents"]["count"] == 1 and (n["prop"]["count"], n["prop"]["done"]) == (0, 0)
+
+
+# ── 12-31 독립 판정 보완: 2D 색 = 3D·범례, 키보드 선택 뒤 포커스, 빈 응답의 이전 상세, 기록에 있는 이름 ──
+@needs_node
+@pytest.mark.parametrize("mode", ["2d", "3d"])
+def test_state_color_is_same_in_both_views(wc, tmp_path, mode):
+    t = _topo(orch={"state": "진행 중"}, gate={"state": "실패"}, ledger={"state": "열린 요청 3건"})
+    h = _run_page(wc, tmp_path, [{"t": t}], store={"twMode": mode})[0]["html"]
+    got = {i: re.match(r'<g class="tw-n ?([a-z]*)', _group(h, i)).group(1) for i in ("orch", "gate", "agents", "github", "ledger", "peer0")}
+    assert got == {"orch": "run", "gate": "bad", "agents": "run", "github": "ok", "ledger": "", "peer0": "unk"}
+
+
+def test_2d_has_the_legend_colors(wc):
+    for k, v in (("ok", r"var\(--ok\)"), ("run", r"var\(--run\)"), ("bad", r"var\(--bad\)"), ("unk", "#64789a")):
+        assert re.search(r"(?m)(^|})\.tw-n\.%s rect\{stroke:%s[;}]" % (k, v), wc.PAGE), k
+    assert ".tw-n rect{fill:var(--in);stroke:var(--acc)" in wc.PAGE and ".tw-e{stroke:#2a8ca3" in wc.PAGE and ".tw-e.active{stroke:#22d3ee" in wc.PAGE
+
+
+@needs_node
+@pytest.mark.parametrize("mode", ["2d", "3d"])
+@pytest.mark.parametrize("key", ["Enter", " "])
+def test_keyboard_select_keeps_focus_and_does_not_scroll(wc, tmp_path, mode, key):
+    o = _run_page(wc, tmp_path, [{"t": _topo()}, {"key": key, "on": "gate"}, {"t": _topo(gate={"state": "실패"})}], store={"twMode": mode})
+    assert o[1]["stopped"] and o[1]["focus"] == "gate" and "<b>gate</b>" in o[1]["detail"]
+    assert o[2]["focus"] == "gate" and "실패" in o[2]["detail"]               # 주기 갱신으로 다시 그려도 유지
+
+
+@needs_node
+def test_other_key_and_redraw_do_not_take_focus(wc, tmp_path):
+    o = _run_page(wc, tmp_path, [{"t": _topo()}, {"t": _topo(gate={"state": "실패"})}, {"key": "a", "on": "gate"}])
+    assert o[1]["focus"] is None and not o[2]["stopped"] and "<b>" not in o[2]["detail"]
+
+
+@needs_node
+@pytest.mark.parametrize("bad", [{"nodes": [], "edges": []}, {"nodes": [], "edges": [], "error": "토폴로지 계산 실패: X"}, None])
+def test_empty_state_clears_old_detail(wc, tmp_path, bad):
+    o = _run_page(wc, tmp_path, [{"t": _topo()}, {"key": "Enter", "on": "gate"}, {"t": bad}, {"t": _topo()}])
+    assert "<b>gate</b>" in o[1]["detail"] and "<b>" not in o[2]["detail"] and "<b>gate</b>" in o[3]["detail"]
+
+
+@needs_node
+def test_seats_show_recorded_names_and_their_own_state(wc, tmp_path):
+    t = _topo(prop={"count": 2, "done": 1, "seats": [{"name": "A<b>", "on": False}, {"name": "LONG_NAME_PROJECT", "on": True}]})
+    g = _group(_run_page(wc, tmp_path, [{"t": t}])[0]["html"], "prop")
+    assert re.findall(r'class="nm"[^>]*>([^<]*)<', g) == ["A&lt;b&gt;", "LONG_NAME…"]
+    assert g.index('class="off"') < g.index('class="lit"')                     # 불이 켜진 자리 = 그 대상
+
+
+def test_topology_seats_come_from_records(wc):
+    (wc.STATE / "active-agents.json").write_text(json.dumps([{"description": "a", "type": "Explore", "start_ts": "x"}, {"description": "b", "start_ts": "x"}]), encoding="utf-8")
+    n = _nodes(wc.snapshot(git=_git("abc"))["topology"])
+    assert [x["name"] for x in n["agents"]["seats"]] == ["Explore", "Agent"] and n["prop"]["seats"] == []

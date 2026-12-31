@@ -854,7 +854,8 @@ def topology(s: dict, now: float | None = None, git=_git, device=None) -> dict:
          observed=bool(gate.get("running")) or gate.get("last_status") not in (None, UNK))
     node("agents", "Agent pool", f"실행 {len(ag.get('running') or [])}개",
          " · ".join(x["desc"] for x in (ag.get("running") or [])[:3]) or "실행 중인 하위 Agent 없음", observed=ag.get("known"),
-         count=len(ag.get("running") or []))
+         count=len(ag.get("running") or []),
+         seats=[{"name": _short(x.get("type") or "Agent"), "on": True} for x in (ag.get("running") or [])[:6]])
     node("ledger", "원장", f"열린 요청 {s.get('ledger_open', 0)}건",
          f"요청 원장 {'있음' if led_file else '없음'} · 협업 원장 {'있음' if collab_file else '없음'}"
          + (f" · {clo['id']} 종결 {clo['done']}/{clo['total']}" if clo else ""), observed=led_file or collab_file)
@@ -864,7 +865,8 @@ def topology(s: dict, now: float | None = None, git=_git, device=None) -> dict:
     tg = prop.get("targets") or []
     node("prop", "전파 대상", f"{sum(t['state'] == DONE for t in tg)}/{len(tg)} 현재 HEAD" if tg else UNK,
          " · ".join(f"{t['target']} {t['state']}" for t in tg[:4]) or "전파 기록 없음 (kit 복사 기록만 표시)", observed=bool(tg),
-         count=len(tg), done=sum(t["state"] == DONE for t in tg))
+         count=len(tg), done=sum(t["state"] == DONE for t in tg),
+         seats=[{"name": _short(t["target"]), "on": t["state"] == DONE} for t in tg[:6]])
 
     obs = {x["id"]: x["observed"] for x in n}
     gate_ev = bool(gate.get("running")) or recent(gate.get("last_at"))
@@ -1045,10 +1047,10 @@ footer{display:flex;justify-content:space-between;align-items:center;gap:12px}
 button{background:#1d4ed8;color:#fff;border:0;border-radius:8px;padding:9px 18px;font:inherit;cursor:pointer;white-space:nowrap;flex:none}
 button[disabled]{background:#26344b;color:#9fb0c8;cursor:not-allowed}
 .twin{margin-bottom:16px}.twin svg{display:block;width:100%;height:auto;max-height:640px}
-.tw-e{stroke:var(--line);stroke-width:2;fill:none}.tw-e.active{stroke:var(--unk);stroke-width:3;stroke-dasharray:10 6;animation:twflow 1.2s linear infinite}
+.tw-e{stroke:#2a8ca3;stroke-width:2;fill:none}.tw-e.active{stroke:#22d3ee;stroke-width:3;stroke-dasharray:10 6;animation:twflow 1.2s linear infinite}
 .tw-e.unknown{stroke:#64789a;stroke-dasharray:3 6}.tw-l{fill:var(--sub);font-size:11px;paint-order:stroke;stroke:var(--card);stroke-width:5px;stroke-linejoin:round}
-.tw-n rect{fill:var(--in);stroke:var(--line);stroke-width:1.5}.tw-n{cursor:pointer}.tw-n:focus{outline:none}.tw-n:focus rect,.tw-n.sel rect{stroke:var(--acc);stroke-width:2.5}
-.tw-n.ok rect{stroke:var(--ok)}.tw-n.unk rect{stroke:var(--unk);stroke-dasharray:5 4}.tw-n text{fill:var(--tx);font-size:14px;font-weight:600}.tw-n text.s{fill:var(--sub);font-size:12px;font-weight:400}
+.tw-n rect{fill:var(--in);stroke:var(--acc);stroke-width:1.5}.tw-n{cursor:pointer}.tw-n:focus{outline:none}.twin .tw-n:focus rect,.twin .tw-n.sel rect{stroke:#fff;stroke-width:2.5}
+.tw-n.ok rect{stroke:var(--ok)}.tw-n.run rect{stroke:var(--run)}.tw-n.bad rect{stroke:var(--bad)}.tw-n.unk rect{stroke:#64789a;stroke-dasharray:5 4}.tw-n text{fill:var(--tx);font-size:14px;font-weight:600}.tw-n text.s{fill:var(--sub);font-size:12px;font-weight:400}
 .tw-n.unk text.s{fill:var(--unk)}@keyframes twflow{to{stroke-dashoffset:-32}}@media (prefers-reduced-motion:reduce){.tw-e.active{animation:none}}
 .tw-m{display:inline-flex;gap:4px;margin-left:10px}.tw-m button{padding:2px 12px;font-size:12px;background:var(--in);color:var(--sub);border:1px solid var(--line);border-radius:6px}
 .tw-m button[aria-pressed=true]{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
@@ -1058,7 +1060,7 @@ button[disabled]{background:#26344b;color:#9fb0c8;cursor:not-allowed}
 .lg{display:grid;gap:5px;font-size:12px;color:var(--sub)}.lg span{padding-left:27px}.lg span::before{content:'';display:inline-block;width:14px;height:10px;margin:0 9px 0 -27px;border:2px solid var(--c);border-radius:3px;vertical-align:-1px}
 .lg .u::before{border-style:dashed}.lg .f::before{height:0;border-width:2px 0 0;border-radius:0;vertical-align:4px}.lg .f.u::before{border-top-style:dotted}
 .tw3 .tw-n{--tone:var(--acc)}.tw3 .tw-n.ok{--tone:var(--ok)}.tw3 .tw-n.run{--tone:var(--run)}.tw3 .tw-n.bad{--tone:var(--bad)}.tw3 .tw-n.unk{--tone:#64789a}
-.tw3 .tw-n rect{fill:#0b1628;stroke:var(--tone)}.tw3 .tw-n text{font-size:17px}.tw3 .tw-n text.s{font-size:14px}.tw3 .tw-l{font-size:14px;fill:#b9cbe4;stroke:#0c182b}
+.tw3 .tw-n rect{fill:#0b1628;stroke:var(--tone)}.tw3 .tw-n text{font-size:17px}.tw3 .tw-n text.s{font-size:14px}.tw3 .tw-n text.nm{font-size:14px;font-weight:600;fill:#dbe8fb;paint-order:stroke;stroke:#0c182b;stroke-width:4px;stroke-linejoin:round}.tw3 .tw-l{font-size:14px;fill:#b9cbe4;stroke:#0c182b}
 .tw3 .tw-n:focus rect,.tw3 .tw-n.sel rect{stroke:#fff}.tw3 .tw-n:hover .rt,.tw3 .tw-n:focus .rt,.tw3 .tw-n.sel .rt{fill:#22395f}
 .tw3 .ft{fill:url(#gT)}.tw3 .fl{fill:url(#gL)}.tw3 .fr{fill:url(#gR)}.tw3 .ft,.tw3 .fl,.tw3 .fr{stroke:#6f8bb8;stroke-opacity:.45;stroke-width:.6;stroke-linejoin:round}
 .tw3 .rt{fill:#182a47;stroke:var(--tone);stroke-width:1.6}.tw3 .rl{fill:#0c1729}.tw3 .rr{fill:#101e35}.tw3 .rg{fill:none;stroke:#2a4066;stroke-width:1}.tw3 .wl{fill:#7fb2e6;fill-opacity:.09;stroke:#8fbdea;stroke-opacity:.35;stroke-width:.8}
@@ -1115,12 +1117,14 @@ function links(c){const l=Object.entries(c.links||{}).filter(x=>x[1].startsWith(
 function row(n,v){return v===''||v==null?'':'<dt>'+esc(n)+'</dt><dd>'+v+'</dd>'}
 // TW-1: 배치 좌표만 화면 고정 — 노드·상태·간선은 서버 기록 (다른 PC 는 기록에 있는 만큼 아래로)
 const TWP={collab:[500,40],pc:[140,140],orch:[500,190],agents:[860,120],gate:[860,250],ledger:[670,320],github:[330,320],prop:[500,410]};
-let twSel=null,twLast=null,twSig='',twMode='3d',twMid=0;
+let twSel=null,twFoc=null,twLast=null,twSig='',twMode='3d',twMid=0;
 try{if(localStorage.getItem('twMode')==='2d')twMode='2d'}catch(_){}   // 저장이 막힌 브라우저 = 매번 3D 로 시작
 function twSet(m){twMode=m;try{localStorage.setItem('twMode',m)}catch(_){}twBtn();if(twLast)twin(twLast)}
 function twBtn(){$('tw3b').ariaPressed=String(twMode==='3d');$('tw2b').ariaPressed=String(twMode==='2d')}
 $('tw3b').onclick=()=>twSet('3d');$('tw2b').onclick=()=>twSet('2d');twBtn();
 function twPos(id,i){if(TWP[id])return TWP[id];return [140,250+90*(+String(id).replace('peer','')||0)]}
+// 상태 색 = 범례와 같게, 2D·3D 공용
+function twTone(n){const v=TONE[ko(n.state)];return !n.observed?'unk':v==='완료'?'ok':v==='진행'||(n.id==='agents'&&n.count)?'run':v==='실패'?'bad':''}
 function twDetail(){const n=twLast&&twLast.nodes.filter(x=>x.id===twSel)[0];
  $('twd').innerHTML=n?'<b>'+esc(n.label)+'</b> · '+esc(ko(n.state))+' · '+esc(n.detail):'구역을 누르면 근거가 여기 표시됩니다'}
 // 3D = 외부 라이브러리 없는 등각 SVG 관제실 (12-31 사용자 확정 시안). 가구·방 배치는 노드 종류, 색·흐름·개수는 서버 기록만 따른다
@@ -1153,6 +1157,8 @@ function twSolid(cx,cy){
  return {p,q,box,face,side,flat,desk,chair,rack,plant}}
 function twSlots(n){return [[-52,-34],[0,-34],[52,-34],[-52,34],[0,34],[52,34]].slice(0,Math.min(6,Math.max(1,n)))}
 function twMore(s,c){if(c<=6)return '';const a=s.p(80,84,6).split(',');return '<text class="s" x="'+a[0]+'" y="'+a[1]+'" text-anchor="middle">+'+(c-6)+'</text>'}
+// 자리 이름 = 기록에 있는 전파 대상·Agent 역할만
+function twNames(s,n,z,cy){return (n.seats||[]).slice(0,6).map((v,i)=>{const q=twSlots(6)[i],a=s.p(q[0],q[1]-12,z).split(','),m=String(v.name);return '<text class="nm" x="'+a[0]+'" y="'+Math.max(a[1],cy-92).toFixed(1)+'" text-anchor="middle">'+esc(m.length>10?m.slice(0,9)+'…':m)+'</text>'}).join('')}
 function twShape(n,cx,cy){const s=twSolid(cx,cy),b=s.box,f=s.face,c=+n.count||0,on=n.observed?'lit':'';
  if(n.id==='pc'){const lap=n.state==='노트북',tower=String(n.state).startsWith('데스크톱');
   return s.rack(-62,-58,52,'')+s.plant(66,-66)+(lap?s.desk(4,-6,52,'')+b(24,14,2,23,4,-4)+s.flat('ky',4,-2,19,8,25.2)+b(24,1.5,30,25,4,-18)+f('lit',-16.5,-17,25,28,52)
@@ -1163,14 +1169,14 @@ function twShape(n,cx,cy){const s=twSolid(cx,cy),b=s.box,f=s.face,c=+n.count||0,
   return '<ellipse class="glow" cx="'+cx+'" cy="'+cy+'" rx="190" ry="110"/>'+b(74,74,8,0,0,0)+f('lit',74,-70,70,3,5)+s.side('lit',74,-70,70,3,5)+b(60,60,10,8,0,0)+f('lit',60,-54,54,12,14.5)+s.side('lit',60,-54,54,12,14.5)
    +s.q('bm',[[-34,34,18],[34,34,18],[34,-34,18],[58,-58,112],[-58,58,112]])+b(34,34,46,18,0,0)+[26,36,46].map((z,i)=>f('lit',34,-26,26-i*12,z,z+4)+s.side('lit',34,-26+i*12,26,z,z+4)).join('')+b(26,26,8,64,0,0)+f('lit',26,-20,20,67,69)+s.side('lit',26,-20,20,67,69)
    +b(13,13,18,76,0,0,'c')+'<circle class="glow" cx="'+e[0]+'" cy="'+e[1]+'" r="40"/>'}
- if(n.id==='agents')return twSlots(c).map((v,i)=>s.desk(v[0],v[1]-6,21,i<c?'lit':'off')+s.chair(v[0],v[1]+18)).join('')+twMore(s,c);
+ if(n.id==='agents')return twSlots(c).map((v,i)=>s.desk(v[0],v[1]-6,21,i<c?'lit':'off')+s.chair(v[0],v[1]+18)).join('')+twNames(s,n,52,cy)+twMore(s,c);
  if(n.id==='gate')return s.rack(-68,-60,60,on)+b(17,30,10,0,0,-50)+s.flat('ky',0,-50,14,30,10.2)+b(9,13,62,0,-44,0)+b(17,28,10,0,0,8)+s.flat('ky',0,8,14,28,10.2)+(on?f(on,0,-32,32,30,32):'')+b(9,13,62,0,44,0)+b(53,13,13,62,0,0)+(on?f(on,13,-42,42,66,71)+f(on,13,-47,-41,12,52)+f(on,13,41,47,12,52):'')+b(17,20,10,0,0,58)+s.flat('ky',0,58,14,20,10.2)+s.desk(-52,56,20,on);
  if(n.id==='ledger'){const cyl=(x,y,r,k)=>{const a=s.p(x,y,0).split(',').map(Number);return [...Array(k).keys()].map(i=>{const z=a[1]-i*19;
    return '<path class="fl" d="M'+(a[0]-r)+' '+(z-15)+'v15a'+r+' '+r/2+' 0 0 0 '+2*r+' 0v-15z"/><ellipse class="ft" cx="'+a[0]+'" cy="'+(z-15)+'" rx="'+r+'" ry="'+r/2+'"/>'+(on?'<path class="ln" d="M'+(a[0]-r*.86)+' '+(z+r*.26-7)+'a'+r+' '+r/2+' 0 0 0 '+(r*1.1).toFixed(1)+' '+(r*.2).toFixed(1)+'"/>':'')}).join('')};
   return s.rack(-62,-62,58,on)+s.rack(-30,-62,58,on)+cyl(34,-36,30,3)+cyl(-28,18,34,4)+cyl(40,44,24,2)}
  if(n.id==='github'){const dot=v=>{const a=s.p(v[0],31.5,v[1]).split(',');return '<circle class="lit" cx="'+a[0]+'" cy="'+a[1]+'" r="4.5"/>'};
   return [-58,-26,6].map(x=>s.rack(x,-58,66,on)).join('')+s.plant(66,-60)+s.flat('sh',8,18,48,24,.2)+b(44,18,60,0,0,12)+f('sl',30,-38,38,6,54)+(on?'<polyline class="ln" points="'+[s.p(-18,31,12),s.p(-18,31,47)].join(' ')+'"/><polyline class="ln" points="'+[s.p(-18,31,20),s.p(16,31,30),s.p(16,31,47)].join(' ')+'"/>'+[[-18,12],[-18,47],[16,47]].map(dot).join(''):'')+s.desk(48,62,24,'')}
- if(n.id==='prop'&&c)return twSlots(c).map((v,i)=>s.desk(v[0]-6,v[1]+12,17,'')+s.flat('sh',v[0]+5,v[1]-8,17,14,.2)+b(14,10,38,0,v[0],v[1]-12)+f(i<n.done?'lit':'off',v[1]-2,v[0]-10,v[0]+10,20,32)).join('')+twMore(s,c);
+ if(n.id==='prop'&&c)return twSlots(c).map((v,i)=>s.desk(v[0]-6,v[1]+12,17,'')+s.flat('sh',v[0]+5,v[1]-8,17,14,.2)+b(14,10,38,0,v[0],v[1]-12)+f((n.seats?(n.seats[i]||{}).on:i<n.done)?'lit':'off',v[1]-2,v[0]-10,v[0]+10,20,32)).join('')+twNames(s,n,54,cy)+twMore(s,c);
  return s.rack(-58,-56,50,'')+s.desk(6,-4,44,'')+b(24,1.5,26,26,6,-10)+s.chair(6,40)}
 function twRoom(n,x,y){const s=twSolid(x,y),R=TWR,w=(c,z)=>s.q(c,[[-R,R,z],[-R,-R,z],[R,-R,z]].concat([[R,-R,0],[-R,-R,0],[-R,R,0]]));
  return s.box(R,R,9,-9,0,0,'r')+s.flat('rg',0,0,R-6,R-6,.1)+w('wl',n.id==='orch'?0:26)}
@@ -1193,25 +1199,24 @@ function twDraw3(t){const P={},W={};let k=0,x0=-1,x1=1,y0=-1,y1=1;
  t.edges.forEach(e=>{const A=W[e.from],B=W[e.to];if(!A||!B)return;const r=twRoute(TW3[e.from]?e.from:'peer',TW3[e.to]?e.to:'peer',A,B),d='M'+r[0].map(v=>F(v[0],v[1])).join(' L');lab.push([e,twXY(r[1][0],r[1][1])]);
   o+='<path class="cab '+esc(e.state)+'" d="'+d+'"/><path class="tw-e '+esc(e.state)+'" d="'+d+'"/>';
   if(e.state==='active'&&!calm)o+=[0,-1.2].map(x=>'<circle class="pk" r="6"><animateMotion dur="2.4s" begin="'+x+'s" repeatCount="indefinite" path="'+d+'"/></circle>').join('')});
- t.nodes.slice().sort((a,b)=>P[a.id][1]-P[b.id][1]).forEach(n=>{const p=P[n.id],v=TONE[ko(n.state)],up=n.id==='orch'?192:158,y=p[1]-up,w=98,q=TWR*1.732;
-  const c=!n.observed?'unk':v==='완료'?'ok':v==='진행'||(n.id==='agents'&&n.count)?'run':v==='실패'?'bad':'';
-  o+='<g class="tw-n '+c+(n.id===twSel?' sel':'')+'" tabindex="0" data-id="'+esc(n.id)+'"><title>'+esc(n.detail)+'</title><polygon class="hit" points="'+[[-w,-up],[w,-up],[w,50-up],[q,0],[0,TWR+9],[-q,0],[-w,50-up]].map(v=>(p[0]+v[0]).toFixed(0)+','+(p[1]+v[1]).toFixed(0)).join(' ')+'"/>'
+ t.nodes.slice().sort((a,b)=>P[a.id][1]-P[b.id][1]).forEach(n=>{const p=P[n.id],up=n.id==='orch'?192:158,y=p[1]-up,w=98,q=TWR*1.732;
+  o+='<g class="tw-n '+twTone(n)+(n.id===twSel?' sel':'')+'" tabindex="0" data-id="'+esc(n.id)+'"><title>'+esc(n.detail)+'</title><polygon class="hit" points="'+[[-w,-up],[w,-up],[w,50-up],[q,0],[0,TWR+9],[-q,0],[-w,50-up]].map(v=>(p[0]+v[0]).toFixed(0)+','+(p[1]+v[1]).toFixed(0)).join(' ')+'"/>'
    +twRoom(n,p[0],p[1])+twShape(n,p[0],p[1])
    +'<rect x="'+(p[0]-w).toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+2*w+'" height="50" rx="8"/><text x="'+p[0].toFixed(1)+'" y="'+(y+21).toFixed(1)+'" text-anchor="middle">'+esc(n.label)+'</text><text class="s" x="'+p[0].toFixed(1)+'" y="'+(y+40).toFixed(1)+'" text-anchor="middle">'+esc(String(ko(n.state)).slice(0,22))+'</text></g>'});
  lab.forEach(v=>{o+='<text class="tw-l" x="'+v[1][0].toFixed(1)+'" y="'+(v[1][1]-8).toFixed(1)+'" text-anchor="middle">'+esc(v[0].label)+(v[0].state==='unknown'?' ?':'')+'</text>'});
  return o+'</svg>'}
-function twin(t){twLast=t;const sig=twMode+'|'+twSel+'|'+JSON.stringify(t||null);if(sig===twSig)return;twSig=sig;   // 값이 그대로면 다시 그리지 않음 (흐름이 3초마다 처음으로 돌아가지 않게)
- if(!t||!t.nodes.length){$('twin').innerHTML='<div class="미측정">'+esc((t&&t.error)||'토폴로지 기록 없음 (UNKNOWN)')+'</div>';return}
+function twin(t){twLast=t;const sig=twMode+'|'+twSel+'|'+JSON.stringify(t||null);if(sig===twSig)return;twSig=sig;const a=document.activeElement;twFoc=a&&$('twin').contains(a)?a.getAttribute('data-id'):null;   // 다시 그려도 키보드 위치 유지 · 값이 그대로면 다시 그리지 않음 (흐름이 3초마다 처음으로 돌아가지 않게)
+ if(!t||!t.nodes.length){$('twin').innerHTML='<div class="미측정">'+esc((t&&t.error)||'토폴로지 기록 없음 (UNKNOWN)')+'</div>';twDetail();return}
  if(twMode==='3d'){const w=$('twin');w.innerHTML=twDraw3(t);if(!twMid){twMid=1;w.scrollLeft=(w.scrollWidth-w.clientWidth)/2}twBind();return}   // 좁은 화면은 처음 한 번 가운데(허브)부터
  const P={};let h=460;t.nodes.forEach((n,i)=>{P[n.id]=twPos(n.id,i);h=Math.max(h,P[n.id][1]+50)});
  const W=170,H=56;let o='<svg viewBox="0 0 1000 '+h+'" role="img" aria-label="Digital Twin 토폴로지">';
  t.edges.forEach(e=>{const a=P[e.from],b=P[e.to];if(!a||!b)return;
   o+='<path class="tw-e '+esc(e.state)+'" d="M'+a[0]+' '+a[1]+' L'+b[0]+' '+b[1]+'"/><text class="tw-l" x="'+((a[0]+b[0])/2+6)+'" y="'+((a[1]+b[1])/2-6)+'">'+esc(e.label)+(e.state==='unknown'?' ?':'')+'</text>'});
- t.nodes.forEach(n=>{const p=P[n.id],k=n.observed?(TONE[ko(n.state)]==='완료'?'ok':''):'unk';
-  o+='<g class="tw-n '+k+(n.id===twSel?' sel':'')+'" tabindex="0" data-id="'+esc(n.id)+'"><title>'+esc(n.detail)+'</title><rect x="'+(p[0]-W/2)+'" y="'+(p[1]-H/2)+'" width="'+W+'" height="'+H+'" rx="10"/>'
+ t.nodes.forEach(n=>{const p=P[n.id];
+  o+='<g class="tw-n '+twTone(n)+(n.id===twSel?' sel':'')+'" tabindex="0" data-id="'+esc(n.id)+'"><title>'+esc(n.detail)+'</title><rect x="'+(p[0]-W/2)+'" y="'+(p[1]-H/2)+'" width="'+W+'" height="'+H+'" rx="10"/>'
    +'<text x="'+p[0]+'" y="'+(p[1]-4)+'" text-anchor="middle">'+esc(n.label)+'</text><text class="s" x="'+p[0]+'" y="'+(p[1]+16)+'" text-anchor="middle">'+esc(String(ko(n.state)).slice(0,22))+'</text></g>'});
  $('twin').innerHTML=o+'</svg>';twBind()}
-function twBind(){$('twin').querySelectorAll('.tw-n').forEach(g=>{const f=()=>{twSel=g.getAttribute('data-id');twin(twLast)};g.onclick=f;g.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' ')f()}});twDetail()}
+function twBind(){$('twin').querySelectorAll('.tw-n').forEach(g=>{const f=()=>{twSel=g.getAttribute('data-id');twin(twLast)};g.onclick=f;g.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();f()}};if(g.getAttribute('data-id')===twFoc)g.focus({preventScroll:true})});twDetail()}
 let busy=false,shown=0;   // 27차 W6: 한 번도 값을 못 받았으면 «이전 값» 이 없다
 function failHead(){const h=$('head');if(!/갱신 실패/.test(h.textContent))h.textContent+=shown?' · 갱신 실패 (아래는 이전 값)':' · 갱신 실패 (아직 값 없음)'}
 async function tick(){if(document.hidden||busy)return;busy=true;let got=0;const ac=new AbortController(),tmo=setTimeout(()=>ac.abort(),10000);   // 30차 D5: 응답이 멈추면 10초 뒤 끊고 «응답 없음» · 25차 #2: 200 응답 뒤 화면 그리기 오류를 «응답 없음» 으로 오판 · 27차 W4: got 0 응답 전 · 1 응답 받음 · 2 본문 해석 끝
