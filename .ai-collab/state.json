@@ -282,12 +282,12 @@
       "reported_at": "2026-12-28T01:27:09+00:00",
       "reviewed": false,
       "items_sig": "1e72b2845765",
-      "report_blob": "414da42f832cf4901c2d100621f54a56a841863b",
+      "report_blob": "960380039ea334ba700c2c15d641a9bed8cfcf64",
       "report_eps": [],
       "answered": {
         ".ai-collab/reviews/R375.md": "82fc0fc224b23e8d7d1c7909faf7d9511dd730c4"
       },
-      "report_body_updated_at": "2026-12-31T13:11:44+00:00"
+      "report_body_updated_at": "2026-12-31T16:41:42+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -599,7 +599,7 @@
       "reported_at": "2026-12-25T06:24:21+00:00",
       "reviewed": false,
       "items_sig": "959880698c7b",
-      "report_blob": "fa6fe98ee4761f7b53e84511da72f60dd012c41b",
+      "report_blob": "16eed29c66d3ee834ae7cde7e4ab3b6c2a188511",
       "report_eps": [
         {
           "path": ".ai-collab/requests/R792.md",
@@ -611,8 +611,7 @@
       "answered": {
         ".ai-collab/requests/R792.md": "3173a341d1c1c9677ffce05bcc8f8dd92f2af231"
       },
-      "report_body_updated_at": "2026-12-31T08:08:38+00:00",
-      "report_pushed_at": "2026-12-31T08:24:12+00:00"
+      "report_body_updated_at": "2026-12-31T16:41:30+00:00"
     },
     "R793": {
       "head_commit": "6be05163eef99f3afd80039051fdb1f2c0c51a8f",
@@ -692,7 +691,7 @@
       "reported_at": "2026-12-25T07:13:37+00:00",
       "reviewed": false,
       "items_sig": "a2e6a0cf2a8e",
-      "report_blob": "5a6ce48bcfbb50b0e3302ad3b65412a518844b3f",
+      "report_blob": "f9571448e16c5173fe58621a4369f45bbfc472a0",
       "report_eps": [
         {
           "path": ".ai-collab/requests/R796.md",
@@ -706,7 +705,7 @@
       },
       "head_override": true,
       "head_override_reason": "12-22 개정 지시 뒤 작업(3ac3e174 · 개정 커밋 후손) 연결",
-      "report_pushed_at": "2026-12-28T01:26:55+00:00"
+      "report_body_updated_at": "2026-12-31T16:41:29+00:00"
     },
     "R797": {
       "head_commit": "6be05163eef99f3afd80039051fdb1f2c0c51a8f",
@@ -772,7 +771,7 @@
       "reported_at": "2026-12-28T04:50:10+00:00",
       "reviewed": false,
       "items_sig": "5abe4e712e4b",
-      "report_blob": "e561f83c5e48ade3859d7e6af245563cbb690841",
+      "report_blob": "a3415525651b2e6c578e5aabaf6ee93117712be6",
       "report_eps": [
         {
           "path": ".ai-collab/requests/R799.md",
@@ -785,8 +784,7 @@
         ".ai-collab/requests/R799.md": "0676769461fb8e34bf1a61c545966f7d1db40ed3",
         ".ai-collab/reviews/R799.md": "3ca07d0a10f0de5bc283b3b668f43a5475cd8570"
       },
-      "report_body_updated_at": "2026-12-31T03:57:11+00:00",
-      "report_pushed_at": "2026-12-31T06:23:41+00:00"
+      "report_body_updated_at": "2026-12-31T16:41:32+00:00"
     },
     "R800": {
       "head_commit": "c9221b3c471e4897c928695bd8f4fa1551935705",
@@ -797,7 +795,7 @@
       "reported_at": "2026-12-20T16:32:38+00:00",
       "reviewed": false,
       "items_sig": "665f66b0cf05",
-      "report_blob": "0262be862a359c458e55f9a73fb265aae3137d95",
+      "report_blob": "66d407a0c746f466669b0ab9de73673991668273",
       "report_eps": [
         {
           "path": ".ai-collab/requests/R800.md",
@@ -809,8 +807,7 @@
       "answered": {
         ".ai-collab/requests/R800.md": "c8761b5a2293267885426c70bc8ce86561b7e0f8"
       },
-      "report_body_updated_at": "2026-12-31T11:34:05+00:00",
-      "report_pushed_at": "2026-12-31T13:10:15+00:00"
+      "report_body_updated_at": "2026-12-31T16:41:34+00:00"
     },
     "R801": {
       "head_commit": "c9221b3c471e4897c928695bd8f4fa1551935705",
@@ -868,7 +865,7 @@
       "reported_at": "2026-12-20T16:32:56+00:00",
       "reviewed": false,
       "items_sig": "665f66b0cf05",
-      "report_blob": "a85c99e8d81306be843f74c05e16a8a2594e7c1a",
+      "report_blob": "2dea5d9a8d696c33c95642b6f79503979a678ff8",
       "report_eps": [
         {
           "path": ".ai-collab/requests/R803.md",
@@ -880,8 +877,7 @@
       "answered": {
         ".ai-collab/requests/R803.md": "4ad9c52e5e873e53dc9abd8cffa297d0157c9996"
       },
-      "report_body_updated_at": "2026-12-31T08:08:42+00:00",
-      "report_pushed_at": "2026-12-31T08:24:12+00:00"
+      "report_body_updated_at": "2026-12-31T16:41:36+00:00"
     }
   },
   "last_head": "4206028577e977ca6f43a21867facc47e88581a0",
@@ -5329,12 +5325,6 @@
   },
   "replan_history": [
     {
-      "at": "2026-12-10T20:11:02+00:00",
-      "from": "R375@ce4fcf092c7f898a",
-      "to": "R375@0faec58ae2ba3de9",
-      "reason": "고착 기한 초과 6시간 (기아 방지 · 차단 가능성 확인 필요)"
-    },
-    {
       "at": "2026-12-11T03:32:44+00:00",
       "from": "R375@0faec58ae2ba3de9",
       "to": "R375@ce4fcf092c7f898a",
@@ -5627,11 +5617,17 @@
       "from": "R375@7ae27bbd7c3e42b0",
       "to": "R796#4",
       "reason": "고착 기한 초과 6시간 (기아 방지 · 차단 가능성 확인 필요)"
+    },
+    {
+      "at": "2026-12-31T15:54:43+00:00",
+      "from": "R796#4",
+      "to": "R375@7ae27bbd7c3e42b0",
+      "reason": "더 높은 우선순위 도착 (P1 < 이전 P10)"
     }
   ],
   "next_candidate": {
-    "id": "R796#4",
-    "since": "2026-12-31T13:11:27+00:00"
+    "id": "R375@7ae27bbd7c3e42b0",
+    "since": "2026-12-31T15:54:43+00:00"
   },
   "claims": {
     "R375@e94a469fed49cb54": "2026-12-28T01:26:02+00:00"
@@ -11069,8 +11065,8 @@
     "R375@fc9d6559024bb150": "2026-12-30T05:14:31+00:00",
     "R375@0c626a65ae75b2e9": "2026-12-30T11:16:47+00:00",
     "R375@d09a97564bf21ec3": "2026-12-30T22:06:07+00:00",
-    "R375@7ae27bbd7c3e42b0": "2026-12-31T06:23:48+00:00",
-    "R796#4": "2026-12-31T13:11:27+00:00"
+    "R796#4": "2026-12-31T13:11:27+00:00",
+    "R375@7ae27bbd7c3e42b0": "2026-12-31T15:54:43+00:00"
   },
   "review_approvals": [
     {
@@ -11769,12 +11765,12 @@
   ],
   "runnable": [
     {
-      "id": "R796#4",
-      "text": "R796#4 R796 같은 PC 두 작업본 동시 claim 차단 — 구현·역검증 끝 · 게이트·커밋·보고 남음"
-    },
-    {
       "id": "R375@7ae27bbd7c3e42b0",
       "text": "R375@7ae27bbd7c3e42b0 (검토 P1) AI 행동 및 과거 실패 재현: 기존 실제 보고/사용자 요구에서 지시 누락, 하드코딩, 중복 Hook, 승인 오판, 허위 완료, 타 저장소 혼입, 새 리뷰 누락을 비식별 fixture로 재현. 기대 행동 사전 정의,"
+    },
+    {
+      "id": "R796#4",
+      "text": "R796#4 R796 같은 PC 두 작업본 동시 claim 차단 — 구현·역검증 끝 · 게이트·커밋·보고 남음"
     },
     {
       "id": "R793#3",
