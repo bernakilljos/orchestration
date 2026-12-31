@@ -282,12 +282,12 @@
       "reported_at": "2026-12-28T01:27:09+00:00",
       "reviewed": false,
       "items_sig": "1e72b2845765",
-      "report_blob": "a69665e72b2d00f8af8c0be7e2ccfa7ad89e92be",
+      "report_blob": "8caebf84c7661a0909986d5350e4358c4f29321c",
       "report_eps": [],
       "answered": {
         ".ai-collab/reviews/R375.md": "82fc0fc224b23e8d7d1c7909faf7d9511dd730c4"
       },
-      "report_body_updated_at": "2026-12-30T23:54:26+00:00"
+      "report_body_updated_at": "2026-12-31T01:50:16+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -931,7 +931,7 @@
     ".ai-collab/reviews/R801.md": "e302479144c56381df557f251099a1552a9a4453",
     ".ai-collab/requests/R368.md": "b095c83f2377abfdb8b964cff8e0c9892aac9225"
   },
-  "last_poll_hit": "2026-12-30T23:41:13+00:00",
+  "last_poll_hit": "2026-12-31T01:28:16+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -1103,16 +1103,16 @@
       "sid": "711e9753c739"
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "1f408c67b155a24c399ef1c3063ff1d2c71e9e5c",
-      "at": "2026-12-30T23:41:13+00:00",
-      "n": 1,
-      "first": "2026-12-30T23:18:07+00:00",
+      "blob": "a025bf37558860321bd500c9e8103deb87e7f076",
+      "at": "2026-12-31T01:28:16+00:00",
+      "n": 2,
+      "first": "2026-12-31T00:20:30+00:00",
       "wh": "274cae30c5bbae2fdd152677e899b61b502f5787",
       "sid": "711e9753c739",
       "frr": true,
-      "read_blob": "1f408c67b155a24c399ef1c3063ff1d2c71e9e5c",
+      "read_blob": "a025bf37558860321bd500c9e8103deb87e7f076",
       "read_sid": "711e9753c739",
-      "read_at": "2026-12-30T23:54:22+00:00"
+      "read_at": "2026-12-31T01:45:41+00:00"
     }
   },
   "review_items_done": {
@@ -2679,6 +2679,11 @@
     "ccbeb1aae1da5681": {
       "rid": "R375",
       "at": "2026-12-30T22:38:23+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 4206028577e977ca6f43a21867facc47e88581a0"
+    },
+    "bd161fb66ce20a93": {
+      "rid": "R375",
+      "at": "2026-12-31T01:45:45+00:00",
       "evidence": "구조화 승인 신호 · evidence_sha 4206028577e977ca6f43a21867facc47e88581a0"
     }
   },
@@ -8420,6 +8425,13 @@
         "evidence": "원격 승인 42060285: 60d867c3 수정 및 2158f95a 현재 _user_decision_commit~_criteria_gate 사이 동일 본문 확인(전체 blob은 3ba62222→395b6f77, 별도 승인 파서 수정). test_design_checks_20261230.py 71ec1498의 15+9+12 표적 단언 및 test_ccbeb1aa_decision_exclusion_20261228.py b8d5ec38의 실제 Git CLI ",
         "at": "2026-12-30T22:38:23+00:00"
       }
+    },
+    "bd161fb66ce20a93": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 42060285: 기존 3d7f3731 1번의 증거 제출 지시가 재등록된 추적 항목. 원장 대표 ccbeb1aa done(7334e97a 승인 소비), 최종 증거 3f74a711 및 336 nodeid 제출, 110646 비교 확인. 별도 신규 기술 요구 없음.",
+        "at": "2026-12-31T01:45:45+00:00"
+      }
     }
   },
   "review_items_history": [
@@ -11571,6 +11583,15 @@
       "ident": "819128dff235698a",
       "commit": "7334e97a798940837e8691d5a3365ba087bb3d73",
       "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "bd161fb66ce20a93",
+      "evidence_sha": "4206028577e977ca6f43a21867facc47e88581a0",
+      "at": "2026-12-31T01:45:45+00:00",
+      "ident": "3c93a4d4b811d42a",
+      "commit": "46c67be09c6ef5d35ee49efba5a044014a1e1136",
+      "gen": 0
     }
   ],
   "runnable": [
@@ -11589,10 +11610,6 @@
     {
       "id": "R375@8f39808fe09f628e",
       "text": "R375@8f39808fe09f628e (검토 P1) 기억: 세션→경량 TF→검증된 경험→선택적 의미/시간 관계 검색, 충분한 근거면 중단. 기존 SQLite/메모리 재사용, hybrid 기본 OFF 및 자원/시간 예산, 66차 날짜/체인/holdout 결함 해결. 독"
-    },
-    {
-      "id": "R375@bd161fb66ce20a93",
-      "text": "R375@bd161fb66ce20a93 (검토 N1) ccbeb1aae1da5681: 추가 구현부터 하지 말고 60d867c3의 _decision_section_names → _decision_unit → _sampled_or_rejected 및 실제 Git 소비 경로"
     }
   ],
   "review_items_gen": {
