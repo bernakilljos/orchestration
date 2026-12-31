@@ -282,13 +282,12 @@
       "reported_at": "2026-12-28T01:27:09+00:00",
       "reviewed": false,
       "items_sig": "1e72b2845765",
-      "report_blob": "a7fa1aec23af1f64e138b42678ae4d5fac468d1f",
+      "report_blob": "731ae9d11fc5dd6409d1761deb2e6d6e8e6b40b5",
       "report_eps": [],
       "answered": {
         ".ai-collab/reviews/R375.md": "82fc0fc224b23e8d7d1c7909faf7d9511dd730c4"
       },
-      "report_body_updated_at": "2026-12-31T03:57:03+00:00",
-      "report_pushed_at": "2026-12-31T06:23:41+00:00"
+      "report_body_updated_at": "2026-12-31T09:57:05+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -612,7 +611,8 @@
       "answered": {
         ".ai-collab/requests/R792.md": "3173a341d1c1c9677ffce05bcc8f8dd92f2af231"
       },
-      "report_body_updated_at": "2026-12-31T08:08:38+00:00"
+      "report_body_updated_at": "2026-12-31T08:08:38+00:00",
+      "report_pushed_at": "2026-12-31T08:24:12+00:00"
     },
     "R793": {
       "head_commit": "6be05163eef99f3afd80039051fdb1f2c0c51a8f",
@@ -642,7 +642,8 @@
         ".ai-collab/requests/R793.md": "a001de507bccca0146f30ae67e5c56e404b63b97",
         ".ai-collab/reviews/R793.md": "d04923635fe73c48ef81df80e5a0b582f63a8990"
       },
-      "report_body_updated_at": "2026-12-31T08:08:47+00:00"
+      "report_body_updated_at": "2026-12-31T08:08:47+00:00",
+      "report_pushed_at": "2026-12-31T08:24:12+00:00"
     },
     "R794": {
       "head_commit": "86f622e23641744f1e2e31c3dd595e4a895ae5ac",
@@ -653,10 +654,9 @@
       "reported_at": "2026-12-25T06:24:29+00:00",
       "reviewed": false,
       "items_sig": "46f28caff6fb",
-      "report_blob": "9546b014cc1f7bc5e7ddb170b2d8552b22fab020",
+      "report_blob": "bd409f6320c3d1ba0afc6ceb41b0f6f9e1257958",
       "report_eps": [],
-      "report_body_updated_at": "2026-12-30T15:20:06+00:00",
-      "report_pushed_at": "2026-12-30T15:22:30+00:00"
+      "report_body_updated_at": "2026-12-31T09:57:07+00:00"
     },
     "R795": {
       "head_commit": "1456bd0620438dc8040cc8d3a041fe5784aa542f",
@@ -808,7 +808,8 @@
       "answered": {
         ".ai-collab/requests/R800.md": "c8761b5a2293267885426c70bc8ce86561b7e0f8"
       },
-      "report_body_updated_at": "2026-12-31T08:08:40+00:00"
+      "report_body_updated_at": "2026-12-31T08:08:40+00:00",
+      "report_pushed_at": "2026-12-31T08:24:12+00:00"
     },
     "R801": {
       "head_commit": "c9221b3c471e4897c928695bd8f4fa1551935705",
@@ -878,7 +879,8 @@
       "answered": {
         ".ai-collab/requests/R803.md": "4ad9c52e5e873e53dc9abd8cffa297d0157c9996"
       },
-      "report_body_updated_at": "2026-12-31T08:08:42+00:00"
+      "report_body_updated_at": "2026-12-31T08:08:42+00:00",
+      "report_pushed_at": "2026-12-31T08:24:12+00:00"
     }
   },
   "last_head": "4206028577e977ca6f43a21867facc47e88581a0",
@@ -928,7 +930,7 @@
     ".ai-collab/reviews/R801.md": "e302479144c56381df557f251099a1552a9a4453",
     ".ai-collab/requests/R368.md": "b095c83f2377abfdb8b964cff8e0c9892aac9225"
   },
-  "last_poll_hit": "2026-12-31T08:08:06+00:00",
+  "last_poll_hit": "2026-12-31T09:56:25+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -1005,18 +1007,18 @@
     },
     ".ai-collab/requests/R792.md": {
       "blob": "dad277b4a36b955030f984c9cebc1575c35def94",
-      "at": "2026-12-31T03:51:27+00:00",
-      "n": 7,
+      "at": "2026-12-31T09:56:25+00:00",
+      "n": 8,
       "first": "2026-12-30T05:14:22+00:00",
-      "wh": "b1b5219cbaead1f0b062ac79c16f9dee80b4150d",
+      "wh": "c8e9ce5ecba47ac51dd002b84faf538ef8e5425c",
       "sid": "711e9753c739"
     },
     ".ai-collab/requests/R793.md": {
       "blob": "970fc1cce2fd0c15743b6838e930e988563296d8",
-      "at": "2026-12-31T03:51:27+00:00",
-      "n": 7,
+      "at": "2026-12-31T09:56:25+00:00",
+      "n": 8,
       "first": "2026-12-30T05:14:22+00:00",
-      "wh": "b1b5219cbaead1f0b062ac79c16f9dee80b4150d",
+      "wh": "c8e9ce5ecba47ac51dd002b84faf538ef8e5425c",
       "sid": "711e9753c739"
     },
     ".ai-collab/requests/R797.md": {
@@ -1029,42 +1031,42 @@
     },
     ".ai-collab/requests/R798.md": {
       "blob": "5067e459537e5c1f32cb54065d854cb31a683fb9",
-      "at": "2026-12-31T03:51:27+00:00",
-      "n": 10,
+      "at": "2026-12-31T09:56:25+00:00",
+      "n": 11,
       "first": "2026-12-22T22:37:23+00:00",
-      "wh": "b1b5219cbaead1f0b062ac79c16f9dee80b4150d",
+      "wh": "c8e9ce5ecba47ac51dd002b84faf538ef8e5425c",
       "sid": "711e9753c739"
     },
     ".ai-collab/requests/R799.md": {
       "blob": "b1433f4a57ad0dddd8e5149cfdfddbb48af1c2db",
-      "at": "2026-12-31T03:51:27+00:00",
-      "n": 7,
+      "at": "2026-12-31T09:56:25+00:00",
+      "n": 8,
       "first": "2026-12-30T05:14:22+00:00",
-      "wh": "b1b5219cbaead1f0b062ac79c16f9dee80b4150d",
+      "wh": "c8e9ce5ecba47ac51dd002b84faf538ef8e5425c",
       "sid": "711e9753c739"
     },
     ".ai-collab/requests/R800.md": {
       "blob": "dfe7bc4fcac485ac4e39075038ecaf5cbcfd13d3",
-      "at": "2026-12-31T03:51:27+00:00",
-      "n": 7,
+      "at": "2026-12-31T09:56:25+00:00",
+      "n": 8,
       "first": "2026-12-30T05:14:22+00:00",
-      "wh": "b1b5219cbaead1f0b062ac79c16f9dee80b4150d",
+      "wh": "c8e9ce5ecba47ac51dd002b84faf538ef8e5425c",
       "sid": "711e9753c739"
     },
     ".ai-collab/requests/R801.md": {
       "blob": "eb1464d719aa9de180482016571c745fee38cb8e",
-      "at": "2026-12-31T03:51:27+00:00",
-      "n": 7,
+      "at": "2026-12-31T09:56:25+00:00",
+      "n": 8,
       "first": "2026-12-30T05:14:22+00:00",
-      "wh": "b1b5219cbaead1f0b062ac79c16f9dee80b4150d",
+      "wh": "c8e9ce5ecba47ac51dd002b84faf538ef8e5425c",
       "sid": "711e9753c739"
     },
     ".ai-collab/requests/R803.md": {
       "blob": "2ea27822c8233091311e307bbf7aeba96143c116",
-      "at": "2026-12-31T03:51:27+00:00",
-      "n": 7,
+      "at": "2026-12-31T09:56:25+00:00",
+      "n": 8,
       "first": "2026-12-30T05:14:22+00:00",
-      "wh": "b1b5219cbaead1f0b062ac79c16f9dee80b4150d",
+      "wh": "c8e9ce5ecba47ac51dd002b84faf538ef8e5425c",
       "sid": "711e9753c739"
     },
     ".ai-collab/reviews/R793.md": {
@@ -1085,54 +1087,51 @@
     },
     ".ai-collab/requests/R794.md": {
       "blob": "d37abb935b90c8c9639a1f157d5f83e8fc7f5f04",
-      "at": "2026-12-31T03:51:27+00:00",
-      "n": 7,
+      "at": "2026-12-31T09:56:25+00:00",
+      "n": 8,
       "first": "2026-12-30T05:14:22+00:00",
-      "wh": "b1b5219cbaead1f0b062ac79c16f9dee80b4150d",
+      "wh": "c8e9ce5ecba47ac51dd002b84faf538ef8e5425c",
       "sid": "711e9753c739"
     },
     ".ai-collab/requests/R795.md": {
       "blob": "0ef602655a4f5502e99d131d1dcbbbc8979b9d1a",
-      "at": "2026-12-31T03:51:27+00:00",
-      "n": 7,
+      "at": "2026-12-31T09:56:25+00:00",
+      "n": 8,
       "first": "2026-12-30T05:14:22+00:00",
-      "wh": "b1b5219cbaead1f0b062ac79c16f9dee80b4150d",
+      "wh": "c8e9ce5ecba47ac51dd002b84faf538ef8e5425c",
       "sid": "711e9753c739"
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "4e6c1dd1337eda62f9be71f3e436f472a0c9403d",
-      "at": "2026-12-31T08:08:06+00:00",
+      "blob": "396da26656581bbe500e3d9b546b34fdb15caca4",
+      "at": "2026-12-31T09:56:25+00:00",
       "n": 0,
-      "first": "2026-12-31T08:08:06+00:00",
-      "wh": "c218f1917cd40ff1463de8fadf8976b1895a2961",
+      "first": "2026-12-31T09:56:25+00:00",
+      "wh": "c8e9ce5ecba47ac51dd002b84faf538ef8e5425c",
       "sid": "711e9753c739",
-      "frr": true,
-      "read_blob": "4e6c1dd1337eda62f9be71f3e436f472a0c9403d",
-      "read_sid": "711e9753c739",
-      "read_at": "2026-12-31T08:08:21+00:00"
+      "frr": true
     },
     ".ai-collab/reviews/R794.md": {
       "blob": "2f39ba2019bc468ce0774c56d65200b3b2b5bb89",
-      "at": "2026-12-31T08:08:06+00:00",
-      "n": 0,
+      "at": "2026-12-31T09:56:25+00:00",
+      "n": 1,
       "first": "2026-12-31T08:08:06+00:00",
-      "wh": "c218f1917cd40ff1463de8fadf8976b1895a2961",
+      "wh": "c8e9ce5ecba47ac51dd002b84faf538ef8e5425c",
       "sid": "711e9753c739"
     },
     ".ai-collab/reviews/R796.md": {
       "blob": "84fd668274558a593d25a43177e3857ee6022b2c",
-      "at": "2026-12-31T08:08:06+00:00",
-      "n": 0,
+      "at": "2026-12-31T09:56:25+00:00",
+      "n": 1,
       "first": "2026-12-31T08:08:06+00:00",
-      "wh": "c218f1917cd40ff1463de8fadf8976b1895a2961",
+      "wh": "c8e9ce5ecba47ac51dd002b84faf538ef8e5425c",
       "sid": "711e9753c739"
     },
     ".ai-collab/reviews/R800.md": {
       "blob": "74213ad0059475f21e2975f01aceed16b9d4eaca",
-      "at": "2026-12-31T08:08:06+00:00",
-      "n": 0,
+      "at": "2026-12-31T09:56:25+00:00",
+      "n": 1,
       "first": "2026-12-31T08:08:06+00:00",
-      "wh": "c218f1917cd40ff1463de8fadf8976b1895a2961",
+      "wh": "c8e9ce5ecba47ac51dd002b84faf538ef8e5425c",
       "sid": "711e9753c739"
     }
   },
@@ -2720,6 +2719,21 @@
     "8f39808fe09f628e": {
       "rid": "R375",
       "at": "2026-12-31T08:08:19+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 4206028577e977ca6f43a21867facc47e88581a0"
+    },
+    "e287ce50ee9e5a8f": {
+      "rid": "R375",
+      "at": "2026-12-31T09:56:44+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 4206028577e977ca6f43a21867facc47e88581a0"
+    },
+    "5422544bfca0b4ca": {
+      "rid": "R375",
+      "at": "2026-12-31T09:56:44+00:00",
+      "evidence": "구조화 승인 신호 · evidence_sha 4206028577e977ca6f43a21867facc47e88581a0"
+    },
+    "41340fa9eceb7d68": {
+      "rid": "R375",
+      "at": "2026-12-31T09:56:44+00:00",
       "evidence": "구조화 승인 신호 · evidence_sha 4206028577e977ca6f43a21867facc47e88581a0"
     }
   },
@@ -8514,6 +8528,27 @@
         "evidence": "원격 승인 42060285: USER-DECISION-20261231 축소 범위만: c12067a2/b76e3d751 구현·12통과 제출 및 환경 갱신/멱등/무효화 시험 확인; 재사용 비교 0 UNKNOWN.",
         "at": "2026-12-31T08:08:19+00:00"
       }
+    },
+    "e287ce50ee9e5a8f": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 42060285: 중복 추적 종결만: 대표 8f39808fe09f628e done, USER-DECISION-20261231 범위. 15문항 및 h06 순위, RSS·지연·토큰 추정 제출 기존 승인. 색인 동일성·실제 비용 UNKNOWN 유지.",
+        "at": "2026-12-31T09:56:44+00:00"
+      }
+    },
+    "5422544bfca0b4ca": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 42060285: 중복 추적 종결만: 대표 d09a97564bf21ec3 done, USER-DECISION-20261231 범위. 기존 조회 연결 및 환경 갱신 시험 승인. 실제 재사용 0행, 효과 UNKNOWN, 무작위 제외 미실행.",
+        "at": "2026-12-31T09:56:44+00:00"
+      }
+    },
+    "41340fa9eceb7d68": {
+      "독립판정": {
+        "state": "verified",
+        "evidence": "원격 승인 42060285: 중복 추적 종결만: 대표 8785569513028f8d done, USER-DECISION-20261231 범위. 기존 연결·검색·독립 사실 등급 시험 및 귀속 수정 승인. 19/121 목표 미달, 재사용 0 유지.",
+        "at": "2026-12-31T09:56:44+00:00"
+      }
     }
   },
   "review_items_history": [
@@ -11701,24 +11736,39 @@
       "ident": "d37866da780671d0",
       "commit": "7d300a7a0bc3d99ce84ca58e39c89a5ebfb0ac30",
       "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "e287ce50ee9e5a8f",
+      "evidence_sha": "4206028577e977ca6f43a21867facc47e88581a0",
+      "at": "2026-12-31T09:56:44+00:00",
+      "ident": "44187d118fb6992a",
+      "commit": "9abd1575919d0a0e535ff3e16eef483848f631ee",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "5422544bfca0b4ca",
+      "evidence_sha": "4206028577e977ca6f43a21867facc47e88581a0",
+      "at": "2026-12-31T09:56:44+00:00",
+      "ident": "9b5c9e0672017bdb",
+      "commit": "9abd1575919d0a0e535ff3e16eef483848f631ee",
+      "gen": 0
+    },
+    {
+      "rid": "R375",
+      "key": "41340fa9eceb7d68",
+      "evidence_sha": "4206028577e977ca6f43a21867facc47e88581a0",
+      "at": "2026-12-31T09:56:44+00:00",
+      "ident": "01dfed4f7056a807",
+      "commit": "9abd1575919d0a0e535ff3e16eef483848f631ee",
+      "gen": 0
     }
   ],
   "runnable": [
     {
       "id": "R375@7ae27bbd7c3e42b0",
       "text": "R375@7ae27bbd7c3e42b0 (검토 P1) AI 행동 및 과거 실패 재현: 기존 실제 보고/사용자 요구에서 지시 누락, 하드코딩, 중복 Hook, 승인 오판, 허위 완료, 타 저장소 혼입, 새 리뷰 누락을 비식별 fixture로 재현. 기대 행동 사전 정의,"
-    },
-    {
-      "id": "R375@e287ce50ee9e5a8f",
-      "text": "R375@e287ce50ee9e5a8f (검토 N3) 8f39808fe09f628e: 기존 gold 발췌·중복 제외 15문항의 질문, 정답 근거, 익명 A/B 결과 및 원시 순위를 독립 채점 가능한 한 묶음으로 연결. h06 실제 대체 표시 전후 순위 및 최신성 기준 "
-    },
-    {
-      "id": "R375@5422544bfca0b4ca",
-      "text": "R375@5422544bfca0b4ca (검토 N4) d09a97564bf21ec3: e580e73d 게시 후 실제 VERIFIED 해결의 기존 재사용 경로와 결과 기록 연결을 확인. 최신 환경 누락 UNKNOWN 시험 11건 결과 재사용. 기존 승인된 범위의 동일 작"
-    },
-    {
-      "id": "R375@41340fa9eceb7d68",
-      "text": "R375@41340fa9eceb7d68 (검토 N5) 8785569513028f8d: 기존 실측 19/121, 검증완료 재사용 0을 기준선으로 보존. 실제 독립 승인 경험의 decisions/problem_solutions 연결 → 구현 전 조회 → 등급 확인 → 결과"
     }
   ],
   "review_items_gen": {
