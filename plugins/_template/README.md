@@ -83,9 +83,7 @@ Claude: /<cmd-1> 실행 → 결과
 
 ##  테스트
 
-```bash
-bash plugins/_template/tests/run.sh
-```
+템플릿에는 시험 파일이 없다. 새 플러그인의 시험은 `.claude/scripts/tests/` 에 두고 pytest 로 돌린다.
 
 ---
 

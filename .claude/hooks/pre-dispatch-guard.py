@@ -30,7 +30,7 @@ def _broken(raw: bytes, why: str) -> int:
         d = json.loads(raw.decode("utf-8", "replace"))
         tool = str(d.get("tool_name") or "")
         path = str((d.get("tool_input") or {}).get("file_path") or "")
-    except (ValueError, AttributeError):
+    except (ValueError, AttributeError, RecursionError):
         tool, path = "", ""
     base = os.path.normcase(os.path.dirname(HOOKS))
     target = os.path.normcase(os.path.abspath(path)) if path else ""
@@ -52,7 +52,7 @@ def _too_long(raw: bytes) -> bool:
     try:
         d = json.loads(raw.decode("utf-8", "replace"))
         return len(str((d.get("tool_input") or {}).get("command") or "")) > MAX_COMMAND
-    except (ValueError, AttributeError):
+    except (ValueError, AttributeError, RecursionError):
         return True
 
 
@@ -79,6 +79,16 @@ def main() -> int:
     if _too_long(raw):
         sys.stderr.buffer.write(("[차단] 명령이 너무 길어(%d자 넘음) 제한 시간 안에 검사할 수 없음 — 내용을 파일로 저장한 뒤 그 파일을 실행할 것\n" % MAX_COMMAND).encode("utf-8"))
         return 2
+    if raw.strip():   # 빈 입력 = 도구 호출 아님 (종전대로 통과)
+        # 해석 못 하면 디스패처가 도구 이름을 몰라 검사를 하나도 부르지 않고 0 으로 끝난다 → 개별 훅의 «판정 불가 = 차단» 계약을 여기서도 지킨다
+        try:
+            d = json.loads(raw.decode("utf-8", "replace"))
+            name = d.get("tool_name") or d.get("toolName") if isinstance(d, dict) else None
+            ok = isinstance(name, str) and bool(name.strip())
+        except (ValueError, RecursionError):   # RecursionError = 아주 깊은 중첩
+            ok = False
+        if not ok:
+            return _broken(raw, "훅 입력을 해석하지 못함 (JSON 객체가 아니거나 도구 이름 없음)")
     sys.stdin = io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8", errors="replace")
     name = sys.argv[1]
     script = os.path.join(HOOKS, name)

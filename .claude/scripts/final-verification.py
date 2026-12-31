@@ -172,20 +172,19 @@ def check6_regression():
 
 
 def check7_evidence_paths():
-    """최종 증거 경로 수집"""
-    return {
-        "status": "PASS",
-        "evidence_paths": {
-            "inject_module": ".claude/hooks/prompt/inject_experience.py (project filter + CORE bypass)",
-            "mark_applied": ".claude/scripts/mark-applied.py (hit vs apply 구분)",
-            "verify_improvement": ".claude/scripts/verify-improvement.py (sample size gate)",
-            "schema_apply_count": "orca.db problem_solutions.apply_count + last_apply_ts (ALTER 완료)",
-            "dispatch_registration": ".claude/hooks/prompt-dispatch.py line 54 (inject-experience 등록)",
-            "golden_test": ".claude/scripts/golden-test.py (13/13 PASS · test-cache.json)",
-            "learning_report": ".claude/scripts/learning-report.py",
-            "integrated_audit": ".claude/scripts/integrated-audit.py",
-        },
+    """최종 증거 경로 수집 — 적힌 .claude/ 파일이 실제로 있는지 확인 (01-01 · 종전엔 확인 없이 항상 PASS)."""
+    paths = {
+        "inject_module": ".claude/hooks/prompt/inject_experience.py (project filter + CORE bypass)",
+        "mark_applied": ".claude/scripts/mark-applied.py (hit vs apply 구분)",
+        "verify_improvement": ".claude/scripts/verify-improvement.py (sample size gate)",
+        "schema_apply_count": "orca.db problem_solutions.apply_count + last_apply_ts (ALTER 완료)",
+        "dispatch_registration": ".claude/hooks/prompt-dispatch.py (inject-experience 등록)",
+        "golden_test": ".claude/scripts/golden-test.py (13/13 PASS · test-cache.json)",
+        "learning_report": ".claude/scripts/learning-report.py",
+        "integrated_audit": ".claude/scripts/integrated-audit.py",
     }
+    missing = [p for v in paths.values() for p in re.findall(r"\.claude/\S+\.py", v) if not (ROOT / p).is_file()]
+    return {"status": "FAIL" if missing else "PASS", "missing": missing, "evidence_paths": paths}
 
 
 def gen_report(results):
@@ -232,7 +231,7 @@ def gen_report(results):
     L.append(f"- FAIL: {overall['FAIL']}")
     L.append(f"- UNVERIFIED: {overall['UNVERIFIED']}")
     L.append("")
-    if overall["FAIL"] == 0 and overall["UNVERIFIED"] == 0:
+    if {k for k, n in overall.items() if n} == {"PASS"}:
         v = "PASS"
     elif overall["FAIL"] == 0:
         v = "PARTIAL"

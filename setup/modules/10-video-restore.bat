@@ -130,7 +130,7 @@ if "!HAS_GPU!"=="1" (
 ) else (
   !PYTHON_CMD! -m pip install torch torchvision torchaudio >nul 2>&1
 )
-echo       [OK] PyTorch installed
+if "!errorlevel!"=="0" (echo       [OK] PyTorch installed) else (echo       [WARN] PyTorch install failed)
 
 rem --- CodeFormer clone ---
 echo       Cloning CodeFormer...
@@ -155,9 +155,12 @@ if exist "%TOOLS_DIR%\CodeFormer" (
   echo       [OK] CodeFormer cloned
   cd /d "%TOOLS_DIR%\CodeFormer"
   echo       Installing dependencies...
+  set "PIP_FAIL="
   !PYTHON_CMD! -m pip install -r requirements.txt >nul 2>&1
+  if not "!errorlevel!"=="0" set "PIP_FAIL=1"
   !PYTHON_CMD! basicsr/setup.py develop >nul 2>&1
-  echo       [OK] Dependencies installed
+  if not "!errorlevel!"=="0" set "PIP_FAIL=1"
+  if "!PIP_FAIL!"=="" (echo       [OK] Dependencies installed) else (echo       [WARN] CodeFormer dependencies install failed)
 ) else (
   echo       [ERROR] CodeFormer clone failed
   set /a ERRORS+=1
@@ -184,10 +187,14 @@ if exist "%TOOLS_DIR%\Real-ESRGAN" (
   echo       [OK] Real-ESRGAN cloned
   cd /d "%TOOLS_DIR%\Real-ESRGAN"
   echo       Installing dependencies...
+  set "PIP_FAIL="
   !PYTHON_CMD! -m pip install basicsr facexlib gfpgan >nul 2>&1
+  if not "!errorlevel!"=="0" set "PIP_FAIL=1"
   !PYTHON_CMD! -m pip install -r requirements.txt >nul 2>&1
+  if not "!errorlevel!"=="0" set "PIP_FAIL=1"
   !PYTHON_CMD! setup.py develop >nul 2>&1
-  echo       [OK] Dependencies installed
+  if not "!errorlevel!"=="0" set "PIP_FAIL=1"
+  if "!PIP_FAIL!"=="" (echo       [OK] Dependencies installed) else (echo       [WARN] Real-ESRGAN dependencies install failed)
 ) else (
   echo       [ERROR] Real-ESRGAN clone failed
   set /a ERRORS+=1
@@ -195,9 +202,12 @@ if exist "%TOOLS_DIR%\Real-ESRGAN" (
 
 rem --- pip 패키지 (대안 경로 - clone 실패 시 대비) ---
 echo       Installing pip packages (backup)...
+set "PIP_FAIL="
 !PYTHON_CMD! -m pip install realesrgan >nul 2>&1
+if not "!errorlevel!"=="0" set "PIP_FAIL=1"
 !PYTHON_CMD! -m pip install opencv-python-headless >nul 2>&1
-echo       [OK] pip packages
+if not "!errorlevel!"=="0" set "PIP_FAIL=1"
+if "!PIP_FAIL!"=="" (echo       [OK] pip packages) else (echo       [WARN] pip packages install failed)
 
 rem =========================================
 rem 단계 3: 사전학습 모델 다운로드

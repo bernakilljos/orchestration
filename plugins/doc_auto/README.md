@@ -4,7 +4,7 @@
 
 ## 동작
 
-1. **트리거**: sec_scan PASS 또는 PostToolUse Edit/Write (체인 끝)
+1. **실행**: `/doc-update` (sec_scan 뒤 자동 실행은 꺼져 있음)
 2. **diff 분석**: 변경된 함수·클래스·exports 추출
 3. **갱신 대상**:
    - `README.md` — 사용 예시·API 섹션
@@ -26,8 +26,8 @@
 
 ## 자동 트리거
 
-- `hooks/post-sec-doc.sh` — sec_scan 완료 후
-- Stop hook — 세션 종료 시 마지막 diff 일괄 정리
+- `hooks/post-sec-doc.sh` — 꺼짐 (2026-06-08 · 편집마다 프로세스가 쌓여 등록 해제) · `/doc-update` 로 직접 실행
+- `hooks/stop-doc-summary.sh` — 응답이 끝날 때 최근 1일의 `.claude/state/doc-auto-*.md` 를 요약 1개로 모음 · 문서는 고치지 않음
 
 ## 의존성
 

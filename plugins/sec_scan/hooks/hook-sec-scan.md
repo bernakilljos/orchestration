@@ -1,8 +1,8 @@
 # Hook: sec_scan
 
 > **트리거 2종**:
-> 1. test_gen PASS 후 (PostToolUse Edit/Write 체인)
-> 2. PreToolUse Bash matcher = `git commit` (시크릿 차단)
+> 1. test_gen PASS 후 — 꺼짐 (2026-06-08 · 편집마다 프로세스가 쌓여 등록 해제)
+> 2. git commit·push 전 (시크릿 차단) — 켜짐 · 키트에서는 아래 설정 대신 `tool-dispatch.py` 가 호출
 
 ## 동작 1 — post-test-sec-scan.sh
 

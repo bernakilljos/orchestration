@@ -94,7 +94,7 @@ POST = [
     ("approval-gate-result", "approval_gate_detect", "Bash|PowerShell", 5, "post"),
     ("orca-heartbeat", "heartbeat", ".*", 60, None),
     ("korean-report-drift", "korean_report_drift", ".*", 3, None),   # §83 턴 중간 영어 보고 즉시 교정 안내
-    ("contract-tests-record", "contract_tests_record", "Edit|Write|MultiEdit|Bash", 5, None),   # 12-15 기존 계약 시험 미실행 감지 기록
+    ("contract-tests-record", "contract_tests_record", "Edit|Write|MultiEdit|Bash|PowerShell", 5, None),   # 12-15 기존 계약 시험 미실행 감지 기록
     ("decision-commit-link", "decision_commit_link", "Bash", 5, None),   # 12-19 7eeb42a1: git commit 성공 → 같은 세션 최근 결정에 HEAD 연결 · 누락 사유 기록
     ("periodic-snapshot", "periodic_snapshot", ".*", 5, None),
     ("propagate-rule-change", "propagate_rule_change", "Edit|Write", 60, None),
@@ -309,7 +309,7 @@ def _provenance() -> tuple:
 def _write_resource_log(event: str, tname: str, total_ms: float, cpu: list, outcomes=None, cid: str = "") -> None:
     """R375 개선 19: 훅별 [벽시계 ms, CPU ms] + 디스패처 최대 메모리 → .claude/logs/hook-resource.jsonl (5MB 넘으면 .1 로 1개만 보관)."""
     try:
-        p = os.path.join(ROOT, ".claude", "logs", "hook-resource.jsonl")
+        p = os.path.join(_observe_root(), ".claude", "logs", "hook-resource.jsonl")   # tool-dispatch.log 와 같은 곳
         if os.path.exists(p) and os.path.getsize(p) > 5 * 1024 * 1024:
             os.replace(p, p + ".1")
         env, code = _provenance()
@@ -1239,7 +1239,7 @@ def _stop_main(event: str) -> int:
         raw_bytes, in_problem = _stop_async_input()
     else:
         raw_bytes = sys.stdin.buffer.read()
-    log = os.path.join(ROOT, ".claude", "logs", "tool-dispatch.log")
+    log = os.path.join(_observe_root(), ".claude", "logs", "tool-dispatch.log")
     if event == "stop-async" and in_problem:
         write_dispatch_log(log, [f"[{ts_iso_tz()}] stop-async skipped: {in_problem}"])
         return 0
@@ -1612,7 +1612,7 @@ def main(argv) -> int:
     if plain:
         lines.append(f"[{ts_iso_tz()}]   plain-stdout(JSON 과 병합 불가로 로그만): " + " | ".join(
             s.strip().replace("\n", " / ")[:200] for s in plain))
-    write_dispatch_log(os.path.join(ROOT, ".claude", "logs", "tool-dispatch.log"), lines)
+    write_dispatch_log(os.path.join(_observe_root(), ".claude", "logs", "tool-dispatch.log"), lines)
     try:
         _cid = str(json.loads(raw or "{}").get("tool_use_id") or "")[:64]
     except Exception:  # noqa: BLE001

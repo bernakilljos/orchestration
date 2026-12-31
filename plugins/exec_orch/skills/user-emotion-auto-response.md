@@ -19,7 +19,7 @@ Claude 는 사용자 감정·상황을 감지하고 매핑된 자동 대응을 �
 | **하드코딩·하드 경로·박아** | 자동 grep 감사 (사용자명·Python버전·OS경로·CSS 상수·산식 X %) | `.claude/rules/best-practices.md` § 하드 경로 |
 | **안뒤져·뒤져봐·안봤·전부·모든** | 전수조사 100% Read 발동 (grep 아닌 Read N회+) | `.claude/rules/failure-mode.md` § 전수조사 |
 | **매번 까먹·또 까먹·기억 못** | Claude 세션 간 학습 X 인정 → 시스템 (hook/statusline/rule/memory) 에 강제 박기 | `.claude/statusline.sh` + `hook-00-init.sh` |
-| **install·배포·deploy·sync-team** | install 순서 확인 (kit → commit → sync → install → 검증) | `.claude/hooks/pre-install-lock.sh` |
+| **install·배포·deploy·sync-team** | install 순서 확인 (kit → commit → sync → install → 검증) | `best-practices.md § install 순서` (`pre-install-lock.sh` 는 훅 미등록 = 자동 차단 없음) |
 | **회피·딴말·빙빙 돌림** | 직접 답 → 부연 → 행동 강제 | `.claude/hooks/detect-deflection.sh` |
 | **비용·budget·quota·돈** | budget 상한·quota fallback 재확인 | `route.py --check` |
 | **성능·느림·slow** | 캐싱·병렬·subagent Explore 검토 | Prompt caching TTL 전략 |

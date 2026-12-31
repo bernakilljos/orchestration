@@ -211,6 +211,7 @@ def _sot_drift_section() -> str:
 
 HANDOFF_CHARS = 2600      # 6칸 인계 상한
 _TAIL_BYTES = 4_000_000   # 대화 기록은 끝부분만 읽는다
+_ASK_BYTES = 64_000_000   # 끝부분에 사용자 말이 없으면 여기까지 거슬러 사용자 말만 찾는다
 _NOT_USER = ("<", "[LOOP]", "[SYSTEM NOTIFICATION", "[10분", "Stop hook feedback", "Another Claude session", "This session is being continued", "Tool loaded", "Caveat:")
 
 
@@ -238,17 +239,61 @@ def _start_event() -> dict:
     return ev
 
 
+_ZERO = re.compile(r"(?i)\b(?:0|no) (?:errors?|failed|failures?)\b|(?:실패|\berrors?|\bfail(?:ed|ures?)?)\s*[:=]?\s*0\s*[건개]?(?=\s*(?:$|[,·;|)\]/]|\S+\s*[:=]))")   # «실패 0건» 은 오류가 아니다 · «error 0x…»·«Error: 0 rows» 는 오류다
+
+
 def _why(text: str) -> str:
     """오류 글에서 이유 한 줄 — 훅 차단이면 그 이유, 시험이면 실패 요약, 그 밖은 첫 오류 줄. 못 찾으면 UNKNOWN."""
     m = re.search(r'"reason":\s*"((?:[^"\\]|\\.)*)"', text)
     if m:
         return re.sub(r"\\[nt]", " ", m[1]).strip()
     lines = [x.strip() for x in text.splitlines() if x.strip()]
-    for rx in (r"^\S*(?:Error|Exception)\b.*:", r"^FAILED ", r"\b\d+ failed\b", r"(?i)\b(?:error|fatal|denied|not found)\b"):
-        hit = next((x for x in reversed(lines) if re.search(rx, x)), None)
+    for rx in (r"^\S*(?:Error|Exception)\b.*:", r"^FAILED ", r"\b\d+ failed\b", r"(?i)\b(?:errors?|fatal|failed|denied|not found|cannot|no such file)\b|찾을 수 없|거부되|실패"):
+        hit = next((x for x in reversed(lines) if re.search(rx, _ZERO.sub("", x))), None)
         if hit:
             return hit.strip("= ")
-    return lines[0] if lines and not lines[0].startswith("Exit code") else "UNKNOWN (" + (lines[0] if lines else "출력 없음") + " · 오류 문구 없음)"
+    if lines and not lines[0].startswith("Exit code"):
+        return lines[0]
+    return f"UNKNOWN ({lines[0] if lines else '출력 없음'} · 오류 문구 없음{' · 마지막 출력: ' + lines[-1] if len(lines) > 1 else ''})"
+
+
+def _asked(r: dict) -> str:
+    """기록 한 줄에서 사용자가 직접 한 말 — 아니면 빈 글."""
+    if r.get("isSidechain") or r.get("type", "user") not in ("user", "attachment"):      # api-request-blob 은 Claude Code 가 감싼 사본이다
+        return ""
+    mid = r.get("attachment") if isinstance(r.get("attachment"), dict) else {}
+    if mid.get("type") == "queued_command" and mid.get("commandMode") == "prompt":      # 작업 도중에 사용자가 보낸 말
+        who = mid.get("origin") if isinstance(mid.get("origin"), dict) else {}
+        said = " ".join(str(mid.get("prompt") or "").split())
+        return said if who.get("kind", "human") == "human" and not said.startswith(_NOT_USER) else ""
+    msg = r.get("message") if isinstance(r.get("message"), dict) else {}
+    if msg.get("role") != "user" or r.get("promptSource", "typed") != "typed" or r.get("isMeta") or r.get("isCompactSummary"):
+        return ""
+    body = msg.get("content")
+    parts = [body] if isinstance(body, str) else [str(c.get("text") or "") for c in body or [] if isinstance(c, dict) and c.get("type") == "text"]
+    return " ".join(t for t in (" ".join(p.split()) for p in parts) if t and not t.startswith(_NOT_USER))
+
+
+def _older_asks(path: str, end: int) -> list:
+    """끝부분보다 앞에서 사용자 말 최근 3개 (01-01 실측: 예약·훅 안내가 길게 이어지면 끝 4MB 에 사용자 말이 없어 목표가 UNKNOWN 이었다)."""
+    with open(path, "rb") as f:
+        start = max(0, end - _ASK_BYTES)
+        f.seek(start)
+        rows = (f.read(end - start) + f.readline()).split(b"\n")      # 경계에 걸친 줄은 끝까지 읽는다
+    got = []
+    for row in reversed(rows[1:] if start else rows):
+        if b'"tool_result"' in row or (b'"user"' not in row and b'"queued_command"' not in row):
+            continue
+        try:
+            r = json.loads(row)
+        except ValueError:
+            continue
+        said = _asked(r) if isinstance(r, dict) else ""
+        if said:
+            got.append(said)
+            if len(got) >= 3:  # noqa: PLR2004 — 목표 칸에 싣는 개수
+                break
+    return got[::-1]
 
 
 def _read_transcript(path: str) -> dict:
@@ -265,13 +310,9 @@ def _read_transcript(path: str) -> dict:
             continue
         if not isinstance(r, dict) or r.get("isSidechain"):
             continue
-        mid = r.get("attachment") if isinstance(r.get("attachment"), dict) else {}
-        if mid.get("type") == "queued_command" and mid.get("commandMode") == "prompt":      # 작업 도중에 사용자가 보낸 말
-            who = mid.get("origin") if isinstance(mid.get("origin"), dict) else {}
-            said = " ".join(str(mid.get("prompt") or "").split())
-            if said and who.get("kind", "human") == "human" and not said.startswith(_NOT_USER):
-                out["asks"].append(said)
-            continue
+        said = _asked(r)
+        if said:
+            out["asks"].append(said)
         msg = r.get("message") if isinstance(r.get("message"), dict) else {}
         body = msg.get("content")
         parts = [{"type": "text", "text": body}] if isinstance(body, str) else [c for c in body or [] if isinstance(c, dict)]
@@ -281,8 +322,6 @@ def _read_transcript(path: str) -> dict:
                 txt = " ".join(c["text"].split())
                 if msg.get("role") == "assistant":
                     out["last"] = txt
-                elif msg.get("role") == "user" and r.get("promptSource", "typed") == "typed" and not r.get("isMeta") and not r.get("isCompactSummary") and not txt.startswith(_NOT_USER):
-                    out["asks"].append(txt)
             elif kind == "tool_use":
                 given = c.get("input") if isinstance(c.get("input"), dict) else {}
                 calls[c.get("id")] = (c.get("name"), given)
@@ -302,6 +341,8 @@ def _read_transcript(path: str) -> dict:
                     out["fails"][(name, what)] = {"n": n, "why": _why(v), "ok": False}
                 elif (name, what) in out["fails"]:
                     out["fails"][(name, what)]["ok"] = True
+    if not out["asks"] and size > _TAIL_BYTES:
+        out["asks"] = _older_asks(path, size - _TAIL_BYTES)
     for n in reversed(names[-300:]):                      # 가장 최근 것부터 · 이 프로젝트에 실제로 있는 파일만
         try:
             f = (ROOT / n).resolve()
@@ -320,6 +361,13 @@ def section_handoff(ev: dict) -> str:
     if not ev.get("path"):
         return ""
     try:
+        import redact
+    except ImportError:                               # 가릴 수 없으면 원문을 싣지 않는다
+        return _h("★ 이어받기 6칸") + "- 가림 도구(lib/redact.py)가 없어 싣지 않음\n"
+
+    def cut(x, n):                                    # 먼저 가리고 자른다 — 잘린 비밀값은 가림 무늬에 걸리지 않는다
+        return redact.mask(x)[:n]
+    try:
         got = _read_transcript(ev["path"])
     except OSError as e:
         return _h("★ 이어받기 6칸") + f"- 대화 기록을 읽지 못함 ({type(e).__name__}) — 아래 원장과 할 일로 이어간다\n"
@@ -327,34 +375,31 @@ def section_handoff(ev: dict) -> str:
     def git(*a):
         try:
             r = subprocess.run(["git", *a], cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
-            return r.stdout if r.returncode == 0 else ""
+            return r.stdout if r.returncode == 0 else None
         except (OSError, subprocess.SubprocessError):
-            return ""
-    dirty = [x[3:].split(" -> ")[-1].strip('"') for x in git("status", "--porcelain").splitlines() if len(x) > 3]
+            return None
+    head, status = (git("rev-parse", "--short", "HEAD") or "").strip(), git("status", "--porcelain")
+    dirty = [x[3:].split(" -> ")[-1].strip('"') for x in (status or "").splitlines() if len(x) > 3]
 
     def when(x):
         try:
             return (ROOT / x).stat().st_mtime
         except OSError:
             return 0.0
+    count, none = (f"{len(dirty)}개", "없음") if status is not None else ("미측정(git 조회 안 됨)",) * 2
     recent = sorted(dirty, key=when, reverse=True)[:8]
-    lines = ["- 목표: " + (" / ".join(f"«{a[:160]}»" for a in got["asks"][-3:]) or "UNKNOWN (사용자 말이 기록 끝부분에 없음)"),
-             f"- 지금 상태: HEAD {git('rev-parse', '--short', 'HEAD').strip() or 'UNKNOWN'} · 커밋 안 된 파일 {len(dirty)}개 · 마지막 보고: {got['last'][:240] or 'UNKNOWN'}",
+    lines = ["- 목표: " + (" / ".join(f"«{cut(a, 160)}»" for a in got["asks"][-3:]) or "UNKNOWN (대화 기록에서 사용자 말을 찾지 못함)"),
+             f"- 지금 상태: HEAD {head or 'UNKNOWN'} · 커밋 안 된 파일 {count} · 마지막 보고: {cut(got['last'], 240) or 'UNKNOWN'}",
              "- 쓰는 파일(먼저 다시 읽을 것): " + (", ".join(got["files"]) or "없음"),
-             "- 바꾼 것(최근 순): " + (", ".join(recent) or "없음")]
+             "- 바꾼 것(최근 순): " + (", ".join(recent) or none)]
     fails = list(got["fails"].items())
     todo = [x for x in fails if not x[1]["ok"]][-5:]
     done = [x for x in fails if x[1]["ok"]][-2:]
     lines.append("- 실패한 것과 이유:" + ("" if todo or done else " 없음"))
-    lines += [f"  · [미해결 {v['n']}회] {k[1][:90]} — {v['why'][:170]} → 같은 방법으로 다시 하지 않는다" for k, v in todo]
-    lines += [f"  · [해결됨] {k[1][:90]} — 처음 이유: {v['why'][:90]}" for k, v in done]
+    lines += [f"  · [미해결 {v['n']}회] {cut(k[1], 90)} — {cut(v['why'], 170)} → {'원인을 확인한 뒤 다시 한다' if v['why'].startswith('UNKNOWN') else '같은 방법으로 다시 하지 않는다'}" for k, v in todo]
+    lines += [f"  · [해결됨] {cut(k[1], 90)} — 처음 이유: {cut(v['why'], 90)}" for k, v in done]
     lines.append("- 다음 할 일: 아래 «이어서 할 일»")
-    text = "\n".join(lines)
-    try:
-        import redact
-        text = redact.mask(text)
-    except ImportError:                               # 가릴 수 없으면 원문을 싣지 않는다
-        return _h("★ 이어받기 6칸") + "- 가림 도구(lib/redact.py)가 없어 싣지 않음\n"
+    text = redact.mask("\n".join(lines))
     return _h("★ 이어받기 6칸") + text[:HANDOFF_CHARS] + "\n"
 
 

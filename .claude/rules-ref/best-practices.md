@@ -331,7 +331,7 @@ memory: [[feedback_no_mock_default]] (별도 등재)
 [Phase 5] 검증 (target 에서 반영 확인)
 ```
 
-Phase 1~3 미완 → Phase 4 = 룰 위반. **감지 hook**: `.claude/hooks/pre-install-lock.sh` (PreToolUse Bash) — `install.bat`·`sync-to-team.sh` 감지 시 git uncommitted 있으면 block.
+Phase 1~3 미완 → Phase 4 = 룰 위반. **감지 스크립트** (현재 훅으로 등록돼 있지 않아 자동으로 막지 않음 · 순서는 직접 지킨다): `.claude/hooks/pre-install-lock.sh` — `install.bat`·`sync-to-team.sh` 감지 시 git uncommitted 있으면 block.
 
 ### 금지
 

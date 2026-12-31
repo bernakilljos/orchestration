@@ -112,15 +112,10 @@ bash → npx 직접 호출 시 PATH 문제. **`cmd /c npx` 래퍼 사용**.
 | `plug_docs` (Notion·Confluence) | API key env |
 | `plug_media` (YouTube·Spotify) | API key env |
 
-## 자동 검증
+## 검증 (직접 실행 · 전체를 한 번에 검사하는 스크립트는 없음)
 
 ```bash
-# 모든 MCP 명령 grep + npm view
-bash .claude/scripts/validate-mcp-commands.sh
-
-# 결과:
-# OK:   @anthropic-ai/mcp-server-...
-# FAIL: @fake/package — E404 (fabrication 의심)
+npm view <package> version   # 버전이 나오면 존재 · E404 = 없는 패키지(지어낸 이름 의심)
 ```
 
 ## 흔한 fabrication 안티패턴

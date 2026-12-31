@@ -269,7 +269,7 @@ def record_bash(root: Path, sid: str, command: str, output: str) -> None:
     targets = sorted({_strip_root(root, t) for t in targets})
     # R375 7d710b12 (12-21 실측): `cd <저장소 안 폴더>; pytest tests/x.py` 는 상대 경로라 저장소 기준 시험 경로와 안 맞아
     #   실행 중·통과 기록이 계약 시험에 연결되지 않았다 → 맨 앞 cd 폴더(저장소 안)를 상대 경로 앞에 붙인다
-    m_cd = re.match(r"\s*cd\s+(\"[^\"]+\"|'[^']+'|\S+)\s*(?:;|&&)", command or "")
+    m_cd = re.match(r"(?i)\s*(?:cd|chdir|sl|pushd|(?:set|push)-location)(?:\s+-(?:literal)?path)?\s+(\"[^\"]+\"|'[^']+'|[^\s;&|]+)\s*(?:;|&&|\n)", command or "")
     if m_cd:
         base = _strip_root(root, m_cd.group(1).strip("\"'").replace("\\", "/").rstrip("/"))
         if base and not base.startswith("/") and ":" not in base:

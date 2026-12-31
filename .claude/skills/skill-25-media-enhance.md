@@ -8,6 +8,8 @@ description: "동영상, 오디오, 이미지, PDF, PPT 파일의 화질/음질�
 동영상, 오디오, 이미지, PDF, PPT 파일의 화질/음질을 AI로 개선한다.
 CLI + Streamlit GUI 이중 인터페이스 제공.
 
+> **현재 상태**: 설계 문서다. 아래 `media-enhance.py`·GUI 는 키트에 없고, `setup/modules/11-media-enhance.bat` 은 라이브러리와 빈 폴더만 준비한다. 지금은 아래 «도구» 를 직접 부르거나 `/video-restore`·`/image-restore`·`/audio-restore` 를 쓴다.
+
 ## 트리거
 - "화질 개선", "media enhance", "업스케일", "노이즈 제거"
 - "동영상 복원", "오디오 개선", "PDF 화질", "PPT 이미지 개선"
@@ -74,7 +76,7 @@ CLI + Streamlit GUI 이중 인터페이스 제공.
   4. 원본 레이아웃 유지
 ```
 
-## CLI 인터페이스
+## CLI 인터페이스 (설계 · 미구현)
 ```bash
 python media-enhance.py input.mp4                    # 자동 감지
 python media-enhance.py input.mp4 -o output.mp4      # 출력 경로
@@ -87,7 +89,7 @@ python media-enhance.py --install                    # 의존성 설치
 python media-enhance.py --check                      # 환경 체크
 ```
 
-## GUI (Streamlit)
+## GUI (Streamlit) (설계 · 미구현)
 ```bash
 streamlit run media-enhance-gui.py
 ```
@@ -135,7 +137,7 @@ TEMP_DIR = os.path.join(tempfile.gettempdir(), "media_enhance_tmp")
 출력: C:\work\folder_enhanced\ (전체)
 ```
 
-## 프로젝트 구조
+## 프로젝트 구조 (설계 · 미구현)
 ```
 tools/media-enhance/
 ├── media-enhance.py        # CLI 메인

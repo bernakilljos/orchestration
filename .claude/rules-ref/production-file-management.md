@@ -88,7 +88,7 @@ CREATE TABLE file_audit (
 - 금지 패턴 매치 시 warning + rename 제안
 - 실제 rename 은 사용자 승인 후
 
-`.claude/scripts/detect-numbered-files.py` (주 1회):
+숫자 파일명 검사 (예정 · 스크립트 없음):
 - 프로젝트 안 순수 숫자 파일명 (1.jpg·01.png) 감지
 - 리스트업 + 의미있는 이름 제안 (LLM 활용)
 
@@ -100,7 +100,7 @@ CREATE TABLE file_audit (
 
 ## 중복·유사 파일 자동 통합
 
-`.claude/scripts/detect-duplicate-files.py` (주 1회):
+(예정 · 스크립트 없음):
 - md5sum 기반 완전 중복 감지
 - 이름 유사도 (Levenshtein) 기반 유사 감지
 - 통합 제안 · 사용자 승인 후 실행

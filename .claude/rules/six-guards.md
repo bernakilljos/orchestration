@@ -119,15 +119,13 @@ Codex 필요 시 실행 로그 존재 ? → ✓ (필요 없으면 skip)
 6. Freeze Guard: Change Budget 안 (NEW ≤ 2)
 ```
 
-하나라도 FAIL → Stop 차단 + 미완 사유 systemMessage.
+차단하는 것은 1·2번뿐이다 (키트에서는 전용 Stop 훅 `stop-request-ledger-gate.sh`·`stop-standing-gate.sh` 가 담당). 3번은 경고만 하고 `.claude/state/golden-test.block-on-fail` 이 있을 때 차단한다. 목록 밖의 RPA 검사도 `.claude/state/rpa-verify.block-on-missing` 이 있을 때만 차단한다. 4~6번은 이 훅이 검사하지 않는다 (참고 항목).
 
 ## 통합 SessionStart (Memory Guard)
 
 ```bash
-# .claude/hooks/session-start-six-guards.sh
-1. Memory Guard: standing-requirements replay (ACTIVE 요구사항 주입)
-2. Freeze Guard: operational-freeze 상태 확인 · systemMessage 알림
-3. Scope Guard: 이전 세션 scope-lock 상태 복원 (있으면)
+# .claude/hooks/session-start-replay-standing.sh
+Memory Guard: standing-requirements replay (ACTIVE 요구사항 주입)
 ```
 
 ## 매트릭스 예시 (사용자 과거 짜증 → Guard 매핑)

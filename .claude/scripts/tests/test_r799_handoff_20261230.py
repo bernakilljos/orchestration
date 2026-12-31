@@ -92,3 +92,91 @@ def test_end_hook_leaves_the_mark_only_on_clear(tmp_path, event, made):
     if made:
         d = json.loads(marks[0].read_text(encoding="utf-8"))
         assert (d["sid"], d["transcript_path"]) == ("abc-1", "C:/t.jsonl") and abs(time.time() - d["at"]) < 60
+
+
+def _reader():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("rl24_reader", ROOT / ".claude/scripts/resume-last-24h.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_why_finds_common_error_lines():
+    """01-01 실측: 출력 끝에 이유가 있는데 «오류 문구 없음» 이었다."""
+    why = _reader()._why
+    miss = "ls: cannot access 'a.json': No such file or directory"
+    assert why("Exit code 2\n점검 통과\n" + miss) == miss
+    assert why("Exit code 1\nx.py:1:1: E501\nFound 2 errors.") == "Found 2 errors."
+    assert why("Exit code 2") == "UNKNOWN (Exit code 2 · 오류 문구 없음)"
+    assert why("Exit code 3\n가\n나") == "UNKNOWN (Exit code 3 · 오류 문구 없음 · 마지막 출력: 나)"
+
+
+def test_goal_is_found_before_the_tail(tmp_path, monkeypatch):
+    """끝부분에 사용자 말이 없으면 앞에서 찾는다 — 예약·훅 안내와 도구 결과는 사용자 말이 아니다."""
+    m = _reader()
+    typed = [{"type": "user", "promptSource": "typed", "message": {"role": "user", "content": f"지시 {i}"}} for i in range(5)]
+    noise = [{"type": "user", "promptSource": "typed", "message": {"role": "user", "content": "[10분 주기 점검] 가"}},
+             {"type": "user", "promptSource": "system", "message": {"role": "user", "content": "자동 문구"}}, _res("q", "출력")]
+    p = tmp_path / "t.jsonl"
+    p.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in typed + noise * 40), encoding="utf-8")
+    monkeypatch.setattr(m, "_TAIL_BYTES", 2000)
+    assert m._read_transcript(str(p))["asks"] == ["지시 2", "지시 3", "지시 4"]
+
+
+@pytest.mark.parametrize("tail", ["Found 0 errors.", "검사 끝: 실패 0건", "성공 2 · 건너뜀 0 · 실패 0", "12 passed, 0 failed", "errors=0 warnings=3"])
+def test_why_skips_zero_count_lines(tail):
+    """01-01: 정상 요약 줄이 앞의 진짜 오류를 가렸다."""
+    miss = "ls: cannot access 'a.json': No such file or directory"
+    assert _reader()._why(f"Exit code 1\n{miss}\n{tail}") == miss
+
+
+@pytest.mark.parametrize("line", ["error 0x80070005", "Error: 0 rows updated", "설치 실패 0x80070643", "build failed: 0xC0000005", "10 failed, 0 errors"])
+def test_why_keeps_real_errors_with_zero(line):
+    assert _reader()._why(f"Exit code 1\n{line}\n끝") == line
+
+
+def test_secret_on_the_cut_is_masked(tmp_path):
+    """자른 뒤에 가리면 경계에 걸린 비밀값 앞부분이 남는다."""
+    m, key = _reader(), "ghp_" + "A1b2" * 9
+    p = tmp_path / "t.jsonl"
+    p.write_text(json.dumps({"type": "user", "promptSource": "typed", "message": {"role": "user", "content": "가" * 139 + " " + key}}, ensure_ascii=False), encoding="utf-8")
+    assert "ghp_A1b2" not in m.section_handoff({"source": "compact", "sid": "s", "path": str(p)})
+
+
+def test_asked_keeps_every_part_and_boundary_line(tmp_path, monkeypatch):
+    m = _reader()
+    row = {"type": "user", "promptSource": "typed", "message": {"role": "user", "content": [{"type": "text", "text": "A 는 지우지 마"}, {"type": "text", "text": "B 만 고쳐"}]}}
+    assert m._asked(row) == "A 는 지우지 마 B 만 고쳐"
+    assert m._asked({"isSidechain": True, "attachment": {"type": "queued_command", "commandMode": "prompt", "prompt": "가"}}) == ""
+    assert m._asked({**row, "type": "api-request-blob"}) == ""      # IFRS 실측: 감싼 사본의 영어 머리말이 목표 칸에 실렸다
+    p = tmp_path / "t.jsonl"
+    p.write_text(json.dumps(row, ensure_ascii=False) + "\n" + "{}\n" * 10, encoding="utf-8")
+    monkeypatch.setattr(m, "_TAIL_BYTES", 40)         # 사용자 말 줄의 끝부분에서 잘린다
+    assert m._read_transcript(str(p))["asks"] == ["A 는 지우지 마 B 만 고쳐"]
+
+
+def test_no_git_is_unmeasured_not_zero(tmp_path, monkeypatch):
+    """01-01 IFRS 실측: git 이 아닌 프로젝트에서 «커밋 안 된 파일 0개 · 바꾼 것 없음» 이라고 적었다."""
+    m = _reader()
+    monkeypatch.setattr(m, "ROOT", tmp_path)
+    p = tmp_path / "t.jsonl"
+    p.write_text(json.dumps({"type": "user", "promptSource": "typed", "message": {"role": "user", "content": "가"}}), encoding="utf-8")
+    text = m.section_handoff({"source": "compact", "sid": "s", "path": str(p)})
+    assert text.count("미측정(git 조회 안 됨)") == 2  # noqa: PLR2004 — 개수 칸과 바꾼 것 칸
+
+
+def test_failed_status_is_unmeasured_even_with_head(tmp_path, monkeypatch):
+    """01-01: HEAD 조회만 되고 git status 가 시간 초과면 «0개·없음» 이었다."""
+    m = _reader()
+    p = tmp_path / "t.jsonl"
+    p.write_text("{}", encoding="utf-8")
+
+    def fake(cmd, **_):
+        if "status" in cmd:
+            raise subprocess.TimeoutExpired(cmd, 5)
+        return subprocess.CompletedProcess(cmd, 0, "abc123\n", "")
+    monkeypatch.setattr(m.subprocess, "run", fake)
+    text = m.section_handoff({"source": "compact", "sid": "s", "path": str(p)})
+    assert "HEAD abc123" in text
+    assert text.count("미측정(git 조회 안 됨)") == 2  # noqa: PLR2004

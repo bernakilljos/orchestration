@@ -186,6 +186,58 @@ def test_integrated_audit_summary_not_fixed_two():
     assert "2/2" not in s
 
 
+def _audit_data(ok):
+    """integrated-audit 측정값 한 벌 — ok=False 면 원장 시험(T11)·전체 시험·화면 출력이 실패한 상태."""
+    good = {"status": "✅"}
+    return {"R1": {"checks": {"retrieval": good}},
+            "R2": {"checks": {"status_dist": {"total": 1, "by_status": {}}, "evidence_integrity": {"status": "✅", "no_evidence": 0}, "deferred_integrity": good,
+                              "gate_runs": {"exit": 0}, "gate_blocks_fake_completion": {"pass": ok}}},
+            "R3": {"hook_exists": True, "rule_exists": True, "golden_T11_pass": ok, "golden_T13_pass": True, "standing_gate_exit": 0},
+            "R4": {"codex_routing": {"returned_codex": True}, "codex_cli_available": True, "codex_tasks_7d": {}, "web_search_used_this_session": False, "status": ""},
+            "R5": {"NEW_this_cycle": {"scripts": [], "commands": []}, "REMOVE_safe": {"list": []}},
+            "R6": {"recurrence": {"dev": {"status": "normal", "rate_pct": 1}}, "hardcoded": {"status": "PASS", "total_hits": 0}}, "R7": {"render_ok": ok, "line_count": 11},
+            "R8": {"skip_parts_present": True, "dry_run_works": True, "backup_dirs": [],
+                   "target_counts": {"registered": 1, "ok": 1, "skipped": 0, "failed": 0}},
+            "R9": {"drift_status": "", "freeze_rule_exists": True, "manifest_exists": True, "golden_pass": ok, "status": "✅" if ok else "⚠"},
+            "R10": {"tests": {"T11": "PASS" if ok else "FAIL"}, "pass_count": int(ok), "total": 1}}
+
+
+def test_integrated_audit_verdict_follows_measurements():
+    """01-01: 판정표가 고정 글자라 시험이 실패해도 «FAILED: 0건» 이었다."""
+    ia = _load("ia_verdict", ".claude/scripts/integrated-audit.py")
+    bad = ia.gen_report(_audit_data(False))
+    assert "**종합 판정**: **FAILED**" in bad and "- FAILED: 5건" in bad      # R2·R3·R7·R9·R10
+    good = ia.gen_report(_audit_data(True))
+    assert "**종합 판정**: **PARTIAL**" in good and "- FAILED: 0건" in good
+
+    def axis(key, **change):
+        d = _audit_data(True)
+        d[key] = {**d[key], **change}
+        return ia.axis_status(d)[key][1]
+
+    for k in ("R2", "R3", "R6", "R8"):
+        assert axis(k).startswith("✅"), axis(k)
+    # 측정값이 나쁘거나 못 잰 것이 있으면 통과가 아니다
+    assert axis("R6", recurrence={"dev": {"status": "danger", "rate_pct": 85.7}}).startswith("⚠")
+    assert axis("R6", hardcoded={"status": "WARN", "total_hits": 81}).startswith("⚠")
+    assert axis("R8", target_counts={"registered": 2, "ok": 1, "skipped": 1, "failed": 0}).startswith("⚠")
+    assert axis("R8", **{"X:/sol_alpha": {"kit_state_leaked": True}}).startswith("⚠")
+    assert axis("R3", hook_exists=False).startswith("❌")
+    r2 = _audit_data(True)["R2"]["checks"]
+    assert axis("R2", checks={**r2, "evidence_integrity": {"no_evidence": 3}}).startswith("⚠")
+
+
+def test_final_verification_checks_paths_and_partial(tmp_path, monkeypatch):
+    """01-01: 증거 경로는 확인 없이 PASS, 부분 통과가 있어도 최종 PASS 였다."""
+    fv = _load("fv_verdict", ".claude/scripts/final-verification.py")
+    assert fv.check7_evidence_paths()["status"] == "PASS"
+    checks = {f"check{i}": {"status": "PASS"} for i in range(1, 8)}
+    assert "**최종**: **PASS**" in fv.gen_report(checks)
+    assert "**최종**: **PARTIAL**" in fv.gen_report({**checks, "check4": {"status": "PARTIAL"}})
+    monkeypatch.setattr(fv, "ROOT", tmp_path)
+    assert fv.check7_evidence_paths()["status"] == "FAIL"
+
+
 def test_keep_hold_uses_registered_names(tmp_path, monkeypatch):
     kit = tmp_path / "kit"
     sols = _fake_solutions(tmp_path)

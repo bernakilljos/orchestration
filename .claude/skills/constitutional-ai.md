@@ -97,27 +97,28 @@ Anthropic 의 Constitutional AI (Bai et al. 2022) 패턴:
 ## Hook 자동 강제 (PreToolUse·PostToolUse)
 
 ```bash
-# .claude/hooks/dept-constitution-check.sh
+# .claude/hooks/dept-constitution-check.sh — 부서에서 만들 파일의 예시 (키트에는 없음)
 
 #!/bin/bash
 # 부서 헌법 위반 자동 차단
 
 INPUT=$(cat)
-CMD=$(echo "$INPUT" | jq -r '.tool_input.command // ""')
+CMD=$(printf '%s' "$INPUT" | python -X utf8 -c "import sys,json; print(json.load(sys.stdin)['tool_input'].get('command',''))") \
+  || { echo "훅 입력을 해석하지 못해 차단" >&2; exit 2; }
 
 # 헌법 위반 패턴
 if echo "$CMD" | grep -qE 'risk_score=0\.[89][0-9]|fraud_alert'; then
     # 고위험 알람 → 24시간 보고서 의무
     if [ ! -f .claude/state/risk_reports/$(date +%Y-%m-%d).md ]; then
-        echo '{"systemMessage": " 부서 헌법 위반 — 고위험 알람 발생 시 24h 내 보고서 의무. 즉시 작성하세요."}'
-        exit 1  # 차단
+        echo "부서 헌법 위반 — 고위험 알람 발생 시 24h 내 보고서 의무. 즉시 작성하세요." >&2
+        exit 2  # 차단 (PreToolUse 는 2 만 막음 · 1 은 경고만 남기고 통과)
     fi
 fi
 
 if echo "$CMD" | grep -q 'personal_info\|개인정보'; then
     # 개인정보 노출 의심 → 격리
-    echo '{"systemMessage": "🚨 개인정보 처리 감지 — 격리 + 법무 통보 절차 의무"}'
-    exit 1
+    echo "개인정보 처리 감지 — 격리 + 법무 통보 절차 의무" >&2
+    exit 2
 fi
 
 exit 0

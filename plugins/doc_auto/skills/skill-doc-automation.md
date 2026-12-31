@@ -3,15 +3,15 @@ name: skill-doc-automation
 description: |
   코드 변경 → README/CHANGELOG/API doc 자동 갱신 패턴.
   사용자가 "문서 갱신", "CHANGELOG 추가", "API doc", "AI-Native 3단계" 같은 말을 할 때 활성.
-  sec_scan PASS 후 자동 또는 Stop hook 세션 종료 시.
+  문서 갱신은 /doc-update 로 실행한다.
 ---
 
 # Skill: Doc Automation
 
 ## 트리거
 - 수동: `/doc-update`
-- 자동: hooks/post-sec-doc.sh (sec_scan 완료 후)
-- 자동: Stop hook (세션 종료 시 마지막 diff 정리)
+- 꺼짐 (2026-06-08 · 편집마다 프로세스가 쌓여 등록 해제): hooks/post-sec-doc.sh (sec_scan 완료 후)
+- 자동: hooks/stop-doc-summary.sh (응답이 끝날 때 최근 1일의 `.claude/state/doc-auto-*.md` 를 요약 1개로 모음 · 문서는 고치지 않음)
 - 명시적 요청: "README 업데이트", "CHANGELOG 정리", "문서 자동화"
 
 ## 전략

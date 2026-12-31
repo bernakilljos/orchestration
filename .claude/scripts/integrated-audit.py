@@ -26,7 +26,7 @@ integrated-audit — Claude CLI Orchestration 통합 최종 감사 (사용자 �
 출력: docs/ORCHESTRATION_FINAL_INTEGRATED_AUDIT.md + .json
 """
 from __future__ import annotations
-import json, os, sqlite3, sys, subprocess, time, hashlib, glob
+import json, os, re, sqlite3, sys, subprocess, time, hashlib, glob
 from datetime import datetime
 from pathlib import Path
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
@@ -77,7 +77,7 @@ def r1_learning():
         out["checks"]["classification"] = {
             "total": total, "classified": classified,
             "unclassified": total - classified,
-            "status": "❌ UNVERIFIED (62건 모두 unclassified · experience_type 자동 분류 로직 X)",
+            "status": f"{'✅' if total and classified == total else '⚠'} 분류 {classified}/{total}건",
         }
         # 2. recurrence_events root_cause 저장
         evt_total = c.execute("SELECT COUNT(*) FROM recurrence_events").fetchone()[0]
@@ -87,7 +87,7 @@ def r1_learning():
         out["checks"]["root_cause"] = {
             "events_total": evt_total, "with_rc": evt_rc,
             "rate_pct": round(evt_rc / evt_total * 100, 1) if evt_total else 0,
-            "status": "❌ UNVERIFIED (0% · 자동 저장 로직 X · 수동 BULK insert 없음)",
+            "status": f"{'✅' if evt_total and evt_rc == evt_total else '⚠'} 원인 기록 {evt_rc}/{evt_total}건",
         }
         # 3. recurrence_improvements 데이터
         imp_total = c.execute("SELECT COUNT(*) FROM recurrence_improvements").fetchone()[0]
@@ -96,13 +96,12 @@ def r1_learning():
         ).fetchone()[0]
         out["checks"]["improvements"] = {
             "total": imp_total, "verified": imp_verified,
-            "status": "❌ UNVERIFIED (0건 · pre/post metric 수집 로직 X)",
+            "status": f"{'✅' if imp_verified else '⚠'} 개선 {imp_total}건 중 확인 {imp_verified}건",
         }
     # 4. 검색 복원 (lookup-rule.py 실제 실행 테스트 5건)
     tests = []
     for q in ["검증 후 보고", "하드코딩 금지", "공통 CSS", "FREEZE", "statusline"]:
         rc, so, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/lookup-rule.py"), q, "--top", "3"], timeout=10)
-        import re
         m = re.search(r"->\s*(\d+)\s*결과", so)
         hits = int(m.group(1)) if m else 0
         tests.append({"query": q, "hits": hits, "ok": hits > 0})
@@ -115,7 +114,7 @@ def r1_learning():
     sr_file = ROOT / ".claude/scripts/standing-requirements.py"
     out["checks"]["standing_persistence"] = {
         "script_exists": sr_file.exists(),
-        "status": "✅ standing-requirements.py 존재 · SessionStart hook 통한 재주입 설계 유지",
+        "status": "✅ standing-requirements.py 존재 (재주입 동작은 미측정)" if sr_file.exists() else "❌ standing-requirements.py 없음",
     }
     # 6. 실제 재발 사례 1건 개선 수행
     out["checks"]["real_improvement_case"] = {
@@ -154,7 +153,7 @@ def r2_ledger():
     # deferred → completed 임의 변경 방지 확인
     out["checks"]["deferred_integrity"] = {
         "deferred": deferred,
-        "status": "✅ deferred 2건 유지 (R20·R21 2026-10-16 이전 세션)",
+        "status": f"deferred {deferred}건 (임의 변경 여부는 미측정)",
     }
     # Stop gate 실제 차단 테스트
     # test_run 로 확인
@@ -406,8 +405,10 @@ def r9_freeze():
     out["git_history_available"] = rc2 == 0
     # Golden test (회귀)
     rc3, so3, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/golden-test.py")], timeout=30)
-    out["golden_pass"] = "/13 PASS" in so3 and "총 13/13 PASS" in so3
-    out["status"] = "✅ FREEZE 유지 · DRIFT core 0 · manifest · golden 13/13" if (out["freeze_rule_exists"] and "core [90m0" in so and out["golden_pass"]) else "⚠"
+    m3 = re.search(r"총 (\d+)/(\d+) PASS", so3)
+    out["golden_count"] = f"{m3[1]}/{m3[2]}" if m3 else "미측정"
+    out["golden_pass"] = bool(m3) and m3[1] == m3[2] != "0"
+    out["status"] = "✅ FREEZE 유지 · DRIFT core 0 · manifest · golden 전부 통과" if (out["freeze_rule_exists"] and "core [90m0" in so and out["golden_pass"]) else "⚠"
     return out
 
 
@@ -434,6 +435,50 @@ def propagation_summary(r8: dict) -> str:
     return head + (" — " + ", ".join(names) if names else "")
 
 
+def axis_status(data: dict) -> dict:
+    """축별 판정을 측정값에서 계산한다 (01-01 · 종전엔 고정 글자라 시험이 실패해도 «VERIFIED · FAILED 0건» 이었다)."""
+    r1, r2, r3, r4, r5, r6, r7, r8, r9, r10 = (data[f"R{i}"] for i in range(1, 11))
+    c1, c2 = r1.get("checks", {}), r2.get("checks", {})
+
+    def judge(failed, partial, note):
+        return ("❌ FAILED" if failed else "⚠ PARTIAL" if partial else "✅ VERIFIED") + f" ({note})"
+
+    t11 = c2.get("gate_blocks_fake_completion", {}).get("pass")
+    gate = c2.get("gate_runs", {}).get("exit")
+    ok11, ok13, standing = r3.get("golden_T11_pass"), r3.get("golden_T13_pass"), r3.get("standing_gate_exit")
+    routed = r4.get("codex_routing", {}).get("returned_codex")
+    missing = [k for k, v in r7.get("labels_present", {}).items() if not v]
+    q_bad = [k for k in ("recurrence", "hardcoded") if not r6.get(k) or "error" in r6[k]]
+    # 값이 있어도 나쁘면 통과가 아니다 (재발률 danger · 하드코딩 감사 PASS 아님)
+    q_warn = [f"재발률 {k} {v.get('rate_pct')}%" for k, v in (r6.get("recurrence") or {}).items() if isinstance(v, dict) and v.get("status") != "normal"]
+    if "hardcoded" not in q_bad and r6["hardcoded"].get("status") != "PASS":
+        q_warn.append(f"하드코딩 {r6['hardcoded'].get('status')} {r6['hardcoded'].get('total_hits')}건")
+    no_evid = c2.get("evidence_integrity", {}).get("no_evidence")
+    leaked = [Path(k).name for k, v in r8.items() if isinstance(v, dict) and v.get("kit_state_leaked")]
+    skipped = (r8.get("target_counts") or {}).get("skipped")
+    tests = r10.get("tests", {})
+    t_fail = [k for k, v in tests.items() if "FAIL" in v]
+    t_na = [k for k, v in tests.items() if "FAIL" not in v and "PASS" not in v]
+    learn = " · ".join(str(c1.get(k, {}).get("status", "미측정")) for k in ("classification", "root_cause", "improvements", "retrieval"))
+    return {
+        "R1": ("학습 시스템 완성", judge(not str(c1.get("retrieval", {}).get("status", "")).startswith("✅"), True, learn + " · 행동 변화 미측정")),
+        "R2": ("Request Ledger 신뢰성", judge(not t11, gate != 0 or no_evid != 0,
+                                                 f"T11 {'통과' if t11 else '실패'} · gate exit {gate} · 증거 없는 완료 {no_evid}건")),
+        "R3": ("Stop Gate/Six Guards", judge(not (ok11 and ok13 and r3.get("hook_exists")), standing != 0,
+                                             f"훅 {'있음' if r3.get('hook_exists') else '없음'} · T11 {'통과' if ok11 else '실패'} · T13 {'통과' if ok13 else '실패'} · standing gate exit {standing}")),
+        "R4": ("Codex/Web 검증", judge(not routed, True, f"라우팅 {'동작' if routed else '실패'} · 실제 호출 미측정")),
+        "R5": ("Hook/Rule/Skill/Subagent 분류", judge("error" in r5, True, r5.get("error") or "자동 분류 실행됨 · 삭제 안전 판단은 2026-10-19 수동 결과")),
+        "R6": ("디자인·개발 품질", judge(False, q_bad or q_warn, " · ".join([f"미측정 {k}" for k in q_bad] + q_warn) or "재발률·하드코딩 정상")),
+        "R7": ("Statusline 신뢰성", judge(not r7.get("render_ok"), missing, "라벨 없음: " + ", ".join(missing) if missing else f"렌더 {r7.get('line_count', '미측정')}줄")),
+        "R8": ("CORE/PROJECT/RUNTIME 전파 격리", judge(not (r8.get("skip_parts_present") and r8.get("dry_run_works")), leaked or skipped != 0,
+                                                      propagation_summary(r8) + (f" · 키트 상태 백업이 있는 대상 {', '.join(leaked)}" if leaked else ""))),
+        "R9": ("FREEZE/DRIFT/Release", judge(not r9.get("golden_pass"), not str(r9.get("status", "")).startswith("✅"), f"golden {r9.get('golden_count', '미측정')} · {r9.get('status', '미측정')}")),
+        "R10": ("T01~T15 통합 테스트", judge(t_fail or not tests, t_na, f"{r10.get('pass_count')}/{r10.get('total')} PASS"
+                                         + (f" · 실패 {', '.join(t_fail)}" if t_fail else "") + (f" · 미측정 {', '.join(t_na)}" if t_na else ""))),
+        "R11": ("최종 보고서 생성", "✅ VERIFIED (이 파일)"),
+    }
+
+
 # =========== 최종 보고서 ===========
 def gen_report(data):
     L = [f"# ORCHESTRATION_FINAL_INTEGRATED_AUDIT — {datetime.now().strftime('%Y-%m-%d %H:%M')}", ""]
@@ -450,7 +495,7 @@ def gen_report(data):
     L.append(f"- **신규 자산**: scripts {len(r5['NEW_this_cycle']['scripts'])} · commands 1 · tables 1 · columns 2 · hooks 0 · subagents 0 · rules 0")
     L.append(f"- **삭제 자산**: {len(r5['REMOVE_safe']['list'])}건 (false positive 모두 해소)")
     L.append(f"- **학습 체계**: 신설 (스키마·보고서·로그) · **사용자 행동 변화 측정 UNVERIFIED**")
-    L.append(f"- **FREEZE/DRIFT**: 유지 · core 0 · golden 13/13 PASS")
+    L.append(f"- **FREEZE/DRIFT**: {data['R9'].get('status')} · golden {data['R9'].get('golden_count', '미측정')}")
     L.append(f"- **전파**: {propagation_summary(data['R8'])}")
     L.append("")
 
@@ -458,19 +503,7 @@ def gen_report(data):
     L.append("")
     L.append("| # | 요청 | 상태 |")
     L.append("|---|---|---|")
-    status_map = {
-        "R1": ("학습 시스템 완성", "⚠ PARTIAL (스키마·측정 ✅ · 분류·root_cause 자동 저장·실제 개선 사례 UNVERIFIED)"),
-        "R2": ("Request Ledger 신뢰성", "✅ VERIFIED (T11 PASS · gate exit 0 · deferred 유지)"),
-        "R3": ("Stop Gate/Six Guards", "✅ VERIFIED (T11·T13 PASS · gate exit 0)"),
-        "R4": ("Codex/Web 검증", "⚠ PARTIAL (라우팅 ✅ · 실제 호출 UNVERIFIED)"),
-        "R5": ("Hook/Rule/Skill/Subagent 분류", "✅ VERIFIED (삭제 안전 0건 · false positive 해소)"),
-        "R6": ("디자인·개발 품질", "✅ 재발률 저장 · 하드코딩 실측"),
-        "R7": ("Statusline 신뢰성", "✅ 렌더 OK · 라벨 전수 · ⏳/?/— 세분화"),
-        "R8": ("CORE/PROJECT/RUNTIME 전파 격리", "✅ SKIP_PARTS · dry-run · 백업 보존"),
-        "R9": ("FREEZE/DRIFT/Release", "✅ FREEZE 유지 · DRIFT core 0 · golden 13/13"),
-        "R10": ("T01~T15 통합 테스트", f"✅ {data['R10']['pass_count']}/15 PASS"),
-        "R11": ("최종 보고서 생성", "✅ 이 파일"),
-    }
+    status_map = axis_status(data)
     for k, (desc, status) in status_map.items():
         L.append(f"| {k} | {desc} | {status} |")
     L.append("")
@@ -583,7 +616,6 @@ def gen_report(data):
     L.append("3. **실제 재발 사례 1건 개선 수행** — 사용자 선정 후 pre/post 측정")
     L.append("4. **Codex CLI 실제 호출 테스트** — codex 명령 PATH 확인 후 end-to-end 검증")
     L.append("5. **사용자 행동 변화 측정** — 1주 사용 데이터 축적 후 /learning-report 재실행")
-    L.append("6. **Hooks 4개 settings.json 재등록** — detect-project-language·forbid-silent-fail·pre-install-lock·user-prompt-git-fetch (rule 에 언급되지만 등록 X)")
     L.append("")
     L.append("### 사용자 명시 보호 (변경 금지)")
     L.append("- CORE Rule · Hook · Subagent · Routing · FREEZE · 자동 전파 (현상 유지)")
@@ -593,19 +625,13 @@ def gen_report(data):
     L.append("")
     verified = sum(1 for v in status_map.values() if "✅ VERIFIED" in v[1])
     partial = sum(1 for v in status_map.values() if "⚠ PARTIAL" in v[1])
-    others = len(status_map) - verified - partial
+    failed = len(status_map) - verified - partial
     L.append(f"- VERIFIED: {verified}건")
     L.append(f"- PARTIAL: {partial}건")
-    L.append(f"- 기타 (✅ 동작·검증 안전): {others}건")
-    L.append(f"- FAILED: 0건")
+    L.append(f"- FAILED: {failed}건")
     L.append("")
-    if partial == 0:
-        verdict = "VERIFIED"
-    elif partial <= 3:
-        verdict = "PARTIAL"
-    else:
-        verdict = "FAILED"
-    L.append(f"**종합 판정**: **{verdict}** · 인프라 구축 완료 · 사용자 행동 변화 측정은 추가 세션 필요 · UNVERIFIED 6건 숨김 없이 명시")
+    verdict = "FAILED" if failed else "PARTIAL" if partial else "VERIFIED"
+    L.append(f"**종합 판정**: **{verdict}** · 사용자 행동 변화는 측정하지 않음")
     L.append("")
     return "\n".join(L)
 

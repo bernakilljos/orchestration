@@ -6,7 +6,10 @@ scope_lock 은 /scope 가 켜져 있어도 판정 중 예외면 범위 밖 수�
 """
 from __future__ import annotations
 
+import importlib.util
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -25,10 +28,14 @@ class C:
         self.raw_bytes = raw.encode("utf-8")
 
 
-import block_dangerous_bash  # noqa: E402 — 위 sys.path 뒤 · 12-25 aaa60d14: 이름 리터럴 없는 동적 import 금지(영향도 색인이 참조를 못 찾음)
-import block_korean_removal  # noqa: E402
+import block_korean_removal  # noqa: E402 — 위 sys.path 뒤 · 12-25 aaa60d14: 이름 리터럴 없는 동적 import 금지(영향도 색인이 참조를 못 찾음)
 import block_tricks  # noqa: E402
 import scope_lock  # noqa: E402
+
+# 01-01: hooks/ 에도 같은 이름의 옛 파일이 있어, 그 폴더를 먼저 넣는 시험과 한 프로세스에서 돌면 옛 파일이 잡혔다 → 경로로 읽는다
+_SPEC = importlib.util.spec_from_file_location("block_dangerous_bash", HOOKS / "tool" / "block_dangerous_bash.py")
+block_dangerous_bash = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(block_dangerous_bash)
 
 _MODS = {m.__name__: m for m in (block_tricks, block_korean_removal, block_dangerous_bash, scope_lock)}
 
@@ -100,3 +107,28 @@ def test_scope_lock_without_state_still_passes(monkeypatch, tmp_path):
     monkeypatch.setattr(sl, "_ROOT", tmp_path)
     raw = json.dumps({"tool_name": "Edit", "tool_input": {"file_path": str(tmp_path / "x.py")}})
     assert sl.run(C(raw)) is None
+
+
+NO_TOOL = ('{"tool_input": {"command": "echo x"}}', '{"tool_name": null}', '{"tool_name": ["Bash"]}', "[" * 20000)
+
+
+def _registered(tmp, raw: str) -> int:
+    """settings.json 에 등록된 경로 그대로 (바깥 막 → 디스패처) · 기록은 임시 폴더로."""
+    (tmp / ".claude" / "state").mkdir(parents=True)
+    return subprocess.run([sys.executable, "-X", "utf8", str(HOOKS / "pre-dispatch-guard.py"), "tool-dispatch.py", "pre"],
+                          input=raw.encode("utf-8"), cwd=str(tmp), capture_output=True, timeout=120, check=False,
+                          env={**os.environ, "CLAUDE_PROJECT_DIR": str(tmp)}).returncode
+
+
+@pytest.mark.parametrize("raw", BROKEN + NO_TOOL, ids=range(len(BROKEN + NO_TOOL)))
+def test_unparseable_input_is_blocked_on_registered_path(tmp_path, raw):
+    """개별 훅은 막아도 디스패처가 도구 이름을 몰라 훅을 하나도 부르지 않고 통과시켰다 (2027-01-01 재현 rc 0)."""
+    assert _registered(tmp_path, raw) == 2
+
+
+@pytest.mark.parametrize("raw", ["", '{"tool_name": "Bash", "tool_input": {"command": "git status"}}'], ids=["빈 입력", "정상 명령"])
+def test_valid_input_still_passes_on_registered_path(tmp_path, raw):
+    assert _registered(tmp_path, raw) == 0
+    # 실행 기록은 훅 파일 위치가 아니라 프로젝트(CLAUDE_PROJECT_DIR)에 남는다 — 시험 입력이 키트의 운영 기록에 섞이던 것
+    logs = tmp_path / ".claude" / "logs"
+    assert [n for n in ("tool-dispatch.log", "hook-resource.jsonl") if not (logs / n).is_file()] == []

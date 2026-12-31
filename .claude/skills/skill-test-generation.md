@@ -3,14 +3,14 @@ name: skill-test-generation
 description: |
   코드 변경 후 자동으로 pytest/jest 테스트 케이스 생성하는 패턴.
   사용자가 "테스트 생성", "테스트 자동화", "AI-Native 1단계" 같은 말을 할 때 활성.
-  PostToolUse Edit/Write on .py/.js/.ts files 자동 트리거.
+  편집할 때 자동 실행은 꺼져 있고 /test-gen 으로 실행한다.
 ---
 
 # Skill: Test Generation
 
 ## 트리거
 - 수동: `/test-gen <file>`
-- 자동: hooks/post-edit-test-gen.sh
+- 꺼짐 (2026-06-08 · 편집마다 프로세스가 쌓여 등록 해제): hooks/post-edit-test-gen.sh
 - 명시적 요청: "테스트 만들어줘", "이 함수 테스트 케이스 작성"
 
 ## 전략 (3단계)

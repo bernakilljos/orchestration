@@ -35,13 +35,13 @@ if "!PYTHON_CMD!"=="" (
 
 echo [1/4] Audio processing libs...
 !PYTHON_CMD! -m pip install noisereduce pydub librosa soundfile >nul 2>&1
-echo       [OK] noisereduce, pydub, librosa, soundfile
+if "!errorlevel!"=="0" (echo       [OK] noisereduce, pydub, librosa, soundfile) else (echo       [WARN] pip install failed: noisereduce, pydub, librosa, soundfile)
 !PYTHON_CMD! -m pip install demucs >nul 2>&1
 if "!errorlevel!"=="0" (echo       [OK] demucs) else (echo       [WARN] demucs failed - large model, install manually)
 
 echo [2/4] PDF processing libs...
 !PYTHON_CMD! -m pip install PyMuPDF pytesseract Pillow >nul 2>&1
-echo       [OK] PyMuPDF, pytesseract, Pillow
+if "!errorlevel!"=="0" (echo       [OK] PyMuPDF, pytesseract, Pillow) else (echo       [WARN] pip install failed: PyMuPDF, pytesseract, Pillow)
 
 rem Tesseract-OCR 설치 확인
 where tesseract >nul 2>&1
@@ -61,7 +61,7 @@ if not errorlevel 1 (
 
 echo [3/4] PPT + GUI libs...
 !PYTHON_CMD! -m pip install python-pptx streamlit tqdm >nul 2>&1
-echo       [OK] python-pptx, streamlit, tqdm
+if "!errorlevel!"=="0" (echo       [OK] python-pptx, streamlit, tqdm) else (echo       [WARN] pip install failed: python-pptx, streamlit, tqdm)
 
 echo [4/4] Project structure...
 if not exist "%TOOLS_DIR%" mkdir "%TOOLS_DIR%" >nul 2>&1

@@ -38,7 +38,7 @@ go build ./...
 # Rust
 cargo build
 ```
-언어 감지: `.claude/state/project-language.json` (language-standards.md § 자동 감지)
+언어 감지: 프로젝트 파일로 판단 (`pyproject.toml`·`package.json`·`pom.xml`·`go.mod`·`Cargo.toml` · language-standards.md § 언어 감지)
 
 ### 4. Tests
 ```bash

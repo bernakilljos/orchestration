@@ -122,3 +122,41 @@ def test_running_isolated_gate_with_same_content_counts_as_in_flight(proj):
     assert ct.running(proj, SID, p) == want
     run_f.write_text(json.dumps({"tree": tree, "pid": 999999, "started": started}), encoding="utf-8")
     assert ct.running(proj, SID, p) == {}                                     # 주인 없음 = 실행 중 아님
+
+
+@pytest.mark.parametrize("cmd", ["python -m pytest .claude/scripts/tests/test_widget.py",
+                                 'Set-Location "{root}\\.claude\\scripts"; python -m pytest tests\\test_widget.py',
+                                 'Set-Location "{root}\\.claude\\scripts"\npython -m pytest tests/test_widget.py',
+                                 "Set-Location -LiteralPath '{root}\\.claude\\scripts'; python -m pytest tests/test_widget.py"])
+def test_powershell_run_is_recorded(proj, monkeypatch, cmd):
+    """01-01: 등록 표와 훅이 Bash 만 봐서 PowerShell 도구로 통과한 시험이 Stop 에서 «미실행» 으로 다시 요구됐다."""
+    import re
+    monkeypatch.syspath_prepend(str(ROOT / ".claude" / "hooks" / "prompt"))
+    row = re.search(r'\("contract-tests-record", "contract_tests_record", "([^"]+)"', (ROOT / ".claude/hooks/tool-dispatch.py").read_text(encoding="utf-8"))
+    assert re.fullmatch(row[1], "PowerShell")
+    hook = _load("ct_rec_hook_ps", ".claude/hooks/tool/contract_tests_record.py")
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(proj))
+    ct = hook._MOD = _load("ct_ps", ".claude/scripts/lib/contract_tests.py")
+    ct.record_edit(proj, SID, str(proj / ".claude/scripts/widget_core.py"))
+    assert ct.pending(proj, SID)
+
+    class Ctx:
+        payload = {"session_id": SID, "tool_name": "PowerShell",
+                   "tool_input": {"command": cmd.replace("{root}", str(proj.resolve()))},
+                   "tool_response": {"stdout": "== 3 passed in 1.0s ==", "stderr": ""}}
+
+        def field(self, *names):
+            return next((self.payload.get(n) for n in names if self.payload.get(n)), "")
+
+    hook.run(Ctx())
+    assert ct.pending(proj, SID) == {}
+
+
+@pytest.mark.parametrize("cd", ["cd {d}; ", "cd {d};\n", "cd {d}&&\n", "cd {d} &&\n", "cd {d}\n", "cd {d};\r\n", 'cd "{d}"\n',
+                                "sl {d}; ", "Push-Location {d}\n", "Set-Location -Path {d};\r\n"])
+def test_folder_change_forms_are_resolved(proj, cd):
+    """01-01: 줄바꿈을 받게 하면서 «cd x;<줄바꿈>» 의 «;» 가 폴더 이름에 붙었다."""
+    ct = _load("ct_cd", ".claude/scripts/lib/contract_tests.py")
+    ct.record_edit(proj, SID, str(proj / ".claude/scripts/widget_core.py"))
+    ct.record_bash(proj, SID, cd.replace("{d}", ".claude/scripts") + "python -m pytest tests/test_widget.py", "== 2 passed in 1.0s ==")
+    assert ct.pending(proj, SID) == {}

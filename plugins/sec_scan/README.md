@@ -27,8 +27,8 @@
 
 ## 자동 트리거
 
-- `hooks/post-test-sec-scan.sh` — test_gen 완료 후
-- `hooks/pre-commit-secrets.sh` — PreToolUse Bash `git commit`
+- `hooks/post-test-sec-scan.sh` — 꺼짐 (2026-06-08 · 편집마다 프로세스가 쌓여 등록 해제) · `/sec-scan` 으로 직접 실행
+- `hooks/pre-commit-secrets.sh` — git commit·push 전 비밀값 검사 (`tool-dispatch.py` 가 호출)
 
 ## 의존성
 
@@ -36,7 +36,7 @@
 - `gitleaks` (https://github.com/gitleaks/gitleaks)
 - `bandit` (pip install bandit) — Python 만
 
-자동 설치: `scripts/install-sec-tools.sh` (SessionStart hook 통합)
+설치: `pip install --user semgrep bandit` · gitleaks 는 위 주소의 릴리스에서 받음. `.claude/scripts/install-sec-tools.sh` 는 `.claude/state/ai-native-chain.disabled` 가 있으면 아무것도 설치하지 않고 끝나므로 그때는 직접 설치한다 (세션 시작 자동 설치는 꺼져 있고, 표식이 없는 PC 에서는 첫 커밋 때 비밀값 검사 훅이 설치함)
 
 ## CLAUDE.md § 7-23 정합
 

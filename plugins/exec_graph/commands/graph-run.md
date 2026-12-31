@@ -6,6 +6,7 @@ allowed-tools: Bash(python:*), Read, Write
 # /graph-run — Stateful graph 실행
 
 > **근거**: `docs/2026-06-16/tooling-comparison.md` §  LangGraph 패턴.
+> **현재 상태**: 시험판 — 그래프 흐름만 실행하고 모델은 호출하지 않는다 (노드 결과 = 처리할 내용의 미리보기 문장).
 > **사용**: linear task-instruction 부족 case — multi-angle 검증·반복 정제·조건 분기 많음.
 > **요구**: `pip install langgraph langchain` (Python 3.10+).
 
@@ -13,7 +14,6 @@ allowed-tools: Bash(python:*), Read, Write
 
 ```bash
 /graph-run <graph-spec.yaml>
-/graph-run --visualize <graph-spec.yaml>  # mermaid 출력만
 ```
 
 ## graph-spec.yaml 예시
@@ -60,18 +60,13 @@ python -c "import langgraph" 2>/dev/null || {
 # 2. spec 파싱 + graph 빌드
 python plugins/exec_graph/runtime/build_graph.py "$1"
 
-# 3. visualize (선택)
-[ "$2" = "--visualize" ] && python plugins/exec_graph/runtime/visualize.py "$1" && exit 0
-
-# 4. 실행
+# 3. 실행
 python plugins/exec_graph/runtime/run_graph.py "$1"
 
-# 5. 결과 → .claude/state/graph-runs/<spec-name>-<timestamp>/
+# 4. 결과 → .claude/state/graph-runs/<spec-name>-<timestamp>/
 #    - state.json (final state)
-#    - traces/ (각 node 입출력)
-#    - mermaid.md (실행 흐름)
-
-# 6. metrics 기록 (.claude/state/orca.db metrics 테이블)
+#    - spec.yaml.copy (실행한 spec)
+# 그림 출력(--visualize)·노드별 기록·metrics 기록은 아직 없음
 ```
 
 ## linear vs graph 결정 기준

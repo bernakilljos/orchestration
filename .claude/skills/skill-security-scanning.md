@@ -3,15 +3,15 @@ name: skill-security-scanning
 description: |
   코드 보안 스캔 — semgrep (OWASP) + gitleaks (시크릿) + bandit (Python) 통합.
   사용자가 "보안 스캔", "시크릿 검출", "OWASP", "AI-Native 2단계" 같은 말을 할 때 활성.
-  test_gen PASS 후 자동 또는 PreToolUse git commit 시 자동.
+  커밋할 때 비밀값 검사만 자동으로 돌고, 전체 스캔은 /sec-scan 으로 실행한다.
 ---
 
 # Skill: Security Scanning
 
 ## 트리거
 - 수동: `/sec-scan`
-- 자동: hooks/post-test-sec-scan.sh (test_gen 완료 후)
-- 자동: hooks/pre-commit-secrets.sh (PreToolUse Bash matcher `git commit`)
+- 꺼짐 (2026-06-08 · 편집마다 프로세스가 쌓여 등록 해제): hooks/post-test-sec-scan.sh (test_gen 완료 후) → `/sec-scan` 으로 직접 실행
+- 자동: hooks/pre-commit-secrets.sh (git commit·push 전 비밀값 검사 · `tool-dispatch.py` 가 호출)
 - 명시적 요청: "보안 검사", "취약점 찾아줘", "시크릿 새는지 봐"
 
 ## 스캐너 3종
@@ -56,7 +56,7 @@ bandit -r . -f json -o .claude/state/bandit.json -ll
 ## 결과 통합
 
 ```python
-# .claude/scripts/lib/sec_scan_aggregate.py
+# 예시 (키트에 이 파일은 없음)
 def aggregate():
     issues = []
     issues.extend(parse_gitleaks(".claude/state/gitleaks.json"))
@@ -76,13 +76,13 @@ def aggregate():
 
 ## 자동 설치
 
-도구 없으면 SessionStart hook 이 자동 설치:
+세션 시작 때 자동 설치는 꺼져 있음. `.claude/scripts/install-sec-tools.sh` 는 `.claude/state/ai-native-chain.disabled` 가 있으면 아무것도 설치하지 않고 끝나므로 그때는 아래처럼 직접 설치한다 (Linux 예시 · Windows 는 gitleaks 릴리스의 zip):
 
 ```bash
-# scripts/install-sec-tools.sh
-pip install semgrep bandit 2>/dev/null
+pip install --user semgrep bandit
+mkdir -p "$HOME/.local/bin"
 command -v gitleaks >/dev/null || {
-  curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.18/gitleaks_linux_x64.tar.gz | tar -xz -C /usr/local/bin
+  curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | tar -xz -C "$HOME/.local/bin" gitleaks
 }
 ```
 

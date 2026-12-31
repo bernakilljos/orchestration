@@ -79,9 +79,9 @@ paths:
 | Java | `pom.xml` (Maven) or `build.gradle` (Gradle) · `.editorconfig` |
 | SQL | `migrations/` (Alembic·Flyway·Prisma) |
 
-## 자동 감지 (SessionStart hook · 2026-10-13 신설)
+## 언어 감지 (직접 실행 · SessionStart 에 등록돼 있지 않음)
 
-`.claude/hooks/detect-project-language.sh`:
+`bash .claude/hooks/detect-project-language.sh`:
 - **감지 대상**: `pom.xml`(Maven) · `build.gradle`(Gradle) · `*.csproj`(.NET) · `Cargo.toml`(Rust) · `go.mod`(Go) · `pyproject.toml`(Python) · `package.json`(Node) · `Gemfile`(Ruby) · `pubspec.yaml`(Flutter/Dart)
 - **결과 저장**: `.claude/state/project-language.json`
 - **예시**:
@@ -94,12 +94,11 @@ paths:
   }
   ```
 
-## 빌드·배포 자동 제안 (SystemMessage 주입)
+## 빌드·배포 제안 (직접 실행)
 
 `.claude/scripts/suggest-build-deploy.py`:
-- SessionStart 후 project-language.json 읽음
-- 해당 언어의 빌드·배포 명령 매트릭스를 systemMessage 로 Claude 에게 주입
-- **사용자 질문 전에 자동 노출** (Z 축 첫 우선순위)
+- 위에서 만든 project-language.json 읽음
+- 해당 언어의 빌드·배포 명령 매트릭스를 systemMessage 형식으로 출력
 
 예 (Java Maven):
 ```text

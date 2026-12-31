@@ -67,7 +67,7 @@ fi
 
 # 9. install-배포 관련 -> install-order.sh 룰 상기
 if _m 'install|배포|deploy|sync-team|install-to'; then
-  actions="${actions}[install 언급] -> install 순서 (kit 편집 -> commit -> sync -> install -> 검증). pre-install-lock.sh 감지. best-practices.md § install 순서.\\n"
+  actions="${actions}[install 언급] -> install 순서 (kit 편집 -> commit -> sync -> install -> 검증). 순서는 직접 확인 (자동 차단 없음). best-practices.md § install 순서.\\n"
 fi
 
 # 10. 격한 감정 (미쳐·답답해 죽겠·막혀·안 풀려) -> /brainstorm 또는 /go 자동 발동
