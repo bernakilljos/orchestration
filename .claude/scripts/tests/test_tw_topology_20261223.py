@@ -252,6 +252,81 @@ def test_3d_escapes_record_text_and_shows_missing_record(wc, tmp_path):
     assert "UNKNOWN" in o[1]["html"]
 
 
+# ── 관제실 디자인 (12-31 사용자 확정 시안: 실제 책상·서버가 있는 구역, 바닥을 따라가는 연결선) ──
+def _with_peers(k):
+    t = _topo()
+    for i in range(1, k):
+        t["nodes"].append({"id": f"peer{i}", "label": f"PC {i}", "state": "UNKNOWN", "detail": "d", "observed": False})
+        t["edges"].append({"from": f"peer{i}", "to": "orch", "label": "미수신", "state": "unknown"})
+    return t
+
+
+def _tags(html):
+    return [tuple(map(float, m)) for m in re.findall(r'<rect x="([-\d.]+)" y="([-\d.]+)" width="(\d+)" height="(\d+)"', html)]
+
+
+@needs_node
+def test_control_room_has_floor_walls_and_furniture_in_every_zone(wc, tmp_path):
+    h = _run_page(wc, tmp_path, [{"t": _topo()}])[0]["html"]
+    assert h.count('class="wall') == 2 and "NaN" not in h and "undefined" not in h
+    for i in NODE_IDS | {"peer0"}:
+        g = _group(h, i)
+        assert g.count('class="rt"') == 1 and g.count('class="ft"') >= 4, i    # 구역 바닥 + 가구
+
+
+@needs_node
+@pytest.mark.parametrize("peers", [1, 2, 8, 9, 17])
+def test_zones_do_not_overlap_with_many_pcs(wc, tmp_path, peers):
+    h = _run_page(wc, tmp_path, [{"t": _with_peers(peers)}])[0]["html"]
+    tags = _tags(h)
+    assert len(tags) == 8 + peers and "NaN" not in h
+    for i, a in enumerate(tags):
+        for b in tags[i + 1:]:
+            assert not (a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3])
+
+
+@needs_node
+def test_connection_follows_floor_and_keeps_recorded_direction(wc, tmp_path):
+    t = _topo()
+    t["edges"] = [{"from": "orch", "to": "ledger", "label": "기록", "state": "active"}]
+    h = _run_page(wc, tmp_path, [{"t": t}])[0]["html"]
+    pts = [tuple(map(float, p.split(","))) for p in re.search(r'class="tw-e active" d="M([^"]+)"', h).group(1).split(" L")]
+    assert len(pts) > 2 and abs(pts[0][0]) < 94 and pts[-1][0] > 400         # 세션 구역 안 → 원장 구역 (흐름 점도 같은 길)
+    for a, b in zip(pts, pts[1:]):                                             # 등각 바닥 축 방향으로만 꺾임
+        assert abs(abs(b[1] - a[1]) / abs(b[0] - a[0]) - 0.5 / 0.866) < 0.01
+
+
+@needs_node
+def test_unknown_zone_shows_no_lit_screen(wc, tmp_path):
+    t = _topo(**{i: {"state": "UNKNOWN", "observed": False, "count": 0, "done": 0} for i in NODE_IDS - {"orch"}})
+    h = _run_page(wc, tmp_path, [{"t": t}])[0]["html"]
+    for i in (NODE_IDS - {"orch"}) | {"peer0"}:
+        assert 'class="lit"' not in _group(h, i), i
+
+
+@needs_node
+def test_more_than_six_shows_the_rest_as_number(wc, tmp_path):
+    h = _run_page(wc, tmp_path, [{"t": _topo(agents={"state": "실행 8개", "count": 8})}])[0]["html"]
+    assert _group(h, "agents").count('class="lit"') == 6 and ">+2<" in _group(h, "agents")
+
+
+@needs_node
+@pytest.mark.parametrize("peers", [1, 9])
+def test_label_text_never_shrinks_below_11px(wc, tmp_path, peers):
+    h = _run_page(wc, tmp_path, [{"t": _with_peers(peers)}])[0]["html"]
+    minw, vbw = float(re.search(r"min-width:(\d+)px", h).group(1)), float(re.search(r'viewBox="\S+ \S+ (\d+)', h).group(1))
+    assert 14 * minw / vbw >= 11
+
+
+def test_blocked_stage_is_colored_like_the_legend(wc):
+    assert re.search(r"\.실패,\.막힘\{color:var\(--bad\)\}", wc.PAGE)
+
+
+def test_stages_and_legend_sit_beside_the_twin(wc):
+    side = re.search(r"<aside>(.*?)</aside>", wc.PAGE, re.S).group(1)
+    assert 'id="flow"' in side and "UNKNOWN" in side and wc.PAGE.count('id="flow"') == 1
+
+
 def test_topology_carries_counts(wc):
     (wc.STATE / "active-agents.json").write_text(json.dumps([{"description": "a", "type": "E", "start_ts": "x"}]), encoding="utf-8")
     n = _nodes(wc.snapshot(git=_git("abc"))["topology"])

@@ -1016,12 +1016,11 @@ header{display:flex;justify-content:space-between;align-items:flex-start;gap:24p
 h1{font-size:22px;margin:0;font-weight:700;letter-spacing:-.02em}.sub{color:var(--sub);font-size:13px}
 .req{margin-top:4px;color:var(--dim);font-size:14px;max-width:100ch;overflow-wrap:anywhere}
 .right{text-align:right;white-space:nowrap}.right b{color:var(--acc);font-weight:600}
-.flow{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:24px;margin:0 0 18px}
+.flow{display:grid}
 .st{position:relative;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
-.st:not(:last-child)::after{content:'→';position:absolute;right:-19px;top:50%;margin-top:-12px;color:#8195b1;font-size:15px}
 .st h3{margin:0;font-size:13px;font-weight:500;color:var(--sub)}.st .s{font-size:16px;font-weight:700;margin-top:2px}
 .st .d{font-size:12px;color:var(--sub);margin-top:4px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.완료{color:var(--ok)}.진행{color:var(--run)}.실패{color:var(--bad)}.미측정{color:var(--unk)}.대기,.해당{color:var(--dim)}
+.완료{color:var(--ok)}.진행{color:var(--run)}.실패,.막힘{color:var(--bad)}.미측정{color:var(--unk)}.대기,.해당{color:var(--dim)}
 .st.cur{border-color:var(--run);background:#1b2230}.st.fail{border-color:var(--bad)}
 .grid3{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:16px;margin-bottom:16px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
@@ -1045,31 +1044,41 @@ summary{cursor:pointer}li summary{list-style:none}li summary::-webkit-details-ma
 footer{display:flex;justify-content:space-between;align-items:center;gap:12px}
 button{background:#1d4ed8;color:#fff;border:0;border-radius:8px;padding:9px 18px;font:inherit;cursor:pointer;white-space:nowrap;flex:none}
 button[disabled]{background:#26344b;color:#9fb0c8;cursor:not-allowed}
-.twin{margin-bottom:16px}.twin svg{display:block;width:100%;height:auto;max-height:420px}
+.twin{margin-bottom:16px}.twin svg{display:block;width:100%;height:auto;max-height:640px}
 .tw-e{stroke:var(--line);stroke-width:2;fill:none}.tw-e.active{stroke:var(--unk);stroke-width:3;stroke-dasharray:10 6;animation:twflow 1.2s linear infinite}
 .tw-e.unknown{stroke:#64789a;stroke-dasharray:3 6}.tw-l{fill:var(--sub);font-size:11px;paint-order:stroke;stroke:var(--card);stroke-width:5px;stroke-linejoin:round}
 .tw-n rect{fill:var(--in);stroke:var(--line);stroke-width:1.5}.tw-n{cursor:pointer}.tw-n:focus{outline:none}.tw-n:focus rect,.tw-n.sel rect{stroke:var(--acc);stroke-width:2.5}
 .tw-n.ok rect{stroke:var(--ok)}.tw-n.unk rect{stroke:var(--unk);stroke-dasharray:5 4}.tw-n text{fill:var(--tx);font-size:14px;font-weight:600}.tw-n text.s{fill:var(--sub);font-size:12px;font-weight:400}
 .tw-n.unk text.s{fill:var(--unk)}@keyframes twflow{to{stroke-dashoffset:-32}}@media (prefers-reduced-motion:reduce){.tw-e.active{animation:none}}
 .tw-m{display:inline-flex;gap:4px;margin-left:10px}.tw-m button{padding:2px 12px;font-size:12px;background:var(--in);color:var(--sub);border:1px solid var(--line);border-radius:6px}
-.tw-m button[aria-pressed=true]{background:#1d4ed8;color:#fff;border-color:#1d4ed8}.twin svg.tw3{max-height:680px}
-.tw3 .tw-n{--tone:var(--acc)}.tw3 .tw-n.ok{--tone:var(--ok)}.tw3 .tw-n.run{--tone:var(--run)}.tw3 .tw-n.bad{--tone:var(--bad)}.tw3 .tw-n.unk{--tone:var(--unk)}
-.tw3 .tw-n rect{stroke:var(--tone)}.tw3 .tw-n:focus rect,.tw3 .tw-n.sel rect{stroke:#fff}
-.tw3 .ft{fill:#38557f}.tw3 .fl{fill:#1a2b46}.tw3 .fr{fill:#263e62}.tw3 .ft,.tw3 .fl,.tw3 .fr{stroke:#5877a6;stroke-width:.8;stroke-linejoin:round}
-.tw3 .lit{fill:var(--tone)}.tw3 .off{fill:#3b506f}.tw3 .ln{fill:none;stroke:var(--tone);stroke-width:2.5}
-.tw3 .unk .ft,.tw3 .unk .fl,.tw3 .unk .fr{fill:#15233a;fill-opacity:.6;stroke:var(--unk);stroke-dasharray:4 3}.tw3 .unk .lit{fill-opacity:.3}
-.tw3 .grid{stroke:#1d2c44;stroke-width:1;fill:none}.tw3 .cab{stroke:#0b1424;stroke-width:9;fill:none;stroke-linecap:round}.tw3 .pk{fill:#e0f7ff}.tw3 .hit{fill:transparent}.tw3 .cab,.tw3 .tw-e,.tw3 .pk,.tw3 .tw-l{pointer-events:none}
-@media (max-width:1280px){.flow{grid-template-columns:repeat(4,minmax(0,1fr))}.st:nth-child(4n)::after{content:''}}
+.tw-m button[aria-pressed=true]{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.twg{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:18px;align-items:start}.twg>*{min-width:0}.twg aside h4:first-child{margin-top:0}
+.twg .flow{grid-template-columns:1fr;gap:6px;margin:0}.twg .st{padding:7px 12px;display:grid;grid-template-columns:auto 1fr;gap:0 10px;align-items:baseline}
+.twg .st .s{font-size:14px;margin:0;text-align:right}.twg .st .d{grid-column:1/-1;margin-top:2px}#twin{overflow-x:auto}
+.lg{display:grid;gap:5px;font-size:12px;color:var(--sub)}.lg span{padding-left:27px}.lg span::before{content:'';display:inline-block;width:14px;height:10px;margin:0 9px 0 -27px;border:2px solid var(--c);border-radius:3px;vertical-align:-1px}
+.lg .u::before{border-style:dashed}.lg .f::before{height:0;border-width:2px 0 0;border-radius:0;vertical-align:4px}.lg .f.u::before{border-top-style:dotted}
+.tw3 .tw-n{--tone:var(--acc)}.tw3 .tw-n.ok{--tone:var(--ok)}.tw3 .tw-n.run{--tone:var(--run)}.tw3 .tw-n.bad{--tone:var(--bad)}.tw3 .tw-n.unk{--tone:#64789a}
+.tw3 .tw-n rect{fill:#0b1628;stroke:var(--tone)}.tw3 .tw-n text{font-size:17px}.tw3 .tw-n text.s{font-size:14px}.tw3 .tw-l{font-size:14px;fill:#b9cbe4;stroke:#0c182b}
+.tw3 .tw-n:focus rect,.tw3 .tw-n.sel rect{stroke:#fff}.tw3 .tw-n:hover .rt,.tw3 .tw-n:focus .rt,.tw3 .tw-n.sel .rt{fill:#22395f}
+.tw3 .ft{fill:url(#gT)}.tw3 .fl{fill:url(#gL)}.tw3 .fr{fill:url(#gR)}.tw3 .ft,.tw3 .fl,.tw3 .fr{stroke:#6f8bb8;stroke-opacity:.45;stroke-width:.6;stroke-linejoin:round}
+.tw3 .rt{fill:#182a47;stroke:var(--tone);stroke-width:1.6}.tw3 .rl{fill:#0c1729}.tw3 .rr{fill:#101e35}.tw3 .rg{fill:none;stroke:#2a4066;stroke-width:1}.tw3 .wl{fill:#7fb2e6;fill-opacity:.09;stroke:#8fbdea;stroke-opacity:.35;stroke-width:.8}
+.tw3 .ct{fill:#cffafe}.tw3 .cl{fill:#22d3ee}.tw3 .cr{fill:#0e9fc0}.tw3 .bm{fill:#22d3ee;fill-opacity:.13}.tw3 .glow{fill:url(#gO)}
+.tw3 .lit{fill:var(--tone)}.tw3 .off{fill:#30425f}.tw3 .sl{fill:#0a1322}.tw3 .ky{fill:#0f1b30}.tw3 .sh{fill:#050b16;fill-opacity:.5}.tw3 .lf{fill:#2f7d5b}.tw3 .ln{fill:none;stroke:var(--tone);stroke-width:2.5}
+.tw3 .unk .ft,.tw3 .unk .fl,.tw3 .unk .fr{fill:#15233a;fill-opacity:.75}.tw3 .unk .rt{fill:#101c31;stroke-dasharray:7 5}.tw3 .unk .lf{fill:#2b4456}.tw3 .unk .bm,.tw3 .unk .glow{display:none}.tw3 .unk .ct,.tw3 .unk .cl,.tw3 .unk .cr{fill:#30425f}.tw3 .unk .lit{fill-opacity:.3}
+.tw3 .flr{fill:url(#gF)}.tw3 .flr.s2{fill:#060d19}.tw3 .wall{fill:url(#gW)}.tw3 .w2{fill:#13213a}.tw3 .wd{fill:#1f4a78;fill-opacity:.45}.tw3 .edge{fill:none;stroke:#2b86b8;stroke-width:2}
+.tw3 .grid{stroke:#1b2e4c;stroke-width:1;fill:none}.tw3 .cab{stroke:#081222;stroke-width:13;fill:none;stroke-linejoin:round}.tw3 .cab.active{stroke:#0e5a70}.tw3 .tw-e.idle{stroke:#2a8ca3;stroke-width:3}.tw3 .tw-e.active{stroke:#22d3ee;stroke-width:4}.tw3 .pk{fill:#e0fbff}.tw3 .hit{fill:transparent}.tw3 .cab,.tw3 .tw-e,.tw3 .pk,.tw3 .tw-l{pointer-events:none}
+@media (max-width:1100px){.twg{grid-template-columns:minmax(0,1fr)}.twg .flow{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:1000px){.grid3,.grid2{grid-template-columns:1fr}}
 @media (max-width:760px){body{padding:14px 16px}header{display:block}.right{text-align:left;margin-top:8px;white-space:normal}
-.flow{grid-template-columns:1fr 1fr;gap:10px}.st::after{content:''!important}.ev{grid-template-columns:64px 1fr}.ev em{display:none}.hide{display:none}
-.card h2{flex-wrap:wrap;word-break:keep-all}.card h2 small{text-align:left}#twin{overflow-x:auto}.twin svg{min-width:860px;max-height:none}}
+.twg .flow{grid-template-columns:repeat(2,minmax(0,1fr))}.twg .st{display:block}.twg .st .s{text-align:left}.ev{grid-template-columns:64px 1fr}.ev em{display:none}.hide{display:none}
+.card h2{flex-wrap:wrap;word-break:keep-all}.card h2 small{text-align:left}.twin svg{min-width:860px;max-height:none}}
 </style></head><body>
 <header><div><h1>개발 관제</h1><div class="req" id="req">불러오는 중…</div></div>
 <div class="right sub"><b>로컬 관제</b> · 이 PC 전용<br><span id="head"></span></div></header>
-<section class="flow" id="flow" aria-label="작업 흐름"></section>
-<section class="card twin" id="twin-panel" aria-label="Digital Twin 토폴로지"><h2><span>Digital Twin 개발 관제<span class="tw-m" role="group" aria-label="보기 전환"><button type="button" id="tw3b" aria-pressed="true">3D</button><button type="button" id="tw2b" aria-pressed="false">2D</button></span></span> <small>기록된 상태만 · 흐름 = 최근 10분 실제 이벤트 (실행은 열린 요청 기준) · 점선 테두리 = UNKNOWN · 노드를 누르면 상세</small></h2>
-<div id="twin"></div><div class="sub" id="twd">노드를 누르면 근거가 여기 표시됩니다</div></section>
+<section class="card twin" id="twin-panel" aria-label="Digital Twin 토폴로지"><h2><span>Digital Twin 개발 관제<span class="tw-m" role="group" aria-label="보기 전환"><button type="button" id="tw3b" aria-pressed="true">3D</button><button type="button" id="tw2b" aria-pressed="false">2D</button></span></span> <small>기록된 상태만 표시 · 구역을 누르면 상세</small></h2>
+<div class="twg"><div><div id="twin"></div><div class="sub" id="twd">구역을 누르면 근거가 여기 표시됩니다</div></div>
+<aside><h4>작업 단계</h4><section class="flow" id="flow" aria-label="작업 흐름"></section><h4>상태 범례</h4><div class="lg"><span style="--c:var(--ok)">완료 · 정상</span><span style="--c:var(--run)">진행 중</span><span style="--c:var(--bad)">실패 · 막힘</span><span style="--c:var(--acc)">그 밖의 기록된 상태</span><span class="u" style="--c:#64789a">UNKNOWN (기록 없음)</span>
+<span class="f" style="--c:#22d3ee">흐름 = 최근 10분 실제 이벤트 (실행은 열린 요청)</span><span class="f" style="--c:#2a8ca3">연결됨 · 최근 이벤트 없음</span><span class="f u" style="--c:#64789a">연결 상태 UNKNOWN</span></div></aside></div></section>
 <section class="grid3">
  <div class="card"><h2>진행률 <small id="pscope"></small></h2><div id="prog"></div></div>
  <div class="card"><h2>Agent · 회귀시험 <small id="agsub"></small></h2><div id="ag"></div></div>
@@ -1106,54 +1115,94 @@ function links(c){const l=Object.entries(c.links||{}).filter(x=>x[1].startsWith(
 function row(n,v){return v===''||v==null?'':'<dt>'+esc(n)+'</dt><dd>'+v+'</dd>'}
 // TW-1: 배치 좌표만 화면 고정 — 노드·상태·간선은 서버 기록 (다른 PC 는 기록에 있는 만큼 아래로)
 const TWP={collab:[500,40],pc:[140,140],orch:[500,190],agents:[860,120],gate:[860,250],ledger:[670,320],github:[330,320],prop:[500,410]};
-let twSel=null,twLast=null,twSig='',twMode='3d';
+let twSel=null,twLast=null,twSig='',twMode='3d',twMid=0;
 try{if(localStorage.getItem('twMode')==='2d')twMode='2d'}catch(_){}   // 저장이 막힌 브라우저 = 매번 3D 로 시작
 function twSet(m){twMode=m;try{localStorage.setItem('twMode',m)}catch(_){}twBtn();if(twLast)twin(twLast)}
 function twBtn(){$('tw3b').ariaPressed=String(twMode==='3d');$('tw2b').ariaPressed=String(twMode==='2d')}
 $('tw3b').onclick=()=>twSet('3d');$('tw2b').onclick=()=>twSet('2d');twBtn();
 function twPos(id,i){if(TWP[id])return TWP[id];return [140,250+90*(+String(id).replace('peer','')||0)]}
 function twDetail(){const n=twLast&&twLast.nodes.filter(x=>x.id===twSel)[0];
- $('twd').innerHTML=n?'<b>'+esc(n.label)+'</b> · '+esc(ko(n.state))+' · '+esc(n.detail):'노드를 누르면 근거가 여기 표시됩니다'}
-// 3D = 외부 라이브러리 없는 등각 SVG. 모양은 노드 종류, 색·흐름·개수는 서버 기록만 따른다
-const TW3={collab:[600,95],pc:[270,190],orch:[600,350],agents:[930,190],gate:[1060,390],ledger:[870,570],github:[600,590],prop:[330,590]};
+ $('twd').innerHTML=n?'<b>'+esc(n.label)+'</b> · '+esc(ko(n.state))+' · '+esc(n.detail):'구역을 누르면 근거가 여기 표시됩니다'}
+// 3D = 외부 라이브러리 없는 등각 SVG 관제실 (12-31 사용자 확정 시안). 가구·방 배치는 노드 종류, 색·흐름·개수는 서버 기록만 따른다
+const TWS=280,TWR=94,TW3={orch:[0,0],collab:[-1,-1],pc:[-1,0],agents:[0,-1],gate:[1,0],github:[0,1],ledger:[1,-1],prop:[1,1]};
+// 다른 PC = 왼쪽 구역부터, 더 있으면 바깥 한 줄씩 빈칸 없이
+function twPeer(k){if(!k--)return [-1,1];let r=2;while(k>=2*r+3)k-=2*r++ +3;return k<r+2?[k-1,r]:[r,2*r+1-k]}
+function twXY(x,y){return [(x-y)*TWS*.866,(x+y)*TWS*.5]}
+// 바닥 통로 — 방을 가로지르지 않게 축을 따라 꺾는다. 마지막 값 = 글자 자리
+function twRoute(a,b,A,B){
+ if(a==='orch'){const r=twRoute(b,a,B,A);return [r[0].slice().reverse(),r[1]]}   // 흐름 방향은 기록 그대로
+ if(b!=='orch'||a!=='peer'&&(!A[0]||!A[1]))return [[A,B],[(A[0]+B[0])/2,(A[1]+B[1])/2]];
+ if(a==='collab')return [[A,[-.5,A[1]],[-.5,-.18],[0,-.18]],[-.5,-.9]];
+ const r=Math.max(A[0],A[1])-.5;
+ if(a==='peer'&&r>1)return A[1]-.5===r?[[A,[A[0],r],[-.5,r],[-.5,.5],[-.18,.5],[-.18,0]],[A[0],r]]:[[A,[r,A[1]],[r,-.5],[.18,-.5],[.18,0]],[r,A[1]]];
+ return A[1]>0?[[A,[A[0],.5],[-.18,.5],[-.18,0]],[-.75,.5]]:[[A,[A[0],-.5],[.18,-.5],[.18,0]],[A[0],-.53]]}
 function twSolid(cx,cy){
  const p=(x,y,z)=>(cx+(x-y)*0.866).toFixed(1)+','+(cy+(x+y)*0.5-z).toFixed(1);
  const q=(c,a)=>'<polygon class="'+c+'" points="'+a.map(v=>p(v[0],v[1],v[2])).join(' ')+'"/>';
- const box=(w,d,h,z,x,y)=>q('fl',[[x-w,y+d,z],[x+w,y+d,z],[x+w,y+d,z+h],[x-w,y+d,z+h]])+q('fr',[[x+w,y-d,z],[x+w,y+d,z],[x+w,y+d,z+h],[x+w,y-d,z+h]])
-  +q('ft',[[x-w,y-d,z+h],[x+w,y-d,z+h],[x+w,y+d,z+h],[x-w,y+d,z+h]]);
+ const box=(w,d,h,z,x,y,k)=>{k=k||'f';return q(k+'l',[[x-w,y+d,z],[x+w,y+d,z],[x+w,y+d,z+h],[x-w,y+d,z+h]])+q(k+'r',[[x+w,y-d,z],[x+w,y+d,z],[x+w,y+d,z+h],[x+w,y-d,z+h]])
+  +q(k+'t',[[x-w,y-d,z+h],[x+w,y-d,z+h],[x+w,y+d,z+h],[x-w,y+d,z+h]])};
  const face=(c,y,x0,x1,z0,z1)=>q(c,[[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]]);   // 왼쪽 앞을 보는 면
  const side=(c,x,y0,y1,z0,z1)=>q(c,[[x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1]]);   // 오른쪽 앞을 보는 면
- return {p,box,face,side}}
-function twSlots(n){return [[-30,-16],[0,-16],[-30,16],[30,-16],[0,16],[30,16]].slice(0,Math.min(6,Math.max(1,n)))}
-function twShape(n,cx,cy){const s=twSolid(cx,cy),b=s.box,f=s.face,c=+n.count||0;
- if(n.id==='pc'&&n.state==='노트북')return b(38,28,5,0,0,0)+f('fr',-28,-38,38,5,56)+f('lit',-28,-33,33,10,51);
- if(n.id==='pc'&&String(n.state).startsWith('데스크톱'))return f('fr',-14,-46,8,14,52)+f('lit',-14,-42,4,18,48)+b(5,5,14,0,-19,-14)+b(13,24,50,0,30,4)+s.side('lit',43,-14,-8,36,42);
- if(n.id==='collab')return b(42,24,6,0,0,0)+f('fr',0,-38,38,14,64)+f('lit',0,-30,30,50,55)+f('lit',0,-30,18,38,43)+f('lit',0,-30,24,26,31);
- if(n.id==='orch')return b(56,56,10,0,0,0)+b(44,44,34,10,0,0)+f('lit',44,-34,34,24,29)+s.side('lit',44,-34,34,24,29)+b(32,32,34,44,0,0)+f('lit',32,-24,24,58,63)+s.side('lit',32,-24,24,58,63)+b(18,18,12,78,0,0);
- if(n.id==='agents')return b(54,36,5,0,0,0)+twSlots(c).map((v,i)=>b(8,7,16,5,v[0],v[1])+b(6,6,10,23,v[0],v[1])+f(i<c?'lit':'off',v[1]+6,v[0]-4,v[0]+4,27,30)).join('');
- if(n.id==='gate')return b(7,9,48,0,-36,0)+f('lit',0,-29,29,16,23)+b(7,9,48,0,36,0)+b(43,9,11,48,0,0)+f('lit',9,-30,30,51,56);
- if(n.id==='ledger')return [0,20,40].map(z=>'<path class="fl" d="M'+(cx-44)+' '+(cy-z)+' v-16 h88 v16 a44 22 0 0 1 -88 0z"/><ellipse class="ft" cx="'+cx+'" cy="'+(cy-z-16)+'" rx="44" ry="22"/><circle class="lit" cx="'+(cx-22)+'" cy="'+(cy-z+9)+'" r="3"/>').join('');
- if(n.id==='github')return b(34,34,50,0,0,0)+'<polyline class="ln" points="'+[s.p(-14,34,10),s.p(-14,34,40)].join(' ')+'"/><polyline class="ln" points="'+[s.p(-14,34,18),s.p(12,34,28),s.p(12,34,40)].join(' ')+'"/>'
-  +[[-14,10],[-14,40],[12,40]].map(v=>{const a=s.p(v[0],34,v[1]).split(',');return '<circle class="lit" cx="'+a[0]+'" cy="'+a[1]+'" r="4"/>'}).join('');
- if(n.id==='prop'&&c)return b(54,36,4,0,0,0)+twSlots(c).map((v,i)=>b(11,10,26,4,v[0],v[1])+f(i<n.done?'lit':'off',v[1]+10,v[0]-7,v[0]+7,18,24)).join('');
- return b(28,24,42,0,0,0)}
-function twDraw3(t){const P={};let h=690,k=0;
- t.nodes.forEach(n=>{P[n.id]=TW3[n.id]||[140,390+135*k++];h=Math.max(h,P[n.id][1]+100)});
- const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;let g='';
- for(let i=-10;i<=10;i++){const x=600+i*110;g+='M'+(x-866)+' -150 L'+(x+866)+' 850 M'+(x+866)+' -150 L'+(x-866)+' 850 '}
- let o='<svg class="tw3" viewBox="0 0 1200 '+h+'" role="img" aria-label="Digital Twin 3D"><path class="grid" d="'+g+'"/>';
- t.edges.forEach(e=>{const a=P[e.from],b=P[e.to];if(!a||!b)return;const d='M'+a[0]+' '+a[1]+' L'+b[0]+' '+b[1];
-  o+='<path class="cab" d="'+d+'"/><path class="tw-e '+esc(e.state)+'" d="'+d+'"/>';
-  if(e.state==='active'&&!calm)o+=[0,-1.2].map(x=>'<circle class="pk" r="5"><animateMotion dur="2.4s" begin="'+x+'s" repeatCount="indefinite" path="'+d+'"/></circle>').join('')});
- t.nodes.slice().sort((a,b)=>P[a.id][1]-P[b.id][1]).forEach(n=>{const p=P[n.id],v=TONE[ko(n.state)],y=p[1]+44;
+ const flat=(c,x,y,w,d,z)=>q(c,[[x-w,y-d,z],[x+w,y-d,z],[x+w,y+d,z],[x-w,y+d,z]]);
+ // 가구: c = 화면 색 class (lit 켜짐 · off 꺼짐 · '' 화면 없음)
+ const desk=(x,y,w,c)=>flat('sh',x+4,y+6,w+5,18,.2)+box(2,11,20,0,x-w+3,y)+box(2,11,20,0,x+w-3,y)+box(w,14,3,20,x,y)
+  +(c?box(3,3,6,23,x,y-6)+box(15,1.5,20,28,x,y-6)+face(c,y-4.5,x-13,x+13,30,46)+flat('ky',x,y+6,9,3,23.3):'');
+ const chair=(x,y)=>flat('sh',x+2,y+2,9,9,.2)+box(1.5,1.5,9,0,x,y)+box(7,7,3,9,x,y)+box(7,1.5,15,14,x,y+7);
+ const rack=(x,y,h,c)=>flat('sh',x+6,y+8,17,19,.2)+box(13,15,h,0,x,y)+[...Array(Math.floor((h-12)/9)).keys()].map(i=>face('sl',y+15,x-10,x+10,6+i*9,11+i*9)+(c?face(c,y+15,x+4+i%2*2,x+8+i%2*2,7.5+i*9,9.5+i*9):'')).join('');
+ const plant=(x,y)=>box(5,5,9,0,x,y)+[[-9,20],[-4,28],[4,30],[9,21],[0,24]].map(v=>{const a=p(x,y,9).split(',');return '<path class="lf" d="M'+a[0]+' '+a[1]+'q'+(v[0]*.2)+' '+(-v[1]*.8)+' '+v[0]+' '+(-v[1])+'q'+(-v[0]*.1+3)+' '+(v[1]*.6)+' '+(-v[0])+' '+v[1]+'z"/>'}).join('');
+ return {p,q,box,face,side,flat,desk,chair,rack,plant}}
+function twSlots(n){return [[-52,-34],[0,-34],[52,-34],[-52,34],[0,34],[52,34]].slice(0,Math.min(6,Math.max(1,n)))}
+function twMore(s,c){if(c<=6)return '';const a=s.p(80,84,6).split(',');return '<text class="s" x="'+a[0]+'" y="'+a[1]+'" text-anchor="middle">+'+(c-6)+'</text>'}
+function twShape(n,cx,cy){const s=twSolid(cx,cy),b=s.box,f=s.face,c=+n.count||0,on=n.observed?'lit':'';
+ if(n.id==='pc'){const lap=n.state==='노트북',tower=String(n.state).startsWith('데스크톱');
+  return s.rack(-62,-58,52,'')+s.plant(66,-66)+(lap?s.desk(4,-6,52,'')+b(24,14,2,23,4,-4)+s.flat('ky',4,-2,19,8,25.2)+b(24,1.5,30,25,4,-18)+f('lit',-16.5,-17,25,28,52)
+   :s.desk(4,-6,52,tower?'lit':'')+(tower?b(7,11,26,23,42,-6)+f('lit',5,39,45,42,44):''))+s.chair(4,38)}
+ if(n.id==='collab')return b(66,3,62,6,0,-74)+f('sl',-71,-61,61,11,63)+(on?f(on,-70.8,-52,-6,50,54)+f(on,-70.8,-52,20,40,43)+f(on,-70.8,-52,4,31,34)+f(on,-70.8,-52,14,22,25)+f(on,-70.8,30,38,18,36)+f(on,-70.8,42,50,18,48):'')
+  +s.chair(-26,-34)+s.chair(26,-34)+s.flat('sh',5,18,52,28,.2)+b(6,6,20,0,-28,10)+b(6,6,20,0,28,10)+b(50,24,4,20,0,10)+s.flat('ky',-22,14,9,6,24.3)+s.flat('ky',22,14,9,6,24.3)+s.chair(-26,54)+s.chair(26,54);
+ if(n.id==='orch'){const e=s.p(0,0,96).split(',');
+  return '<ellipse class="glow" cx="'+cx+'" cy="'+cy+'" rx="190" ry="110"/>'+b(74,74,8,0,0,0)+f('lit',74,-70,70,3,5)+s.side('lit',74,-70,70,3,5)+b(60,60,10,8,0,0)+f('lit',60,-54,54,12,14.5)+s.side('lit',60,-54,54,12,14.5)
+   +s.q('bm',[[-34,34,18],[34,34,18],[34,-34,18],[58,-58,112],[-58,58,112]])+b(34,34,46,18,0,0)+[26,36,46].map((z,i)=>f('lit',34,-26,26-i*12,z,z+4)+s.side('lit',34,-26+i*12,26,z,z+4)).join('')+b(26,26,8,64,0,0)+f('lit',26,-20,20,67,69)+s.side('lit',26,-20,20,67,69)
+   +b(13,13,18,76,0,0,'c')+'<circle class="glow" cx="'+e[0]+'" cy="'+e[1]+'" r="40"/>'}
+ if(n.id==='agents')return twSlots(c).map((v,i)=>s.desk(v[0],v[1]-6,21,i<c?'lit':'off')+s.chair(v[0],v[1]+18)).join('')+twMore(s,c);
+ if(n.id==='gate')return s.rack(-68,-60,60,on)+b(17,30,10,0,0,-50)+s.flat('ky',0,-50,14,30,10.2)+b(9,13,62,0,-44,0)+b(17,28,10,0,0,8)+s.flat('ky',0,8,14,28,10.2)+(on?f(on,0,-32,32,30,32):'')+b(9,13,62,0,44,0)+b(53,13,13,62,0,0)+(on?f(on,13,-42,42,66,71)+f(on,13,-47,-41,12,52)+f(on,13,41,47,12,52):'')+b(17,20,10,0,0,58)+s.flat('ky',0,58,14,20,10.2)+s.desk(-52,56,20,on);
+ if(n.id==='ledger'){const cyl=(x,y,r,k)=>{const a=s.p(x,y,0).split(',').map(Number);return [...Array(k).keys()].map(i=>{const z=a[1]-i*19;
+   return '<path class="fl" d="M'+(a[0]-r)+' '+(z-15)+'v15a'+r+' '+r/2+' 0 0 0 '+2*r+' 0v-15z"/><ellipse class="ft" cx="'+a[0]+'" cy="'+(z-15)+'" rx="'+r+'" ry="'+r/2+'"/>'+(on?'<path class="ln" d="M'+(a[0]-r*.86)+' '+(z+r*.26-7)+'a'+r+' '+r/2+' 0 0 0 '+(r*1.1).toFixed(1)+' '+(r*.2).toFixed(1)+'"/>':'')}).join('')};
+  return s.rack(-62,-62,58,on)+s.rack(-30,-62,58,on)+cyl(34,-36,30,3)+cyl(-28,18,34,4)+cyl(40,44,24,2)}
+ if(n.id==='github'){const dot=v=>{const a=s.p(v[0],31.5,v[1]).split(',');return '<circle class="lit" cx="'+a[0]+'" cy="'+a[1]+'" r="4.5"/>'};
+  return [-58,-26,6].map(x=>s.rack(x,-58,66,on)).join('')+s.plant(66,-60)+s.flat('sh',8,18,48,24,.2)+b(44,18,60,0,0,12)+f('sl',30,-38,38,6,54)+(on?'<polyline class="ln" points="'+[s.p(-18,31,12),s.p(-18,31,47)].join(' ')+'"/><polyline class="ln" points="'+[s.p(-18,31,20),s.p(16,31,30),s.p(16,31,47)].join(' ')+'"/>'+[[-18,12],[-18,47],[16,47]].map(dot).join(''):'')+s.desk(48,62,24,'')}
+ if(n.id==='prop'&&c)return twSlots(c).map((v,i)=>s.desk(v[0]-6,v[1]+12,17,'')+s.flat('sh',v[0]+5,v[1]-8,17,14,.2)+b(14,10,38,0,v[0],v[1]-12)+f(i<n.done?'lit':'off',v[1]-2,v[0]-10,v[0]+10,20,32)).join('')+twMore(s,c);
+ return s.rack(-58,-56,50,'')+s.desk(6,-4,44,'')+b(24,1.5,26,26,6,-10)+s.chair(6,40)}
+function twRoom(n,x,y){const s=twSolid(x,y),R=TWR,w=(c,z)=>s.q(c,[[-R,R,z],[-R,-R,z],[R,-R,z]].concat([[R,-R,0],[-R,-R,0],[-R,R,0]]));
+ return s.box(R,R,9,-9,0,0,'r')+s.flat('rg',0,0,R-6,R-6,.1)+w('wl',n.id==='orch'?0:26)}
+function twDraw3(t){const P={},W={};let k=0,x0=-1,x1=1,y0=-1,y1=1;
+ t.nodes.forEach(n=>{const w=W[n.id]=TW3[n.id]||twPeer(k++);P[n.id]=twXY(w[0],w[1]);x0=Math.min(x0,w[0]);x1=Math.max(x1,w[0]);y0=Math.min(y0,w[1]);y1=Math.max(y1,w[1])});
+ x0-=.42;y0-=.42;x1+=.42;y1+=.42;const H=78,F=(x,y,z)=>{const a=twXY(x,y);return a[0].toFixed(1)+','+(a[1]-(z||0)).toFixed(1)};
+ const poly=(c,a)=>'<polygon class="'+c+'" points="'+a.join(' ')+'"/>',L=twXY(x0,y1)[0]-10,Rt=twXY(x1,y0)[0]+10,Tp=twXY(x0,y0)[1]-H-14,Bt=twXY(x1,y1)[1]+34;
+ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;let g='',win='';
+ for(let i=Math.ceil(x0*5);i<=x1*5;i++)g+='M'+F(i/5,y0)+'L'+F(i/5,y1);
+ for(let i=Math.ceil(y0*5);i<=y1*5;i++)g+='M'+F(x0,i/5)+'L'+F(x1,i/5);
+ for(let x=x0+.12;x<x1-.3;x+=.36)win+=poly('wd',[F(x,y0,24),F(x+.26,y0,24),F(x+.26,y0,62),F(x,y0,62)]);
+ for(let y=y0+.12;y<y1-.3;y+=.36)win+=poly('wd',[F(x0,y,24),F(x0,y+.26,24),F(x0,y+.26,62),F(x0,y,62)]);
+ const grad=(i,a,b,h)=>'<linearGradient id="'+i+'" x1="0" y1="0" x2="'+(h?1:0)+'" y2="1"><stop offset="0" stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'"/></linearGradient>';
+ const mw=((Rt-L)*.79).toFixed(0);   // 상태 글자 11px 아래로 줄이지 않음 — 넘치면 옆으로 밀어 봄
+ let o='<svg class="tw3" style="min-width:'+mw+'px;max-height:max(820px,'+(mw*(Bt-Tp)/(Rt-L)).toFixed(0)+'px)" viewBox="'+[L,Tp,Rt-L,Bt-Tp].map(v=>v.toFixed(0)).join(' ')+'" role="img" aria-label="Digital Twin 3D 관제실"><defs>'+grad('gT','#5b7196','#3a4e70',1)+grad('gL','#2b3b58','#131e33')+grad('gR','#384c70','#1b2a45')+grad('gF','#13233d','#0a1424',1)+grad('gW','#1a2b48','#0e192d')
+  +'<radialGradient id="gO"><stop offset="0" stop-color="#22d3ee" stop-opacity=".5"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></radialGradient></defs>'
+  +poly('flr s2',[F(x0,y1),F(x1,y1),F(x1,y0),F(x1,y0,-20),F(x1,y1,-20),F(x0,y1,-20)])+poly('flr',[F(x0,y0),F(x1,y0),F(x1,y1),F(x0,y1)])+'<path class="grid" d="'+g+'"/>'
+  +poly('wall',[F(x0,y1),F(x0,y0),F(x0,y0,H),F(x0,y1,H)])+poly('wall w2',[F(x1,y0),F(x0,y0),F(x0,y0,H),F(x1,y0,H)])+win+'<path class="edge" d="M'+F(x0,y1,H)+'L'+F(x0,y0,H)+'L'+F(x1,y0,H)+'"/>';
+ const lab=[];
+ t.edges.forEach(e=>{const A=W[e.from],B=W[e.to];if(!A||!B)return;const r=twRoute(TW3[e.from]?e.from:'peer',TW3[e.to]?e.to:'peer',A,B),d='M'+r[0].map(v=>F(v[0],v[1])).join(' L');lab.push([e,twXY(r[1][0],r[1][1])]);
+  o+='<path class="cab '+esc(e.state)+'" d="'+d+'"/><path class="tw-e '+esc(e.state)+'" d="'+d+'"/>';
+  if(e.state==='active'&&!calm)o+=[0,-1.2].map(x=>'<circle class="pk" r="6"><animateMotion dur="2.4s" begin="'+x+'s" repeatCount="indefinite" path="'+d+'"/></circle>').join('')});
+ t.nodes.slice().sort((a,b)=>P[a.id][1]-P[b.id][1]).forEach(n=>{const p=P[n.id],v=TONE[ko(n.state)],up=n.id==='orch'?192:158,y=p[1]-up,w=98,q=TWR*1.732;
   const c=!n.observed?'unk':v==='완료'?'ok':v==='진행'||(n.id==='agents'&&n.count)?'run':v==='실패'?'bad':'';
-  o+='<g class="tw-n '+c+(n.id===twSel?' sel':'')+'" tabindex="0" data-id="'+esc(n.id)+'"><title>'+esc(n.detail)+'</title><polygon class="hit" points="'+[[-85,-75],[85,-75],[85,44],[-85,44]].map(v=>(p[0]+v[0])+','+(p[1]+v[1])).join(' ')+'"/>'+twShape(n,p[0],p[1])
-   +'<rect x="'+(p[0]-85)+'" y="'+y+'" width="170" height="44" rx="9"/><text x="'+p[0]+'" y="'+(y+18)+'" text-anchor="middle">'+esc(n.label)+'</text><text class="s" x="'+p[0]+'" y="'+(y+35)+'" text-anchor="middle">'+esc(String(ko(n.state)).slice(0,22))+'</text></g>'});
- t.edges.forEach(e=>{const a=P[e.from],b=P[e.to];if(a&&b)o+='<text class="tw-l" x="'+((a[0]+b[0])/2+8)+'" y="'+((a[1]+b[1])/2-8)+'">'+esc(e.label)+(e.state==='unknown'?' ?':'')+'</text>'});
+  o+='<g class="tw-n '+c+(n.id===twSel?' sel':'')+'" tabindex="0" data-id="'+esc(n.id)+'"><title>'+esc(n.detail)+'</title><polygon class="hit" points="'+[[-w,-up],[w,-up],[w,50-up],[q,0],[0,TWR+9],[-q,0],[-w,50-up]].map(v=>(p[0]+v[0]).toFixed(0)+','+(p[1]+v[1]).toFixed(0)).join(' ')+'"/>'
+   +twRoom(n,p[0],p[1])+twShape(n,p[0],p[1])
+   +'<rect x="'+(p[0]-w).toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+2*w+'" height="50" rx="8"/><text x="'+p[0].toFixed(1)+'" y="'+(y+21).toFixed(1)+'" text-anchor="middle">'+esc(n.label)+'</text><text class="s" x="'+p[0].toFixed(1)+'" y="'+(y+40).toFixed(1)+'" text-anchor="middle">'+esc(String(ko(n.state)).slice(0,22))+'</text></g>'});
+ lab.forEach(v=>{o+='<text class="tw-l" x="'+v[1][0].toFixed(1)+'" y="'+(v[1][1]-8).toFixed(1)+'" text-anchor="middle">'+esc(v[0].label)+(v[0].state==='unknown'?' ?':'')+'</text>'});
  return o+'</svg>'}
 function twin(t){twLast=t;const sig=twMode+'|'+twSel+'|'+JSON.stringify(t||null);if(sig===twSig)return;twSig=sig;   // 값이 그대로면 다시 그리지 않음 (흐름이 3초마다 처음으로 돌아가지 않게)
  if(!t||!t.nodes.length){$('twin').innerHTML='<div class="미측정">'+esc((t&&t.error)||'토폴로지 기록 없음 (UNKNOWN)')+'</div>';return}
- if(twMode==='3d'){$('twin').innerHTML=twDraw3(t);twBind();return}
+ if(twMode==='3d'){const w=$('twin');w.innerHTML=twDraw3(t);if(!twMid){twMid=1;w.scrollLeft=(w.scrollWidth-w.clientWidth)/2}twBind();return}   // 좁은 화면은 처음 한 번 가운데(허브)부터
  const P={};let h=460;t.nodes.forEach((n,i)=>{P[n.id]=twPos(n.id,i);h=Math.max(h,P[n.id][1]+50)});
  const W=170,H=56;let o='<svg viewBox="0 0 1000 '+h+'" role="img" aria-label="Digital Twin 토폴로지">';
  t.edges.forEach(e=>{const a=P[e.from],b=P[e.to];if(!a||!b)return;
