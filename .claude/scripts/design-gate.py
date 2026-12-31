@@ -28,7 +28,8 @@ Visual Quality Gate · Anti-Ping-Pong 연결 · 서비스 UI 와 상태줄은 �
   discover-record <제품> <폴더> <화면ID> <png> --surface <web|mobile|pc|document> --sha <커밋> [--viewport …] [--state …] [--masked] [--env …] [--round N | --restart <이유>]
                                        판별 뒤 캡처 기록 — 판별이 FOUND 이고 그 종류를 찍을 도구가 있고 화면 목록의 --file 이 그 폴더에 있을 때만 기록 ·
                                        아니면 기록 없이 3 (찍지는 않음 · --viewport 생략 = 이미지의 실제 크기)
-  review-pack <제품> --sha <커밋>       검토 묶음 (누락 화면 missing · 마스킹 안 된 캡처는 외부 전달 목록에서 제외)
+                                       그림에서 전화·주민·카드번호가 읽히면 저장하지 않음 (Tesseract 가 없으면 personal_check=unknown 으로 기록 · 이름·주소·이메일은 못 가림)
+  review-pack <제품> --sha <커밋>       검토 묶음 (누락 화면 missing · 마스킹 안 된 캡처는 외부 전달 목록에서 제외 · personal_unchecked = 개인정보 검사를 못 한 캡처)
   review-record <제품> <화면ID> --sha <커밋> --by <평가자> --scores <json> [--viewport …] [--state …] [--notes …] [--asset-kind …]   평가 (평가자별 회차 추가 · 덮지 않음)
                                        한 화면을 여러 크기·상태로 찍었으면 --viewport·--state 로 어느 것인지 밝힌다 (생략 = 그 커밋의 마지막 캡처)
   score <제품> --sha <커밋>             점수 — 범위 100% + 평가자 수 충족 + 캡처 지문 일치일 때만 점수·PASS/FAIL · 그 전 PARTIAL · 캡처 0 = UNMEASURED(3)
@@ -219,12 +220,17 @@ def cmd_image_baseline(name: str, png: str) -> int:
         _log(f"image:{name}", "BASELINE-REFUSED", "해제 없이 승인 기준 덮어쓰기 시도")
         print(f"거부: image-{name} 승인 기준이 이미 있음 — unlock image:{name} <사유> 후에만")
         return 2
+    personal = _personal_in_image(png)
+    if personal == "found":          # 이 폴더는 git 에 올라간다
+        _log(f"image:{name}", "BASELINE-REFUSED", "그림에 개인정보로 보이는 글")
+        print("거부: 그림에 전화·주민·카드번호로 보이는 글이 있음 — 시험 데이터로 바꾸거나 가린 뒤 다시 찍는다")
+        return 3
     with Image.open(png) as im:
         im.load()
         BASE.mkdir(parents=True, exist_ok=True)
         im.convert("RGB").save(BASE / f"image-{name}.png")
     _log(f"image:{name}", "BASELINE", png)
-    print(f"서비스 UI 기준 저장: image-{name}.png")
+    print(f"서비스 UI 기준 저장: image-{name}.png" + (" (개인정보 검사 못 함 — 직접 확인)" if personal == "unknown" else ""))
     return 0
 
 
@@ -624,6 +630,30 @@ def compare_captures(product: str, sid: str, sha: str | None = None, resource_sh
     return out
 
 
+def _personal_in_image(png: str) -> str:
+    """그림에 전화·주민·카드번호가 읽히는가 → "found" · "none" · "unknown"(글자 인식 도구가 없거나 실패 — 없음으로 세지 않는다).
+    글자 인식 = 설치된 Tesseract · 패턴 = lib/redact.py 정본. 읽은 글은 남기지 않는다. 이름·주소·이메일은 가리지 못한다."""
+    import shutil
+    exe = os.environ.get("ORCH_TESSERACT") or shutil.which("tesseract")
+    if not exe:
+        exe = next((str(q) for q in (Path(os.environ.get(k) or "-") / "Tesseract-OCR" / "tesseract.exe" for k in ("ProgramFiles", "ProgramFiles(x86)")) if q.is_file()), "")
+    if not exe:
+        return "unknown"
+    try:
+        r = subprocess.run([exe, str(png), "-", "-l", "eng", "--psm", "11"], capture_output=True, timeout=60, stdin=subprocess.DEVNULL,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        lib = str(Path(__file__).resolve().parent / "lib")
+        if lib not in sys.path:
+            sys.path.insert(0, lib)
+        from redact import _mask_personal
+    except (OSError, subprocess.SubprocessError, ImportError):
+        return "unknown"
+    if r.returncode != 0:
+        return "unknown"
+    text = r.stdout.decode("utf-8", "replace")
+    return "found" if _mask_personal(text) != text else "none"
+
+
 @_locked
 def record_capture(product: str, sid: str, png: str, sha: str, viewport: str | None = None, state: str = "default", masked: bool = False,
                    discover: dict | None = None, env: dict | None = None, round: int | None = None, restart: str | None = None, resource_short: bool = False) -> dict:
@@ -668,6 +698,9 @@ def record_capture(product: str, sid: str, png: str, sha: str, viewport: str | N
         raise ValueError(f"{sid} 는 다른 크기로 수정 반복 중 — 고친 뒤의 그림이면 --round N, 다른 크기를 새로 찍은 것이면 --viewport {viewport} 로 밝힌다")
     elif restart is None and any(r.get("screen_id") == sid and _view(r) == (viewport, state) and "round" in r for r in recs[_last_before(recs, sid, (viewport, state)):]):
         raise ValueError(f"{sid} ({viewport}·{state}) 는 수정 반복 중 — 재캡처면 --round N, 새 반복이면 --restart <이유>")
+    personal = "none" if blank else _personal_in_image(png)
+    if personal == "found":          # R800: 표시(--masked)가 아니라 그림을 보고 막는다 · 읽은 값은 알리지 않는다
+        raise ValueError(f"{sid} 그림에 전화·주민·카드번호로 보이는 글이 있어 저장하지 않음 — 시험 데이터로 바꾸거나 가린 뒤 다시 찍는다")
     dst_dir = _png_root() / _safe(product) / _safe(sha)
     dst_dir.mkdir(parents=True, exist_ok=True)
     dst = dst_dir / f"{_safe(sid.replace(':', '_'))}__{_safe(viewport)}__{_safe(state)}__{digest[:12]}.png"      # 지문을 넣어 같은 커밋의 수정 전·후 그림이 서로 덮지 않게
@@ -680,7 +713,7 @@ def record_capture(product: str, sid: str, png: str, sha: str, viewport: str | N
         tmp.unlink(missing_ok=True)
         raise
     rec = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "screen_id": sid, "png_sha256": digest, "viewport": viewport,
-           "state": state, "commit_sha": sha, "masked": bool(masked), "png": str(dst)}
+           "state": state, "commit_sha": sha, "masked": bool(masked), "personal_check": personal, "png": str(dst)}
     if blank:                        # 한 가지 색뿐인 그림 — 판독할 것이 없음을 기록에 남긴다
         rec["blank"] = blank
     if discover:
@@ -766,6 +799,7 @@ def build_pack(product: str, sha: str) -> dict:
             "external": [{"screen_id": k, "png_sha256": v["png_sha256"], "viewport": v["viewport"], "state": v["state"]}
                          for k, v in shots if v.get("masked")],
             "excluded_unmasked": sorted({k for k, v in shots if not v.get("masked")}),
+            "personal_unchecked": sorted({k for k, v in shots if v.get("personal_check") not in ("none",)}),   # 개인정보 검사를 못 한 캡처 (옛 기록 포함)
             "views": [{"screen_id": k, "viewport": v.get("viewport"), "state": v.get("state")} for k, v in shots],
             "reference": pol.get("reference", "UNKNOWN"), "rubric": pol.get("rubric"),
             "external_publish": "승인 대기 — 원격 게시·ChatGPT 전달은 사용자 승인 뒤 (설계서 § 8-2)"}

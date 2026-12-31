@@ -82,3 +82,41 @@ def test_read_only_call_changes_nothing(acr):
     st = _state()
     _run(acr, st, "1. a9a4cd89: 전후 값으로 보인다.", record=False)
     assert "addenda" not in st["review_items_seen"][KEY]
+
+
+# 12-31 실측 4건(bd161fb6 · e287ce50 · 5422544b · 41340fa9): 원래 항목이 종결되는 순간, 이미 붙어 있던 조건이 새 항목으로 다시 열림
+LINE = "1. a9a4cd89: 전후 값으로 보인다."
+
+
+def _open(m, st):
+    return [x["key"] for _rid, items, _n in m._review_queue(st) for x in items]
+
+
+def test_attached_condition_is_not_reopened_when_original_closes(acr):
+    st = _state()
+    _run(acr, st, LINE)
+    st["review_items_done"][KEY] = {}
+    assert _run(acr, st, LINE) == 0
+
+
+def test_condition_already_registered_twice_leaves_the_queue(acr):
+    """고치기 전에 이미 새 항목으로 등록된 기록도 큐에 나오지 않는다 (기록은 지우지 않음)."""
+    st = _state()
+    _run(acr, st, LINE)
+    st["review_items_done"][KEY] = {}
+    st["review_items_seen"]["e287ce50ee9e5a8f"] = {"rid": "R375", "prio": "N1", "text": LINE[3:], "first_at": "2026-12-31T00:00:00+00:00", "owner": "claude"}
+    assert _open(acr, st) == []
+
+
+def test_new_condition_for_closed_key_still_opens_beside_an_old_one(acr):
+    st = _state()
+    _run(acr, st, LINE)
+    st["review_items_done"][KEY] = {}
+    assert _run(acr, st, LINE + "\n2. a9a4cd89: 다른 새 조건이다.") == 1
+
+
+def test_same_text_in_another_request_is_not_hidden(acr):
+    st = _state()
+    st["review_items_seen"]["b" * 16] = {"rid": "R999", "prio": "P1", "text": "다른 요청", "first_at": "2026-12-18T00:00:00+00:00", "owner": "claude", "addenda": [LINE[3:]]}
+    st["review_items_done"][KEY] = {}
+    assert _run(acr, st, LINE) == 1

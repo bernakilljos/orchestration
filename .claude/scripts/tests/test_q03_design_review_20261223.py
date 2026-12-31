@@ -182,3 +182,56 @@ def test_missing_rubric_items_not_zero(dg, tmp_path):
                                                    "round": 1, "scores": part, "png_sha256": cap["png_sha256"]})
     r = dg.score_product("kit", "c1", RUBRIC, 2)
     assert r["status"] == "PARTIAL" and r["unverified"] == sids
+
+
+# ── R800 (12-31 검토): 표시(--masked)가 아니라 그림을 보고 저장을 막는가 ──
+def _text_png(tmp_path, name, *lines):
+    from PIL import Image, ImageDraw, ImageFont
+    im = Image.new("RGB", (640, 60 * len(lines) + 40), "white")
+    d = ImageDraw.Draw(im)
+    for i, t in enumerate(lines):
+        d.text((20, 20 + 60 * i), t, fill="black", font=ImageFont.load_default(size=28))
+    im.save(tmp_path / name)
+    return str(tmp_path / name)
+
+
+def _has_ocr(tmp_path):
+    check = getattr(_load(), "_personal_in_image", None)          # 이전 판에는 없음 → 시험을 그대로 돌려 실패를 본다
+    return check is None or check(_text_png(tmp_path, "probe.png", "order 1234")) != "unknown"
+
+
+@pytest.fixture
+def ocr(tmp_path):
+    if not _has_ocr(tmp_path):
+        pytest.skip("Tesseract 없음")
+
+
+@pytest.mark.parametrize("line", ["Tel 010-1234-5678", "ID 900101-1234567", "Card 4111-1111-1111-1111"])
+@pytest.mark.parametrize("masked", [False, True])
+def test_personal_number_in_picture_is_not_stored(dg, tmp_path, ocr, line, masked):
+    sid = dg.add_screen("kit", "route", "/orders")["id"]
+    with pytest.raises(ValueError) as e:
+        dg.record_capture("kit", sid, _text_png(tmp_path, "p.png", "Order list", line), "c1", masked=masked)
+    assert line.split()[1] not in str(e.value)
+    assert not list((tmp_path / "png").rglob("*.png")) and not list((tmp_path / "evidence").rglob("captures.jsonl"))
+
+
+def test_ordinary_numbers_are_stored_as_checked(dg, tmp_path, ocr):
+    sid = dg.add_screen("kit", "route", "/orders")["id"]
+    r = dg.record_capture("kit", sid, _text_png(tmp_path, "p.png", "Total 1,230,000", "2026-12-31 14:20", "run 20261231142000"), "c1", masked=True)
+    assert r["recorded"] and r["record"]["personal_check"] == "none"
+    assert dg.build_pack("kit", "c1")["personal_unchecked"] == []
+
+
+def test_without_ocr_the_check_is_unknown_not_clean(dg, tmp_path, monkeypatch):
+    monkeypatch.setenv("ORCH_TESSERACT", str(tmp_path / "no-such.exe"))
+    sid = dg.add_screen("kit", "route", "/orders")["id"]
+    r = dg.record_capture("kit", sid, _text_png(tmp_path, "p.png", "Tel 010-1234-5678"), "c1", masked=True)
+    assert r["record"]["personal_check"] == "unknown" and dg.build_pack("kit", "c1")["personal_unchecked"] == [sid]
+
+
+def test_baseline_picture_with_personal_number_is_refused(dg, tmp_path, ocr, monkeypatch):
+    monkeypatch.setattr(dg, "BASE", tmp_path / "base")
+    monkeypatch.setattr(dg, "_log", lambda *a: None)
+    assert dg.cmd_image_baseline("orders", _text_png(tmp_path, "p.png", "Tel 010-1234-5678")) == 3
+    assert not (tmp_path / "base").exists()

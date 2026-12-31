@@ -1901,6 +1901,12 @@ def _addendum_target(text: str, rid: str, seen: dict, done: dict) -> str:
     return hit[0] if len(hit) == 1 and hit[0] not in done else ""
 
 
+def _attached_texts(seen: dict) -> set:
+    """이미 어떤 항목에 추가 조건으로 붙은 글 {(요청, 글)} — 그 항목이 완료돼도 새 항목으로 다시 열지 않는다
+    (12-31 실측 4건: 상위가 종결되는 순간 붙어 있던 번호 줄이 새 항목으로 등록됨)."""
+    return {(v.get("rid"), t) for v in seen.values() if isinstance(v, dict) and isinstance(v.get("addenda"), list) for t in v["addenda"]}
+
+
 def _review_queue(st: dict, covered=None, record: bool = True) -> list:
     """R375 [F]·57차: changes_requested 검토 지시 → 자동 큐 [(rid, [항목 dict…], 주석)].
     - 요청 전체가 아니라 항목 단위로 원장과 대조 (원장 항목 글 일치 또는 «@키» = 원장 정본 · 미매핑 지시는 큐에 남김)
@@ -1952,6 +1958,8 @@ def _review_queue(st: dict, covered=None, record: bool = True) -> list:
                 if _NEEDS_INDEP_RX.search(t):
                     seen[tgt]["needs_independent"] = True
                 continue
+            if k not in seen and (rid, t) in _attached_texts(seen):
+                continue
             if k not in seen and record:
                 seen[k] = {"rid": rid, "prio": pr, "text": t, "first_at": now,
                            "owner": "external" if _external_hint(t) else "claude", "legacy": _legacy_review_key(rid, t)}
@@ -1961,8 +1969,11 @@ def _review_queue(st: dict, covered=None, record: bool = True) -> list:
     # 61차: 옛 12자 키(150자 절단)가 같은 항목이 둘 이상이면 옛 완료 기록이 어느 것인지 알 수 없음 → 옛 키 완료 인정 X
     from collections import Counter
     leg_n = Counter((v.get("rid"), v.get("legacy")) for v in seen.values() if isinstance(v, dict) and v.get("legacy"))
+    attached = _attached_texts(seen)
     for k, v in seen.items():
         rid = v.get("rid", "")
+        if (rid, v.get("text")) in attached:
+            continue                                   # 원래 항목이 정본 (열려 있으면 그쪽에 보이고 · 완료됐으면 함께 끝난 것)
         leg_ok = v.get("legacy") in done and leg_n[(rid, v.get("legacy"))] == 1
         if rid not in files or k in done or leg_ok:
             continue

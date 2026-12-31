@@ -50,7 +50,7 @@ def undo_msys_route(value: str) -> str:
     s = str(value)
     if not (IS_WIN and os.environ.get("MSYSTEM")):
         return s
-    base = os.environ.get("EXEPATH") or os.path.dirname(os.environ.get("SHELL", ""))
+    base = os.environ.get("EXEPATH") or os.path.dirname(os.environ.get("SHELL", "").replace("\\", "/"))
     root = re.sub(r"(?:/usr|/mingw(?:32|64))?/bin/?$", "", base.replace("\\", "/"), flags=re.I).rstrip("/")
     norm = s.replace("\\", "/")
     if not _WIN_DRIVE_RX.match(root) or not norm.lower().startswith(root.lower() + "/"):
