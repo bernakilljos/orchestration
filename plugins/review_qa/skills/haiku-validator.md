@@ -1,21 +1,19 @@
 ---
 name: haiku-validator
-description: Claude Haiku 격리 검증 워커 (실제 모델은 ai-registry.yaml). Gemini 대비 2x 빠름·11x 저렴, prompt caching 90% 절감. task-review-*.md 우선, 범용 task-*.md 가능.
+description: Claude Haiku 격리 검증 워커 (실제 모델은 ai-registry.yaml). 가격은 pricing.py, prompt caching 사용. task-review-*.md 우선, 범용 task-*.md 가능.
 ---
 
 # Haiku Validator Worker
 
 ## 개요
 
-Claude Haiku(현재 판은 `ai-registry.yaml` 이 정함)를 기본 검증 워커로 사용. 작은 태스크(< 200k tokens), 빠른 응답이 필요할 때 최적.
+Claude Haiku(현재 판은 `ai-registry.yaml` 이 정함)를 기본 검증 워커로 사용. 빠르고 값싼 검증이 필요할 때 쓴다.
 
 ### 주요 특징
 
-- **속도**: Gemini Flash 대비 ~2배 빠름
-- **비용**: Gemini 대비 ~11배 저렴 ($0.0008 vs $0.075 per 1M input tokens)
-- **Caching**: 5분 TTL ephemeral prompt caching 지원
-  - CLAUDE.md + task context 를 캐시 → 반복 호출 시 입력 비용 90% 절감
-- **정확도**: Claude 계열 최고 품질 (Opus/Sonnet 다음)
+- **비용**: 단가는 `.claude/scripts/lib/pricing.py` 가 정본. 이 문서에 숫자를 적지 않는다
+- **Caching**: 5분 TTL prompt caching. CLAUDE.md 와 시스템 프롬프트를 캐시해 반복 호출의 입력 비용을 줄인다
+- **속도·정확도**: 이 kit 에서 Gemini 와 비교해 잰 값은 없다(미측정)
 
 ### 언제 사용
 
@@ -98,8 +96,7 @@ system = build_cached_system([
 ```
 
 - CLAUDE.md + 시스템 프롬프트 → 5분 ephemeral cache
-- 반복 호출 시 cache hit → 입력 토큰 비용 90% 절감
-- 미니 배치 모드 시 누적 절감 > $100/day
+- 반복 호출 시 cache hit → 캐시된 입력은 `pricing.py` 의 `cache_read` 단가로 계산
 
 ### 3. 메트릭 기록
 
@@ -125,18 +122,12 @@ Rate limit (429) 감지 시:
 
 ### 모델 한계
 
-- **Context window**: 200k tokens
-  - 초과 시: Gemini (1M tokens) 로 fallback
-- **Vision**: Haiku는 이미지 분석 불가
-  - 이미지 첨부 task 는 Gemini 전용
+- **Context window**: `.claude/config/ai-registry.yaml` 의 `context_window` 가 정본. 넘으면 검증 실패로 기록되고 자동으로 넘어가지 않으니, 긴 자료는 처음부터 Gemini 에 맡긴다
+- **이미지**: 이 워커는 글만 보낸다. 이미지가 붙은 검증은 Gemini 나 이미지를 읽는 세션이 맡는다
 
 ### 성능
 
-- **Throughput**: 초당 최대 ~30 validators (Haiku quota)
-  - 기본 2개면 충분한 대부분의 프로젝트
-  - 대규모 배치 시 "codex-auto + haiku-auto" 조합
-- **Latency**: 평균 500~1000ms (인터넷 지연 포함)
-- **비용**: $0.0008 per 1M input tokens (Gemini 대비 1/100)
+처리량과 지연은 실제 기록(상태 DB 의 `metrics.latency_ms`)으로 본다. 이 문서에 추정값을 적지 않는다.
 
 ## 설정 튜닝
 
@@ -161,7 +152,7 @@ Rate limit (429) 감지 시:
 수동으로 quota 초과 해제:
 
 ```bash
-python .claude/scripts/lib/state_db.py -c "clear_quota('claude-haiku')"
+python .claude/scripts/route.py --clear-quota <ai-registry.yaml 의 현재 Haiku 모델 이름>
 ```
 
 ## 디버깅

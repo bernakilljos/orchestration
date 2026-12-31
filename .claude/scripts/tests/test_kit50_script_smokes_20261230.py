@@ -79,6 +79,15 @@ def test_script_passes_and_leaves_production_db_alone(tmp_path, name):
     assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-800:]
 
 
+@pytest.mark.parametrize("seed", [18, 25])      # 고치기 전 실패하던 값: 18 = 전부 승인 필요 · 25 = 전부 자동 허용
+def test_phase1_e2e_does_not_depend_on_the_random_pick(tmp_path, seed):
+    name = str(S / "test-phase1-e2e-real.py")
+    code = f"import random, runpy; random.seed({seed}); runpy.run_path({name!r}, run_name='__main__')"
+    r = subprocess.run([sys.executable, "-X", "utf8", "-c", code], env={**os.environ, "ORCHESTRATION_ROOT": str(tmp_path)},
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-800:]
+
+
 def test_every_script_is_run_or_explained():
     have = {p.name for p in S.glob("test-*.py")}
     assert have - set(ISOLATED) - set(IN_COPY) - set(NOT_RUN) == set()

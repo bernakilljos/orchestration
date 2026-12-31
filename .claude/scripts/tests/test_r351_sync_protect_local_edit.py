@@ -72,7 +72,7 @@ def test_staged_local_edit_also_protected_and_force_overwrites(tmp_path):
 # ── R351 F1: 중복 커밋 훅 정리 — infra-check 가 막는 모든 경우를 full-check 가 막는지 (등록 제거의 안전 근거) ──
 import json as _json
 import os as _os
-from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
+from tests._gitkit import _rmtree, init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 _HOOKS = ROOT / ".claude" / "hooks"
 
@@ -210,7 +210,7 @@ def test_edit_log_without_version_control_is_not_proof_of_no_edit(tmp_path):
     """형상관리가 없고 편집 기록만 있는 폴더: 셸로 고친 파일은 기록에 없어 덮어쓰던 것."""
     import sqlite3
     r = _repo(tmp_path)
-    shutil.rmtree(r / ".git", onexc=lambda f, p, e: (_os.chmod(p, 0o700), f(p)))
+    _rmtree(r / ".git")
     (r / ".claude" / "state").mkdir()
     c = sqlite3.connect(r / ".claude" / "state" / "orca.db")
     c.execute("CREATE TABLE file_audit (ts TEXT, path TEXT, session_id TEXT)")
@@ -351,7 +351,7 @@ def test_install_in_a_subfolder_and_ignored_copy_are_protected(tmp_path):
     top = tmp_path / "top"
     top.mkdir()
     r = _repo(top)
-    shutil.rmtree(r / ".git", onexc=lambda f, p, e: (_os.chmod(p, 0o700), f(p)))
+    _rmtree(r / ".git")
     init_repo(top, user=None)
     _git(top, "add", "-A")
     _git(top, "commit", "-qm", "init")
@@ -384,7 +384,7 @@ def test_copy_as_delivered_by_the_kit_is_updated_without_a_sync_record(tmp_path)
     """형상관리가 없고 동기화 기록도 없는 기존 대상: 전파 때 해시와 같으면 손대지 않은 사본이다."""
     import hashlib
     r = _repo(tmp_path)
-    shutil.rmtree(r / ".git", onexc=lambda f, p, e: (_os.chmod(p, 0o700), f(p)))
+    _rmtree(r / ".git")
     dst = r / ".claude" / "commands" / "a.md"
     st = r / ".claude" / "state"
     st.mkdir()

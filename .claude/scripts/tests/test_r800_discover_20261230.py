@@ -537,6 +537,21 @@ def test_unopenable_lock_is_not_reported_as_another_registration(tmp_path, dg):
         dg[0].add_screen("p", "route", "/a")
 
 
+def test_capture_blocked_by_lock_is_not_told_to_register_again(tmp_path, dg, monkeypatch):
+    """캡처 기록이 잠금에 막혔는데 «다시 등록» 하라고 안내했다 — 화면은 이미 등록돼 있고 다시 할 일은 캡처 기록이다."""
+    m = dg[0]
+    sys.path.insert(0, str(DG.parent / "lib"))
+    try:
+        import proc_lock
+    finally:
+        sys.path.pop(0)
+    monkeypatch.setattr(proc_lock, "lock_state", lambda _: ("BUSY", None))
+    monkeypatch.setattr(m.time, "monotonic", iter([0.0, 6.0]).__next__)
+    with pytest.raises(ValueError) as e:
+        m.record_capture("p", "s", "x.png", "abc1234")
+    assert "캡처 기록" in str(e.value) and "다시 등록" not in str(e.value)
+
+
 def test_window_capture_does_not_guess_between_several_windows():
     """제목이 맞는 창이 여럿인데 첫 창을 찍던 것 — 다른 업무 창이 찍힐 수 있다 (R800 «모호한 후보는 캡처하지 않는다»)."""
     src = (DG.parent / "capture-window.ps1").read_text(encoding="utf-8-sig")

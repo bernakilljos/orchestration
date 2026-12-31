@@ -402,9 +402,9 @@ def _locked(fn):
         lock, end = _review_root() / ".screens.lock", time.monotonic() + 5      # 기록 폴더에 하나 — 임시 폴더에 두면 TEMP 가 다른 프로세스끼리 서로 못 본다
         while (got := proc_lock.lock_state(lock))[0] != proc_lock.ACQUIRED:
             if got[0] == proc_lock.UNKNOWN:
-                raise ValueError(f"잠금 파일을 열 수 없음(권한·경로 확인) — 등록하지 않음: {lock}")
+                raise ValueError(f"잠금 파일을 열 수 없음(권한·경로 확인) — 아무것도 기록하지 않음: {lock}")
             if time.monotonic() > end:
-                raise ValueError("다른 등록이 진행 중 — 잠시 뒤 다시 등록")
+                raise ValueError("다른 등록이 진행 중(화면 등록 또는 캡처 기록) — 기록하지 않음 · 잠시 뒤 같은 명령을 다시 실행")
             time.sleep(0.05)
         try:
             return fn(*a, **k)

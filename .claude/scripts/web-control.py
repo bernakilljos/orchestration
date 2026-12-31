@@ -834,8 +834,8 @@ def topology(s: dict, now: float | None = None, git=_git, device=None) -> dict:
     peers = [p for p in (s.get("fleet") or {}).get("pcs", [])[1:]]
     n = []
 
-    def node(i, label, state, detail, observed=True):
-        n.append({"id": i, "label": label, "state": state if observed else TW_UNK, "detail": _short(detail), "observed": bool(observed)})
+    def node(i, label, state, detail, observed=True, **extra):
+        n.append({"id": i, "label": label, "state": state if observed else TW_UNK, "detail": _short(detail), "observed": bool(observed), **extra})
 
     node("pc", "이 PC", dev["type"] if hw_ok or dev["type"] != TW_UNK else TW_UNK,
          f"장치 {dev['type']} ({dev['evidence']}) · {res.get('hw') or UNK}" + (" · 자원 기록 오래됨" if res.get("stale") else ""),
@@ -853,7 +853,8 @@ def topology(s: dict, now: float | None = None, git=_git, device=None) -> dict:
          f"실행 {len(gate.get('running') or [])}개 · 최근 {gate.get('last_tree') or '-'} {gate.get('last_kind') or ''}",
          observed=bool(gate.get("running")) or gate.get("last_status") not in (None, UNK))
     node("agents", "Agent pool", f"실행 {len(ag.get('running') or [])}개",
-         " · ".join(x["desc"] for x in (ag.get("running") or [])[:3]) or "실행 중인 하위 Agent 없음", observed=ag.get("known"))
+         " · ".join(x["desc"] for x in (ag.get("running") or [])[:3]) or "실행 중인 하위 Agent 없음", observed=ag.get("known"),
+         count=len(ag.get("running") or []))
     node("ledger", "원장", f"열린 요청 {s.get('ledger_open', 0)}건",
          f"요청 원장 {'있음' if led_file else '없음'} · 협업 원장 {'있음' if collab_file else '없음'}"
          + (f" · {clo['id']} 종결 {clo['done']}/{clo['total']}" if clo else ""), observed=led_file or collab_file)
@@ -862,7 +863,8 @@ def topology(s: dict, now: float | None = None, git=_git, device=None) -> dict:
          observed=bool(s.get("kit_head")))
     tg = prop.get("targets") or []
     node("prop", "전파 대상", f"{sum(t['state'] == DONE for t in tg)}/{len(tg)} 현재 HEAD" if tg else UNK,
-         " · ".join(f"{t['target']} {t['state']}" for t in tg[:4]) or "전파 기록 없음 (kit 복사 기록만 표시)", observed=bool(tg))
+         " · ".join(f"{t['target']} {t['state']}" for t in tg[:4]) or "전파 기록 없음 (kit 복사 기록만 표시)", observed=bool(tg),
+         count=len(tg), done=sum(t["state"] == DONE for t in tg))
 
     obs = {x["id"]: x["observed"] for x in n}
     gate_ev = bool(gate.get("running")) or recent(gate.get("last_at"))
@@ -1049,6 +1051,14 @@ button[disabled]{background:#26344b;color:#9fb0c8;cursor:not-allowed}
 .tw-n rect{fill:var(--in);stroke:var(--line);stroke-width:1.5}.tw-n{cursor:pointer}.tw-n:focus{outline:none}.tw-n:focus rect,.tw-n.sel rect{stroke:var(--acc);stroke-width:2.5}
 .tw-n.ok rect{stroke:var(--ok)}.tw-n.unk rect{stroke:var(--unk);stroke-dasharray:5 4}.tw-n text{fill:var(--tx);font-size:14px;font-weight:600}.tw-n text.s{fill:var(--sub);font-size:12px;font-weight:400}
 .tw-n.unk text.s{fill:var(--unk)}@keyframes twflow{to{stroke-dashoffset:-32}}@media (prefers-reduced-motion:reduce){.tw-e.active{animation:none}}
+.tw-m{display:inline-flex;gap:4px;margin-left:10px}.tw-m button{padding:2px 12px;font-size:12px;background:var(--in);color:var(--sub);border:1px solid var(--line);border-radius:6px}
+.tw-m button[aria-pressed=true]{background:#1d4ed8;color:#fff;border-color:#1d4ed8}.twin svg.tw3{max-height:680px}
+.tw3 .tw-n{--tone:var(--acc)}.tw3 .tw-n.ok{--tone:var(--ok)}.tw3 .tw-n.run{--tone:var(--run)}.tw3 .tw-n.bad{--tone:var(--bad)}.tw3 .tw-n.unk{--tone:var(--unk)}
+.tw3 .tw-n rect{stroke:var(--tone)}.tw3 .tw-n:focus rect,.tw3 .tw-n.sel rect{stroke:#fff}
+.tw3 .ft{fill:#38557f}.tw3 .fl{fill:#1a2b46}.tw3 .fr{fill:#263e62}.tw3 .ft,.tw3 .fl,.tw3 .fr{stroke:#5877a6;stroke-width:.8;stroke-linejoin:round}
+.tw3 .lit{fill:var(--tone)}.tw3 .off{fill:#3b506f}.tw3 .ln{fill:none;stroke:var(--tone);stroke-width:2.5}
+.tw3 .unk .ft,.tw3 .unk .fl,.tw3 .unk .fr{fill:#15233a;fill-opacity:.6;stroke:var(--unk);stroke-dasharray:4 3}.tw3 .unk .lit{fill-opacity:.3}
+.tw3 .grid{stroke:#1d2c44;stroke-width:1;fill:none}.tw3 .cab{stroke:#0b1424;stroke-width:9;fill:none;stroke-linecap:round}.tw3 .pk{fill:#e0f7ff}.tw3 .hit{fill:transparent}.tw3 .cab,.tw3 .tw-e,.tw3 .pk,.tw3 .tw-l{pointer-events:none}
 @media (max-width:1280px){.flow{grid-template-columns:repeat(4,minmax(0,1fr))}.st:nth-child(4n)::after{content:''}}
 @media (max-width:1000px){.grid3,.grid2{grid-template-columns:1fr}}
 @media (max-width:760px){body{padding:14px 16px}header{display:block}.right{text-align:left;margin-top:8px;white-space:normal}
@@ -1058,7 +1068,7 @@ button[disabled]{background:#26344b;color:#9fb0c8;cursor:not-allowed}
 <header><div><h1>개발 관제</h1><div class="req" id="req">불러오는 중…</div></div>
 <div class="right sub"><b>로컬 관제</b> · 이 PC 전용<br><span id="head"></span></div></header>
 <section class="flow" id="flow" aria-label="작업 흐름"></section>
-<section class="card twin" id="twin-panel" aria-label="Digital Twin 토폴로지"><h2>Digital Twin · 2D 토폴로지 <small>기록된 상태만 · 흐름 = 최근 10분 실제 이벤트 (실행은 열린 요청 기준) · 점선 테두리 = UNKNOWN · 노드를 누르면 상세</small></h2>
+<section class="card twin" id="twin-panel" aria-label="Digital Twin 토폴로지"><h2><span>Digital Twin 개발 관제<span class="tw-m" role="group" aria-label="보기 전환"><button type="button" id="tw3b" aria-pressed="true">3D</button><button type="button" id="tw2b" aria-pressed="false">2D</button></span></span> <small>기록된 상태만 · 흐름 = 최근 10분 실제 이벤트 (실행은 열린 요청 기준) · 점선 테두리 = UNKNOWN · 노드를 누르면 상세</small></h2>
 <div id="twin"></div><div class="sub" id="twd">노드를 누르면 근거가 여기 표시됩니다</div></section>
 <section class="grid3">
  <div class="card"><h2>진행률 <small id="pscope"></small></h2><div id="prog"></div></div>
@@ -1096,11 +1106,54 @@ function links(c){const l=Object.entries(c.links||{}).filter(x=>x[1].startsWith(
 function row(n,v){return v===''||v==null?'':'<dt>'+esc(n)+'</dt><dd>'+v+'</dd>'}
 // TW-1: 배치 좌표만 화면 고정 — 노드·상태·간선은 서버 기록 (다른 PC 는 기록에 있는 만큼 아래로)
 const TWP={collab:[500,40],pc:[140,140],orch:[500,190],agents:[860,120],gate:[860,250],ledger:[670,320],github:[330,320],prop:[500,410]};
-let twSel=null,twLast=null;
+let twSel=null,twLast=null,twSig='',twMode='3d';
+try{if(localStorage.getItem('twMode')==='2d')twMode='2d'}catch(_){}   // 저장이 막힌 브라우저 = 매번 3D 로 시작
+function twSet(m){twMode=m;try{localStorage.setItem('twMode',m)}catch(_){}twBtn();if(twLast)twin(twLast)}
+function twBtn(){$('tw3b').ariaPressed=String(twMode==='3d');$('tw2b').ariaPressed=String(twMode==='2d')}
+$('tw3b').onclick=()=>twSet('3d');$('tw2b').onclick=()=>twSet('2d');twBtn();
 function twPos(id,i){if(TWP[id])return TWP[id];return [140,250+90*(+String(id).replace('peer','')||0)]}
 function twDetail(){const n=twLast&&twLast.nodes.filter(x=>x.id===twSel)[0];
  $('twd').innerHTML=n?'<b>'+esc(n.label)+'</b> · '+esc(ko(n.state))+' · '+esc(n.detail):'노드를 누르면 근거가 여기 표시됩니다'}
-function twin(t){twLast=t;if(!t||!t.nodes.length){$('twin').innerHTML='<div class="미측정">'+esc((t&&t.error)||'토폴로지 기록 없음 (UNKNOWN)')+'</div>';return}
+// 3D = 외부 라이브러리 없는 등각 SVG. 모양은 노드 종류, 색·흐름·개수는 서버 기록만 따른다
+const TW3={collab:[600,95],pc:[270,190],orch:[600,350],agents:[930,190],gate:[1060,390],ledger:[870,570],github:[600,590],prop:[330,590]};
+function twSolid(cx,cy){
+ const p=(x,y,z)=>(cx+(x-y)*0.866).toFixed(1)+','+(cy+(x+y)*0.5-z).toFixed(1);
+ const q=(c,a)=>'<polygon class="'+c+'" points="'+a.map(v=>p(v[0],v[1],v[2])).join(' ')+'"/>';
+ const box=(w,d,h,z,x,y)=>q('fl',[[x-w,y+d,z],[x+w,y+d,z],[x+w,y+d,z+h],[x-w,y+d,z+h]])+q('fr',[[x+w,y-d,z],[x+w,y+d,z],[x+w,y+d,z+h],[x+w,y-d,z+h]])
+  +q('ft',[[x-w,y-d,z+h],[x+w,y-d,z+h],[x+w,y+d,z+h],[x-w,y+d,z+h]]);
+ const face=(c,y,x0,x1,z0,z1)=>q(c,[[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]]);   // 왼쪽 앞을 보는 면
+ const side=(c,x,y0,y1,z0,z1)=>q(c,[[x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1]]);   // 오른쪽 앞을 보는 면
+ return {p,box,face,side}}
+function twSlots(n){return [[-30,-16],[0,-16],[-30,16],[30,-16],[0,16],[30,16]].slice(0,Math.min(6,Math.max(1,n)))}
+function twShape(n,cx,cy){const s=twSolid(cx,cy),b=s.box,f=s.face,c=+n.count||0;
+ if(n.id==='pc'&&n.state==='노트북')return b(38,28,5,0,0,0)+f('fr',-28,-38,38,5,56)+f('lit',-28,-33,33,10,51);
+ if(n.id==='pc'&&String(n.state).startsWith('데스크톱'))return f('fr',-14,-46,8,14,52)+f('lit',-14,-42,4,18,48)+b(5,5,14,0,-19,-14)+b(13,24,50,0,30,4)+s.side('lit',43,-14,-8,36,42);
+ if(n.id==='collab')return b(42,24,6,0,0,0)+f('fr',0,-38,38,14,64)+f('lit',0,-30,30,50,55)+f('lit',0,-30,18,38,43)+f('lit',0,-30,24,26,31);
+ if(n.id==='orch')return b(56,56,10,0,0,0)+b(44,44,34,10,0,0)+f('lit',44,-34,34,24,29)+s.side('lit',44,-34,34,24,29)+b(32,32,34,44,0,0)+f('lit',32,-24,24,58,63)+s.side('lit',32,-24,24,58,63)+b(18,18,12,78,0,0);
+ if(n.id==='agents')return b(54,36,5,0,0,0)+twSlots(c).map((v,i)=>b(8,7,16,5,v[0],v[1])+b(6,6,10,23,v[0],v[1])+f(i<c?'lit':'off',v[1]+6,v[0]-4,v[0]+4,27,30)).join('');
+ if(n.id==='gate')return b(7,9,48,0,-36,0)+f('lit',0,-29,29,16,23)+b(7,9,48,0,36,0)+b(43,9,11,48,0,0)+f('lit',9,-30,30,51,56);
+ if(n.id==='ledger')return [0,20,40].map(z=>'<path class="fl" d="M'+(cx-44)+' '+(cy-z)+' v-16 h88 v16 a44 22 0 0 1 -88 0z"/><ellipse class="ft" cx="'+cx+'" cy="'+(cy-z-16)+'" rx="44" ry="22"/><circle class="lit" cx="'+(cx-22)+'" cy="'+(cy-z+9)+'" r="3"/>').join('');
+ if(n.id==='github')return b(34,34,50,0,0,0)+'<polyline class="ln" points="'+[s.p(-14,34,10),s.p(-14,34,40)].join(' ')+'"/><polyline class="ln" points="'+[s.p(-14,34,18),s.p(12,34,28),s.p(12,34,40)].join(' ')+'"/>'
+  +[[-14,10],[-14,40],[12,40]].map(v=>{const a=s.p(v[0],34,v[1]).split(',');return '<circle class="lit" cx="'+a[0]+'" cy="'+a[1]+'" r="4"/>'}).join('');
+ if(n.id==='prop'&&c)return b(54,36,4,0,0,0)+twSlots(c).map((v,i)=>b(11,10,26,4,v[0],v[1])+f(i<n.done?'lit':'off',v[1]+10,v[0]-7,v[0]+7,18,24)).join('');
+ return b(28,24,42,0,0,0)}
+function twDraw3(t){const P={};let h=690,k=0;
+ t.nodes.forEach(n=>{P[n.id]=TW3[n.id]||[140,390+135*k++];h=Math.max(h,P[n.id][1]+100)});
+ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;let g='';
+ for(let i=-10;i<=10;i++){const x=600+i*110;g+='M'+(x-866)+' -150 L'+(x+866)+' 850 M'+(x+866)+' -150 L'+(x-866)+' 850 '}
+ let o='<svg class="tw3" viewBox="0 0 1200 '+h+'" role="img" aria-label="Digital Twin 3D"><path class="grid" d="'+g+'"/>';
+ t.edges.forEach(e=>{const a=P[e.from],b=P[e.to];if(!a||!b)return;const d='M'+a[0]+' '+a[1]+' L'+b[0]+' '+b[1];
+  o+='<path class="cab" d="'+d+'"/><path class="tw-e '+esc(e.state)+'" d="'+d+'"/>';
+  if(e.state==='active'&&!calm)o+=[0,-1.2].map(x=>'<circle class="pk" r="5"><animateMotion dur="2.4s" begin="'+x+'s" repeatCount="indefinite" path="'+d+'"/></circle>').join('')});
+ t.nodes.slice().sort((a,b)=>P[a.id][1]-P[b.id][1]).forEach(n=>{const p=P[n.id],v=TONE[ko(n.state)],y=p[1]+44;
+  const c=!n.observed?'unk':v==='완료'?'ok':v==='진행'||(n.id==='agents'&&n.count)?'run':v==='실패'?'bad':'';
+  o+='<g class="tw-n '+c+(n.id===twSel?' sel':'')+'" tabindex="0" data-id="'+esc(n.id)+'"><title>'+esc(n.detail)+'</title><polygon class="hit" points="'+[[-85,-75],[85,-75],[85,44],[-85,44]].map(v=>(p[0]+v[0])+','+(p[1]+v[1])).join(' ')+'"/>'+twShape(n,p[0],p[1])
+   +'<rect x="'+(p[0]-85)+'" y="'+y+'" width="170" height="44" rx="9"/><text x="'+p[0]+'" y="'+(y+18)+'" text-anchor="middle">'+esc(n.label)+'</text><text class="s" x="'+p[0]+'" y="'+(y+35)+'" text-anchor="middle">'+esc(String(ko(n.state)).slice(0,22))+'</text></g>'});
+ t.edges.forEach(e=>{const a=P[e.from],b=P[e.to];if(a&&b)o+='<text class="tw-l" x="'+((a[0]+b[0])/2+8)+'" y="'+((a[1]+b[1])/2-8)+'">'+esc(e.label)+(e.state==='unknown'?' ?':'')+'</text>'});
+ return o+'</svg>'}
+function twin(t){twLast=t;const sig=twMode+'|'+twSel+'|'+JSON.stringify(t||null);if(sig===twSig)return;twSig=sig;   // 값이 그대로면 다시 그리지 않음 (흐름이 3초마다 처음으로 돌아가지 않게)
+ if(!t||!t.nodes.length){$('twin').innerHTML='<div class="미측정">'+esc((t&&t.error)||'토폴로지 기록 없음 (UNKNOWN)')+'</div>';return}
+ if(twMode==='3d'){$('twin').innerHTML=twDraw3(t);twBind();return}
  const P={};let h=460;t.nodes.forEach((n,i)=>{P[n.id]=twPos(n.id,i);h=Math.max(h,P[n.id][1]+50)});
  const W=170,H=56;let o='<svg viewBox="0 0 1000 '+h+'" role="img" aria-label="Digital Twin 토폴로지">';
  t.edges.forEach(e=>{const a=P[e.from],b=P[e.to];if(!a||!b)return;
@@ -1108,8 +1161,8 @@ function twin(t){twLast=t;if(!t||!t.nodes.length){$('twin').innerHTML='<div clas
  t.nodes.forEach(n=>{const p=P[n.id],k=n.observed?(TONE[ko(n.state)]==='완료'?'ok':''):'unk';
   o+='<g class="tw-n '+k+(n.id===twSel?' sel':'')+'" tabindex="0" data-id="'+esc(n.id)+'"><title>'+esc(n.detail)+'</title><rect x="'+(p[0]-W/2)+'" y="'+(p[1]-H/2)+'" width="'+W+'" height="'+H+'" rx="10"/>'
    +'<text x="'+p[0]+'" y="'+(p[1]-4)+'" text-anchor="middle">'+esc(n.label)+'</text><text class="s" x="'+p[0]+'" y="'+(p[1]+16)+'" text-anchor="middle">'+esc(String(ko(n.state)).slice(0,22))+'</text></g>'});
- $('twin').innerHTML=o+'</svg>';
- $('twin').querySelectorAll('.tw-n').forEach(g=>{const f=()=>{twSel=g.getAttribute('data-id');twin(twLast)};g.onclick=f;g.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' ')f()}});twDetail()}
+ $('twin').innerHTML=o+'</svg>';twBind()}
+function twBind(){$('twin').querySelectorAll('.tw-n').forEach(g=>{const f=()=>{twSel=g.getAttribute('data-id');twin(twLast)};g.onclick=f;g.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' ')f()}});twDetail()}
 let busy=false,shown=0;   // 27차 W6: 한 번도 값을 못 받았으면 «이전 값» 이 없다
 function failHead(){const h=$('head');if(!/갱신 실패/.test(h.textContent))h.textContent+=shown?' · 갱신 실패 (아래는 이전 값)':' · 갱신 실패 (아직 값 없음)'}
 async function tick(){if(document.hidden||busy)return;busy=true;let got=0;const ac=new AbortController(),tmo=setTimeout(()=>ac.abort(),10000);   // 30차 D5: 응답이 멈추면 10초 뒤 끊고 «응답 없음» · 25차 #2: 200 응답 뒤 화면 그리기 오류를 «응답 없음» 으로 오판 · 27차 W4: got 0 응답 전 · 1 응답 받음 · 2 본문 해석 끝

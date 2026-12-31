@@ -31,7 +31,7 @@ def _basename(p: str) -> str:
 
 
 def _session_id(project_dir: str) -> str:
-    """원본: ls -t ~/.claude/projects/*<basename>*/*.jsonl | head -1 -> 파일명(확장자 제외). 없으면 unknown.
+    """훅 입력에 session_id 가 없을 때만 쓰는 대체. 원본: ls -t ~/.claude/projects/*<basename>*/*.jsonl | head -1 -> 파일명(확장자 제외). 없으면 unknown.
 
     주의 (원본 동일): ~/.claude/projects 폴더명은 '.'·'_' 가 '-' 로 바뀌어 있어 basename 에 '.' 나 '_' 가
     있는 프로젝트는 매치가 안 되고 unknown 이 된다.
@@ -54,7 +54,9 @@ def run(ctx):
         return None
 
     state = os.path.join(ctx.project_dir, ".claude", "state")
-    sid = _session_id(ctx.project_dir)
+    # 12-31 설계 검증: 최신 파일 이름으로 찾다가 이 저장소(이름에 «_»)는 늘 unknown 이 되어 모든 세션이 한 숫자를 같이 셌다
+    given = ctx.field("session_id")
+    sid = given if re.fullmatch(r"[A-Za-z0-9_-]+", given or "") else _session_id(ctx.project_dir)
     os.makedirs(os.path.join(state, "session-turns.d"), exist_ok=True)
     counter = os.path.join(state, "session-turns.d", sid + ".prompts")
 

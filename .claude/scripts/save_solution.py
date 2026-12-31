@@ -79,9 +79,12 @@ def _blob_matches(root: Path, sha: str, path: str, hashes: set, timeout: float) 
     작업 트리는 CRLF·저장소는 LF 일 수 있어 두 형태 모두 비교 (audit_file_write._sha16 과 같은 계산)."""
     import subprocess
     try:
-        blob = subprocess.run(["git", "-C", str(root), "show", f"{sha}:{path}"], capture_output=True, timeout=timeout).stdout
+        r = subprocess.run(["git", "-C", str(root), "show", f"{sha}:{path}"], capture_output=True, timeout=timeout)
     except (OSError, subprocess.SubprocessError):
         return False
+    if r.returncode != 0:          # 삭제된 파일·없는 커밋 = 출력이 빈 값 → 빈 파일과 같다고 보면 안 된다
+        return False
+    blob = r.stdout
     forms = {blob, blob.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")}
     return any(hashlib.sha256(f).hexdigest()[:16] in hashes for f in forms)
 

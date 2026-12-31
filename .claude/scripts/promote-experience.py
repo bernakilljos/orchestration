@@ -277,11 +277,6 @@ def cmd_distill(args):
         ok, why, detail = _judge(row, cm.experience_outcomes(pid), tier, now, ttl, rep, env)
         fp = detail.get("fingerprint") or cm.content_fingerprint(solution, files or "", cmds or "")
         status = "candidate" if ok else "excluded"
-        old = prev.get((pid, fp))
-        if old and old.get("status") == status and old.get("reason", "") == why:
-            stat["skipped_same"] += 1
-            continue
-        stat[status] += 1
         rec = {"at": now.isoformat(timespec="seconds"), "source_id": pid, "fingerprint": fp, "status": status, "reason": why,
                "tier": tier, "problem": (problem or "")[:120], "env": env, "kit_version": ver,
                "valid_until": (datetime.fromisoformat(detail["last_success_ts"]) + timedelta(days=ttl)).isoformat(timespec="seconds")
@@ -291,6 +286,14 @@ def cmd_distill(args):
                               "success_env": detail.get("success_env")},
                "procedure": detail.get("commands") if ok else None,
                "promotion": "none — 기존 mark/auto --confirm 승인 절차만 (자동 승격·배포 없음)"}
+        # 12-31 검토 d09a9756: 상태·사유만 비교해 환경 확인·반복 수·유효 기한이 바뀌어도 옛 기록이 최신으로 남았다 → 기록할 내용 전체를 비교
+        #   (매번 달라지는 기록 시각과, 판정에 쓰지 않는 키트 버전은 뺀다)
+        same = lambda d: {k: v for k, v in d.items() if k not in ("at", "kit_version")}   # noqa: E731
+        old = prev.get((pid, fp))
+        if old and same(old) == same(rec):
+            stat["skipped_same"] += 1
+            continue
+        stat[status] += 1
         if not dry:
             _append(rec)
         print(f"  #{pid} {status}" + (f" · {why}" if why else ""))

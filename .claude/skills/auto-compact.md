@@ -1,36 +1,42 @@
 ---
 name: auto-compact
 description: |
-  세션 컨텍스트가 무거워지면 자동으로 /compact 를 권장.
+  세션 컨텍스트가 무거워졌는지 재서 기록하는 훅의 동작 설명.
   LV12 토큰 절약(이미지 #2 의 LEVEL 12) 자동화.
-  Stop hook 마다 턴 카운트·guard.log 라인 수 체크해 임계치 초과 시 알림.
+  Stop hook 마다 실제 컨텍스트 사용률을 재서 85% 이상일 때만 기록 (턴 수·guard.log 는 참고 표시 · 압축은 Claude Code 의 자동 compact 가 함).
 ---
 
 # Auto-compact (LV12 토큰 절약 자동 트리거)
 
-## 트리거 조건 (둘 중 하나)
+## 트리거 조건
 
-| 신호 | 임계치 (기본) | 의미 |
+컨텍스트 사용률이 `COMPACT_PCT_THRESHOLD`(기본 85%) 이상일 때만 기록한다. 사용률은 `.claude/scripts/context-usage-pct.py` 가 잰다.
+
+| 참고 신호 | 기준 (기본) | 쓰임 |
 |---|---|---|
-| 턴 수 | `COMPACT_TURN_THRESHOLD` (25) | 대화 길어짐 |
-| guard.log 라인 | `COMPACT_GUARD_LINES` (600) | 누적 메타 무거움 |
+| 턴 수 | `COMPACT_TURN_THRESHOLD` (60) | 기록에 덧붙임. 이것만으로는 기록하지 않음 |
+| guard.log 라인 | `COMPACT_GUARD_LINES` (600) | 기록에 덧붙임. 단 stop-snapshot.sh 가 500줄을 넘으면 300줄로 줄여 기본값으로는 거의 표시되지 않음. 이것만으로는 기록하지 않음 |
 
 쿨다운: `COMPACT_COOLDOWN_TURNS` (10) — 한 번 권장 후 N턴 동안 재알림 안 함.
 
 ## 동작
 
 1. Stop hook 매번 → `auto-compact-check.sh` 실행
-2. 턴 카운터 (`.claude/state/session-turns`) +1
-3. 임계치 검사 → 초과 시
+2. 세션별 턴 카운터 (`.claude/state/session-turns.d/<세션>.turns`) +1
+3. 컨텍스트 사용률 검사 → 85% 이상이면
    - `.claude/context-cache/auto-compact-recommended` 마커 생성
-   - stdout 으로 "/compact 권장" 메시지 (Claude transcript 에 표시)
+   - 안내 문구도 출력하지만, 이 훅은 응답 뒤 분리 실행되어 출력이 버려진다. 대화에는 아무것도 나오지 않는다
+   - 마커도 읽는 곳이 없다(CLAUDE.md § 3.1.1). 지금은 기록만 남는다
    - 쿨다운 카운터 갱신
 
 ## 환경변수 튜닝
 
 ```bash
-# 턴 30회마다 권장 (기본 25)
-export COMPACT_TURN_THRESHOLD=30
+# 컨텍스트 90% 부터 기록 (기본 85)
+export COMPACT_PCT_THRESHOLD=90
+
+# 턴 수 참고 표시를 80회부터 (기본 60)
+export COMPACT_TURN_THRESHOLD=80
 
 # guard.log 1000줄까지 허용 (기본 600)
 export COMPACT_GUARD_LINES=1000
@@ -41,21 +47,11 @@ export COMPACT_COOLDOWN_TURNS=5
 
 ## 리셋
 
-새 세션 시작이나 `/compact` 직후 카운터 리셋:
-```bash
-rm -f .claude/state/session-turns .claude/state/auto-compact-cooldown
-rm -f .claude/context-cache/auto-compact-recommended
-```
+카운터는 세션별 파일이라 새 세션은 0 부터 센다. 손으로 지울 필요가 없다.
 
-(자동 리셋은 SessionStart hook 에 추가하면 됨 — TODO)
+## 왜 턴 수가 아니라 사용률인가
 
-## 왜 토큰 기반이 아닌 턴 기반인가
-
-Claude Code 는 hook 의 stdin 으로 토큰 수치를 제공하지 않음 (`token-usage.jsonl` 의 input/output 이 모두 `null` — `hook-token-log.sh:35` 주석 참조). 따라서 turn count 와 guard.log 라인 수를 proxy 로 사용.
-
-토큰 수치가 필요하면:
-- `/cost` 출력을 별도 파싱 (수동)
-- Anthropic SDK 호출 시 `usage` 응답 직접 누적 (`record_call.py` 활용)
+턴 수로 압축을 권하던 판은 컨텍스트 29.5% 인 대화를 25턴마다 요약으로 뭉갰다(2026-09-08). 턴 수와 guard.log 줄 수는 컨텍스트 양과 무관하므로 단독으로 쓰지 않는다(CLAUDE.md § 3.1.1).
 
 ## 이미지 #2 LV12 와의 매핑
 
@@ -63,11 +59,11 @@ LV12 권장사항 → 우리 구현:
 - "Plan in chat" → 사용자 책임
 - "Build in Cowork" → exec_orch + plugins
 - "Batch tasks into one message" → 사용자 책임
-- "Restart conversation around message 20" → **이 스킬이 자동화** ✓
-- "Trim your context files" → guard.log 자동 tail (stop-snapshot.sh:33)
+- "Restart conversation around message 20" → 턴 수가 아니라 컨텍스트 사용률로 판단
+- "Trim your context files" → guard.log 자동 tail (stop-snapshot.sh)
 
 ## 참조
 
 - 호출 hook: `plugins/exec_session_guard/hooks/auto-compact-check.sh`
-- 등록: `.claude/settings.json` 의 `Stop` 단계
+- 등록: `.claude/hooks/tool-dispatch.py` 의 `STOP_ASYNC` (settings.json 의 Stop 은 이 분배기만 부른다)
 - 스냅샷 동작: `plugins/exec_session_guard/skills/guard_snapshot.md`

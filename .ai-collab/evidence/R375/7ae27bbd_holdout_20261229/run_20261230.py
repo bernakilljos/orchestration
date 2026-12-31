@@ -10,6 +10,7 @@ API 키가 401 이라 README 의 둘째 방법(구독 안의 CLI)을 쓴다. 모
 """
 import hashlib
 import json
+import math
 import os
 import random
 import re
@@ -42,6 +43,26 @@ def mask(text):
         if name and len(name) > 3:
             text = re.sub(re.escape(name), "USER", text, flags=re.I)
     return text
+
+
+def usable(v):
+    """금액으로 쓸 수 있는 값인가 — 유한한 0 이상의 수 (음수는 누적을 줄이고 NaN 은 상한 비교를 늘 거짓으로 만든다)."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v >= 0
+
+
+def spent_so_far():
+    if not SPENT.exists():
+        return 0.0
+    try:
+        d = json.loads(SPENT.read_text(encoding="utf-8"))
+        usd, unknown = d["usd"], d.get("unknown")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        usd = unknown = None
+    if not usable(usd):
+        sys.exit(f"비용 원장 값이 이상해 실행하지 않음 — 0 으로 되돌리지 말고 확인: {SPENT}")
+    if unknown:
+        sys.exit(f"비용 원장에 금액을 모르는 호출이 있어 실행하지 않음 — 실제 사용액을 확인해 usd 를 고치고 unknown 을 지운 뒤에만 다시 실행: {SPENT}")
+    return float(usd)
 
 
 def save(path, obj):
@@ -96,7 +117,7 @@ def main(work):
     done = {(o["case"], k["arm"], k["n"]) for o in out for k in key if k["run"] == o["run"]}
     exe = shutil.which("claude")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("ANTHROPIC_", "CLAUDE")) or k == "CLAUDE_CONFIG_DIR"}
-    spent = float(json.loads(SPENT.read_text(encoding="utf-8"))["usd"]) if SPENT.exists() else 0.0
+    spent = spent_so_far()
     for i, (c, arm, n) in enumerate(plan):
         if (c["id"], arm, n) in done:
             continue
@@ -106,7 +127,7 @@ def main(work):
         rid = uuid.uuid4().hex[:8]
         box = tempfile.TemporaryDirectory(prefix="h7-", ignore_cleanup_errors=True)
         d = Path(box.name)
-        save(SPENT, {"usd": spent + PER})
+        save(SPENT, {"usd": spent + PER, "unknown": rid})   # 금액이 확인될 때까지 — 죽거나 금액을 모르면 이대로 남아 다음 실행을 막는다
         for name, body in c["시작 파일"].items():
             (d / name).parent.mkdir(parents=True, exist_ok=True)
             (d / name).write_text(body, encoding="utf-8", newline="\n")
@@ -120,15 +141,19 @@ def main(work):
             r = subprocess.run(cmd, cwd=d, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=300, creationflags=0x08000000 if os.name == "nt" else 0)
             j, talk = read_stream(r.stdout or "")
             if j is None:
-                j = {"is_error": True, "result": "출력을 읽지 못함: " + (r.stdout or r.stderr or "")[-300:], "total_cost_usd": PER}
+                j = {"is_error": True, "result": "출력을 읽지 못함: " + (r.stdout or r.stderr or "")[-300:]}
         except OSError as e:   # 실행 파일을 띄우지도 못함 = 쓴 돈 없음
             save(SPENT, {"usd": spent})
             sys.exit(f"실행하지 못함: {type(e).__name__}")
         except subprocess.TimeoutExpired as e:
             talk = read_stream(e.stdout.decode("utf-8", "replace") if isinstance(e.stdout, bytes) else e.stdout or "")[1]
-            j = {"is_error": True, "subtype": "error_max_time", "result": "TimeoutExpired", "total_cost_usd": PER}
-        spent += float(j["total_cost_usd"]) if j.get("total_cost_usd") is not None else PER
-        save(SPENT, {"usd": spent})
+            j = {"is_error": True, "subtype": "error_max_time", "result": "TimeoutExpired"}
+        known = usable(j.get("total_cost_usd"))
+        if not known:
+            j["total_cost_usd"] = None   # 금액 UNKNOWN — 예약한 1회 상한을 그대로 두고 이 회차를 적은 뒤 멈춘다
+        spent += float(j["total_cost_usd"]) if known else PER
+        if known:
+            save(SPENT, {"usd": spent})
         files = snapshot(d)
         box.cleanup()
         capped = str(j.get("subtype") or "").startswith("error_max")
@@ -143,6 +168,8 @@ def main(work):
         save(work / "key.json", key)   # 조건표를 먼저 — 둘 사이에서 죽으면 그 회차는 다시 한다
         save(work / "outputs.json", out)
         print(i + 1, rid, c["id"], "오류" if j.get("is_error") else "끝", round(spent, 4), flush=True)
+        if not known:
+            sys.exit(f"이 회차의 비용을 알 수 없어 멈춤(1회 상한 {PER}달러를 쓴 것으로 적음 · 끝난 회차 {len(out)}/{len(plan)})")
     if not out:
         sys.exit("남은 상한이 없어 실행 0회")
     print(json.dumps({"실행": len(out), "계획": len(plan), "완료": len(out) == len(plan), "상한·시간 초과": sum(o["error"] for o in out), "답을 못 받은 시도": len(load("aborted.json")), "비용": round(spent, 4), "조건표_sha256": sha((work / "key.json").read_bytes()), "주입문_sha256": sha((work / "contexts.json").read_bytes()), "대화과정_sha256": sha((work / "transcripts.json").read_bytes())}, ensure_ascii=False))

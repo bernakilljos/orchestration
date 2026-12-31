@@ -71,8 +71,10 @@ def _random_requests(n: int) -> list:
     }
     reqs = []
     for i in range(n):
-        risk_pick = random.choice(["low", "low", "medium", "high"])  # bias low
+        # 앞 두 개는 low·high 고정 — 전부 무작위면 한쪽만 뽑혀(약 6%) 4절의 «획일 아님» 검사가 분류와 무관하게 실패했다 (12-31 게이트)
+        risk_pick = ("low", "high")[i] if i < 2 else random.choice(["low", "low", "medium", "high"])  # bias low
         reqs.append(random.choice(pools[risk_pick]))
+    random.shuffle(reqs)         # 고정한 두 개가 늘 맨 앞에 오지 않게 (6절은 첫 요청을 다시 쪼갠다)
     return reqs
 
 

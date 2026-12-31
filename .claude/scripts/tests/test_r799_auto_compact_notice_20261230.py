@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -52,3 +53,40 @@ def test_no_fixed_number_next_to_auto_compact(p):
 def test_setting_is_a_number_the_notice_can_show():
     v = json.loads((ROOT / ".claude/settings.json").read_text(encoding="utf-8"))["env"].get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE")
     assert v is None or 1 <= int(v) <= 100
+
+
+@pytest.mark.skipif(not shutil.which("bash"), reason="bash 없음")
+def test_usage_is_measured_on_the_calling_session(tmp_path, monkeypatch):
+    """12-31 설계 검증: 훅이 transcript_path 를 넘기지 않아, 동시에 도는 다른 세션의 사용률로 기록했다."""
+    monkeypatch.delenv("CLAUDE_TRANSCRIPT_PATH", raising=False)
+    own = tmp_path / "내 세션.jsonl"
+    own.write_text("{}\n", encoding="utf-8")
+    probe = tmp_path / ".claude" / "scripts" / "context-usage-pct.py"
+    probe.parent.mkdir(parents=True)
+    (tmp_path / "plugins").mkdir()                        # 없으면 훅이 바로 끝난다
+    probe.write_text("import os, pathlib\npathlib.Path(__file__).with_name('seen.txt').write_text("
+                     "os.environ.get('CLAUDE_TRANSCRIPT_PATH', ''), encoding='utf-8')\nprint(0)\n", encoding="utf-8")
+    subprocess.run([shutil.which("bash"), str(CHECK)], input=json.dumps({"session_id": "s1", "transcript_path": str(own)}),
+                   text=True, encoding="utf-8", timeout=60, env={**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path)})
+    assert (probe.parent / "seen.txt").read_text(encoding="utf-8") == str(own)
+
+
+@pytest.mark.parametrize("kind", ["py", "sh"])
+def test_rules_reminder_counts_each_session(tmp_path, kind):
+    """12-31 설계 검증: 폴더 이름에 «_» 가 있으면 세션을 못 찾아 모든 세션이 unknown.prompts 하나를 같이 셌다."""
+    root = tmp_path / "my_kit"
+    (root / "plugins").mkdir(parents=True)
+    hooks = SRC / ".claude" / "hooks"
+    if kind == "sh":
+        if not shutil.which("bash"):
+            pytest.skip("bash 없음")
+        cmd = [shutil.which("bash"), str(hooks / "periodic-rules-reminder.sh")]
+    else:
+        code = ("import sys; sys.path[:0] = [r'%s', r'%s']; import _common, periodic_rules_reminder as p; "
+                "p.run(_common.Ctx(sys.stdin.read()))" % (hooks / "prompt", ROOT / ".claude/hooks/prompt"))
+        cmd = [sys.executable, "-B", "-X", "utf8", "-c", code]
+    for sid in ("aaa-1", "bbb-2", "aaa-1"):
+        subprocess.run(cmd, input=json.dumps({"session_id": sid, "prompt": "안녕"}), text=True, encoding="utf-8", timeout=60,
+                       env={**os.environ, "CLAUDE_PROJECT_DIR": str(root)}, check=True)
+    turns = root / ".claude" / "state" / "session-turns.d"
+    assert {p.name: p.read_text(encoding="utf-8").strip() for p in turns.glob("*.prompts")} == {"aaa-1.prompts": "2", "bbb-2.prompts": "1"}

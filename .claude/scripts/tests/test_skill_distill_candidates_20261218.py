@@ -239,3 +239,21 @@ def test_d09a9756_latest_by_time_not_file_order(iso):
     pe.cmd_distill([])
     c = _by(_recs(out))[pid]
     assert c["conditions"]["env_status"] == "verified" and c["conditions"]["success_env"] == cur
+
+
+def test_d09a9756_candidate_facts_are_refreshed_when_status_is_same(iso):
+    """12-31 검토 d09a9756: 후보 상태와 사유가 같으면 건너뛰어, 환경 확인·반복 수·유효 기한이 바뀌어도 옛 값이 최신 기록으로 남았다."""
+    pe, proj, db, out = iso
+    args = ("x.py 수정", "x.py", "python -m pytest tests/x -q")
+    pid = _add(db, proj, "후보 사실 갱신", age_days=9)                   # 환경 없음 · 세션 2개
+    seen = []
+    for session, days_ago, env in ((None, 0, None), ("s-4", 5, dict(pe._env_now())), ("s-5", 1, None)):
+        if session:
+            _append_outcome(proj, pid, *args, session, days_ago, env=env)
+        pe.cmd_distill([])
+        pe.cmd_distill([])                                                # 같은 입력 = 기록 없음
+        seen.append([(r["status"], r["conditions"]["env_status"], r["conditions"]["repeat_sessions"]) for r in _recs(out)])
+    want = [("candidate", "unknown", 2), ("candidate", "verified", 3), ("candidate", "unknown", 4)]
+    assert seen == [want[:1], want[:2], want]
+    until = [r["valid_until"] for r in _recs(out)]
+    assert until == sorted(set(until))                                    # 마지막 성공이 새로우면 기한도 늘어남

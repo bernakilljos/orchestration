@@ -124,3 +124,25 @@ def test_incomplete_answer_is_recorded_with_real_usage(monkeypatch, tmp_path):
     assert e.value.code == 1 and len(rec) == 1 and not (tmp_path / "docs").exists()
     assert (rec[0]["tokens_in"], rec[0]["tokens_out"], rec[0]["error_class"], rec[0]["success"]) == (1000, 100, "incomplete", False)
     assert rec[0]["cost_usd"] > 0
+
+
+def _skill(rel):
+    p = ROOT / "plugins" / rel
+    if not p.is_file():
+        pytest.skip("전파 대상에는 원본 스킬이 없음")
+    return p.read_text(encoding="utf-8")
+
+
+def test_auto_compact_guide_matches_the_hook_defaults():
+    """12-31 결함 점검 영역 3: 스킬은 «턴 25회면 발동» 이라 적고 훅은 사용률 85% 일 때만 알렸다."""
+    guide, hook = _skill("exec_session_guard/skills/auto-compact.md"), _skill("exec_session_guard/hooks/auto-compact-check.sh")
+    for name in ("COMPACT_PCT_THRESHOLD", "COMPACT_TURN_THRESHOLD", "COMPACT_GUARD_LINES", "COMPACT_COOLDOWN_TURNS"):
+        value = re.search(name + r":-(\d+)", hook).group(1)
+        assert re.search(rf"`{name}`\s*\((?:기본 )?{value}%?\)", guide), (name, value)
+
+
+@pytest.mark.parametrize("rel", ["exec_orch/skills/route_dispatch.md", "exec_orch/skills/prompt-techniques.md", "review_qa/skills/haiku-validator.md"])
+def test_routing_guides_do_not_copy_prices_or_versions(rel):
+    """가격·모델 판 번호는 pricing.py·ai-registry.yaml 이 정본 · 없는 상태 파일을 안내하지 않는다."""
+    text = _skill(rel)
+    assert re.findall(r"\$\d|(?:Opus|Sonnet|Haiku|Fable|Mythos|Gemini) ?\d(?!M)|CLAUDE_\w+_\d|metrics\.db|workers\.db|budget_tokens: \d+|budget-guard\.sh|state/quota-check\.sh|200k tokens|claude-(?:opus|sonnet|haiku|fable)-\d|자정 UTC에 자동 reset|state_db\.py -c", text) == []

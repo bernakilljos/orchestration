@@ -239,6 +239,32 @@ def test_session_commit_attribution_confirmed_vs_uncertain(tmp_path, iso):
     assert ss._session_commits("2000-01-01 00:00:00", root=tmp_path / "없음", touched={rel: {mine_h}}) == ([], [], [], [])
 
 
+def test_failed_git_show_is_not_an_empty_file_match(tmp_path, iso, monkeypatch):
+    """12-31 87855695: 삭제 커밋에서 git show 가 실패(rc 128)하면 출력이 빈 값인데, 빈 파일을 쓴 세션의 해시와 같다고 보아 삭제 커밋을 이 세션 것으로 확정했다."""
+    _p, _db, ss = iso
+    repo, g = _repo(tmp_path)
+    (repo / "empty.py").write_bytes(b"")
+    (repo / "full.py").write_bytes(b"x = 1\n")
+    g("add", ".")
+    g("commit", "-qm", "feat: 빈 파일")
+    made = g("rev-parse", "HEAD").stdout.strip()
+    g("rm", "-q", "empty.py")
+    g("commit", "-qm", "chore: 빈 파일 삭제")
+    gone = g("rev-parse", "HEAD").stdout.strip()
+    empty, full = {_h16(b"")}, {_h16(b"x = 1\n")}
+    got = {"빈 파일": ss._blob_matches(repo, made, "empty.py", empty, 30), "내용 있음": ss._blob_matches(repo, made, "full.py", full, 30),
+           "내용 다름": ss._blob_matches(repo, made, "full.py", empty, 30), "삭제됨": ss._blob_matches(repo, gone, "empty.py", empty, 30),
+           "없는 커밋": ss._blob_matches(repo, "0" * 40, "empty.py", empty, 30)}
+    assert got == {"빈 파일": True, "내용 있음": True, "내용 다름": False, "삭제됨": False, "없는 커밋": False}
+    _s, _f, shas, unc = ss._session_commits("2000-01-01 00:00:00", root=repo, touched={"empty.py": empty}, timeout=30)
+    assert (shas, [h for h, _ in unc]) == ([made], [gone])                              # 삭제 커밋은 확정이 아니라 불확실
+
+    def late(*a, **k):
+        raise subprocess.TimeoutExpired("git", 1)
+    monkeypatch.setattr(subprocess, "run", late)
+    assert ss._blob_matches(repo, made, "empty.py", empty, 1) is False
+
+
 def test_crlf_worktree_hash_matches_lf_blob(tmp_path, iso):
     _p, _db, ss = iso
     repo, g = _repo(tmp_path)

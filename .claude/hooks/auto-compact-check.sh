@@ -6,7 +6,7 @@
 [ -d "${CLAUDE_PROJECT_DIR:-$PWD}/plugins" ] || exit 0
 #
 # 임계치 (env 로 override 가능):
-#   COMPACT_TURN_THRESHOLD     기본 25 (턴 수)
+#   COMPACT_TURN_THRESHOLD     기본 60 (턴 수 · 참고 표시)
 #   COMPACT_GUARD_LINES        기본 600 (guard.log 라인 수 — 컨텍스트 무거워짐 신호)
 #   COMPACT_COOLDOWN_TURNS     기본 10 (압축 권장 후 N턴 동안 재알림 차단)
 #
@@ -63,9 +63,13 @@ fi
 #    턴 수-guard 라인은 컨텍스트 양과 무관하므로 단독 발동 금지.
 PCT=0
 if command -v python >/dev/null 2>&1; then PY=python
-elif command -v python >/dev/null 2>&1; then PY=python
+elif command -v python3 >/dev/null 2>&1; then PY=python3
 else PY=""; fi
 if [ -n "$PY" ]; then
+  # 훅 입력의 transcript_path 가 정본 — 안 넘기면 가장 최근 파일(동시에 도는 다른 세션)을 잰다
+  export CLAUDE_TRANSCRIPT_PATH="$(printf '%s' "$PAYLOAD" | "$PY" -X utf8 -c "import json,sys
+try: print(json.load(sys.stdin).get('transcript_path') or '', end='')
+except Exception: pass" 2>/dev/null)"
   PCT=$("$PY" -X utf8 "$PROJECT_ROOT/.claude/scripts/context-usage-pct.py" 2>/dev/null || echo 0)
 fi
 PCT=${PCT:-0}

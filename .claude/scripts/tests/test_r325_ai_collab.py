@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests._gitkit
-from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
+from tests._gitkit import _rmtree, init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / ".claude" / "scripts" / "ai-collab-report.py"
@@ -37,14 +37,7 @@ def _repo(tmp: Path) -> Path:
         tpl = _repo_build(base / "작업 폴더")
         _REPO_TPL["p"] = tpl
         import atexit
-        def _rm_ro(func, path, _exc):          # 12-25: Windows 읽기 전용 .git 객체 때문에 ignore_errors 가 조용히 남기던 것 (TEMP 1,847개)
-            import stat
-            try:
-                os.chmod(path, stat.S_IWRITE)
-                func(path)
-            except OSError:
-                pass
-        atexit.register(shutil.rmtree, str(base), onexc=_rm_ro)
+        atexit.register(_rmtree, base)          # 12-25: Windows 읽기 전용 .git 객체까지 지움 · 12-31: 3.12 미만에서 onexc 인자 오류로 안 지워지던 것
     r = tmp / "작업 폴더"                              # 공백·한글 경로
     shutil.copytree(tpl, r)
     return r
