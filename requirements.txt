@@ -10,7 +10,7 @@ psutil>=5.9.0
 python-docx>=1.2.0
 python-pptx>=0.6.23
 Pillow>=10.0.0
-PyMuPDF>=1.23.0
+PyMuPDF>=1.28.2
 # 12-22 R375: hook-09 이 부르는 verify-docx-visual.py 가 win32com(Word COM)을 최상위에서 import 하는데 명세에 없었다 —
 #   새 PC·설치 대상에서는 docx 시각 검증이 매번 ImportError (시험 test_hook_reachable_imports_declared_20261222)
 pywin32>=306; sys_platform == "win32"
