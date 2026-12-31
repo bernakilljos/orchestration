@@ -67,7 +67,7 @@ def _run_py(script: str, args: list) -> tuple[int, str]:
         if not os.path.exists(p):
             return (1, "")
         r = subprocess.run([sys.executable, "-X", "utf8", p] + args,
-                           capture_output=True, text=True, timeout=10, cwd=ROOT)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10, cwd=ROOT)
         return (r.returncode, r.stdout.strip())
     except Exception:
         return (1, "")

@@ -386,3 +386,14 @@ def test_topology_seats_come_from_records(wc):
     (wc.STATE / "active-agents.json").write_text(json.dumps([{"description": "a", "type": "Explore", "start_ts": "x"}, {"description": "b", "start_ts": "x"}]), encoding="utf-8")
     n = _nodes(wc.snapshot(git=_git("abc"))["topology"])
     assert [x["name"] for x in n["agents"]["seats"]] == ["Explore", "Agent"] and n["prop"]["seats"] == []
+
+
+@needs_node
+def test_zone_light_only_for_recorded_state(wc, tmp_path):
+    t = _topo()
+    h = _run_page(wc, tmp_path, [{"t": t}])[0]["html"]
+    for n in t["nodes"]:
+        assert ('class="pl"' in _group(h, n["id"])) == bool(n["observed"]), n["id"]
+    used = set(re.findall(r"url\(#(\w+)\)", wc.PAGE))
+    assert used and used <= set(re.findall(r'id="(\w+)"', h)), used - set(re.findall(r'id="(\w+)"', h))   # 없는 색을 가리키면 그 면이 사라짐
+    assert "<filter" not in h                                                   # 그림자는 그라데이션만 (다시 그리기 비용)

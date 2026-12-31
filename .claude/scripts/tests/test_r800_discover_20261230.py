@@ -59,6 +59,7 @@ def test_finds_each_kind(tmp_path, files, kinds):
     {"job.py": "print(1)\n", "logs/r.xlsx": "x", "a.pdf": "x"},                # 자료로 놓인 문서
     {"job.py": "print(1)\n", "node_modules/x/package.json": '{"dependencies":{"vue":"1"}}', ".claude/a.html": "<html>",
      "plugins/exec_orch/p.md": "x", "plugins/v/check.html": "<html>"},   # 남의 파일·전파된 키트
+    {"lib/core.py": "import os\n", "lib/py.typed": ""},      # 12-31 타입 표식(PEP 561)은 화면 단서가 아니다
 ])
 def test_no_screen_is_skip(tmp_path, files):
     rc, r = _run(_make(tmp_path, files))

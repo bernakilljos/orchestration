@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from _common import bash_exe  # noqa: E402  R346 후속 8: ["bash",…] 는 Windows 에서 System32 WSL 실행기가 먼저 잡힘
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 import orch_names  # noqa: E402  상태 DB 이름은 한 곳에서
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 R = pathlib.Path(".")
 
 print("=" * 60)
@@ -27,7 +28,7 @@ print(f"  setup/modules: {len(modules)}")
 print("\n[12] sync-plugins drift")
 try:
     r = subprocess.run([bash_exe(), ".claude/scripts/sync-plugins.sh", "--check"],
-                       capture_output=True, text=True, timeout=30)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
     for l in r.stdout.split("\n")[-8:]:
         s = l.strip()
         if s and any(k in s.lower() for k in ["drift","orphan","conflict","complete","skipped"]):
@@ -81,7 +82,7 @@ print("\n[16] Statusline render")
 try:
     stdin_sample = '{"model":{"id":"claude-opus-5-5"},"session_id":"test","workspace":{"current_dir":"' + str(R).replace("\\","\\\\") + '"}}'
     r = subprocess.run([sys.executable, "-X","utf8",".claude/scripts/statusline_context.py"],
-                       input=stdin_sample, capture_output=True, text=True, timeout=10)
+                       input=stdin_sample, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)
     lines = [l for l in r.stdout.split("\n") if l.strip()]
     print(f"  lines: {len(lines)}, rc: {r.returncode}")
     for l in lines[:3]: print(f"  > {l[:100]}")

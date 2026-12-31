@@ -41,3 +41,9 @@ FAIL test_claim_synced_through_git_blocks_other_clone_session
 ## 남은 것
 - 실제 다른 PC 동시 실행 증거 = 후속 전파 (사용자 12-23 제외 범위) [미확인].
 - 전체 회귀 게이트 미실행 (새 시험 파일 추가만) · 커밋·push 는 메인 몫.
+
+## 12-31 갱신 — 같은 PC 두 작업본 배제 추가
+- 시험 ② 는 «둘 다 성공» 고정에서 «정확히 1개만 성공» 으로 바뀜 (`ai-collab-report.py` `_peer_claims` · `_peer_owner`).
+- 역검증 [확인]: 고치기 전 판에 새 시험 파일을 돌리면 7 실패·3 통과, 고친 판은 10 통과.
+- 참고한 사례: https://github.com/dnd-it/action-lock (먼저 만든 쪽만 갖는 git ref 잠금 · 본문 읽음). 원격 ref 는 저장소에 자동으로 쓰게 되므로 채택하지 않고 이 PC 의 OS 잠금만 사용.
+- 다른 PC 사이 배제 = 여전히 보장하지 않음 [미확인].

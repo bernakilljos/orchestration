@@ -3395,3 +3395,11 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2026-12-31 협업 검토 항목 중복 등록: 종결된 항목에 이미 붙어 있던 번호 줄이 새 항목으로 다시 열리지 않음(ai-collab-report.py) · 종결된 항목에 대한 새로운 글은 전처럼 새 항목으로 등록
 - 2026-12-31 /effort mythos·auto-planner 안내의 옛 모델 이름 정리: 실행할 Fable 모델은 ai-registry.yaml 의 mythos_class 첫 모델에서 읽는다 · 문서에 버전·단가를 적지 않음 (전에는 더 비싼 옛 모델 Fable 5 를 부르라고 안내)
 - 2026-12-31 웹 관제 보완 (R375 독립 판정): 2D 구역·연결선 색을 3D·범례와 같게 함 · 키보드(Enter·Space)로 구역을 골라도 선택 위치가 유지되고 화면이 밀리지 않음 · 토폴로지 기록이 비면 이전 상세를 지움 · 전파 대상과 Agent 자리에 기록된 이름을 표시하고 불은 그 대상의 상태를 따름 (새 수집 없음)
+- 2026-12-31 웹 관제 3D 조명 보완 (R375 확정 시안): 그림자 가장자리가 옅어지고 구역 바닥에 상태 색 조명이 들어옴(기록 없는 구역은 조명 없음) · «kit 복사» 글자와 전파 대상 이름이 겹치던 것 수정 · filter 를 쓰지 않아 화면 비용은 전과 같음
+- 2026-12-31 같은 PC 두 작업본 중복 착수 차단 (R796 반례): ai-collab-report.py claim 이 같은 저장소의 다른 작업본도 확인해 먼저 잡은 한쪽만 성공 · 작업본 목록과 잠금 = 사용자 로컬 폴더의 orchestration-claims (AI_COLLAB_SHARED_DIR 로 변경) · 확인하지 못하면 알리고 종전처럼 진행 · 다른 PC 사이는 여전히 보장하지 않음
+- 2026-12-31 Stop 원장 검사 시간 초과: push 전 rebase 로 저장된 커밋 번호가 바뀌면 판정 시각을 전체 이력에서 다시 찾던 것을, 갈라진 뒤 검토 파일이 그대로면 저장값부터 이어서 찾게 함 (request-ledger.py · 14건 50.5초 → 1.1초, 답 같음)
+- 2026-12-31 kit-skill-creator 의 본문(skill-19-skill-creator.md)을 plugins/exec_orch/skills 에 추가 (R803): 플러그인 원본만으로 동기화한 곳에서 스킬이 없는 파일을 가리키던 것
+- 2026-12-31 하위 프로그램의 한글 출력 유실: 파이썬을 UTF-8 모드 없이 실행하면 하위 프로그램이 정상으로 끝나도 출력이 비어 실패로 보이던 것 수정 (health-check.py · repair_sandbox.py · supervisor.py 의 호출 4곳 · audit-15-axes.py · recurrence-tracker.py)
+- 2026-12-31 커버리지 측정 보정: CI 커버리지가 하위 프로세스에서 실행된 코드를 0줄로 세던 것 수정 (pyproject.toml patch = subprocess) · 기준 80% 는 그대로 · 도구가 무시하던 min_branch_coverage 줄 삭제
+- 2026-12-31 게이트 시작 때 배터리 사용 안내: Windows 최신 절전 방식은 배터리에서 절전 방지 요청을 «절전 시간 + 5분» 뒤 풀어 게이트가 멈출 수 있음 → 배터리면 전원 연결을 안내하고 그대로 진행 (gate-isolated.py)
+- 2026-12-31 화면 판별(design-gate.py discover): 파이썬 타입 표식 파일 py.typed 때문에 화면 없는 라이브러리가 «모름» 으로 나오던 것을 «화면 없음(SKIP)» 으로 수정 (R800)

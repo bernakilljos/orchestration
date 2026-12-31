@@ -114,3 +114,19 @@ def test_smoke_image_check_has_something_to_check(tmp_path):
     r = subprocess.run([bash_exe(), "-c", body], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=60,
                        env={**os.environ, "PYTHONUTF8": "1", "TMPDIR": tmp_path.as_posix()})
     assert r.returncode == 0 and "1/1" in r.stdout, (r.stdout, r.stderr)
+
+
+def test_ci_coverage_counts_code_run_in_child_processes(tmp_path):
+    """12-31: pytest-cov 7 은 하위 프로세스를 재지 않아 스크립트 시험이 0줄로 잡혔다 → 실제 설정의 [tool.coverage.run] 으로 재 본다."""
+    import json
+    import tomllib
+    pytest.importorskip("pytest_cov")
+    run = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["coverage"]["run"]
+    (tmp_path / "pyproject.toml").write_text(f"[tool.coverage.run]\npatch = {json.dumps(run.get('patch', []))}\n", encoding="utf-8")
+    (tmp_path / "child.py").write_text("x = 1\ny = 2\n", encoding="utf-8")
+    (tmp_path / "test_run.py").write_text("import subprocess, sys\n\n\ndef test_run():\n"
+                                          "    subprocess.run([sys.executable, 'child.py'], check=True)\n", encoding="utf-8")
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--cov=.", "--cov-report=json:c.json", "test_run.py"],
+                       cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    files = json.loads((tmp_path / "c.json").read_text(encoding="utf-8"))["files"]
+    assert files["child.py"]["summary"]["covered_lines"] == 2, r.stdout[-800:]

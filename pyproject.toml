@@ -42,7 +42,7 @@ async = [
 ]
 dev = [
     "pytest>=7.4.0",
-    "pytest-cov>=4.1.0",
+    "pytest-cov>=7.0.0",
     "ruff>=0.4.0",
     "mypy>=1.10.0",
     "black>=24.0.0",
@@ -51,7 +51,7 @@ dev = [
 ]
 test = [
     "pytest>=7.4.0",
-    "pytest-cov>=4.1.0",
+    "pytest-cov>=7.0.0",
     "pytest-mock>=3.12.0",
 ]
 docs = [
@@ -102,6 +102,7 @@ exclude = ["build/", "dist/", ".venv", "setup/Output"]
 
 [tool.coverage.run]
 branch = true
+patch = ["subprocess"]   # pytest-cov 7 은 하위 프로세스를 기본으로 재지 않는다 (공식 이전 안내) · 시험 대부분이 스크립트를 하위 프로세스로 돌려 0줄로 잡혔다
 source = [".claude/scripts", "plugins"]
 omit = [
     "*/tests/*",
@@ -122,7 +123,6 @@ exclude_lines = [
 precision = 2
 skip_covered = false
 skip_empty = true
-min_branch_coverage = 80
 fail_under = 80
 
 [tool.isort]

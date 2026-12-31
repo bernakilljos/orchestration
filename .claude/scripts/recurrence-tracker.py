@@ -204,7 +204,7 @@ def _trigger_improvement_start(rule_id: str, category: str, total: int, desc: st
             "--sample", str(total),
             "--cause", f"재발 {total}회 자동 승격 ({category})",
             "--plan", f"Supervisor REPAIR workflow 등록 · {(desc or '')[:100]}",
-        ], check=False, timeout=10, capture_output=True, text=True, env=env)
+        ], check=False, timeout=10, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
         with log.open("a", encoding="utf-8") as f:
             f.write(f"[{datetime.now().isoformat(timespec='seconds')}] {rule_id} verify-improvement rc={r.returncode}\n")
             if r.stderr: f.write(f"  stderr: {r.stderr.strip()[:500]}\n")

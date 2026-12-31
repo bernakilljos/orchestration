@@ -1638,6 +1638,18 @@ def _keep_awake(on: bool) -> bool:
         return False
 
 
+def _on_battery() -> bool:
+    """배터리로 쓰는 중인가 (GetSystemPowerStatus ACLineStatus = 0) · Windows 아님·확인 실패 = False."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        buf = (ctypes.c_ubyte * 12)()   # SYSTEM_POWER_STATUS · 첫 바이트 = ACLineStatus (0 배터리 · 1 전원 · 255 모름)
+        return bool(ctypes.windll.kernel32.GetSystemPowerStatus(buf)) and buf[0] == 0
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _isolation_env(wt: Path) -> dict:
     """12-14 병렬 스냅샷 게이트: 게이트끼리 겹치지 않게 할 것만 추가 — 상태 DB 위치(ORCHESTRATION_ROOT = 이 worktree · state_db 정본 규칙) ·
     임시 폴더(TEMP·TMP·TMPDIR = <worktree>.tmp · pytest 임시 폴더·기준선 사본이 다른 게이트 것과 섞이지 않게).
@@ -1713,6 +1725,8 @@ def _default_runner(wt: Path, isolate: bool = False) -> int:
     _RUN_INFO["pid"] = p.pid
     _RUN_INFO["job"] = _kill_on_close_job(p.pid)
     _keep_awake(True)
+    if _on_battery():   # Microsoft 의 PowerSetRequest 문서는 배터리의 Modern Standby 에서 전원 요청이 풀린다고 적음 · 여기서 쓰는 SetThreadExecutionState 도 그런지는 실측 안 함 → 알리기만 하고 진행
+        print("[게이트] 배터리로 실행 중입니다. 자리를 비우면 절전으로 시험이 멈출 수 있으니 전원을 연결해 주세요.", file=sys.stderr, flush=True)
     try:
         return p.wait()
     finally:

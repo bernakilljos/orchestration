@@ -970,7 +970,7 @@ _NO_RULE_SUFFIX = {".kt", ".go", ".rs", ".rb", ".swift", ".dart", ".cpp", ".c", 
 # 화면과 무관하다고 아는 파일 — 이 밖의 종류가 하나라도 있으면 «화면 없음»으로 단정하지 않는다 (모르는 화면 형식을 하나씩 적어 막을 수는 없다)
 _PLAIN_SUFFIX = {".md", ".txt", ".rst", ".json", ".jsonl", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".env", ".properties", ".lock", ".csv", ".tsv", ".log", ".sln", ".pyi", ".pyc",
                  ".gitignore", ".gitattributes", ".editorconfig", ".dockerignore", ".db", ".sqlite", ".parquet", ".zip", ".gz", ".pem", ".example", ".sample"}
-_PLAIN_NAME = {"dockerfile", "makefile", "license", "notice", "procfile", "readme", "changelog", "codeowners", ".env"}
+_PLAIN_NAME = {"dockerfile", "py.typed", "makefile", "license", "notice", "procfile", "readme", "changelog", "codeowners", ".env"}
 _RX_HTML = re.compile(r"<!doctype html|<html[\s>]", re.I)
 _RX_TAG = re.compile(r"</?(?:html|body|div|form|table|h[1-6]|input|button|p|ul|span)\b[^<>]*>", re.I)
 # 화면·문서일 수 있다는 단서 — 이것만으로 종류를 정하지는 않지만, 있으면 «화면 없음»으로 단정하지 않는다

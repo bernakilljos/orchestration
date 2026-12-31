@@ -5,6 +5,7 @@
 4 다른 격리 게이트 실행 중(잠금) → 종료 3
 5 실패 결과 = 실행기 종료 코드 그대로 · 재사용 안 함"""
 import pytest
+import ctypes
 import importlib.util
 import json
 import os
@@ -13,6 +14,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from tests._gitkit import init_repo  # noqa: E402 — R824 공통 git 저장소(복사) · 12-15 적용 확대
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -814,3 +816,22 @@ def test_failure_path_half_written_result_not_visible(tmp_path, monkeypatch):
     st = repo / ".claude" / "state"
     assert not (st / f"regression-gate.{tree[:12]}.json").exists()
     assert (st / "gate-isolated.running.json").exists()
+
+
+@pytest.mark.parametrize("ac,warned", [(0, True), (1, False), (255, False)])
+def test_battery_is_announced_before_long_run(tmp_path, monkeypatch, capsys, ac, warned):
+    """12-31: Modern Standby 는 배터리에서 절전 방지 요청을 풀어 버린다 → 배터리일 때만 시작하면서 알린다."""
+    spec = importlib.util.spec_from_file_location("gi_battery", Path(__file__).resolve().parents[1] / "gate-isolated.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+
+    def status(buf):
+        buf[0] = ac
+        return 1
+    fake = SimpleNamespace(kernel32=SimpleNamespace(GetSystemPowerStatus=status, SetThreadExecutionState=lambda f: 1))
+    monkeypatch.setattr(ctypes, "windll", fake, raising=False)
+    monkeypatch.setattr(m, "os", SimpleNamespace(**{**vars(m.os), "name": "nt"}))
+    monkeypatch.setattr(m, "_kill_on_close_job", lambda pid: None)
+    monkeypatch.setattr(m.subprocess, "Popen", lambda *a, **k: SimpleNamespace(pid=1, wait=lambda: 0))
+    assert m._default_runner(tmp_path) == 0
+    assert ("배터리" in capsys.readouterr().err) is warned

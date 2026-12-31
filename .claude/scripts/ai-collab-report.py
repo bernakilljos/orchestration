@@ -3191,8 +3191,84 @@ def _next_candidate(q, rq) -> str:
     return c[0][2] if c else ""
 
 
+def _real_path(p) -> str:
+    """실제 위치의 정본 (lib/paths.real · 직접 normcase·realpath 금지 래칫)."""
+    lib = str(Path(__file__).resolve().parent / "lib")
+    if lib not in sys.path:
+        sys.path.insert(0, lib)
+    import paths
+    return paths.real(p)
+
+
+def _clone_id(root) -> str:
+    """작업본 표식 (경로 해시 — state.json 은 git 에 올라가므로 이 PC 경로를 적지 않는다)."""
+    import hashlib
+    return hashlib.sha1(_real_path(root).encode("utf-8")).hexdigest()[:10]
+
+
+def _peer_claims(fn):
+    """ed50aa60: state.json·잠금이 작업본마다 따로라 같은 PC 의 두 작업본이 같은 후보를 동시에 잡았다 (R796 반례) →
+    같은 저장소(첫 커밋이 같음)의 작업본 목록과 OS 잠금을 사용자 로컬 폴더에 1개 두고, 그 안에서 다른 작업본의 state 를 읽는다.
+    claim 정본은 각 작업본 state.json 그대로 (목록 = 경로뿐). 첫 커밋을 모르거나 잠금을 못 얻으면 종전처럼 진행하고 알린다.
+    범위 = 같은 PC. 다른 PC 사이 배제는 보장하지 않음 (state 가 git 으로 전달된 뒤에만)."""
+    import functools
+    import time as _t
+
+    @functools.wraps(fn)
+    def wrap(*a, **kw):
+        first = (_git("rev-list", "--max-parents=0", "HEAD") or "").split()
+        if not first:
+            return fn(*a, **kw)
+        base = os.environ.get("AI_COLLAB_SHARED_DIR") or os.environ.get("LOCALAPPDATA" if os.name == "nt" else "XDG_STATE_HOME")
+        d = (Path(base) if base else Path.home() / ("AppData/Local" if os.name == "nt" else ".local/state")) / "orchestration-claims"
+        reg = d / f"{first[-1][:40]}.json"
+        pl, fd = _pl(), None
+        deadline = _t.monotonic() + float(os.environ.get("AI_COLLAB_LOCK_WAIT", "60"))
+        while pl is not None:
+            st, fd = pl.lock_state(reg.with_suffix(".lock"))
+            if st != pl.BUSY or _t.monotonic() >= deadline:
+                break
+            _t.sleep(0.05)
+        if fd is None:
+            print("[ai-collab] 다른 작업본 확인 못 함 — 이 작업본 안에서만 중복 착수를 막음", file=sys.stderr)
+            return fn(*a, **kw)
+        try:
+            try:
+                got = json.loads(reg.read_text(encoding="utf-8"))
+                roots = [x for x in got if isinstance(x, str) and Path(x).is_dir()] if isinstance(got, list) else []
+            except (OSError, ValueError):
+                roots = []
+            me = _real_path(ROOT)
+            peers = [x for x in roots if _clone_id(x) != _clone_id(me)]
+            if len(peers) == len(roots):
+                try:
+                    tmp = reg.with_suffix(f".{os.getpid()}.tmp")
+                    tmp.write_text(json.dumps(peers + [me], ensure_ascii=False), encoding="utf-8")
+                    os.replace(tmp, reg)
+                except OSError as e:
+                    print(f"[ai-collab] 작업본 목록 저장 실패({type(e).__name__}) — 다른 작업본이 이 착수를 못 볼 수 있음", file=sys.stderr)
+            return fn(*a, **kw, peers=peers)
+        finally:
+            pl.release(fd)
+    return wrap
+
+
+def _peer_owner(peers, cid: str, sid: str) -> str:
+    """다른 작업본에서 «그 작업본이 직접» 잡은 유효한 claim 의 세션 (git 으로 받은 남의 기록 사본은 세지 않음) · 없으면 ''."""
+    for root in peers:
+        try:
+            st = json.loads((Path(root) / ".ai-collab" / "state.json").read_text(encoding="utf-8"))
+            o = (st.get("claim_owner") or {}).get(cid) or {}
+            if o.get("clone") == _clone_id(root) and o.get("sid") != sid and _claim_active(st, cid, root):
+                return o.get("sid") or "세션 모름"
+        except (OSError, ValueError, AttributeError):
+            continue
+    return ""
+
+
+@_peer_claims
 @_locked
-def cmd_claim(cand_id: str, file: str = "") -> int:
+def cmd_claim(cand_id: str, file: str = "", peers=()) -> int:
     """6468f2a4: 후보 ID(예: R375@key · R9#2) 진행 표시 — state claims[ID] = 지금 (UTC · 최근 200개) · 잠금 안 읽기→쓰기.
     0ba3b013: 실제 착수·소유권 — claim_owner[ID] = {세션, 시각, HEAD, 파일, start}. start = changed(그 파일이 HEAD 와 실제로 다름) /
     declared(선언만 · 착수 증거 아님). 다른 세션이 유효하게 잡고 있으면 거부(rc 3) — 같은 일을 두 세션이 시작하지 않게."""
@@ -3206,6 +3282,10 @@ def cmd_claim(cand_id: str, file: str = "") -> int:
     prev = owners.get(cand_id) if isinstance(owners.get(cand_id), dict) else {}
     if prev.get("sid") and prev["sid"] != sid and _claim_active(st, cand_id):
         print(f"[ai-collab] {cand_id} 는 다른 세션({prev['sid'][:8]})이 진행 중 — 다른 후보를 고를 것", file=sys.stderr)
+        return 3
+    other = _peer_owner(peers, cand_id, sid)
+    if other:
+        print(f"[ai-collab] {cand_id} 는 이 PC 의 다른 작업본에서 다른 세션({other[:8]})이 진행 중 — 다른 후보를 고를 것", file=sys.stderr)
         return 3
     start = "declared"
     if file:
@@ -3221,7 +3301,7 @@ def cmd_claim(cand_id: str, file: str = "") -> int:
     now = datetime.now(timezone.utc).isoformat(timespec="microseconds")   # 735d8a39-2: 같은 초 claim/start 순서 판별
     cl[cand_id] = now
     st["claims"] = dict(sorted(cl.items(), key=lambda kv: kv[1])[-200:])
-    owners[cand_id] = {"sid": sid, "at": now, "head": _git("rev-parse", "HEAD")[:12], "file": file, "start": start,
+    owners[cand_id] = {"sid": sid, "at": now, "head": _git("rev-parse", "HEAD")[:12], "file": file, "start": start, "clone": _clone_id(ROOT),
                        **({"base": base or blob} if file else {}), **({} if sid else {"owner": "unknown"})}
     st["claim_owner"] = {k: v for k, v in owners.items() if k in st["claims"]}
     print(f"[ai-collab] {cand_id} 착수 기록 ({start}{' · ' + file if file else ''}{'' if sid else ' · 소유 세션 모름 — 중복 착수를 막지 못함'})")
@@ -3337,7 +3417,7 @@ _URGENT_RX = re.compile(r"긴급|사용자\s*(?:명시|최신)|운영\s*장애|�
 REPLAN_STALE_SEC = _env_num("AI_COLLAB_REPLAN_STALE_SEC", 6 * 3600.0, 60, 30 * 86400)   # 같은 후보 고착 상한 (기아 방지)
 
 
-def _claim_active(st: dict, cid: str) -> bool:
+def _claim_active(st: dict, cid: str, root=None) -> bool:
     """6468f2a4: 진행 중 판정 = 그 «후보» 의 claim 시각 (요청 단위 보고 시각 X · 미래 시각 X) · REPLAN_STALE_SEC 안.
     e76cb853: 명령으로 적은 시각만 보면 실제로 고치는 중인 후보도 6시간 뒤 끊겼다 → 소유 세션이 그 파일을 편집한 기록도 heartbeat."""
     at = (st.get("claims") or {}).get(cid)
@@ -3351,7 +3431,7 @@ def _claim_active(st: dict, cid: str) -> bool:
     sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
     try:
         import vcs_capability
-        return _within_stale(vcs_capability.last_edit_at(ROOT, o["sid"], o["file"]))
+        return _within_stale(vcs_capability.last_edit_at(Path(root or ROOT), o["sid"], o["file"]))
     except ImportError:
         return False
 

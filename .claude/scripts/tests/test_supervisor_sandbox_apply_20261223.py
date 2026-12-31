@@ -81,3 +81,38 @@ def test_sandbox_reuse_and_commit_before_merge(tmp_path):
     assert out["apply"]["ok"] and not out["apply"]["noop"] and out["apply"]["merged_to"] == "repair/verified/g7-safe", out
     assert out["verified_has_fix"] and not out["main_has_fix"] and out["needs_approval"], out
     assert out["noop"] == {"ok": True, "noop": True}, out
+
+
+_ENC_CODE = {   # 부모를 UTF-8 모드 없이 띄워 실제 함수를 부른다 (Windows 기본 cp949 재현)
+    "health": """
+import importlib.util
+s = importlib.util.spec_from_file_location("hc", root / ".claude/scripts/health-check.py")
+m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+m.ROOT = str(tmp)
+print(ascii(m._run_py("say.py", [])))""",
+    "sandbox": """
+import repair_sandbox as m
+m._load_state = lambda: {"1": {"path": str(tmp)}}
+m._save_state = lambda st: None
+r = m.test("1", cmd)
+print(ascii((0 if r["ok"] else 1, r["stdout_tail"].strip())))""",
+    "supervisor": """
+import supervisor as m
+print(ascii((0 if m._next_status_hook("RUNNING", "GENERAL", "verify:cmd:" + cmd, 1, False) == "VERIFIED" else 1, "\uc815\uc0c1 \u2014 \ud1b5\uacfc")))""",
+}
+
+
+@pytest.mark.parametrize("who", sorted(_ENC_CODE))
+def test_korean_child_output_is_not_lost_without_utf8_mode(who, tmp_path):
+    """12-31: 하위 프로그램이 UTF-8 한글을 내면 cp949 부모에서 출력이 None 이 되어 정상(rc 0)이 실패로 보였다."""
+    say = tmp_path / ".claude" / "scripts" / "say.py"
+    say.parent.mkdir(parents=True)
+    say.write_text("import sys\nsys.stdout.buffer.write('정상 — 통과'.encode('utf-8'))\n", encoding="utf-8")
+    root = ROOT
+    head = ("import sys, pathlib\nroot = pathlib.Path(sys.argv[1]); tmp = pathlib.Path(sys.argv[2]); cmd = sys.argv[3]\n"
+            "sys.path.insert(0, str(root / '.claude/scripts/lib'))\n")
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}
+    env.update(PYTHONUTF8="0", CLAUDE_PROJECT_DIR=str(tmp_path))   # 운영 상태를 건드리지 않게
+    r = subprocess.run([sys.executable, "-c", head + _ENC_CODE[who], str(root), str(tmp_path), f'"{sys.executable}" "{say}"'],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, env=env, cwd=str(root))
+    assert r.stdout.strip().splitlines()[-1:] == [ascii((0, "정상 — 통과"))], r.stderr[-800:]

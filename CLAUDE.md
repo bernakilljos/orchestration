@@ -69,7 +69,7 @@
 ---
 
 <!-- AUTO-STATS -->
-> **현재 상태** (2026-12-31): plugins 33 stable + 4 experimental - rules 64 - hooks 32 - scripts 221
+> **현재 상태** (2027-01-01): plugins 33 stable + 4 experimental - rules 64 - hooks 32 - scripts 221
 <!-- AUTO-STATS -->
 
 ## 2. WHY — 왜 이 구조인가

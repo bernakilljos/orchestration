@@ -1866,7 +1866,7 @@ def test(goal_id: str, test_cmd: str = "") -> dict:
     try:
         r = subprocess.run(
             test_cmd, shell=True, cwd=str(sandbox_path), env=env,
-            capture_output=True, text=True, timeout=600  # 10분 상한
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600  # 10분 상한
         )
     except subprocess.TimeoutExpired:
         return {"ok": False, "reason": "test timeout (>600s)", "test_cmd": test_cmd}

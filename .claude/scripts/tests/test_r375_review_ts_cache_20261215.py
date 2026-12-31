@@ -156,3 +156,50 @@ def test_range_diff_read_once_for_many_candidates_same_answer_20261222(rl, tmp_p
     (repo / ".claude" / "state" / "review-ts-cache.json").unlink()
     full = {k: rl._review_commit_ts("R9", k) for k in keys}          # 캐시 없이 -G 전체 검색과 같은 답
     assert full == got
+
+
+def _diverge(g, f, upstream="", mine=""):
+    """기준 커밋에서 갈라져: 원격 쪽 커밋 1개 · 내 쪽 커밋 1개(캐시는 여기서 만든다). 돌려준 함수를 부르면 내 커밋을 원격 위로 옮긴다(rebase)."""
+    base = g("rev-parse", "HEAD").stdout.strip()
+    other = f.parents[2] / "code.txt"
+    g("checkout", "-q", "-b", "up")
+    f.write_text(f.read_text(encoding="utf-8") + (upstream or "잡담\n"), encoding="utf-8")
+    g("commit", "-qam", "upstream", "--date", "2030-01-01T00:00:00")
+    g("checkout", "-q", "-b", "mine", base)
+    other.write_text("x", encoding="utf-8")
+    if mine:
+        f.write_text(f.read_text(encoding="utf-8") + mine, encoding="utf-8")
+    g("add", ".")
+    g("commit", "-qm", "mine")
+    return lambda: g("rebase", "-q", "-X", "ours", "up")
+
+
+@pytest.mark.parametrize("upstream", ["", "2. abcd1234 approved\n"])
+def test_rebase_continues_from_fork_without_full_search(rl, tmp_path, monkeypatch, upstream):
+    """12-31 Stop TIMEOUT: push 전 rebase 뒤 전체 이력을 다시 찾지 않고, 답은 전체 검색과 같다."""
+    repo, g, f = _repo(tmp_path)
+    f.write_text(f.read_text(encoding="utf-8") + "1. abcd1234 changes_requested\n", encoding="utf-8")
+    g("commit", "-qam", "verdict", "--date", "2020-01-01T00:00:00")
+    rl.ROOT = repo
+    rebase = _diverge(g, f, upstream)
+    before = rl._review_commit_ts("R9", KEY)
+    assert before > 0
+    rebase()
+    calls = _count_pickaxe(rl, monkeypatch)
+    got = rl._review_commit_ts("R9", KEY)
+    assert calls and all(calls), "범위 없는 전체 검색을 함"
+    (repo / ".claude/state/review-ts-cache.json").unlink()
+    assert got == rl._review_commit_ts("R9", KEY)                               # 저장값 없이 전체 검색한 답
+
+
+def test_rebase_after_own_review_edit_recomputes_full(rl, tmp_path, monkeypatch):
+    """갈라진 뒤 내 쪽에서 검토 파일을 바꿨으면 저장값을 이어 쓰지 않는다."""
+    repo, g, f = _repo(tmp_path)
+    rl.ROOT = repo
+    old = _diverge(g, f, mine="3. abcd1234 rejected\n")
+    assert rl._review_commit_ts("R9", KEY) > 0
+    del old
+    g("checkout", "-q", "up")                                                   # 내 판정 커밋이 이력에서 사라짐
+    calls = _count_pickaxe(rl, monkeypatch)
+    assert rl._review_commit_ts("R9", KEY) == 0
+    assert calls == [[]]

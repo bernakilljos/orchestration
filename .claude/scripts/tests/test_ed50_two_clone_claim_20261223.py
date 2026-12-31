@@ -5,7 +5,7 @@
 리뷰 2424행 «현재 PC 내 다중 세션 모의와 실제 다중 PC 보장을 구분».
 기존 test_review_queue_r375::test_0ba3_* 는 한 작업본·두 세션 «순차» 만 본다 → 이 파일은 겹치지 않는 세 경계만 확인:
   ① 한 작업본·4 세션 «동시» claim → 정확히 1개만 rc 0 (OS 잠금 직렬화) · 소유자 1명
-  ② 두 작업본 동시 claim → 둘 다 rc 0 — claim 배제는 작업본(state.json·잠금 파일) 단위이고 작업본 사이엔 없다 [현재 동작 고정 · 다중 PC 보장 아님]
+  ② 두 작업본 동시 claim → 정확히 1개만 rc 0 (12-31 수정 · 이 PC 공용 잠금 + 작업본 목록) [다중 PC 보장 아님]
   ③ 작업본 A 의 claim 이 git 으로 B 에 전달된 뒤엔 B 의 다른 세션 claim 거부(rc 3) — 작업본 사이 보호는 state 동기화 뒤에만
 """
 import json
@@ -13,6 +13,8 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "ai-collab-report.py"
 
@@ -41,7 +43,8 @@ def _clone_pair(tmp: Path):
 
 
 def _spawn(clone: Path, sid: str, cid: str):
-    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(clone), "CLAUDE_CODE_SESSION_ID": sid, "PYTHONUTF8": "1"}
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(clone), "CLAUDE_CODE_SESSION_ID": sid, "PYTHONUTF8": "1",
+           "AI_COLLAB_SHARED_DIR": str(clone.parent / "shared")}
     return subprocess.Popen([sys.executable, "-X", "utf8", str(SCRIPT), "claim", cid], env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
 
@@ -70,16 +73,62 @@ def test_same_clone_concurrent_sessions_exactly_one_wins(tmp_path):
     assert all("다른 세션" in e for r, _, e in res if r == 3)
 
 
-def test_two_clones_same_pc_claims_are_not_mutually_exclusive(tmp_path):
-    """현재 동작 고정: 작업본마다 state.json·잠금(.claude/state/ai-collab-state.lock)이 따로라 같은 후보를 둘 다 잡는다.
-    이 시험이 깨지면(한쪽 거부) 작업본 사이 배제가 새로 생긴 것 — 증거 문서·리뷰 판정을 갱신할 것."""
+def test_two_clones_same_pc_exactly_one_wins(tmp_path):
+    """12-31: 예전엔 둘 다 rc 0 이었다 (R796 반례)."""
     a, b = _clone_pair(tmp_path)
     cid = "R9701@bbbbbbbbbbbbbbbb"
     res = _wait([_spawn(a, "sess-a", cid), _spawn(b, "sess-b", cid)])
-    assert [r for r, _, _ in res] == [0, 0], res
-    assert _owners(a) == {cid: "sess-a"} and _owners(b) == {cid: "sess-b"}
-    assert (a / ".claude" / "state" / "ai-collab-state.lock").exists()
-    assert (b / ".claude" / "state" / "ai-collab-state.lock").exists()   # 잠금 파일도 작업본별
+    assert sorted(r for r, _, _ in res) == [0, 3], res
+    won, lost = (a, b) if res[0][0] == 0 else (b, a)
+    assert _owners(won) == {cid: "sess-a" if won is a else "sess-b"}
+    assert not (lost / ".ai-collab" / "state.json").exists()              # 진 쪽은 아무 기록도 남기지 않음
+
+
+def test_other_clone_stays_claimed_until_released_or_expired(tmp_path):
+    a, b = _clone_pair(tmp_path)
+    cid = "R9701@eeeeeeeeeeeeeeee"
+    assert _wait([_spawn(a, "sess-a", cid)])[0][0] == 0
+    assert _wait([_spawn(b, "sess-b", cid)])[0][0] == 3
+    assert _wait([_spawn(b, "sess-a", cid)])[0][0] == 0                   # 같은 세션은 어느 작업본에서든 이어서 함
+    (b / ".ai-collab" / "state.json").unlink()
+    p = a / ".ai-collab" / "state.json"
+    st = json.loads(p.read_text(encoding="utf-8"))
+    st["claims"][cid] = "2026-01-01T00:00:00+00:00"                       # 기한 지남
+    p.write_text(json.dumps(st), encoding="utf-8")
+    assert _wait([_spawn(b, "sess-b", cid)])[0][0] == 0
+
+
+def test_state_file_does_not_leak_clone_path(tmp_path):
+    a, _ = _clone_pair(tmp_path)
+    assert _wait([_spawn(a, "sess-a", "R9701@ffffffffffffffff")])[0][0] == 0
+    raw = (a / ".ai-collab" / "state.json").read_text(encoding="utf-8")
+    assert tmp_path.name not in raw and '"clone"' in raw                  # git 에 올라가는 파일에 이 PC 경로 없음
+
+
+@pytest.mark.parametrize("bad", ["{", '{"a": 1}', '[1, null, "없는 폴더"]'])
+def test_broken_clone_list_is_rebuilt(tmp_path, bad):
+    a, b = _clone_pair(tmp_path)
+    cid = "R9701@abababababababab"
+    assert _wait([_spawn(a, "sess-a", "R9701@cdcdcdcdcdcdcdcd")])[0][0] == 0
+    reg = next((tmp_path / "shared").rglob("*.json"))
+    reg.write_text(bad, encoding="utf-8")
+    assert _wait([_spawn(a, "sess-a", cid)])[0][0] == 0                   # 깨진 목록 = 다시 만듦
+    assert _wait([_spawn(b, "sess-b", cid)])[0][0] == 3
+
+
+def test_deleted_clone_does_not_block(tmp_path):
+    a, b = _clone_pair(tmp_path)
+    cid = "R9701@acacacacacacacac"
+    assert _wait([_spawn(a, "sess-a", cid)])[0][0] == 0
+    a.rename(tmp_path / "옮긴 작업본")
+    assert _wait([_spawn(b, "sess-b", cid)])[0][0] == 0
+
+
+def test_shared_folder_unusable_falls_back_with_notice(tmp_path):
+    a, _ = _clone_pair(tmp_path)
+    (tmp_path / "shared").write_text("폴더가 아님", encoding="utf-8")
+    r, _, e = _wait([_spawn(a, "sess-a", "R9701@adadadadadadadad")])[0]
+    assert r == 0 and "다른 작업본 확인 못 함" in e
 
 
 def test_claim_synced_through_git_blocks_other_clone_session(tmp_path):

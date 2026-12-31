@@ -71,6 +71,14 @@ def test_skill_is_well_formed_and_points_to_a_real_body(head):
     assert (ROOT / ".claude/skills" / m[1] / "SKILL.md").read_bytes() == head.read_bytes()
 
 
+@pytest.mark.parametrize("head", HEADS, ids=lambda p: p.parent.name)
+def test_body_has_a_plugin_source(head):
+    """12-31: 본문이 .claude 에만 있으면 플러그인 원본만으로 동기화한 곳에서 스킬이 없는 파일을 가리킨다."""
+    body = re.search(r"정본: `([^`]+)`", head.read_text(encoding="utf-8"))[1]
+    src = list(ROOT.glob(f"plugins/*/skills/{Path(body).name}")) if body.startswith(".claude/") else [ROOT / body]
+    assert src and src[0].read_bytes() == (ROOT / body).read_bytes()
+
+
 def test_there_are_folder_skills():
     assert len(HEADS) >= 5
 

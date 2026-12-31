@@ -3429,6 +3429,19 @@ def dispatch_running(events: list | None = None, now: float | None = None) -> di
 _REVIEW_TS_MEMO: dict | None = None      # dispatch_review_wait 한 번 도는 동안만 켜지는 공유 답 (밖에서는 None = 매번 새로 확인)
 
 
+def _rebased_fork(git, old: str, head: str, path: str) -> str:
+    """저장된 HEAD 가 조상이 아닐 때 이어서 볼 갈라진 지점. 옛 쪽에서 검토 파일이 바뀌었거나 확인하지 못하면 "".
+
+    12-31 실측(Stop TIMEOUT 2회): push 전 rebase 뒤 140건을 모두 전체 이력에서 다시 찾았다 →
+    갈라진 뒤 옛 쪽에서 파일이 그대로면 저장된 시각은 갈라진 지점까지의 값과 같다."""
+    mb = git("merge-base", old, head, share=True)
+    fork = mb.stdout.strip() if mb.returncode == 0 else ""
+    if not fork:
+        return ""
+    t = git("log", "-1", "--format=%ct", f"{fork}..{old}", "--", path, share=True)
+    return fork if t.returncode == 0 and not t.stdout.strip() else ""
+
+
 def _review_commit_ts(rid: str, key: str = "") -> float:
     """요청 검토 파일(.ai-collab/reviews/<rid>.md)의 마지막 커밋 시각 (epoch) · key 가 있으면 그 후보 판정 식별자(key 앞 8자)가
     들어간 줄이 바뀐 마지막 커밋 (다른 후보 판정이 와도 이 후보 판정 대기는 유지 · 331d576a-1) · 모름 = 0."""
@@ -3466,6 +3479,10 @@ def _review_commit_ts(rid: str, key: str = "") -> float:
         if ent and isinstance(ent.get("ts"), (int, float)) and re.fullmatch(r"[0-9a-f]{40,64}", str(ent.get("head") or "")):
             if _git("merge-base", "--is-ancestor", ent["head"], head, share=True).returncode == 0:
                 rng, base_ts = [f"{ent['head']}..{head}"], float(ent["ts"])
+            else:
+                fork = _rebased_fork(_git, ent["head"], head, path)
+                if fork:
+                    rng, base_ts = [f"{fork}..{head}"], float(ent["ts"])
         r = None
         if rng and memo is not None:                        # 그 사이 검토 파일이 안 바뀌었으면 후보별 내용 검색이 필요 없다
             t = _git("log", "-1", "--format=%ct", *rng, "--", path, share=True)

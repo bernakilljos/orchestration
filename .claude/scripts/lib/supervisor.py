@@ -722,7 +722,7 @@ def _next_status_hook(status: str, workflow_type: str, source_ref: str,
                     if dry_run:
                         return None
                     result = subprocess.run(
-                        verify_arg, shell=True, capture_output=True, text=True, timeout=120,
+                        verify_arg, shell=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
                         cwd=str(ROOT),
                         env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
                     )
@@ -750,7 +750,7 @@ def _next_status_hook(status: str, workflow_type: str, source_ref: str,
                         return None
                     cmd = f"{sys.executable} {verify_arg}" if verify_arg.endswith(".py") else verify_arg
                     result = subprocess.run(
-                        cmd, shell=True, capture_output=True, text=True, timeout=180,
+                        cmd, shell=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180,
                         cwd=str(ROOT),
                         env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
                     )

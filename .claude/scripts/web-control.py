@@ -1065,7 +1065,7 @@ button[disabled]{background:#26344b;color:#9fb0c8;cursor:not-allowed}
 .tw3 .ft{fill:url(#gT)}.tw3 .fl{fill:url(#gL)}.tw3 .fr{fill:url(#gR)}.tw3 .ft,.tw3 .fl,.tw3 .fr{stroke:#6f8bb8;stroke-opacity:.45;stroke-width:.6;stroke-linejoin:round}
 .tw3 .rt{fill:#182a47;stroke:var(--tone);stroke-width:1.6}.tw3 .rl{fill:#0c1729}.tw3 .rr{fill:#101e35}.tw3 .rg{fill:none;stroke:#2a4066;stroke-width:1}.tw3 .wl{fill:#7fb2e6;fill-opacity:.09;stroke:#8fbdea;stroke-opacity:.35;stroke-width:.8}
 .tw3 .ct{fill:#cffafe}.tw3 .cl{fill:#22d3ee}.tw3 .cr{fill:#0e9fc0}.tw3 .bm{fill:#22d3ee;fill-opacity:.13}.tw3 .glow{fill:url(#gO)}
-.tw3 .lit{fill:var(--tone)}.tw3 .off{fill:#30425f}.tw3 .sl{fill:#0a1322}.tw3 .ky{fill:#0f1b30}.tw3 .sh{fill:#050b16;fill-opacity:.5}.tw3 .lf{fill:#2f7d5b}.tw3 .ln{fill:none;stroke:var(--tone);stroke-width:2.5}
+.tw3 .lit{fill:var(--tone)}.tw3 .off{fill:#30425f}.tw3 .sl{fill:#0a1322}.tw3 .ky{fill:#0f1b30}.tw3 .sh{fill:url(#gS)}.tw3 .pl{fill:url(#gPacc)}.tw3 .ok .pl{fill:url(#gPok)}.tw3 .run .pl{fill:url(#gPrun)}.tw3 .bad .pl{fill:url(#gPbad)}.tw3 .lf{fill:#2f7d5b}.tw3 .ln{fill:none;stroke:var(--tone);stroke-width:2.5}
 .tw3 .unk .ft,.tw3 .unk .fl,.tw3 .unk .fr{fill:#15233a;fill-opacity:.75}.tw3 .unk .rt{fill:#101c31;stroke-dasharray:7 5}.tw3 .unk .lf{fill:#2b4456}.tw3 .unk .bm,.tw3 .unk .glow{display:none}.tw3 .unk .ct,.tw3 .unk .cl,.tw3 .unk .cr{fill:#30425f}.tw3 .unk .lit{fill-opacity:.3}
 .tw3 .flr{fill:url(#gF)}.tw3 .flr.s2{fill:#060d19}.tw3 .wall{fill:url(#gW)}.tw3 .w2{fill:#13213a}.tw3 .wd{fill:#1f4a78;fill-opacity:.45}.tw3 .edge{fill:none;stroke:#2b86b8;stroke-width:2}
 .tw3 .grid{stroke:#1b2e4c;stroke-width:1;fill:none}.tw3 .cab{stroke:#081222;stroke-width:13;fill:none;stroke-linejoin:round}.tw3 .cab.active{stroke:#0e5a70}.tw3 .tw-e.idle{stroke:#2a8ca3;stroke-width:3}.tw3 .tw-e.active{stroke:#22d3ee;stroke-width:4}.tw3 .pk{fill:#e0fbff}.tw3 .hit{fill:transparent}.tw3 .cab,.tw3 .tw-e,.tw3 .pk,.tw3 .tw-l{pointer-events:none}
@@ -1135,6 +1135,7 @@ function twXY(x,y){return [(x-y)*TWS*.866,(x+y)*TWS*.5]}
 // 바닥 통로 — 방을 가로지르지 않게 축을 따라 꺾는다. 마지막 값 = 글자 자리
 function twRoute(a,b,A,B){
  if(a==='orch'){const r=twRoute(b,a,B,A);return [r[0].slice().reverse(),r[1]]}   // 흐름 방향은 기록 그대로
+ if(b==='prop')return [[A,B],[.42,1.08]];   // 글자가 전파 대상 자리 이름과 겹치지 않게 왼쪽으로
  if(b!=='orch'||a!=='peer'&&(!A[0]||!A[1]))return [[A,B],[(A[0]+B[0])/2,(A[1]+B[1])/2]];
  if(a==='collab')return [[A,[-.5,A[1]],[-.5,-.18],[0,-.18]],[-.5,-.9]];
  const r=Math.max(A[0],A[1])-.5;
@@ -1149,12 +1150,13 @@ function twSolid(cx,cy){
  const side=(c,x,y0,y1,z0,z1)=>q(c,[[x,y0,z0],[x,y1,z0],[x,y1,z1],[x,y0,z1]]);   // 오른쪽 앞을 보는 면
  const flat=(c,x,y,w,d,z)=>q(c,[[x-w,y-d,z],[x+w,y-d,z],[x+w,y+d,z],[x-w,y+d,z]]);
  // 가구: c = 화면 색 class (lit 켜짐 · off 꺼짐 · '' 화면 없음)
- const desk=(x,y,w,c)=>flat('sh',x+4,y+6,w+5,18,.2)+box(2,11,20,0,x-w+3,y)+box(2,11,20,0,x+w-3,y)+box(w,14,3,20,x,y)
+ const sh=(x,y,w,d)=>flat('sh',x+3,y+4,w*1.45,d*1.55,.2);   // 가장자리가 옅어지는 그림자 (filter 없이 그라데이션만)
+ const desk=(x,y,w,c)=>sh(x+4,y+6,w+5,18)+box(2,11,20,0,x-w+3,y)+box(2,11,20,0,x+w-3,y)+box(w,14,3,20,x,y)
   +(c?box(3,3,6,23,x,y-6)+box(15,1.5,20,28,x,y-6)+face(c,y-4.5,x-13,x+13,30,46)+flat('ky',x,y+6,9,3,23.3):'');
- const chair=(x,y)=>flat('sh',x+2,y+2,9,9,.2)+box(1.5,1.5,9,0,x,y)+box(7,7,3,9,x,y)+box(7,1.5,15,14,x,y+7);
- const rack=(x,y,h,c)=>flat('sh',x+6,y+8,17,19,.2)+box(13,15,h,0,x,y)+[...Array(Math.floor((h-12)/9)).keys()].map(i=>face('sl',y+15,x-10,x+10,6+i*9,11+i*9)+(c?face(c,y+15,x+4+i%2*2,x+8+i%2*2,7.5+i*9,9.5+i*9):'')).join('');
- const plant=(x,y)=>box(5,5,9,0,x,y)+[[-9,20],[-4,28],[4,30],[9,21],[0,24]].map(v=>{const a=p(x,y,9).split(',');return '<path class="lf" d="M'+a[0]+' '+a[1]+'q'+(v[0]*.2)+' '+(-v[1]*.8)+' '+v[0]+' '+(-v[1])+'q'+(-v[0]*.1+3)+' '+(v[1]*.6)+' '+(-v[0])+' '+v[1]+'z"/>'}).join('');
- return {p,q,box,face,side,flat,desk,chair,rack,plant}}
+ const chair=(x,y)=>sh(x+2,y+2,9,9)+box(1.5,1.5,9,0,x,y)+box(7,7,3,9,x,y)+box(7,1.5,15,14,x,y+7);
+ const rack=(x,y,h,c)=>sh(x+6,y+8,17,19)+box(13,15,h,0,x,y)+[...Array(Math.floor((h-12)/9)).keys()].map(i=>face('sl',y+15,x-10,x+10,6+i*9,11+i*9)+(c?face(c,y+15,x+4+i%2*2,x+8+i%2*2,7.5+i*9,9.5+i*9):'')).join('');
+ const plant=(x,y)=>sh(x,y,7,7)+box(5,5,9,0,x,y)+[[-9,20],[-4,28],[4,30],[9,21],[0,24]].map(v=>{const a=p(x,y,9).split(',');return '<path class="lf" d="M'+a[0]+' '+a[1]+'q'+(v[0]*.2)+' '+(-v[1]*.8)+' '+v[0]+' '+(-v[1])+'q'+(-v[0]*.1+3)+' '+(v[1]*.6)+' '+(-v[0])+' '+v[1]+'z"/>'}).join('');
+ return {p,q,box,face,side,flat,sh,desk,chair,rack,plant}}
 function twSlots(n){return [[-52,-34],[0,-34],[52,-34],[-52,34],[0,34],[52,34]].slice(0,Math.min(6,Math.max(1,n)))}
 function twMore(s,c){if(c<=6)return '';const a=s.p(80,84,6).split(',');return '<text class="s" x="'+a[0]+'" y="'+a[1]+'" text-anchor="middle">+'+(c-6)+'</text>'}
 // 자리 이름 = 기록에 있는 전파 대상·Agent 역할만
@@ -1164,7 +1166,7 @@ function twShape(n,cx,cy){const s=twSolid(cx,cy),b=s.box,f=s.face,c=+n.count||0,
   return s.rack(-62,-58,52,'')+s.plant(66,-66)+(lap?s.desk(4,-6,52,'')+b(24,14,2,23,4,-4)+s.flat('ky',4,-2,19,8,25.2)+b(24,1.5,30,25,4,-18)+f('lit',-16.5,-17,25,28,52)
    :s.desk(4,-6,52,tower?'lit':'')+(tower?b(7,11,26,23,42,-6)+f('lit',5,39,45,42,44):''))+s.chair(4,38)}
  if(n.id==='collab')return b(66,3,62,6,0,-74)+f('sl',-71,-61,61,11,63)+(on?f(on,-70.8,-52,-6,50,54)+f(on,-70.8,-52,20,40,43)+f(on,-70.8,-52,4,31,34)+f(on,-70.8,-52,14,22,25)+f(on,-70.8,30,38,18,36)+f(on,-70.8,42,50,18,48):'')
-  +s.chair(-26,-34)+s.chair(26,-34)+s.flat('sh',5,18,52,28,.2)+b(6,6,20,0,-28,10)+b(6,6,20,0,28,10)+b(50,24,4,20,0,10)+s.flat('ky',-22,14,9,6,24.3)+s.flat('ky',22,14,9,6,24.3)+s.chair(-26,54)+s.chair(26,54);
+  +s.chair(-26,-34)+s.chair(26,-34)+s.sh(5,18,52,28)+b(6,6,20,0,-28,10)+b(6,6,20,0,28,10)+b(50,24,4,20,0,10)+s.flat('ky',-22,14,9,6,24.3)+s.flat('ky',22,14,9,6,24.3)+s.chair(-26,54)+s.chair(26,54);
  if(n.id==='orch'){const e=s.p(0,0,96).split(',');
   return '<ellipse class="glow" cx="'+cx+'" cy="'+cy+'" rx="190" ry="110"/>'+b(74,74,8,0,0,0)+f('lit',74,-70,70,3,5)+s.side('lit',74,-70,70,3,5)+b(60,60,10,8,0,0)+f('lit',60,-54,54,12,14.5)+s.side('lit',60,-54,54,12,14.5)
    +s.q('bm',[[-34,34,18],[34,34,18],[34,-34,18],[58,-58,112],[-58,58,112]])+b(34,34,46,18,0,0)+[26,36,46].map((z,i)=>f('lit',34,-26,26-i*12,z,z+4)+s.side('lit',34,-26+i*12,26,z,z+4)).join('')+b(26,26,8,64,0,0)+f('lit',26,-20,20,67,69)+s.side('lit',26,-20,20,67,69)
@@ -1175,11 +1177,11 @@ function twShape(n,cx,cy){const s=twSolid(cx,cy),b=s.box,f=s.face,c=+n.count||0,
    return '<path class="fl" d="M'+(a[0]-r)+' '+(z-15)+'v15a'+r+' '+r/2+' 0 0 0 '+2*r+' 0v-15z"/><ellipse class="ft" cx="'+a[0]+'" cy="'+(z-15)+'" rx="'+r+'" ry="'+r/2+'"/>'+(on?'<path class="ln" d="M'+(a[0]-r*.86)+' '+(z+r*.26-7)+'a'+r+' '+r/2+' 0 0 0 '+(r*1.1).toFixed(1)+' '+(r*.2).toFixed(1)+'"/>':'')}).join('')};
   return s.rack(-62,-62,58,on)+s.rack(-30,-62,58,on)+cyl(34,-36,30,3)+cyl(-28,18,34,4)+cyl(40,44,24,2)}
  if(n.id==='github'){const dot=v=>{const a=s.p(v[0],31.5,v[1]).split(',');return '<circle class="lit" cx="'+a[0]+'" cy="'+a[1]+'" r="4.5"/>'};
-  return [-58,-26,6].map(x=>s.rack(x,-58,66,on)).join('')+s.plant(66,-60)+s.flat('sh',8,18,48,24,.2)+b(44,18,60,0,0,12)+f('sl',30,-38,38,6,54)+(on?'<polyline class="ln" points="'+[s.p(-18,31,12),s.p(-18,31,47)].join(' ')+'"/><polyline class="ln" points="'+[s.p(-18,31,20),s.p(16,31,30),s.p(16,31,47)].join(' ')+'"/>'+[[-18,12],[-18,47],[16,47]].map(dot).join(''):'')+s.desk(48,62,24,'')}
- if(n.id==='prop'&&c)return twSlots(c).map((v,i)=>s.desk(v[0]-6,v[1]+12,17,'')+s.flat('sh',v[0]+5,v[1]-8,17,14,.2)+b(14,10,38,0,v[0],v[1]-12)+f((n.seats?(n.seats[i]||{}).on:i<n.done)?'lit':'off',v[1]-2,v[0]-10,v[0]+10,20,32)).join('')+twNames(s,n,54,cy)+twMore(s,c);
+  return [-58,-26,6].map(x=>s.rack(x,-58,66,on)).join('')+s.plant(66,-60)+s.sh(8,18,48,24)+b(44,18,60,0,0,12)+f('sl',30,-38,38,6,54)+(on?'<polyline class="ln" points="'+[s.p(-18,31,12),s.p(-18,31,47)].join(' ')+'"/><polyline class="ln" points="'+[s.p(-18,31,20),s.p(16,31,30),s.p(16,31,47)].join(' ')+'"/>'+[[-18,12],[-18,47],[16,47]].map(dot).join(''):'')+s.desk(48,62,24,'')}
+ if(n.id==='prop'&&c)return twSlots(c).map((v,i)=>s.desk(v[0]-6,v[1]+12,17,'')+s.sh(v[0]+5,v[1]-8,17,14)+b(14,10,38,0,v[0],v[1]-12)+f((n.seats?(n.seats[i]||{}).on:i<n.done)?'lit':'off',v[1]-2,v[0]-10,v[0]+10,20,32)).join('')+twNames(s,n,54,cy)+twMore(s,c);
  return s.rack(-58,-56,50,'')+s.desk(6,-4,44,'')+b(24,1.5,26,26,6,-10)+s.chair(6,40)}
 function twRoom(n,x,y){const s=twSolid(x,y),R=TWR,w=(c,z)=>s.q(c,[[-R,R,z],[-R,-R,z],[R,-R,z]].concat([[R,-R,0],[-R,-R,0],[-R,R,0]]));
- return s.box(R,R,9,-9,0,0,'r')+s.flat('rg',0,0,R-6,R-6,.1)+w('wl',n.id==='orch'?0:26)}
+ return s.box(R,R,9,-9,0,0,'r')+(n.observed?s.flat('pl',0,0,R-4,R-4,.05):'')+s.flat('rg',0,0,R-6,R-6,.1)+w('wl',n.id==='orch'?0:26)}
 function twDraw3(t){const P={},W={};let k=0,x0=-1,x1=1,y0=-1,y1=1;
  t.nodes.forEach(n=>{const w=W[n.id]=TW3[n.id]||twPeer(k++);P[n.id]=twXY(w[0],w[1]);x0=Math.min(x0,w[0]);x1=Math.max(x1,w[0]);y0=Math.min(y0,w[1]);y1=Math.max(y1,w[1])});
  x0-=.42;y0-=.42;x1+=.42;y1+=.42;const H=78,F=(x,y,z)=>{const a=twXY(x,y);return a[0].toFixed(1)+','+(a[1]-(z||0)).toFixed(1)};
@@ -1191,8 +1193,9 @@ function twDraw3(t){const P={},W={};let k=0,x0=-1,x1=1,y0=-1,y1=1;
  for(let y=y0+.12;y<y1-.3;y+=.36)win+=poly('wd',[F(x0,y,24),F(x0,y+.26,24),F(x0,y+.26,62),F(x0,y,62)]);
  const grad=(i,a,b,h)=>'<linearGradient id="'+i+'" x1="0" y1="0" x2="'+(h?1:0)+'" y2="1"><stop offset="0" stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'"/></linearGradient>';
  const mw=((Rt-L)*.79).toFixed(0);   // 상태 글자 11px 아래로 줄이지 않음 — 넘치면 옆으로 밀어 봄
- let o='<svg class="tw3" style="min-width:'+mw+'px;max-height:max(820px,'+(mw*(Bt-Tp)/(Rt-L)).toFixed(0)+'px)" viewBox="'+[L,Tp,Rt-L,Bt-Tp].map(v=>v.toFixed(0)).join(' ')+'" role="img" aria-label="Digital Twin 3D 관제실"><defs>'+grad('gT','#5b7196','#3a4e70',1)+grad('gL','#2b3b58','#131e33')+grad('gR','#384c70','#1b2a45')+grad('gF','#13233d','#0a1424',1)+grad('gW','#1a2b48','#0e192d')
-  +'<radialGradient id="gO"><stop offset="0" stop-color="#22d3ee" stop-opacity=".5"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></radialGradient></defs>'
+ let o='<svg class="tw3" style="min-width:'+mw+'px;max-height:max(820px,'+(mw*(Bt-Tp)/(Rt-L)).toFixed(0)+'px)" viewBox="'+[L,Tp,Rt-L,Bt-Tp].map(v=>v.toFixed(0)).join(' ')+'" role="img" aria-label="Digital Twin 3D 관제실"><defs>'+grad('gT','#86a0c9','#4a628c',1)+grad('gL','#2c3d5c','#0e1729')+grad('gR','#46608c','#1c2c49')+grad('gF','#172b4b','#081120',1)+grad('gW','#22385e','#0a1323')
+  +['acc','ok','run','bad'].map(k=>'<radialGradient id="gP'+k+'" r=".55"><stop offset="0" style="stop-color:var(--'+k+')" stop-opacity=".34"/><stop offset="1" style="stop-color:var(--'+k+')" stop-opacity=".03"/></radialGradient>').join('')
+  +'<radialGradient id="gS"><stop offset=".35" stop-color="#02060d" stop-opacity=".78"/><stop offset="1" stop-color="#02060d" stop-opacity="0"/></radialGradient><radialGradient id="gO"><stop offset="0" stop-color="#22d3ee" stop-opacity=".5"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></radialGradient></defs>'
   +poly('flr s2',[F(x0,y1),F(x1,y1),F(x1,y0),F(x1,y0,-20),F(x1,y1,-20),F(x0,y1,-20)])+poly('flr',[F(x0,y0),F(x1,y0),F(x1,y1),F(x0,y1)])+'<path class="grid" d="'+g+'"/>'
   +poly('wall',[F(x0,y1),F(x0,y0),F(x0,y0,H),F(x0,y1,H)])+poly('wall w2',[F(x1,y0),F(x0,y0),F(x0,y0,H),F(x1,y0,H)])+win+'<path class="edge" d="M'+F(x0,y1,H)+'L'+F(x0,y0,H)+'L'+F(x1,y0,H)+'"/>';
  const lab=[];
