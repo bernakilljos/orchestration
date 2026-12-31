@@ -209,6 +209,9 @@ def test_integrated_audit_verdict_follows_measurements():
     assert "**종합 판정**: **FAILED**" in bad and "- FAILED: 5건" in bad      # R2·R3·R7·R9·R10
     good = ia.gen_report(_audit_data(True))
     assert "**종합 판정**: **PARTIAL**" in good and "- FAILED: 0건" in good
+    # 손으로 적어 둔 옛 내용은 이번 측정값처럼 보이지 않는다 (제목 3·10·11절, 표 4절, 1절 세 줄)
+    assert "이번 사이클" not in good and good.count("2026-10-19 기록") == 7
+    assert "Web 검색 사용: 미측정" in good
 
     def axis(key, **change):
         d = _audit_data(True)

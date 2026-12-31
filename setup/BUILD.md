@@ -97,7 +97,7 @@ setup.bat C:\work\myproject
 | 12 | kit-sync.bat | sync-plugins.sh 실행 · 종료 코드 0 성공/1 실패/2 필수 누락(bash·sync 스크립트 없음) · sync 가 확인할 것(직접 고친 파일·원본 없는 파일)만 남기고 끝까지 돌면 [WARN] 뒤 계속 · 출력 파일이 안 생기면 실패 · 전역 큐·설정 만들지 않음 (경로 정본 `orch_names.global_queue_root`) (2026-12-18 R375 7fae0f83 A) |
 | 13 | init-state-db.bat | SQLite 통합 상태 DB 초기화 · 종료 코드 0 성공/1 실패/2 필수 누락 · 블록 안 echo 괄호 rc 255 결함·`if errorlevel 0` 항상 참 결함 수정 (2026-12-18 R375 7fae0f83 A) |
 | 14 | mcp-figma.bat | ClaudeTalkToFigma MCP 등록 |
-| 15 | auto-dev.bat | 24/7 자동 개발 에이전트 (Task Scheduler 4h + auto-dev flag) · `~/.claude/NO-SCHTASKS` 있으면 즉시 skip |
+| 15 | auto-dev.bat | 24/7 자동 개발 에이전트 (Task Scheduler 4h + auto-dev flag) · SessionStart 안내 훅은 파일만 만들고 등록하지 않음 · `~/.claude/NO-SCHTASKS` 있으면 즉시 skip |
 | 16 | mcp-headroom-claude-mem.bat | Headroom 프롬프트 압축 프록시 + claude-mem 자동 관측 통합 |
 | 17 | community-standards.bat | 커뮤니티 표준 kit 통합 |
 | 18 | daily-artifact-refresh.bat | (본체 기본 꺼짐 · 2026-12-10 · `ORCH_ARTIFACT_REFRESH=1` 일 때만 문서를 바꿈) Task Scheduler `Orca_DailyArtifactRefresh` 매일 04:00 · OVERDUE 산출물 (강의 docx·pptx·md·README) 자동 refresh · `~/.claude/NO-SCHTASKS` honor (2026-09-16 신설) |

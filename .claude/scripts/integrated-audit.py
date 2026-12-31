@@ -220,8 +220,8 @@ def r4_codex():
             out["codex_tasks_7d"] = {r[0]: r[1] for r in rows} if rows else {"none": 0}
         except Exception:
             out["codex_tasks_7d"] = {"error": "tasks schema 다름"}
-    # Web 검증 (WebFetch/WebSearch 사용 로그 — 내가 실제로 WebSearch 호출 안함)
-    out["web_search_used_this_session"] = False
+    # Web 검증 — WebFetch/WebSearch 사용 기록을 재는 코드가 없으므로 미측정으로 둔다
+    out["web_search_used_this_session"] = None
     out["status"] = "⚠ UNVERIFIED (Codex CLI 명시 트리거 라우팅 ✅ · 실제 호출·결과 회수 이번 세션 X)"
     return out
 
@@ -275,7 +275,7 @@ def r5_asset_classification():
         "list": [],
         "note": "엄격 재검증 결과 삭제 안전 자산 0건 (false positive 해소됨)",
     }
-    out["status"] = "✅ 분류 완료 · 삭제 안전 자산 0건 (false positive 모두 해소)"
+    out["status"] = "❌ 분류 실패" if "error" in out else "⚠ 자동 분류 실행됨 · 삭제 안전 판단은 2026-10-19 수동 결과"
     return out
 
 
@@ -480,6 +480,10 @@ def axis_status(data: dict) -> dict:
 
 
 # =========== 최종 보고서 ===========
+# 사람이 한 번 적어 둔 내용에 붙이는 표시 — 이번 실행의 측정값으로 읽히지 않게 한다
+PAST = "2026-10-19 기록 · 이번 실행에서 재지 않음"
+
+
 def gen_report(data):
     L = [f"# ORCHESTRATION_FINAL_INTEGRATED_AUDIT — {datetime.now().strftime('%Y-%m-%d %H:%M')}", ""]
     L.append("**범위**: Claude CLI Orchestration 통합 최종 감사 (11 축)")
@@ -492,9 +496,9 @@ def gen_report(data):
     L.append("## 1. 전체 평가 및 변경 요약")
     L.append("")
     r5 = data["R5"]
-    L.append(f"- **신규 자산**: scripts {len(r5['NEW_this_cycle']['scripts'])} · commands 1 · tables 1 · columns 2 · hooks 0 · subagents 0 · rules 0")
-    L.append(f"- **삭제 자산**: {len(r5['REMOVE_safe']['list'])}건 (false positive 모두 해소)")
-    L.append(f"- **학습 체계**: 신설 (스키마·보고서·로그) · **사용자 행동 변화 측정 UNVERIFIED**")
+    L.append(f"- **신규 자산** ({PAST}): scripts {len(r5['NEW_this_cycle']['scripts'])} · commands 1 · tables 1 · columns 2 · hooks 0 · subagents 0 · rules 0")
+    L.append(f"- **삭제 자산** ({PAST}): {len(r5['REMOVE_safe']['list'])}건 (false positive 모두 해소)")
+    L.append(f"- **학습 체계** ({PAST}): 신설 (스키마·보고서·로그) · **사용자 행동 변화 측정 UNVERIFIED**")
     L.append(f"- **FREEZE/DRIFT**: {data['R9'].get('status')} · golden {data['R9'].get('golden_count', '미측정')}")
     L.append(f"- **전파**: {propagation_summary(data['R8'])}")
     L.append("")
@@ -508,7 +512,7 @@ def gen_report(data):
         L.append(f"| {k} | {desc} | {status} |")
     L.append("")
 
-    L.append("## 3. 실제 수정 파일 (이번 사이클)")
+    L.append(f"## 3. 그때 실제 수정한 파일 목록 ({PAST})")
     L.append("")
     L.append("### 신규 (NEW)")
     for s in r5["NEW_this_cycle"]["scripts"]:
@@ -526,6 +530,8 @@ def gen_report(data):
     L.append("")
 
     L.append("## 4. KEEP / MERGE / MOVE / REMOVE / NEW")
+    L.append("")
+    L.append(f"전체·KEEP·MERGE 는 이번 측정값, REMOVE 안전·NEW 는 {PAST}")
     L.append("")
     L.append("| 자산 | 전체 | KEEP | MERGE | REMOVE 안전 | NEW |")
     L.append("|---|---|---|---|---|---|")
@@ -568,7 +574,7 @@ def gen_report(data):
     L.append(f"- Codex 명시 라우팅: {'✅ codex 반환' if r4['codex_routing']['returned_codex'] else '❌'}")
     L.append(f"- Codex CLI 가용성: {'✅ codex 명령 발견' if r4['codex_cli_available'] else '❌ codex 명령 PATH 에 없음'}")
     L.append(f"- 최근 7일 Codex tasks: {r4['codex_tasks_7d']}")
-    L.append(f"- 이번 세션 Web 검색 사용: {r4['web_search_used_this_session']} (사용 안함 · 최신 정보 질문 X)")
+    L.append("- 이번 세션 Web 검색 사용: 미측정 (사용 기록을 재는 코드가 없음)")
     L.append(f"- 종합: {r4['status']}")
     L.append("")
 
@@ -598,7 +604,7 @@ def gen_report(data):
     L.append(f"- 전파 대상: {propagation_summary(r8)}")
     L.append("")
 
-    L.append("## 10. 성능 및 토큰 영향")
+    L.append(f"## 10. 성능 및 토큰 영향 ({PAST})")
     L.append("")
     L.append("- 신규 script 9개 추가 (adaptive-*·learning-report·diet-audit·hourglass-audit·drift-detect·health-check·integrated-audit)")
     L.append("- 신규 Hook 0건 → SessionStart·Stop 실행 시간 영향 없음")
@@ -608,7 +614,7 @@ def gen_report(data):
     L.append("- **UNVERIFIED**: 토큰 사용량 영향은 사용자 세션 데이터로 추후 측정")
     L.append("")
 
-    L.append("## 11. 남은 문제와 수정 권고")
+    L.append(f"## 11. 남은 문제와 수정 권고 ({PAST})")
     L.append("")
     L.append("### UNVERIFIED (사용자 승인 필요)")
     L.append("1. **experience_type 자동 분류 로직** — save_solution.py 수정 or BULK UPDATE 필요")

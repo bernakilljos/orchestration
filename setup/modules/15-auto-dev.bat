@@ -12,7 +12,7 @@ rem
 rem 역할:
 rem   1. auto-dev-wrapper.bat 복사
 rem   2. Windows Task Scheduler 4시간 간격 등록
-rem   3. Claude Code SessionStart hook 에서 CronCreate 자동 등록
+rem   3. SessionStart 안내 훅 파일 생성 (파일만 만든다. settings.json 등록과 CronCreate 등록은 하지 않음)
 rem   4. Remote Trigger 등록 안내 (OAuth 필요)
 rem =====================================================
 setlocal enabledelayedexpansion
@@ -76,7 +76,7 @@ rem === 3. auto-dev 활성 플래그 ===
 echo enabled > "%TARGET%\.claude\auto-dev-enabled"
 echo       Auto-dev flag: !TARGET!\.claude\auto-dev-enabled
 
-rem === 4. SessionStart hook 등록 (CronCreate 자동 등록) ===
+rem === 4. SessionStart 안내 훅 파일 생성 (등록은 하지 않음) ===
 echo [+] Creating session-start auto-dev hook...
 set "HOOK_FILE=%TARGET%\.claude\hooks\auto-dev-session-cron.sh"
 (
