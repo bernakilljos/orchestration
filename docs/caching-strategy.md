@@ -2,7 +2,7 @@
 
 > **목적**: Claude API Prompt Caching 활용으로 24시간 자동 실행 시 API 비용 85~90% 절감
 > **기간**: 5분 TTL (ephemeral) 또는 1시간 TTL (확장)
-> **비용 계산**: Write 1.25배 + Hit 0.1배 → 평균 단가 ~20~30%
+> **비용 계산**: Write 1.25배(5분)·2배(1시간) + Hit 0.1배(Opus·Sonnet 5.5 이상 0.05배, Fable 5.1 이상 0.025배) → 평균 단가 ~20~30%
 
 ---
 
@@ -87,15 +87,15 @@ keep_cache_warm() {
 }
 ```
 
-### 또는: 1시간 TTL 사용 (비용 2배, 유지 5배)
+### 또는: 1시간 TTL 사용 (쓰기 비용 2배, 유지 12배)
 
 ```python
 cache_control_block(text, ttl="1h")  # 5분 대신 1시간
 ```
 
-- 캐시 쓰기: 1.25배 (변화 없음)
-- 캐시 읽기: 0.1배 (변화 없음)
-- 유지 시간: 5배 (300분)
+- 캐시 쓰기: 2배 (5분 TTL 은 1.25배)
+- 캐시 읽기: 5분 TTL 과 같음
+- 유지 시간: 60분 (쓸 때마다 다시 시작)
 - **비용 절감율**: 90%+ (24시간 장기 유지)
 
 ---
@@ -257,17 +257,17 @@ echo "Total cache tokens saved: ..."
 
 **해결**: 4분마다 ping (`.claude/scripts/lib/common.sh` `keep_cache_warm()`)
 
-###  캐시 최소 요건 (1024 토큰)
+###  캐시 최소 요건 (모델마다 다름)
 
-**문제**: 캐시 가능 블록이 1024 토큰 미만 → 캐시 안 생성
+**문제**: 최소 길이보다 짧으면 오류 없이 캐시가 안 생긴다. Claude 5 계열 512토큰(Sonnet 5 만 1,024) · Opus 4.8·Sonnet 4.6 1,024 · Opus 4.7 2,048 · Opus 4.6·Haiku 4.5 4,096 (정본 `prompt_cache.min_cacheable_tokens`)
 
-**해결**: `.claude/rules/*.md` 등 작은 파일들을 합쳐서 1024+ 만들기
+**해결**: `.claude/rules/*.md` 등 작은 파일들을 합쳐서 최소 길이를 넘긴다
 
 ```python
 system = build_cached_system([
     {"text": "..." + CLAUDE_MD + route_rules + all_rules, "cacheable": True}
 ])
-# 확인: estimate_cached_tokens()
+# 확인: estimate_cached_tokens(blocks, model="claude-opus-5-6")
 ```
 
 ###  Extended Thinking 호환
@@ -279,7 +279,7 @@ system = build_cached_system([...])  # 캐시됨
 
 response = client.messages.create(
     model="claude-opus-4-8",
-    thinking={"type": "enabled", "budget_tokens": 5000},  # 캐시 안 됨
+    thinking={"type": "adaptive"},  # 캐시 안 됨
     system=system,  # 캐시됨
     messages=[...]
 )

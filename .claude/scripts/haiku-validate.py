@@ -26,7 +26,7 @@ sys.path.insert(0, str(lib_dir))
 try:
     from state_db import record_metric, set_quota_exceeded, init_schema
     from prompt_cache import build_cached_system, cache_control_block
-    from pricing import estimate_cost
+    from pricing import usage_cost
     from ai_registry import current_model
 except ImportError as e:
     print(f"ERROR: Missing lib module: {e}", file=sys.stderr)
@@ -34,6 +34,15 @@ except ImportError as e:
 
 
 HAIKU_MODEL = current_model("haiku")      # 정본 = .claude/config/ai-registry.yaml
+
+
+def _cost(used: dict) -> float:
+    """API usage 의 input_tokens 에는 캐시 토큰이 없다 → 실제 청구 토큰을 받는 usage_cost 로 계산."""
+    return usage_cost(HAIKU_MODEL, {
+        "input_tokens": used.get("input_tokens", 0), "output_tokens": used.get("output_tokens", 0),
+        "cache_read_input_tokens": used.get("cache_read_tokens", 0),
+        "cache_creation_input_tokens": used.get("cache_creation_tokens", 0),
+    })
 
 
 def read_file(path: Path) -> str:
@@ -277,8 +286,7 @@ def main():
                 model_id=HAIKU_MODEL,
                 tokens_in=used.get("input_tokens", 0),
                 tokens_out=used.get("output_tokens", 0),
-                cost_usd=estimate_cost(HAIKU_MODEL, used.get("input_tokens", 0), used.get("output_tokens", 0),
-                                       cache_hit_tokens=used.get("cache_read_tokens", 0), cache_write_tokens=used.get("cache_creation_tokens", 0)),
+                cost_usd=_cost(used),
                 latency_ms=result["latency_ms"],
                 success=False,
                 task_id=task_file.stem,
@@ -308,13 +316,7 @@ def main():
 
     # Calculate cost
     usage = result.get("usage", {})
-    cost = estimate_cost(
-        HAIKU_MODEL,
-        usage.get("input_tokens", 0),
-        usage.get("output_tokens", 0),
-        cache_hit_tokens=usage.get("cache_read_tokens", 0),
-        cache_write_tokens=usage.get("cache_creation_tokens", 0),
-    )
+    cost = _cost(usage)
 
     # Record metrics
     try:

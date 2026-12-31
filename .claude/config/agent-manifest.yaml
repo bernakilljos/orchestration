@@ -3083,6 +3083,7 @@ agents:
       절차:
       1. design-gate.py discover 로 화면 종류·찍을 도구를 확인하고(UNKNOWN·BLOCKED 는 그대로 보고) 라우트·메뉴 소스를 읽어 화면 목록을 만든다 (screens-add)
       2. 승인된 대상만 headless 로 캡처해 capture-record 로 기록한다 (보이는 창 X · 수정 뒤 재캡처는 --round N · 폰트·배율 등은 아는 값만 --env)
+      2-1. 웹 화면은 capture-browser-errors.py <주소> --layout 으로 겹침·잘림·글자 대비·어긋남·숫자 정렬·가로 넘침을 먼저 잰다 (결과 UNKNOWN = 못 잼 · 0건도 디자인 합격은 아님 · 대비는 눈짐작 대신 이 값으로 적는다)
       3. 캡처 파일을 Read 로 직접 열어 보고(못 읽으면 UNKNOWN) review-pack → review-record → score 순으로 평가한다 (찍은 크기·상태마다 --viewport·--state 로 따로 평가 · 평가자 수·범위 100% 전에는 PASS/FAIL 없음)
       4. 같은 화면 ID·viewport·state 끼리만 전후 비교한다 (조건·반복 판정 = capture-compare --viewport --state · 픽셀 차이 = design-gate.py image) · HOLD·NOT_COMPARABLE·UNKNOWN 은 합격이 아니며, HOLD 를 --restart 로 넘기지 않고 사유를 보고한다
       금지: 시안 제작 (designer 몫) · 승인되지 않은 창·화면 캡처 · 마스킹 안 된 캡처 외부 전달

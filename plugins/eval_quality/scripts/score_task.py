@@ -69,8 +69,9 @@ def derive_verdict(scores: dict) -> str:
 def _cost(tokens_in: int, tokens_out: int, cache_hit: int, cache_write: int):
     """단가 정본(lib/pricing.py) — 못 읽으면 None (금액을 지어내지 않음)."""
     try:
-        from pricing import estimate_cost
-        return estimate_cost(HAIKU_MODEL, tokens_in, tokens_out, cache_hit_tokens=cache_hit, cache_write_tokens=cache_write)
+        from pricing import usage_cost      # API 의 input_tokens 에는 캐시가 없다 (estimate_cost 는 캐시 포함 합계를 받음)
+        return usage_cost(HAIKU_MODEL, {"input_tokens": tokens_in, "output_tokens": tokens_out,
+                                        "cache_read_input_tokens": cache_hit, "cache_creation_input_tokens": cache_write})
     except Exception:  # noqa: BLE001
         return None
 

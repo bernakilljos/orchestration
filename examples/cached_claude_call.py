@@ -78,7 +78,7 @@ def main():
     # 3. 토큰 추정
     print("\n[Step 3] Estimating tokens...")
 
-    stats = estimate_cached_tokens([claude_md, route_dispatch])
+    stats = estimate_cached_tokens([claude_md, route_dispatch], model="claude-opus-4-7")
     print(f"  Total tokens: {stats['total']}")
     print(f"  Cacheable tokens: {stats['cacheable']}")
     print(f"  Cache ratio: {stats['cache_ratio']:.1%}")
@@ -94,6 +94,7 @@ def main():
         cacheable_tokens_per_call=stats["cacheable"],
         total_tokens_per_call=stats["total"],
         hours_window=24,
+        model="claude-opus-4-7",
     )
 
     print(f"  Total calls: {savings['total_calls']}")

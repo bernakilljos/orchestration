@@ -1301,6 +1301,11 @@ def review_main(argv: list) -> int | None:
             kind, path = _opt(argv, "--kind"), _opt(argv, "--path")
             if not kind or path is None:
                 raise ValueError("--kind 와 --path 필요")
+            lib = str(Path(__file__).resolve().parent / "lib")
+            if lib not in sys.path:
+                sys.path.insert(0, lib)
+            from paths import undo_msys_route
+            path = undo_msys_route(path)          # Git Bash 가 웹 주소를 설치 폴더 경로로 바꿔 넘긴다
             _print(add_screen(argv[1], kind, path, _opt(argv, "--url"), _opt(argv, "--file")))
             return 0
         if cmd == "capture-record" and len(argv) >= 4:

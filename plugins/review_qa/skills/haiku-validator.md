@@ -184,7 +184,7 @@ rm .claude/tasks/locks/task-*.lock
 ### 비용 너무 높음
 
 - Cache hit 확인: `SELECT cache_hit FROM metrics WHERE ai='claude-haiku'`
-  - hit rate < 20% → caching 문제. CLAUDE.md 크기 확인 (1024토큰 이상?)
+  - hit rate < 20% → caching 문제. CLAUDE.md 크기 확인 (최소 길이는 모델마다 다름 · `prompt_cache.min_cacheable_tokens`)
 - Haiku 대신 사용: token-heavy 테스크는 처음부터 Gemini 사용
 
 ## 참고

@@ -44,6 +44,20 @@ def from_bash(p) -> str:
     return f"{m.group(1).upper()}:" + (rest if rest else "\\")
 
 
+def undo_msys_route(value: str) -> str:
+    """Git Bash 가 «/orders» 같은 웹 주소 인자를 «<Git 설치 폴더>/orders» 로 바꿔 넘긴 것을 되돌린다 (12-31).
+    Git Bash 에서 부른 Windows 실행이고 그 설치 폴더 아래일 때만 — 설치 폴더를 모르거나 다른 경로면 그대로."""
+    s = str(value)
+    if not (IS_WIN and os.environ.get("MSYSTEM")):
+        return s
+    base = os.environ.get("EXEPATH") or os.path.dirname(os.environ.get("SHELL", ""))
+    root = re.sub(r"(?:/usr|/mingw(?:32|64))?/bin/?$", "", base.replace("\\", "/"), flags=re.I).rstrip("/")
+    norm = s.replace("\\", "/")
+    if not _WIN_DRIVE_RX.match(root) or not norm.lower().startswith(root.lower() + "/"):
+        return s
+    return norm[len(root):]
+
+
 def to_bash(p) -> str:
     """Windows 경로(C:\\a · c:/a · \\\\?\\C:\\a) → /c/a. 드라이브 없는 경로는 구분자만 /."""
     s = _strip_long_prefix(os.fspath(p)).replace("\\", "/")

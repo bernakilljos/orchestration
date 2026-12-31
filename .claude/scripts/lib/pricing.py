@@ -48,7 +48,9 @@ PRICING = {
         "tokenizer_factor": 1.0,
     },
     "claude-haiku-5-5": {
-        # 한계: 프롬프트 10만 토큰 초과 요청은 $0.50/$2.50 (이 표는 10만 이하 단가만)
+        # 프롬프트(캐시 포함) 10만 토큰 초과 요청은 long_factor 배 ($0.50/$2.50 · 캐시 단가도 같은 배수)
+        "long_over": 100_000,
+        "long_factor": 5,
         "input": 0.1,
         "output": 0.5,
         "cache_write": 0.125,
@@ -199,6 +201,12 @@ def rates_for(model_id: str):
     return PRICING.get(best) if best else None
 
 
+def _long_factor(p: dict, prompt_tokens: int) -> float:
+    """요청 1건의 프롬프트 길이(새 입력 + 캐시 읽기 + 캐시 쓰기)에 따른 단가 배수 (공식 pricing 문서 «long context»)."""
+    over = p.get("long_over")
+    return p.get("long_factor", 1) if over and prompt_tokens > over else 1
+
+
 def usage_cost(model: str, usage: dict) -> float:
     """API 응답 usage 한 개(실제 청구 토큰) → USD. 12-23: 캐시 쓰기를 5분·1시간으로 나눠 센다.
 
@@ -219,7 +227,7 @@ def usage_cost(model: str, usage: dict) -> float:
     cw1h = p.get("cache_write_1h") or ((p.get("input") or 0.0) * 2)
     cost = (ti * (p.get("input") or 0.0) + to * (p.get("output") or 0.0) + tr * (p.get("cache_read") or 0.0)
             + (tw - t1h) * cw + t1h * cw1h) / 1_000_000
-    return round(cost, 6)
+    return round(cost * _long_factor(p, ti + tr + tw), 6)
 
 
 def estimate_cost(
@@ -234,7 +242,8 @@ def estimate_cost(
 
     Args:
         model: Model key from PRICING dict
-        tokens_in: Input tokens (not counting cache)
+        tokens_in: 입력 합계 (캐시 읽기·쓰기 포함). API usage 의 input_tokens 는 캐시를 뺀 값이라 그대로 넘기면
+            캐시만큼 또 빠진다 — API 응답에는 usage_cost 를 쓴다 (12-31)
         tokens_out: Output tokens
         cache_hit_tokens: Input tokens from cache hit (charged at reduced rate)
         cache_write_tokens: Input tokens added to cache (charged at write rate)
@@ -271,7 +280,7 @@ def estimate_cost(
     if cache_hit_tokens > 0 and p["cache_read"]:
         cost += (cache_hit_tokens / 1_000_000) * p["cache_read"]
 
-    return round(cost, 6)
+    return round(cost * _long_factor(p, tokens_in), 6)
 
 
 if __name__ == "__main__":

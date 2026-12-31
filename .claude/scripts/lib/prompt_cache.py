@@ -9,8 +9,29 @@ prompt_cache.py — Anthropic prompt caching helper.
   4. cache_control_block() — 단일 블록에 cache_control 붙임
 """
 
-import re
 from typing import Literal, Optional
+
+from pricing import rates_for
+
+# 모델별 캐시 최소 길이 (공식 prompt-caching 문서 «Cache limitations» · 12-31 확인) · 가장 긴 접두사 우선
+_MIN_TOKENS = {
+    "claude-fable-5": 512, "claude-mythos-5": 512, "claude-opus-5": 512, "claude-haiku-5-5": 512,
+    "claude-sonnet-5": 1024, "claude-sonnet-5-5": 512, "claude-sonnet-5-6": 512,
+    "claude-opus-4-8": 1024, "claude-sonnet-4-6": 1024, "claude-opus-4-7": 2048,
+    "claude-opus-4-6": 4096, "claude-opus-4-5": 4096, "claude-haiku-4-5": 4096,
+}
+
+
+def min_cacheable_tokens(model: str = "") -> int:
+    """이 길이보다 짧은 프롬프트는 오류 없이 캐시되지 않는다. 모르는 모델 = 1024 (종전 값)."""
+    hit = max((k for k in _MIN_TOKENS if (model or "").startswith(k)), key=len, default=None)
+    return _MIN_TOKENS[hit] if hit else 1024
+
+
+def _read_ratio(model: str = "") -> float:
+    """캐시 읽기 배율 = 단가 정본의 읽기 단가 ÷ 입력 단가 · 모르는 모델 = 표준 0.1."""
+    p = rates_for(model) or {}
+    return p["cache_read"] / p["input"] if p.get("cache_read") and p.get("input") else 0.1
 
 
 def cache_control_block(text: str, ttl: Literal["5m", "1h"] = "5m") -> dict:
@@ -37,13 +58,14 @@ def cache_control_block(text: str, ttl: Literal["5m", "1h"] = "5m") -> dict:
     return block
 
 
-def estimate_cached_tokens(blocks: list[str]) -> dict:
+def estimate_cached_tokens(blocks: list[str], model: str = "") -> dict:
     """
     블록별 토큰 추정 (char / 4 근사치).
-    Anthropic 캐시 최소 요건: 1024 토큰 이상.
+    캐시 최소 요건은 모델마다 다르다 (min_cacheable_tokens).
 
     Args:
         blocks: 텍스트 블록 리스트
+        model: 모델 이름
 
     Returns:
         {"total": int, "cacheable": int, "cache_ratio": float, "warnings": [str]}
@@ -53,9 +75,10 @@ def estimate_cached_tokens(blocks: list[str]) -> dict:
     cacheable_tokens = total_tokens
     warnings = []
 
-    if cacheable_tokens < 1024:
+    least = min_cacheable_tokens(model)
+    if cacheable_tokens < least:
         warnings.append(
-            f"Warning: cacheable tokens ({cacheable_tokens}) < 1024 minimum. "
+            f"Warning: cacheable tokens ({cacheable_tokens}) < {least} minimum. "
             "Cache will not be created. Consider combining blocks."
         )
 
@@ -195,12 +218,13 @@ def estimate_caching_savings(
     cacheable_tokens_per_call: int,
     total_tokens_per_call: int,
     hours_window: float = 24.0,
+    model: str = "",
 ) -> dict:
     """
     N시간 동안의 caching 절감률 추정.
 
     Cache write: cacheable_tokens × 1.25
-    Cache hit: cacheable_tokens × 0.1
+    Cache hit: cacheable_tokens × 모델별 읽기 배율 (0.025~0.1 · 단가 정본)
     Cache miss (5분 후 재생성): cacheable_tokens × 1.25
 
     Args:
@@ -208,6 +232,7 @@ def estimate_caching_savings(
         cacheable_tokens_per_call: 호출당 캐시 가능 토큰
         total_tokens_per_call: 호출당 전체 토큰
         hours_window: 시간 범위 (기본 24h)
+        model: 모델 이름
 
     Returns:
         {
@@ -215,7 +240,7 @@ def estimate_caching_savings(
             "cacheable_tokens_per_call": int,
             "total_tokens_per_call": int,
             "cache_write_cost": float,  # (tokens × 1.25)
-            "cache_hit_cost": float,  # (tokens × 0.1)
+            "cache_hit_cost": float,  # (tokens × 읽기 배율)
             "average_cost_per_call": float,
             "savings_ratio": float,
             "notes": str
@@ -225,7 +250,7 @@ def estimate_caching_savings(
     # 24시간 = 288회 가능 (5분마다 캐시 갱신 필요)
 
     cache_write_cost = cacheable_tokens_per_call * 1.25
-    cache_hit_cost = cacheable_tokens_per_call * 0.1
+    cache_hit_cost = cacheable_tokens_per_call * _read_ratio(model)
     no_cache_cost = cacheable_tokens_per_call * 1.0
 
     # 초기 write + (N-1) hits 가정
