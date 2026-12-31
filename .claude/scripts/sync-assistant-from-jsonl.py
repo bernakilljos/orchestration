@@ -52,6 +52,7 @@ def main() -> int:
             "AND content_hash IS NOT NULL"
         ).fetchall()
     )
+    tagged = any(r[1] == "tags" for r in c.execute("PRAGMA table_info(conversations)"))
     added = 0
     # 최근 5 jsonl 만 sync (부하 절감)
     # 훅 stdin 이 준 이번 세션 transcript 만 sync. 없을 때만 최근 5 jsonl (2026-09-19: 306MB 옛 파일을 매 Stop 마다 읽었다)
@@ -117,8 +118,9 @@ def main() -> int:
                     if _ts:
                         # "2026-09-30T00:22:04.982Z" → "2026-09-30 00:22:04"
                         _ts = _ts.replace("T", " ").replace("Z", "").split(".")[0]
+                    # 01-01: 스킬 본문처럼 Claude Code 가 넣은 줄(isMeta)도 role 은 user 다 → 저장한 뒤 표시를 남겨 읽는 쪽이 사용자 말과 가른다
                     if _ts:
-                        c.execute(
+                        cur = c.execute(
                             "INSERT INTO conversations"
                             "(session_id,turn,role,content,content_hash,tokens,ts) "
                             "VALUES(?,?,?,?,?,?,?)",
@@ -127,12 +129,15 @@ def main() -> int:
                     else:
                         # ★시각이 없으면 **지어내지 않는다** — 기본값(적재 시각)에 맡기고
                         #   그 사실이 집계에서 «오늘»로 보이는 것은 감수한다(A8).
-                        c.execute(
+                        cur = c.execute(
                             "INSERT INTO conversations"
                             "(session_id,turn,role,content,content_hash,tokens) "
                             "VALUES(?,?,?,?,?,?)",
                             (sid, turn, rtype, text, ch, len(text) // 4)
                         )
+                    # tags 칸이 없는 표에서는 표시를 건너뛴다 — 여기서 실패하면 그 기록 파일의 나머지 대화가 저장되지 않는다
+                    if tagged and rec.get("isMeta"):
+                        c.execute("UPDATE conversations SET tags='meta' WHERE rowid=?", (cur.lastrowid,))
                     added += 1
         except Exception as e:
             print(f"[skip jsonl] {jp}: {e}", file=sys.stderr)

@@ -3465,7 +3465,19 @@ def _atomic_json_raw(path: Path, obj, root: Path = None) -> bool:
         _own_unlink(tmp)                                 # 50차: 신원이 그대로인 내 파일만 (부모 교체 뒤 다른 파일 보존)
 
 
-_HELD_KINDS = ("changed-held", "pinned", "pin-error", "unsafe-held", "kit-uncommitted", "special-held", "force-held")
+def _git_ignored(rels: list) -> set:
+    """git 이 제외하는(.gitignore) 파일만 골라낸다 · 확인 못 하면 빈 집합 = 종전처럼 «미커밋» 으로 보인다."""
+    if not rels:
+        return set()
+    try:
+        r = subprocess.run(["git", "-C", str(KIT), "check-ignore", "-z", "--stdin"], input="\0".join(rels).encode("utf-8", "surrogateescape"),
+                           capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    return {x for x in r.stdout.decode("utf-8", "surrogateescape").split("\0") if x} & set(rels) if r.returncode == 0 else set()
+
+
+_HELD_KINDS = ("changed-held","pinned", "pin-error", "unsafe-held", "kit-uncommitted", "special-held", "force-held")
 
 
 def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
@@ -3989,6 +4001,10 @@ def _merge_one_body(target: Path, apply: bool, only: set, force: bool) -> int:
         _record_apply(target, "전체 병합")
     mode = "APPLY" if apply else "DRY-RUN"
     print(f"=== merge-to-target [{mode}] {target}")
+    _ign = _git_ignored(stats["kit-uncommitted"])         # 01-01: 커밋될 수 없는 파일이 매번 «미커밋» 으로 떠 진짜 미커밋을 가렸다
+    if _ign:
+        stats["kit-uncommitted"] = [r for r in stats["kit-uncommitted"] if r not in _ign]
+        stats["kit-ignored"] = sorted(_ign)
     for k, v in stats.items():
         print(f"  {k:14} {len(v)}")
     for rel in stats["target-custom"]:

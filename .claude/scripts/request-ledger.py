@@ -1844,11 +1844,31 @@ def running_gate_tasks(transcript_path: str) -> list:
     return out
 
 
+def _item_closed(st: dict, cid: str) -> bool:
+    """R<n>#<항목> 후보가 원장에서 이미 done·na 인가 — 확인 못 하면 False (후보를 숨기지 않는 쪽).
+    01-01 실측: 저장된 runnable 은 queue 를 다시 돌릴 때만 갱신돼, 방금 닫은 항목을 Stop 이 «실행 가능» 이라며 착수를 요구했다."""
+    rid, _, n = cid.partition("#")
+    if not n.isdigit():
+        return False
+    try:                                                 # 생산자 ai-collab-report._open_queue 와 같은 연결: 설명 머리 [R…] 가 협업 번호면 그 번호, 아니면 원장 번호
+        known = st.get("requests") or {}
+        lid = ((known.get(rid) or {}).get("linked") or {}).get("ledger_id")
+
+        def of(r: dict) -> str:
+            m = re.match(r"\s*\[([A-Z]{1,2}\d+)\]", str(r.get("desc") or ""))
+            return m.group(1) if m and (m.group(1) in known or m.group(1) == rid) else str(r.get("id") or "")
+        own = [r for r in _load().get("requests") or [] if isinstance(r, dict) and (r.get("id") == lid if lid else of(r) == rid)]
+        states = [x.get("state") for r in own for x in r.get("items") or [] if str(x.get("i")) == n]
+    except Exception:  # noqa: BLE001 — 원장을 못 읽으면 종전처럼 열린 후보로 둔다
+        return False
+    return bool(states) and all(s in ("done", "na") for s in states)
+
+
 def _candidate_open(st: dict, cid: str) -> bool:
     """저장된 후보가 지금도 실행 가능한가 — 끝남·외부 담당·남은 기준이 전부 외부 대기/확인됨이면 아님 (재계산 없이 상태만 대조)."""
     key = cid.split("@", 1)[1] if "@" in cid else ""
     if not key:
-        return True
+        return not _item_closed(st, cid)
     seen = (st.get("review_items_seen") or {}).get(key) or {}
     if key in (st.get("review_items_done") or {}) or seen.get("owner") == "external":
         return False
@@ -4051,13 +4071,14 @@ def _collab_pending_lines(max_age_h: float = 6.0) -> list:
         return []
 
 
-def _collab_unblocked(lines: list) -> list:
+def _collab_unblocked(lines: list, held=()) -> list:
     """12-25 실측(세션 116ad088 · 16:1x~16:4x 매 턴 재안내): 리뷰가 선행 의존(유료 승인·앞 Q)으로 외부 차단을 인정한 협업 항목
     (R798~R801·R803 · 리뷰 뒤 응답이 문서뿐이라 응답 계약상 계속 pending)을 막힘으로 기록할 길이 없었다 →
     후보와 같은 규칙(dispatch-end --result cancelled --evidence "BLOCKED: …" · 강한 범주 · TTL · dispatch_recent_blocked)으로
-    «R<n>#collab» 를 기록한 요청 번호의 줄만 뺀다. 조회 실패 = 빼지 않음 (종전 동작 · 숨기지 않는 쪽)."""
+    «R<n>#collab» 를 기록한 요청 번호의 줄만 뺀다. 조회 실패 = 빼지 않음 (종전 동작 · 숨기지 않는 쪽).
+    held = 지금 유효한 hold-next 보류 (01-01 실측: 안내가 권한 hold-next 를 접수하고도 같은 줄을 곧바로 다시 내밀었다)."""
     try:
-        blocked = {c.split("#")[0] for c in dispatch_recent_blocked() if str(c).endswith("#collab")}
+        blocked = {str(c).split("#")[0] for c in (*dispatch_recent_blocked(), *held) if str(c).endswith("#collab")}
     except Exception:  # noqa: BLE001
         return list(lines)
     out = []
@@ -4528,7 +4549,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     #   Stop 은 «정상 대기» 로 통과(이 경로가 미처리 리뷰를 보지 않음)
     if not run and (gate_bg or mine):
         _pl = _collab_pending_lines()
-        _pl = _collab_unblocked(_pl)          # 12-25: «R<n>#collab» BLOCKED 기록 = 안내에서 뺌
+        _pl = _collab_unblocked(_pl, held)    # 12-25: «R<n>#collab» BLOCKED 기록·유효한 보류 = 안내에서 뺌
         if _pl:
             run = [{"id": "collab-pending", "text": "협업 미처리 " + " | ".join(_pl[:4])
                     + " — 원격 리뷰 전문을 읽고 판정 반영·보완 개발·보고 (리뷰 반영 병합은 게이트 뒤 · 읽기·대조·보고 초안은 지금) · "

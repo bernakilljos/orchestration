@@ -123,7 +123,7 @@ def run(ctx):
         ok, why = _safe_to_clear(cwd)
         _seen()
         if ok is True:
-            verdict = f"지금 /clear 해도 안전 ({why}) - 0초에 비워지고 새 세션이 최근 24h 작업 자동 복구."
+            verdict = f"지금 /clear 해도 안전 ({why}) - 0초에 비워지고 새 세션이 최근 24h 작업 자동 복구. 인계 저장(next-actions.md)까지 확인했을 때만 권한다."
         elif ok is False:
             verdict = f"지금은 /clear 보류 - {why}. 커밋 먼저."
         else:

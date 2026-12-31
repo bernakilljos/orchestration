@@ -149,3 +149,29 @@ def test_same_size_same_mtime_different_content_is_overwritten(tmp_path):
     rc, out = _run(_harness(tmp_path, copy_works=True), tmp_path)
     assert rc == 0 and "DONE" in out, out
     assert dst.read_text(encoding="utf-8") == "source-x-content", "크기·시각 같은 변조 파일이 덮어써지지 않음"
+
+
+@windows
+def test_command_names_match_the_sync_table(tmp_path):
+    """01-01: 설치가 붙이는 명령 이름은 동기화 정본(sync-plugins.py RENAME_MAP)과 같아야 한다 — 다르면 접두사 없는 명령이 하나씩 더 생긴다."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("sp_names", ROOT / ".claude/scripts/sync-plugins.py")
+    sp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sp)
+    want = set()
+    for f in (ROOT / "plugins").glob("*/commands/*.md"):
+        if f.parts[-3] == "_template":
+            continue
+        d = tmp_path / "plugins" / f.parts[-3] / "commands"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f.name).write_text("x", encoding="utf-8")
+        want.add(sp.RENAME_MAP.get(f"{f.parts[-3]}/commands/{f.name}", f.name))
+    s = Path(os.environ.get("CORE_SRC") or CORE).read_bytes().decode("utf-8").replace("\r\n", "\n")      # CORE_SRC = 이전 판 역검증
+    loop = s[s.index('  for /d %%P in ("%TARGET%\\plugins\\*")'):s.index("  echo       plugins/*/{commands")]
+    body = "\n".join(ln for ln in loop.splitlines() if not ln.lstrip().startswith("rem "))
+    (tmp_path / ".claude" / "commands").mkdir(parents=True)
+    bat = tmp_path / "names.bat"
+    bat.write_bytes(f'@echo off\nsetlocal enabledelayedexpansion\nset "TARGET={tmp_path}"\n{body}\nexit /b 0\n'.replace("\n", "\r\n").encode("utf-8"))
+    rc, out = _run(bat, tmp_path)
+    got = {p.name for p in (tmp_path / ".claude" / "commands").glob("*.md")}
+    assert rc == 0 and len(want) > 100 and got == want, (sorted(got ^ want), out)      # noqa: PLR2004 — 표본 하한 (명령 180개 안팎)

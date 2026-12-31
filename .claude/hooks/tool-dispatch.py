@@ -790,9 +790,12 @@ def _turn_activity(transcript_path: str, tail_bytes: int = 4_000_000) -> dict:
             continue
         if isinstance(j, dict):
             rows.append(j)
+    working = False                                  # 직전 assistant 줄이 도구 호출 중 = 턴이 아직 끝나지 않음
     for i, j in enumerate(rows):
         t = j.get("type")
         boundary = False
+        if t == "assistant":
+            working = (j.get("message") or {}).get("stop_reason") == "tool_use"
         # 예약 지시(CronCreate)는 isMeta + wakeupSource 로 들어온다 (실측 4bcf3257 14992·15231) · 훅 출력(hookText)은 경계 아님
         if t == "user" and (not j.get("isMeta") or j.get("wakeupSource")) and not j.get("hookText") and j.get("rowSource") != "hook":
             c = (j.get("message") or {}).get("content")
@@ -801,7 +804,8 @@ def _turn_activity(transcript_path: str, tail_bytes: int = 4_000_000) -> dict:
             has_result = isinstance(c, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in c)
             boundary = bool(txt.strip()) and not has_result and not txt.lstrip().startswith("Stop hook feedback")
         elif t == "queue-operation" and "<task-notification>" in str(j.get("content") or ""):
-            boundary = True
+            # 01-01 실측(43944·43961): 알림은 도착(enqueue)과 처리(remove) 때 두 번 적힌다 · 작업 도중의 알림까지 경계로 세면 앞의 개발이 «0건» 이 된다
+            boundary = j.get("operation") != "remove" and not working
         if boundary:
             start, key, start_ts = i + 1, str(j.get("uuid") or j.get("timestamp") or i), str(j.get("timestamp") or "")
     dev = holds = tools = 0

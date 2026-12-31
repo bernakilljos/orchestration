@@ -116,6 +116,9 @@ rem <<< plugins-copy
         if /i "!BASENAME!"=="make.md"    set "DEST=%TARGET%\.claude\commands\!PREFIX!-make.md"
         if /i "!BASENAME!"=="status.md"  set "DEST=%TARGET%\.claude\commands\!PREFIX!-status.md"
         if /i "!BASENAME!"=="install.md" set "DEST=%TARGET%\.claude\commands\!PREFIX!-install.md"
+        rem 01-01: 정본 sync-plugins.py RENAME_MAP 과 같은 이름 - 빠져 있어 /setup /ssh /deploy /mobile /tmux 가 접두사 없이 하나씩 더 생겼다
+        if /i "!BASENAME!"=="auth.md"    set "DEST=%TARGET%\.claude\commands\!PREFIX!-auth.md"
+        if /i "!PLUGIN_NAME!"=="exec_remote" set "DEST=%TARGET%\.claude\commands\exec_remote-!BASENAME!"
         if not exist "!DEST!" copy /Y "%%F" "!DEST!" >nul 2>&1
       )
     )

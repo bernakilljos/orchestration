@@ -531,6 +531,31 @@ def test_candidate_open_matches_producer(rl, states, indep, expect):
     assert rl._candidate_open(st, f"R5099@{K_DEV}") is expect
 
 
+@pytest.mark.parametrize("linked", [True, False])
+@pytest.mark.parametrize("n,expect", [(1, False), (2, False), (3, True), (9, True)])
+def test_numbered_candidate_closes_with_its_ledger_item(rl, monkeypatch, linked, n, expect):
+    """01-01 실측: 원장에서 닫은 R796#4 가 queue 를 다시 돌릴 때까지 «실행 가능» 후보로 남았다. 없는 항목(9)은 숨기지 않는다."""
+    items = [{"i": 1, "state": "done"}, {"i": 2, "state": "na"}, {"i": 3, "state": "open"}]
+    other = {"id": "R5099", "desc": "[R5098] 같은 번호의 다른 일", "items": [{"i": k, "state": "open"} for k in (1, 2, 3)]}
+    monkeypatch.setattr(rl, "_load", lambda: {"requests": [other, {"id": "R6001", "desc": "[R5099] 협업", "items": items}]})
+    st = {"requests": {"R5098": {}, "R5099": {"linked": {"ledger_id": "R6001"}} if linked else {}}}
+    assert rl._candidate_open(st, f"R5099#{n}") is expect
+
+
+def test_numbered_candidate_stays_open_when_any_row_of_that_number_is_open(rl, monkeypatch):
+    """01-01 점검: 생산자는 머리 [R…] 행과 같은 번호의 원장 행을 둘 다 후보로 낸다 — 한쪽만 닫혔으면 남은 일이다."""
+    rows = [{"id": "R5099", "desc": "머리 없음", "items": [{"i": 1, "state": "open"}]}, {"id": "R6001", "desc": "[R5099] 협업", "items": [{"i": 1, "state": "done"}]}]
+    monkeypatch.setattr(rl, "_load", lambda: {"requests": rows})
+    assert rl._candidate_open({"requests": {"R5099": {}}}, "R5099#1") is True
+
+
+def test_numbered_candidate_stays_open_when_the_ledger_is_unreadable(rl, monkeypatch):
+    def broken():
+        raise ValueError
+    monkeypatch.setattr(rl, "_load", broken)
+    assert rl._candidate_open({}, "R5099#1") is True
+
+
 def test_resource_hold_measured_low_refused_contrast(rl, monkeypatch):
     """대조 (12-22): 같은 «자원: CPU 부하 · 개발 단계 완료» 라도 실측이 낮으면 보류 거부 (rc 4)."""
     for _k in ("usage", "memory", "cpu"):

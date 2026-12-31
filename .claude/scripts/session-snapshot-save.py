@@ -74,8 +74,21 @@ def _other_status() -> str:
     return "\n".join([head, *r["files"][:40], *more])
 
 
+def _said_recently() -> str:
+    """사용자가 한 말 최근 5개 — 고르는 규칙은 이어받기 도구(resume-last-24h.last_prompts)와 같은 것.
+    01-01 실측: 작업 도중에 보낸 말은 hook-trace.log 에 남지 않아 22:08 의 두 마디가 스냅샷에서 빠졌다."""
+    import importlib.util as ilu
+    try:
+        spec = ilu.spec_from_file_location("_sss_resume", ROOT / ".claude" / "scripts" / "resume-last-24h.py")
+        rl = ilu.module_from_spec(spec)
+        spec.loader.exec_module(rl)
+        return "\n".join(f"- [{ts}] {' '.join(said.split())[:160]}" for said, ts in rl.last_prompts(5, rl.DB))
+    except Exception:  # noqa: BLE001 — 이 칸 때문에 스냅샷 저장이 멈추면 안 된다 (빈 글이면 종전 기록을 쓴다)
+        return ""
+
+
 def main() -> None:
-    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    now =datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     if _run(["git", "rev-parse", "--is-inside-work-tree"]).strip() == "true":
         git_log = _run(["git", "log", "--oneline", "-10"])
         git_status = _run(["git", "status", "--short"])
@@ -94,10 +107,10 @@ def main() -> None:
         for f in sorted(pending_dir.glob("*.md"))[:30]:
             pending_items.append(f.name)
 
-    # 직전 세션의 사용자 지시 — hook-trace.log 에서 실측 (하드코딩 금지)
-    recent_prompts = "(기록 없음)"
+    # 직전 세션의 사용자 지시 — 대화 DB 에서, 없으면 hook-trace.log 에서 실측 (하드코딩 금지)
+    recent_prompts = _said_recently() or "(기록 없음)"
     trace = ROOT / ".claude" / "logs" / "hook-trace.log"
-    if trace.exists():
+    if recent_prompts == "(기록 없음)" and trace.exists():
         lines = []
         try:
             for ln in trace.read_text(encoding="utf-8", errors="replace").splitlines()[-400:]:

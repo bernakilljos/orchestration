@@ -27,7 +27,7 @@ features=(
 "/security - /sec-scan (OWASP-gitleaks-semgrep — ISMS-P 정합 - 코드 보안 스캔 자동)"
 "/analyze-improve (XAI-Zero Trust-RAG-이벤트 아키텍처 개선점 자동 추천)"
 "/rag-graph - /rag-hybrid (Knowledge Graph + Vector DB - 도메인 지식 그래프 검색)"
-"/effort-mythos (Fable 5 Mythos-class - Opus 실패 시 vision-heavy-long-running)"
+"/effort-mythos (최신 Fable - Opus 실패 시 vision-heavy-long-running)"
 "/pdf-sign - /pdf-secure (전자서명-직인-암호화-워터마크 — 감사 산출물)"
 "/meeting (녹음 -> Whisper STT -> 요약 -> 회의록 한 번에)"
 "/exec_remote-mobile (아이폰-안드로이드에서 VPS 24/7 접속 - Termius-Blink Shell)"

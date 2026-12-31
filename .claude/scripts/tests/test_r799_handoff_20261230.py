@@ -180,3 +180,95 @@ def test_failed_status_is_unmeasured_even_with_head(tmp_path, monkeypatch):
     text = m.section_handoff({"source": "compact", "sid": "s", "path": str(p)})
     assert "HEAD abc123" in text
     assert text.count("미측정(git 조회 안 됨)") == 2  # noqa: PLR2004
+
+
+@pytest.mark.parametrize("src,want", [("typed", "말"), ("queued", "말"), ("system", "")])
+def test_words_sent_while_working_are_the_users(src, want):
+    """01-01 실측: 작업 도중에 보낸 말(queued)이 사용자 글 272개 중 108개였는데 목표 칸에서 빠졌다."""
+    assert _reader()._asked({"type": "user", "promptSource": src, "origin": {"kind": "human"}, "message": {"role": "user", "content": "말"}}) == want
+
+
+@pytest.mark.parametrize("tail", [10**6, 60])
+def test_goal_follows_the_time_said_not_the_line_order(tmp_path, monkeypatch, tail):
+    """01-01 실측: 13:15 에 한 말이 13:08 에 한 말들보다 앞줄에 적혀, 가장 최근 말이 목표에서 빠졌다."""
+    m = _reader()
+    rows = [{"type": "user", "promptSource": "queued", "timestamp": f"2026-12-31T13:{t}:00Z", "message": {"role": "user", "content": f"말 {t}"}} for t in ("15", "05", "06", "07", "08")]
+    p = tmp_path / "t.jsonl"
+    p.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n" + "{}\n" * 40, encoding="utf-8")
+    monkeypatch.setattr(m, "_TAIL_BYTES", tail)
+    assert m._read_transcript(str(p))["asks"][-3:] == ["말 07", "말 08", "말 15"]
+
+
+def test_goal_is_filled_from_before_the_tail(tmp_path, monkeypatch):
+    """01-01 실측(58MB 기록): 끝부분에 사용자 말이 2개뿐이면 앞에 있는 말을 찾지 않아 목표 칸이 2개였다."""
+    m = _reader()
+    said = [json.dumps({"type": "user", "promptSource": "typed", "timestamp": f"2027-01-01T00:0{i}:00Z", "message": {"role": "user", "content": f"말 {i}"}}, ensure_ascii=False) for i in range(5)]
+    p = tmp_path / "t.jsonl"
+    p.write_text("\n".join([*said[:3], "{}\n" * 200, *said[3:]]), encoding="utf-8")
+    monkeypatch.setattr(m, "_TAIL_BYTES", 500)
+    assert m._read_transcript(str(p))["asks"] == ["말 2", "말 3", "말 4"]
+
+
+def test_last_prompts_are_the_users_words(tmp_path, monkeypatch):
+    """01-01 실측(압축 직후): «마지막 사용자 지시 3개» 가 훅 안내 2건과 에이전트 보고 1건으로 채워졌다."""
+    import sqlite3
+    m = _reader()
+    db = tmp_path / "o.db"
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE conversations (role TEXT, content TEXT, ts TEXT, tags TEXT)")
+    said = ["하나", "둘", '<pasted_content id="a">\n셋', "넷", "Stop hook feedback: x", '<agent-message from="a">', "[10분 주기 점검]", "<task-notification>", ""]
+    c.executemany("INSERT INTO conversations VALUES ('user', ?, ?, NULL)", [(s, f"2026-12-31 13:0{i}:00") for i, s in enumerate(said)])
+    c.commit()
+    c.close()
+    monkeypatch.setattr(m, "DB", db)
+    assert [ln.split("] ", 1)[1] for ln in m.section_last_prompts().splitlines() if ln.startswith("  - ")] == ["넷", '<pasted_content id="a"> 셋', "둘"]
+
+
+def test_skill_text_is_not_the_users_words(tmp_path):
+    """01-01 실측(압축 직후): Claude 가 부른 /verify 의 본문이 «마지막 사용자 지시» 첫 칸에 실렸다 — 저장할 때 isMeta 표시가 사라진 탓."""
+    import re
+    import sqlite3
+    home, proj = tmp_path / "home", tmp_path / "proj"
+    (proj / ".claude/state").mkdir(parents=True)
+    logs = home / ".claude/projects" / re.sub(r"[^a-zA-Z0-9]", "-", str(proj))
+    logs.mkdir(parents=True)
+    rows = [{"type": "user", "timestamp": "2027-01-01T00:00:00Z", "message": {"role": "user", "content": "고쳐줘"}},
+            {"type": "user", "isMeta": True, "timestamp": "2027-01-01T00:01:00Z", "message": {"role": "user", "content": [{"type": "text", "text": "# /verify 본문"}]}}]
+    log = logs / "s.jsonl"
+    log.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows), encoding="utf-8")
+    db = proj / ".claude/state/orca.db"
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE conversations (session_id TEXT, turn INTEGER, role TEXT, content TEXT, content_hash TEXT, tokens INTEGER, ts TEXT, tags TEXT)")
+    c.commit()
+    c.close()
+    tool = Path(os.environ.get("SYNC_SRC") or ROOT / ".claude/scripts/sync-assistant-from-jsonl.py")      # SYNC_SRC = 이전 판 역검증
+    r = subprocess.run([sys.executable, "-X", "utf8", str(tool)], capture_output=True, text=True, encoding="utf-8", timeout=60, check=False,
+                       env={**os.environ, "CLAUDE_PROJECT_DIR": str(proj), "HOME": str(home), "USERPROFILE": str(home), "CLAUDE_TRANSCRIPT_PATH": str(log)})
+    assert "added 2" in r.stdout, r.stdout + r.stderr
+    assert [said for said, _ in _reader().last_prompts(3, db)] == ["고쳐줘"]
+
+
+@pytest.mark.parametrize("db", [True, False])
+def test_snapshot_keeps_words_sent_while_working(tmp_path, db):
+    """01-01 실측: 작업 도중에 보낸 말은 hook-trace.log 에 없어 스냅샷의 «사용자 지시» 에서 빠졌다. DB 가 없으면 종전 기록을 쓴다."""
+    import sqlite3
+    s = tmp_path / ".claude" / "scripts"
+    s.mkdir(parents=True)
+    src = Path(os.environ.get("SSS_SRC") or ROOT / ".claude/scripts/session-snapshot-save.py")      # SSS_SRC = 이전 판 역검증
+    shutil.copy(src, s / "session-snapshot-save.py")
+    shutil.copy(ROOT / ".claude/scripts/resume-last-24h.py", s)
+    logs = tmp_path / ".claude" / "logs"
+    logs.mkdir()
+    (logs / "hook-trace.log").write_text("[2026-12-31 15:00:00] user-prompt-auto-planner -> success (0ms) | 첫 말\n", encoding="utf-8")
+    if db:
+        (tmp_path / ".claude" / "state").mkdir()
+        c = sqlite3.connect(tmp_path / ".claude" / "state" / "orca.db")
+        c.execute("CREATE TABLE conversations (role TEXT, content TEXT, ts TEXT, tags TEXT)")
+        c.executemany("INSERT INTO conversations VALUES ('user', ?, ?, NULL)", [("첫 말", "2026-12-31 06:00:00"), ("도중에 한 말", "2026-12-31 13:00:00"), ("Stop hook feedback: x", "2026-12-31 14:00:00")])
+        c.commit()
+        c.close()
+    r = subprocess.run([sys.executable, "-X", "utf8", str(s / "session-snapshot-save.py")], capture_output=True, text=True, encoding="utf-8", timeout=60, check=False,
+                       env={k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", "ORCHESTRATION_ROOT")})
+    assert r.returncode == 0, r.stderr
+    part = (tmp_path / ".claude/context-cache/session-snapshot.md").read_text(encoding="utf-8").split("## 직전 세션의 사용자 지시", 1)[1].split("\n## ", 1)[0]
+    assert [ln.split("] ", 1)[1] for ln in part.splitlines() if ln.startswith("- [")] == (["도중에 한 말", "첫 말"] if db else ["첫 말"])

@@ -970,7 +970,8 @@ _NO_RULE_SUFFIX = {".kt", ".go", ".rs", ".rb", ".swift", ".dart", ".cpp", ".c", 
 # 화면과 무관하다고 아는 파일 — 이 밖의 종류가 하나라도 있으면 «화면 없음»으로 단정하지 않는다 (모르는 화면 형식을 하나씩 적어 막을 수는 없다)
 _PLAIN_SUFFIX = {".md", ".txt", ".rst", ".json", ".jsonl", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".env", ".properties", ".lock", ".csv", ".tsv", ".log", ".sln", ".pyi", ".pyc",
                  ".gitignore", ".gitattributes", ".editorconfig", ".dockerignore", ".db", ".sqlite", ".parquet", ".zip", ".gz", ".pem", ".example", ".sample"}
-_PLAIN_NAME = {"dockerfile", "py.typed", "makefile", "license", "notice", "procfile", "readme", "changelog", "codeowners", ".env"}
+_PLAIN_NAME = {"dockerfile", "py.typed", "makefile", "license", "notice", "procfile", "readme", "changelog", "codeowners", ".env",
+               "license-mit", "license-apache", "copying", "authors", "contributors", "maintainers", "manifest.in", "citation.cff", ".mailmap", ".git-blame-ignore-revs", ".npmrc", ".nvmrc"}   # 둘째 줄 = 저장소 관리 파일 (01-01 공개 저장소 실측: 화면이 없어도 이 파일 때문에 모름이 됐다)
 _RX_HTML = re.compile(r"<!doctype html|<html[\s>]", re.I)
 _RX_TAG = re.compile(r"</?(?:html|body|div|form|table|h[1-6]|input|button|p|ul|span)\b[^<>]*>", re.I)
 # 화면·문서일 수 있다는 단서 — 이것만으로 종류를 정하지는 않지만, 있으면 «화면 없음»으로 단정하지 않는다
@@ -993,7 +994,7 @@ _SRC_RULES.update({k: [("web", re.compile(r"\bres\.render\(|\bres\.sendFile\([^;
 
 # 불러오는 부품 — 화면과 무관하다고 아는 것과 폴더 안의 자기 코드 말고 다른 것이 있으면 «화면 없음»으로 단정하지 않는다 (화면 라이브러리를 하나씩 적어 막을 수는 없다)
 _PY_UI_STD = {"tkinter", "turtle", "turtledemo", "curses", "idlelib", "webbrowser"}
-_PY_PLAIN = {"requests", "httpx", "urllib3", "numpy", "pandas", "scipy", "pydantic", "sqlalchemy", "fastapi", "starlette", "uvicorn", "yaml", "dotenv", "pytest", "psycopg2", "pymysql", "pyodbc", "redis", "celery", "boto3", "anthropic", "openai", "tqdm", "dateutil", "pytz", "cryptography", "jwt"}
+_PY_PLAIN = {"requests", "httpx", "urllib3", "numpy", "pandas", "scipy", "pydantic", "sqlalchemy", "fastapi", "starlette", "uvicorn", "yaml", "dotenv", "pytest", "psycopg2", "pymysql", "pyodbc", "redis", "celery", "boto3", "anthropic", "openai", "tqdm", "dateutil", "pytz", "cryptography", "jwt", "setuptools", "typing_extensions", "click"}
 _JS_PLAIN = {"fs", "path", "os", "http", "https", "url", "util", "crypto", "events", "stream", "buffer", "child_process", "net", "tls", "zlib", "readline", "assert", "process", "timers", "worker_threads", "querystring", "express", "axios", "dotenv", "pg", "mysql2", "redis", "zod", "lodash", "jest", "vitest", "typescript"}
 _NET_PLAIN = ("System", "Microsoft.Extensions", "Microsoft.EntityFrameworkCore", "Microsoft.Data", "Microsoft.AspNetCore", "Newtonsoft.Json", "Dapper", "Xunit", "Serilog")
 _JAVA_PLAIN = ("java", "javax.sql", "javax.persistence", "jakarta.persistence", "org.slf4j", "org.junit", "com.fasterxml.jackson", "lombok")

@@ -179,7 +179,7 @@ def check7_evidence_paths():
         "verify_improvement": ".claude/scripts/verify-improvement.py (sample size gate)",
         "schema_apply_count": "orca.db problem_solutions.apply_count + last_apply_ts (ALTER 완료)",
         "dispatch_registration": ".claude/hooks/prompt-dispatch.py (inject-experience 등록)",
-        "golden_test": ".claude/scripts/golden-test.py (13/13 PASS · test-cache.json)",
+        "golden_test": ".claude/scripts/golden-test.py (결과는 6번 축에서 실제 실행으로 판정)",
         "learning_report": ".claude/scripts/learning-report.py",
         "integrated_audit": ".claude/scripts/integrated-audit.py",
     }

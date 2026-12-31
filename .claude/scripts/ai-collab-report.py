@@ -3218,8 +3218,9 @@ def _peer_claims(fn):
     def wrap(*a, **kw):
         first = (_git("rev-list", "--max-parents=0", "HEAD") or "").split()
         if not first:
+            print("[ai-collab] 첫 커밋을 읽지 못해 다른 작업본 확인 못 함 — 이 작업본 안에서만 중복 착수를 막음", file=sys.stderr)
             return fn(*a, **kw)
-        base = os.environ.get("AI_COLLAB_SHARED_DIR") or os.environ.get("LOCALAPPDATA" if os.name == "nt" else "XDG_STATE_HOME")
+        base =os.environ.get("AI_COLLAB_SHARED_DIR") or os.environ.get("LOCALAPPDATA" if os.name == "nt" else "XDG_STATE_HOME")
         d = (Path(base) if base else Path.home() / ("AppData/Local" if os.name == "nt" else ".local/state")) / "orchestration-claims"
         reg = d / f"{first[-1][:40]}.json"
         pl, fd = _pl(), None
@@ -3235,9 +3236,14 @@ def _peer_claims(fn):
         try:
             try:
                 got = json.loads(reg.read_text(encoding="utf-8"))
-                roots = [x for x in got if isinstance(x, str) and Path(x).is_dir()] if isinstance(got, list) else []
-            except (OSError, ValueError):
+                if not isinstance(got, list):
+                    raise ValueError("목록이 아님")          # 아래에서 알린다
+                roots = [x for x in got if isinstance(x, str) and Path(x).is_dir()]
+            except FileNotFoundError:                      # 첫 실행 = 목록이 아직 없음 (정상)
                 roots = []
+            except (OSError, ValueError) as e:
+                roots = []
+                print(f"[ai-collab] 작업본 목록 읽기 실패({type(e).__name__}) — 다른 작업본 확인 못 함", file=sys.stderr)
             me = _real_path(ROOT)
             peers = [x for x in roots if _clone_id(x) != _clone_id(me)]
             if len(peers) == len(roots):
@@ -3261,8 +3267,10 @@ def _peer_owner(peers, cid: str, sid: str) -> str:
             o = (st.get("claim_owner") or {}).get(cid) or {}
             if o.get("clone") == _clone_id(root) and o.get("sid") != sid and _claim_active(st, cid, root):
                 return o.get("sid") or "세션 모름"
-        except (OSError, ValueError, AttributeError):
+        except FileNotFoundError:                          # 협업 기록이 없는 작업본 = 잡은 것도 없음 (정상)
             continue
+        except (OSError, ValueError, AttributeError) as e:
+            print(f"[ai-collab] 다른 작업본({_clone_id(root)}) 기록 읽기 실패({type(e).__name__}) — 그 작업본의 착수는 확인 못 함", file=sys.stderr)
     return ""
 
 
@@ -3589,7 +3597,13 @@ _ACK_PATH = re.compile(r"\.ai-collab/(requests|reviews)/([A-Z]{1,2}\d{1,6})\.md"
 def _request_done(rid: str) -> str:
     """지시 처리 완료 증거 — 제목에 rid 를 적은 작업 커밋(보고서 게시 커밋 제외) 또는 원장 completed+근거. 없으면 ''.
     원장이 승인 대기·미완료(PARTIAL·BLOCKED)면 커밋이 있어도 '' (끝나지 않은 일을 확정하지 않음)."""
-    req = next((r for r in _load(LEDGER, {}).get("requests", []) if r.get("id") == rid), None)
+    # 01-01: 협업 번호와 원장 번호가 다르면(R792 → 원장 R973 · desc 머리 «[R792]») 원장을 못 찾아 미완료 검사가 빠졌다
+    #   → cmd_report 와 같은 연결 순서(명시 연결 먼저 · 여러 건 = 모호해서 확정 X)
+    reqs = _load(LEDGER, {}).get("requests", [])
+    linked = [r for r in reqs if re.match(r"^\s*\[" + re.escape(rid) + r"\]", r.get("desc") or "")]
+    if len(linked) > 1:
+        return ""
+    req = linked[0] if linked else next((r for r in reqs if r.get("id") == rid), None)
     if req and (req.get("status") == "approval_required" or
                 (req.get("status") != "completed" and req.get("verification") in ("PARTIAL", "BLOCKED", "FAIL"))):
         return ""

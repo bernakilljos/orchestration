@@ -123,16 +123,32 @@ def section_recent_commits() -> str:
     if not lines: return ""
     return _h(f"최근 {CUTOFF_HOURS}h commit") + "\n".join(f"  - {ln}" for ln in lines[:10])
 
-def section_last_prompts() -> str:
-    if not DB.exists(): return ""
+def last_prompts(count: int, db: Path) -> list:
+    """대화 DB 에서 사용자가 직접 한 말 최근 count 개 [(말, 현지 시각)] — 최신이 먼저 · 못 읽으면 빈 목록. 스냅샷(session-snapshot-save.py)도 쓴다."""
+    if not db.exists():
+        return []
+    rows = []
     try:
-        c = sqlite3.connect(DB)
-        rows = c.execute(
-            "SELECT content, ts FROM conversations WHERE role='user' "
-            "ORDER BY ts DESC LIMIT 3"
-        ).fetchall()
-    except Exception:
-        return ""
+        c = sqlite3.connect(db)
+        # 01-01 실측(압축 직후): 훅 안내·에이전트 보고·예약 지시도 role='user' 로 저장돼 3칸을 다 차지했다 → 거르고 고른다 (붙여 넣은 글은 사용자가 보낸 것)
+        cur = c.execute(
+            "SELECT content, COALESCE(datetime(ts, 'localtime'), ts) FROM conversations WHERE role='user' "
+            "AND COALESCE(tags, '') <> 'meta' ORDER BY ts DESC LIMIT 3000"      # meta = Claude Code 가 넣은 스킬 본문 등 (01-01 실측: /verify 본문이 사용자 지시로 실렸다)
+        )
+        for txt, ts in cur:
+            said = (txt or "").strip()
+            if said and (said.startswith("<pasted_content") or not said.startswith(_NOT_USER)):
+                rows.append((said, ts))
+                if len(rows) == count:  # 부른 쪽 제목의 개수만큼
+                    break
+        c.close()
+    except sqlite3.Error:
+        return []
+    return rows
+
+
+def section_last_prompts() -> str:
+    rows = last_prompts(3, DB)
     if not rows: return ""
     out = [_h("마지막 사용자 지시 3개 (최신→과거)")]
     for txt, ts in rows:
@@ -267,11 +283,16 @@ def _asked(r: dict) -> str:
         said = " ".join(str(mid.get("prompt") or "").split())
         return said if who.get("kind", "human") == "human" and not said.startswith(_NOT_USER) else ""
     msg = r.get("message") if isinstance(r.get("message"), dict) else {}
-    if msg.get("role") != "user" or r.get("promptSource", "typed") != "typed" or r.get("isMeta") or r.get("isCompactSummary"):
+    if msg.get("role") != "user" or r.get("promptSource", "typed") not in ("typed", "queued") or r.get("isMeta") or r.get("isCompactSummary"):
         return ""
     body = msg.get("content")
     parts = [body] if isinstance(body, str) else [str(c.get("text") or "") for c in body or [] if isinstance(c, dict) and c.get("type") == "text"]
     return " ".join(t for t in (" ".join(p.split()) for p in parts) if t and not t.startswith(_NOT_USER))
+
+
+def _by_time(asks: list) -> list:
+    """(시각, 말) 을 말한 순서로 — 01-01 실측: 도중에 보낸 말은 더 늦게 한 말이 파일 앞줄에 적히기도 한다."""
+    return [said for _, said in (sorted(asks, key=lambda a: a[0]) if all(t for t, _ in asks) else asks)]
 
 
 def _older_asks(path: str, end: int) -> list:
@@ -290,10 +311,10 @@ def _older_asks(path: str, end: int) -> list:
             continue
         said = _asked(r) if isinstance(r, dict) else ""
         if said:
-            got.append(said)
-            if len(got) >= 3:  # noqa: PLR2004 — 목표 칸에 싣는 개수
+            got.append((str(r.get("timestamp") or ""), said))
+            if len(got) >= 12:  # noqa: PLR2004 — 목표 칸은 3개 · 적힌 순서가 뒤바뀐 만큼 넉넉히 본다
                 break
-    return got[::-1]
+    return _by_time(got[::-1])[-3:]
 
 
 def _read_transcript(path: str) -> dict:
@@ -312,7 +333,7 @@ def _read_transcript(path: str) -> dict:
             continue
         said = _asked(r)
         if said:
-            out["asks"].append(said)
+            out["asks"].append((str(r.get("timestamp") or ""), said))
         msg = r.get("message") if isinstance(r.get("message"), dict) else {}
         body = msg.get("content")
         parts = [{"type": "text", "text": body}] if isinstance(body, str) else [c for c in body or [] if isinstance(c, dict)]
@@ -341,8 +362,9 @@ def _read_transcript(path: str) -> dict:
                     out["fails"][(name, what)] = {"n": n, "why": _why(v), "ok": False}
                 elif (name, what) in out["fails"]:
                     out["fails"][(name, what)]["ok"] = True
-    if not out["asks"] and size > _TAIL_BYTES:
-        out["asks"] = _older_asks(path, size - _TAIL_BYTES)
+    out["asks"] = _by_time(out["asks"])
+    if len(out["asks"]) < 3 and size > _TAIL_BYTES:  # noqa: PLR2004 — 목표 칸은 3개 (01-01 실측: 끝부분에 2개만 있으면 앞의 1개가 빠졌다)
+        out["asks"] = (_older_asks(path, size - _TAIL_BYTES) + out["asks"])[-3:]
     for n in reversed(names[-300:]):                      # 가장 최근 것부터 · 이 프로젝트에 실제로 있는 파일만
         try:
             f = (ROOT / n).resolve()

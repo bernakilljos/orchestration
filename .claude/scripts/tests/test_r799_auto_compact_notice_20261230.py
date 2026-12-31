@@ -90,3 +90,19 @@ def test_rules_reminder_counts_each_session(tmp_path, kind):
                        env={**os.environ, "CLAUDE_PROJECT_DIR": str(root)}, check=True)
     turns = root / ".claude" / "state" / "session-turns.d"
     assert {p.name: p.read_text(encoding="utf-8").strip() for p in turns.glob("*.prompts")} == {"aaa-1.prompts": "2", "bbb-2.prompts": "1"}
+
+
+@pytest.mark.skipif(not shutil.which("bash"), reason="bash 없음")
+def test_clear_is_suggested_only_after_the_save_is_confirmed():
+    """01-01 R799 지시: 저장이 확인된 때만 clear 를 권한다 (작업이 끝났는지만 조건으로 적던 것)."""
+    src = CHECK.read_text(encoding="utf-8")
+    r = subprocess.run([shutil.which("bash"), "-c", "TRIGGER=t\n" + src[src.index("# 6. stdout"):]], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    line = next(ln for ln in r.stdout.splitlines() if "/clear 해도 됩니다" in ln)
+    assert "저장" in line.split("/clear 해도 됩니다")[0] and "권하지 않는다" in line
+
+
+@pytest.mark.parametrize("p", [PY, SH], ids=lambda p: p.name)
+def test_safe_verdict_also_asks_for_the_saved_handoff(p):
+    """01-01 R799 지시: 미커밋 0 만 보고 «clear 해도 안전» 이라고 했다."""
+    line = next(ln for ln in p.read_text(encoding="utf-8").splitlines() if "/clear 해도 안전 (" in ln)
+    assert "인계 저장" in line

@@ -3407,3 +3407,16 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2027-01-01 통합 감사(integrated-audit.py) 판정이 고정 글자라 시험이 실패해도 «VERIFIED · FAILED 0건» 이던 것 → 축별 판정과 건수를 측정값에서 계산 · 등록 안 된 pre-install-lock.sh 를 자동 감지로 안내하던 문구 정정
 - 2027-01-01 R799 이어받기 6칸: 끝 4MB 에 사용자 말이 없으면 64MB 까지 거슬러 찾음(종전 «목표 UNKNOWN») · 실패 이유에 «cannot·no such file·errors·찾을 수 없» 줄을 잡고, 원인을 모르면 «원인을 확인한 뒤 다시 한다» 로 안내
 - 2027-01-01 계약 시험 기록: PowerShell 도구로 돌린 pytest 도 기록한다(종전에는 Bash 만 기록해 Stop 이 통과한 시험을 다시 요구). 이어받기 요약은 «실패 0건» 줄을 이유로 고르지 않고, 비밀값은 먼저 가린 뒤 자른다.
+- 2027-01-01 정지 검사(R375): 원장에서 이미 닫은 항목을 «실행 가능» 이라며 다시 착수하라던 것과, 작업 도중에 온 완료 알림을 새 턴으로 세어 «개발 0건» 으로 막던 것 수정 (request-ledger.py · tool-dispatch.py)
+- 2027-01-01 R799 이어받기 목표: 작업 도중에 보낸 말도 사용자 지시로 세고, 말한 시각 순서로 최근 3개를 고르며, 끝부분에 모자라면 앞에서 채움 (resume-last-24h.py)
+- 2027-01-01 clear 안내: 커밋과 인계 저장(next-actions.md)까지 확인했을 때만 권하도록 문구 정정 (auto-compact-check.sh · inject-compact-reminder) · 저장 여부를 자동으로 검사하지는 않음
+- 2027-01-01 Linux CI 시험 2개의 측정 방식 수정: grep 메모리 시험은 grep 이 살아 있는 동안 최대값을 읽고(기준값 그대로), 상태줄 시험은 렌더 안에서 세지 않는지를 직접 확인(시간 제한 0.5초 → 1.5초)
+- 2027-01-01 화면 판별(design-gate.py discover): 저장소 관리 파일(LICENSE-MIT · MANIFEST.in · .mailmap 등)과 설치용 부품 때문에 화면 없는 솔루션이 «모름» 으로 나오던 것 수정
+- 2027-01-01 Stop 안내: hold-next 로 접수한 협업 지시(R번호#collab)를 보류가 끝날 때까지 다시 내밀지 않음 (request-ledger.py)
+- 2027-01-01 «마지막 사용자 지시»·스냅샷 지시 칸: Claude 가 부른 스킬 본문도 사용자 말에서 뺌 — 저장할 때 tags=meta 로 표시 (sync-assistant-from-jsonl.py)
+- 2027-01-01 «마지막 사용자 지시»·스냅샷 지시 칸: 훅 안내와 에이전트 보고를 거르고, 작업 도중에 보낸 말도 싣고, 현지 시각으로 표시 (resume-last-24h.py · session-snapshot-save.py)
+- 2027-01-01 새 설치의 명령 이름: /setup · /ssh · /deploy · /mobile · /tmux 가 접두사 없이 하나씩 더 생기던 것 수정 — /exec_remote-setup 등만 생김 (setup/modules/01-core.bat) · 이미 설치된 곳에 생긴 파일은 지우지 않음
+- 2027-01-01 규칙 변경: risk-based-planning 의 «모든 플랜에 A/B 2개 안 · 사용자 선택» → «스스로 견주어 추천안으로 진행» (12-28 사용자 지시와 어긋나던 것)
+- 2027-01-01 중복 착수 차단(R796): 같은 PC 의 다른 작업본을 확인하지 못하면(첫 커밋 모름·작업본 목록이나 기록이 깨짐) 그 사실을 알리고 진행 (ai-collab-report.py claim)
+- 2027-01-01 협업 처리 확정(ack): 협업 번호와 원장 번호가 다르면(예: R792 → 원장 R973) 원장이 PARTIAL 인데도 확정되던 것 수정 · 답한 판 기록과 미처리 안내 해제는 report 재등록으로 (ai-collab-report.py)
+- 2027-01-01 전파 표시: .gitignore 로 제외한 파일은 «kit 미커밋» 이 아니라 kit-ignored 로 따로 셈 (merge-to-target.py)

@@ -4,12 +4,13 @@
 운영 원장은 건드리지 않는다 (경로 전부 tmp). 각 단언의 기대값은 하나."""
 import importlib.util
 import json
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "request-ledger.py"
+SCRIPT = Path(os.environ.get("RL_SRC") or Path(__file__).resolve().parents[1] / "request-ledger.py")      # RL_SRC = 이전 판 역검증
 LINES = ["지시 R798: 미처리 → 읽고 실행 (`.ai-collab/requests/R798.md`)",
          "리뷰 R798: 판정 changes_requested → 지적 사항 수정·시험·push·보고",
          "지시 R7981: 미처리 → 읽고 실행 (`.ai-collab/requests/R7981.md`)",
@@ -71,7 +72,6 @@ def test_lookup_error_keeps_all(rl, monkeypatch):
 
 # ── 12-28 결함 점검 D1: 협업 막힘이 90분마다 풀려 새 리뷰가 없는데도 같은 지시를 다시 안내 (stop-gate-loop.log collab-pending 37회) ──
 def _doc(m, kind, rid, mins_ago):
-    import os
     f = m.ROOT / ".ai-collab" / kind / f"{rid}.md"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text("원문", encoding="utf-8")
@@ -119,6 +119,26 @@ def test_candidate_key_ttl_unchanged(rl):
     _doc(rl, "requests", "R798", 600)
     _end(rl, "R798@aaaaaaaaaaaaaaaa", HARD, mins_ago=200)     # 일반 후보는 종전 90분 그대로
     assert rl.dispatch_recent_blocked() == set()
+
+
+def test_accepted_hold_is_not_offered_again(rl, tmp_path, monkeypatch):
+    """01-01 실측: Stop 안내가 권한 hold-next 를 «잠시 보류» 로 접수하고도 바로 다음 Stop 이 같은 지시를 다시 «읽고 실행» 으로 내밀었다."""
+    state = tmp_path / ".claude" / "state"
+    state.mkdir(parents=True)
+    (tmp_path / ".ai-collab").mkdir()
+    (tmp_path / ".ai-collab" / "state.json").write_text("{}", encoding="utf-8")
+    (state / "ai-collab-pending.json").write_text(json.dumps({"ok": True, "at": datetime.now(timezone.utc).isoformat(), "lines": LINES}, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(rl, "LEDGER", state / "request-ledger.json")
+    monkeypatch.setattr(rl, "_auto_file", lambda sid: state / f"auto-{sid}.json")
+    monkeypatch.setattr(rl, "_dev_backlog", lambda *a, **k: [])
+    monkeypatch.setattr(rl, "_memory_state", lambda: "normal")
+    monkeypatch.setattr(rl, "_usage_state", lambda: "normal")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s1")
+    stop = {"session_id": "s1", "hook_event_name": "Stop", "background_tasks": [{"id": "g", "type": "shell", "status": "running", "command": "python gate-isolated.py"}]}
+    assert LINES[0] in rl.independent_next(stop, {"requests": []})
+    assert rl.cmd_hold_next("R798#collab", "외부/사용자 결정: 남은 항목은 사용자 유료 승인이 필요함") == 0
+    said = rl.independent_next(stop, {"requests": []})
+    assert (LINES[0] in said, LINES[2] in said) == (False, True)
 
 
 def test_stop_text_tells_how_to_record(rl):

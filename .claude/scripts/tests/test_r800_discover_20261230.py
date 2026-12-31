@@ -60,6 +60,8 @@ def test_finds_each_kind(tmp_path, files, kinds):
     {"job.py": "print(1)\n", "node_modules/x/package.json": '{"dependencies":{"vue":"1"}}', ".claude/a.html": "<html>",
      "plugins/exec_orch/p.md": "x", "plugins/v/check.html": "<html>"},   # 남의 파일·전파된 키트
     {"lib/core.py": "import os\n", "lib/py.typed": ""},      # 12-31 타입 표식(PEP 561)은 화면 단서가 아니다
+    {"cli.py": "import click\n", "setup.py": "from setuptools import setup\n", "MANIFEST.in": "x", "LICENSE-MIT": "x", "MAINTAINERS": "x", "CITATION.cff": "x",
+     ".mailmap": "x", ".git-blame-ignore-revs": "x", ".npmrc": "x"},      # 01-01 저장소 관리 파일과 설치용 부품
 ])
 def test_no_screen_is_skip(tmp_path, files):
     rc, r = _run(_make(tmp_path, files))

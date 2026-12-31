@@ -1158,6 +1158,19 @@ def test_record_kit_uncommitted_only_is_no_change_not_all_held(env, monkeypatch)
     assert pv["status"] == "no-change" and pv["kit_uncommitted"] == 1
 
 
+def test_gitignored_kit_files_are_not_listed_as_uncommitted(env, monkeypatch, capsys):
+    """01-01: .gitignore 로 제외한 파일(실측 19개)이 전파마다 «kit 미커밋» 으로 떠 진짜 미커밋 파일이 묻혔다."""
+    m, tgt, _ = env
+    _git_kit(m, m.KIT)
+    (m.KIT / ".gitignore").write_text(".claude/rules/제외/\n", encoding="utf-8")
+    (m.KIT / ".claude/rules/제외").mkdir()
+    (m.KIT / ".claude/rules/제외/a.md").write_text("받은 것\n", encoding="utf-8")
+    (m.KIT / ".claude/rules/new.md").write_text("미추적\n", encoding="utf-8")
+    _run_args(m, monkeypatch, tgt)
+    held = [ln for ln in capsys.readouterr().out.splitlines() if "보류(kit 미커밋" in ln]
+    assert len(held) == 1 and "1개: .claude/rules/new.md" in held[0] and "제외" not in held[0], held
+
+
 
 # ---- R375 50차 P0: 공통 임시 파일 소유권 · 복구 원장 하드 링크·짧은 쓰기 · 상태줄 추출 상한·자식 격리 ----
 

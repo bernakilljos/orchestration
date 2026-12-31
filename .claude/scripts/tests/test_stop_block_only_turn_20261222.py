@@ -361,3 +361,17 @@ def test_recent_blocked_only_some_rest_still_blocked(tmp_path):
     rc, err = _stop(tmp_path, _setup(tmp_path, rows, cfg))
     assert rc == 2, err
     assert "R375@bbbb2222" in err and "R375@aaaa1111" not in err
+
+
+# 01-01 실측(세션 7885c357 43944~43976): 하위 에이전트 보고를 받아 고치는 도중에 같은 완료 알림이 처리(remove)로 한 번 더 적혀
+#   «개발 0건 · 도구 0회» 로 막음 → 처리 기록과 작업 도중의 알림은 턴 경계가 아니다
+@pytest.mark.parametrize("op,mid,rc_want", [("remove", True, 0), ("enqueue", True, 0), ("enqueue", False, 2), ("remove", False, 0)])
+def test_notice_during_the_work_does_not_reset_the_turn(tmp_path, op, mid, rc_want):
+    edit = json.loads(_tool("2026-12-22T10:20:01.000Z", "Edit", {"file_path": "x.py"}))
+    edit["message"]["stop_reason"] = "tool_use"
+    done = json.loads(_text("2026-12-22T10:20:02.000Z", "고쳤습니다"))
+    done["message"]["stop_reason"] = "end_turn"
+    notice = {**json.loads(_notify("2026-12-22T10:20:03.000Z")), "operation": op}
+    rows = [_cron("2026-12-22T10:20:00.000Z", "u-w"), *(_row(**r) for r in ([edit, notice, done] if mid else [edit, done, notice]))]
+    rc, err = _stop(tmp_path, _setup(tmp_path, rows, {}))
+    assert rc == rc_want, err

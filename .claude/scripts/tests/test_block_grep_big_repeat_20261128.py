@@ -9,6 +9,7 @@ import json
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -76,7 +77,6 @@ def test_run_returns_deny_json():
     assert hs["permissionDecision"] == "deny" and "2500" in hs["permissionDecisionReason"]
 
 
-@pytest.mark.skipif(not shutil.which("grep"), reason="grep 없음")
 def _linux_peak_mb(pid):
     """Linux 커널이 기록한 프로세스 최대 상주 메모리(/proc/<pid>/status VmHWM · kB) → MB · 없거나 못 읽으면 None."""
     try:
@@ -116,33 +116,42 @@ def test_peak_is_read_after_exit_without_sampling():
     assert (_win_peak_mb(p._handle) or 0) >= 60
 
 
-def test_mechanism_superlinear_small_bounds(tmp_path):
+@pytest.mark.skipif(not shutil.which("grep"), reason="grep 없음")
+def test_mechanism_superlinear_small_bounds():
     """작은 상한으로만 실제 grep 피크를 잰다 (자식 PID 만 · 400MB 넘으면 그 PID 만 종료)."""
     psutil = pytest.importorskip("psutil")
-    f = tmp_path / "s.json"
-    f.write_text('{"prompt": "' + "x" * 3000 + '"}\n', encoding="utf-8")
+    text = ('{"prompt": "' + "x" * 3000 + '"}\n').encode()
 
     def peak(n):
-        p = subprocess.Popen(["grep", "-o", '"prompt": *"[^"]\\{0,%d\\}' % n, str(f)],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        ps, pk, t0 = psutil.Process(p.pid), 0, time.time()
-        while p.poll() is None:
-            try:
-                mi = ps.memory_info()   # e9b5a5b8: private 는 Windows 전용 필드 — Linux 는 같은 뜻의 피크 측정으로 rss(상주 메모리)
-                # 12-16 CI e35efa54 Windows (6, 13) 실패: 0.02초 샘플링이 짧은 grep 의 피크를 놓침 → Windows 는 OS 가 기록한
-                #   프로세스 시작 뒤 최대 private(peak_pagefile)을 읽는다 (샘플 간격과 무관한 실제 피크 · 기준값은 그대로)
-                pk = max(pk, getattr(mi, "peak_pagefile", getattr(mi, "private", mi.rss)) // 2 ** 20)
-                hwm = _linux_peak_mb(p.pid)   # 12-16 CI Linux (0, 12): rss 샘플링도 놓침 → 커널 기록 최대 상주 메모리(VmHWM)
-                if hwm is not None:
-                    pk = max(pk, hwm)
-            except psutil.Error:
-                break
-            if pk > 400 or time.time() - t0 > 20:
-                p.kill()
-                break
-            time.sleep(0.02)
-        p.wait()
-        return max(pk, _win_peak_mb(getattr(p, "_handle", 0)) or 0)
+        # 01-01 CI Linux (0, 12) 재발: 파일을 주면 표본 사이에 grep 이 끝나 VmHWM 도 못 읽는다(끝나면 /proc 이 사라짐)
+        #   → 표준 입력으로 주고 닫지 않는다: 결과 한 줄이 나온 뒤 grep 은 다음 입력을 기다리며 살아 있어 최대값을 읽을 수 있다
+        p = subprocess.Popen(["grep", "-o", "--line-buffered", '"prompt": *"[^"]\\{0,%d\\}' % n],
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        ps, pk, got = psutil.Process(p.pid), 0, []
+
+        def sample():
+            mi = ps.memory_info()   # e9b5a5b8: private 는 Windows 전용 필드 — Linux 는 상주 메모리와 커널 기록 최대값(VmHWM)
+            return max(getattr(mi, "peak_pagefile", getattr(mi, "private", mi.rss)) // 2 ** 20, _linux_peak_mb(p.pid) or 0)
+        rd = threading.Thread(target=lambda: got.append(p.stdout.readline()), daemon=True)
+        try:
+            p.stdin.write(text)
+            p.stdin.flush()
+            rd.start()
+            end = time.monotonic() + 20
+            while rd.is_alive() and pk <= 400 and time.monotonic() < end:
+                pk = max(pk, sample())
+                rd.join(0.02)
+            if pk <= 400:
+                assert got and got[0].startswith(b'"prompt"'), f"grep 결과 없음 (상한 {n})"   # 일을 마친 grep 만 잰다
+                pk = max(pk, sample())
+            return pk
+        finally:
+            p.kill()
+            p.wait()
+            if rd.ident:
+                rd.join(5)
+            p.stdin.close()
+            p.stdout.close()
     small, big = peak(100), peak(800)
     ver = (subprocess.run(["grep", "--version"], capture_output=True, text=True, errors="replace").stdout.splitlines() or ["?"])[0]
     # R375 개선 26 (2026-12-01): 독립 CI(Windows)에서 (5, 21) 실측 — grep 판본·0.02초 샘플링에 따라 피크가 덜 잡혀 «5배·30MB» 기준만

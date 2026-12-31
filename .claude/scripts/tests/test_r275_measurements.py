@@ -52,14 +52,16 @@ def test_impact_cache_miss_returns_fast_and_spawns_once(tmp_path, monkeypatch):
     s.mkdir(parents=True)
     (s / "core_mod.py").write_text("X = 1\n", encoding="utf-8")
     (tmp_path / ".claude" / "state").mkdir()
-    calls = []
+    calls, counted = [], []
     monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: calls.append(a))
+    monkeypatch.setattr(SL, "_impact_compute", lambda *a, **k: counted.append(a))
     t0 = time.time()
     r1 = SL._impact_dependents(str(tmp_path), [".claude/scripts/core_mod.py"])
     r2 = SL._impact_dependents(str(tmp_path), [".claude/scripts/core_mod.py"])   # 잠금 중 → 다시 안 띄움
     assert "⏳" in r1 and "⏳" in r2 and "의존" not in r1
     assert len(calls) == 1 and "--impact-worker" in calls[0][0]
-    assert time.time() - t0 < 0.5
+    assert not counted                      # 렌더 안에서 세지 않음 = 이 시험의 계약 (시간은 보조)
+    assert time.time() - t0 < 1.5           # 01-01 CI Linux 0.556초(커버리지 측정 중) — 고치기 전에는 렌더 1회가 1.5초, 2회면 3초
 
 
 def test_r275_reuse_metrics_detect_reuse_bypass_dup_new(tmp_path, monkeypatch):

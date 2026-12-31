@@ -131,6 +131,22 @@ def test_shared_folder_unusable_falls_back_with_notice(tmp_path):
     assert r == 0 and "다른 작업본 확인 못 함" in e
 
 
+@pytest.mark.parametrize("case", ["no_commit", "bad_list", "not_a_list", "bad_peer_state"])
+def test_unchecked_peer_is_announced(tmp_path, case):
+    """01-01: 다른 작업본을 확인하지 못했는데 아무 말 없이 진행하던 것 (첫 커밋 모름·목록 깨짐·그 작업본 기록 깨짐)."""
+    a, b = _clone_pair(tmp_path)
+    if case == "no_commit":
+        b = tmp_path / "빈 저장소"
+        (b / ".claude" / "state").mkdir(parents=True)
+        _git(b, "init", "-q")
+    else:
+        assert _wait([_spawn(a, "sess-a", "R9701@aeaeaeaeaeaeaeae")])[0][0] == 0
+        bad = a / ".ai-collab" / "state.json" if case == "bad_peer_state" else next((tmp_path / "shared").rglob("*.json"))
+        bad.write_text("{}" if case == "not_a_list" else "{", encoding="utf-8")
+    r, _, e = _wait([_spawn(b, "sess-b", "R9701@afafafafafafafaf")])[0]
+    assert (r, "확인 못 함" in e) == (0, True), e
+
+
 def test_claim_synced_through_git_blocks_other_clone_session(tmp_path):
     a, b = _clone_pair(tmp_path)
     cid = "R9701@cccccccccccccccc"

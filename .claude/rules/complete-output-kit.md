@@ -71,7 +71,7 @@ scope: kit
 - 근거(실측): Claude 는 `/compact`·`/clear` 를 실행할 수 없다(사용자 명령). 사용자가 직접 하면 **다음 메시지까지 작업이 멈춘다.**
   반면 자동 compact(기준 = settings.json `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`)는 작업 도중에 일어나 **스스로 이어 간다**.
 - 원인이던 지시 2개 제거: `auto-compact-check.sh` 의 «다음 턴 첫 동작으로 /compact 자체 실행» · `inject-compact-reminder` 의 «작업 경계에서 /clear 권장».
-- "이어서 할 일: …" 을 남기고 끝내지 않는다 — 그 일을 지금 한다. 작업이 **다 끝났을 때만** "끝났으니 /clear 해도 됩니다" 한 줄.
+- "이어서 할 일: …" 을 남기고 끝내지 않는다 — 그 일을 지금 한다. 작업이 **다 끝났고 커밋과 인계 저장까지 확인했을 때만** "끝났으니 /clear 해도 됩니다" 한 줄.
 - **남은 일은 적어 둔다:** 턴을 끝낼 때 남은 일이 있으면 `.claude/state/next-actions.md` 에 한 줄씩 적는다 (무엇·어디·다음 동작).
   compact·clear 직후 `resume-last-24h` 가 그것을 맨 위에 «확인 질문 없이 바로 시작» 으로 붙인다 →
   사용자가 무슨 메시지를 보내든 그 일부터 이어 간다. 다 끝내면 파일을 비운다.

@@ -429,6 +429,21 @@ def test_wait_returns_only_when_new_file_arrives(tmp_path):
     assert _run(r, "wait", "--interval", "x").returncode == 2
 
 
+def test_ack_reads_the_linked_ledger_row(tmp_path):
+    """01-01 실측: 협업 R792 의 원장은 R973(desc 머리 [R792])이라 번호로만 찾으면 PARTIAL 인데도 확정됐다 (7건)."""
+    r = _repo(tmp_path)
+    p = r / ".claude" / "state" / "request-ledger.json"
+    led = json.loads(p.read_text(encoding="utf-8"))
+    led["requests"].append({"id": "R973", "desc": "[R7] 협업 요청", "status": "verified", "verification": "PARTIAL"})
+    p.write_text(json.dumps(led, ensure_ascii=False), encoding="utf-8")
+    other = _origin(tmp_path, r)
+    _push_file(other, ".ai-collab/requests/R7.md", '---\nrequest_id: "R7"\n---\nA\n')
+    assert _run(r, "poll").returncode == 0
+    _merge_origin(r, work=False)
+    _commit(r, "c.txt", "R7 처리")
+    assert _run(r, "ack", "R7").returncode == 2
+
+
 def test_ack_review_needs_explicit_verdict(tmp_path):
     """검토 파일은 머리의 명시 판정(approved·changes_requested + 저장소에 있는 40자 커밋)일 때만 확정."""
     r = _repo(tmp_path)
