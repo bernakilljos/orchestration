@@ -13,7 +13,7 @@ adaptive-measure — 현재 orca.db 안 "학습 바닥선" 측정 (사용자 명
   2. 재사용률 (problem_solutions.hit_count · last_hit_ts)
   3. 검증률 (verified=1 비율 · reusable_score 분포)
   4. 재발 원인 저장률 (recurrence_rules.description 길이 vs count 만)
-  5. 검색 적중률 (lookup-history 로그 분석)
+  5. 검색 적중률 (lookup-rule 로그 분석)
   6. Standing Requirement 활용 (ACTIVE vs completed · age)
   7. Golden Test 커버리지 (test-cache.json)
   8. Experience 분류 체계 (TASK/STANDING/EXPERIENCE/CORRECTION) 유무
@@ -73,19 +73,22 @@ def _measure():
             avg_hits = c.execute("SELECT AVG(hit_count) FROM problem_solutions").fetchone()[0] or 0
             max_hits = c.execute("SELECT MAX(hit_count) FROM problem_solutions").fetchone()[0] or 0
             # 최근 30일 안 last_hit_ts 가 찍힌 solution 수
-            thirty_days_ago = (datetime.now() - timedelta(days=30)).isoformat()
+            #   쓰는 곳마다 꼴이 다르다: «2026-12-03 23:59:59»(CURRENT_TIMESTAMP · UTC) 와 «2026-12-03T23:59:59»(지역 시각)
+            #   → 글자로 비교하면 공백 꼴이 빠진다 (2027-01-02 실측 41건 ← 60건). 지역 시각으로 맞춰 비교
+            thirty_days_ago = (datetime.now() - timedelta(days=30)).isoformat(sep=" ", timespec="seconds")
             recent_hit = c.execute(
-                "SELECT COUNT(*) FROM problem_solutions WHERE last_hit_ts >= ?",
+                "SELECT COUNT(*) FROM problem_solutions WHERE CASE WHEN last_hit_ts LIKE '%T%' "
+                "THEN datetime(last_hit_ts) ELSE datetime(last_hit_ts, 'localtime') END >= ?",
                 (thirty_days_ago,)
             ).fetchone()[0]
             r["reuse"] = {
                 "total_solutions": total,
                 "ever_hit": hit,
-                "ever_hit_rate_pct": round(hit / total * 100, 1) if total else 0,
+                "ever_hit_rate_pct": round(hit / total * 100, 1) if total else None,
                 "avg_hits": round(avg_hits, 2),
                 "max_hits": max_hits,
                 "recent_30d_hit": recent_hit,
-                "recent_30d_rate_pct": round(recent_hit / total * 100, 1) if total else 0,
+                "recent_30d_rate_pct": round(recent_hit / total * 100, 1) if total else None,
             }
         except Exception as e:
             r["reuse"] = {"error": str(e)}
@@ -101,7 +104,7 @@ def _measure():
                 score_dist[str(row[0])] = row[1]
             r["verification"] = {
                 "verified": verified,
-                "verified_rate_pct": round(verified / total * 100, 1) if total else 0,
+                "verified_rate_pct": round(verified / total * 100, 1) if total else None,
                 "reusable_score_dist": score_dist,
             }
         except Exception as e:
@@ -117,6 +120,8 @@ def _measure():
             # events 쪽 상세 사유 (description 유무)
             events_cols = [col[1] for col in c.execute("PRAGMA table_info(recurrence_events)").fetchall()]
             events_total = storage["recurrence_events"]
+            if events_total < 0:                # 이 표만 못 읽었으면 규칙 쪽 값은 그대로 둔다
+                events_total = None
             events_detail = 0
             if "detail" in events_cols or "description" in events_cols or "root_cause" in events_cols:
                 col_name = next(x for x in ("root_cause", "detail", "description") if x in events_cols)
@@ -124,34 +129,35 @@ def _measure():
             r["root_cause"] = {
                 "rules_total": rules_total,
                 "rules_rich_description": rich_desc,
-                "rules_rich_rate_pct": round(rich_desc / rules_total * 100, 1) if rules_total else 0,
+                "rules_rich_rate_pct": round(rich_desc / rules_total * 100, 1) if rules_total else None,
                 "events_total": events_total,
-                "events_with_detail": events_detail,
-                "events_detail_rate_pct": round(events_detail / events_total * 100, 1) if events_total else 0,
+                "events_with_detail": None if events_total is None else events_detail,
+                "events_detail_rate_pct": round(events_detail / events_total * 100, 1) if events_total else None,
                 "root_cause_column_exists": any(c_ in events_cols for c_ in ("root_cause", "root-cause")),
             }
         except Exception as e:
             r["root_cause"] = {"error": str(e)}
 
-    # 5) 검색 적중률 (lookup-history.log · lookup-rule 호출 횟수)
+    # 5) 검색 적중률 (lookup-rule.log 의 [search]·[hit] 줄 · learning-report.py 와 같은 기록)
+    #   2027-01-02: 오류만 적히는 lookup-history.log 를 읽어 늘 «0%» 로 판정했다
     try:
-        log = os.path.join(ROOT, ".claude", "logs", "lookup-history.log")
+        log = os.path.join(ROOT, ".claude", "logs", "lookup-rule.log")
         if os.path.exists(log):
             with open(log, "r", encoding="utf-8", errors="replace") as f:
                 lines = f.readlines()
             # 최근 1000 줄 분석
             recent = lines[-1000:]
-            search_cnt = sum(1 for ln in recent if "search" in ln.lower() or "query" in ln.lower())
-            hit_cnt = sum(1 for ln in recent if "hit" in ln.lower() or "found" in ln.lower() or "매치" in ln)
+            tags = [ln.split(" | ")[1:2] for ln in recent]     # «시각 | [hit] | query=…» 의 둘째 칸만 본다 (검색어 속 글자는 세지 않음)
+            search_cnt, hit_cnt = tags.count(["[search]"]), tags.count(["[hit]"])
             r["search"] = {
                 "log_exists": True,
                 "recent_lines": len(recent),
                 "searches": search_cnt,
                 "hits": hit_cnt,
-                "hit_rate_pct": round(hit_cnt / search_cnt * 100, 1) if search_cnt else 0,
+                "hit_rate_pct": round(hit_cnt / search_cnt * 100, 1) if search_cnt else None,
             }
         else:
-            r["search"] = {"log_exists": False, "note": "lookup-history.log 없음 - 검색 추적 X"}
+            r["search"] = {"log_exists": False, "note": "lookup-rule.log 없음 - 검색 추적 X"}
     except Exception as e:
         r["search"] = {"error": str(e)}
 
@@ -161,7 +167,7 @@ def _measure():
         if os.path.exists(sr_file):
             with open(sr_file, "r", encoding="utf-8") as f:
                 sr = json.load(f)
-            reqs = sr.get("requirements", []) if isinstance(sr, dict) else sr
+            reqs = list(sr.values()) if isinstance(sr, dict) else sr     # 저장 꼴은 {기준 번호: 기준} — «requirements» 키를 찾아 늘 0건으로 셌다 (2027-01-02)
             active = sum(1 for q in reqs if q.get("status") == "ACTIVE")
             r["standing"] = {
                 "total": len(reqs),
@@ -206,42 +212,59 @@ def _measure():
     return r
 
 
+def _pct(v):
+    return "미측정" if v is None else f"{v}%"
+
+
 def _summary(data):
     lines = [f"# Adaptive Learning Baseline — {datetime.now().strftime('%Y-%m-%d %H:%M')}", ""]
     lines.append("**원칙**: 신규 시스템 X · 측정만 · 사용자 Phase 1 결정 전 바닥선 확정")
     lines.append("")
+    if data.get("error"):                       # 아무것도 못 쟀다 — 0건·0% 로 적으면 실패로 읽힌다
+        return "\n".join(lines + [f"**측정 불가**: {data['error']}"])
     lines.append("## 1. 저장량")
     s = data.get("storage", {})
     lines.append(f"| 테이블 | 레코드 수 |")
     lines.append(f"|---|---|")
     for k, v in s.items():
-        lines.append(f"| `{k}` | {v} |")
+        lines.append(f"| `{k}` | {v if v >= 0 else '측정 불가'} |")
     lines.append("")
 
     lines.append("## 2. 재사용률 (problem_solutions)")
     r = data.get("reuse", {})
-    lines.append(f"- 총 solution: **{r.get('total_solutions', 0)}건**")
-    lines.append(f"- 한 번이라도 재사용 (hit_count > 0): **{r.get('ever_hit', 0)}건 ({r.get('ever_hit_rate_pct', 0)}%)**")
-    lines.append(f"- 평균 hit 수: {r.get('avg_hits', 0)} · 최대: {r.get('max_hits', 0)}")
-    lines.append(f"- 최근 30일 안 hit: **{r.get('recent_30d_hit', 0)}건 ({r.get('recent_30d_rate_pct', 0)}%)**")
+    if r.get("error"):
+        lines.append(f"- 측정 불가 ({r['error']})")
+    else:
+        lines.append(f"- 총 solution: **{r.get('total_solutions', 0)}건**")
+        lines.append(f"- 한 번이라도 재사용 (hit_count > 0): **{r.get('ever_hit', 0)}건 ({_pct(r.get('ever_hit_rate_pct'))})**")
+        lines.append(f"- 평균 hit 수: {r.get('avg_hits', 0)} · 최대: {r.get('max_hits', 0)}")
+        lines.append(f"- 최근 30일 안 hit: **{r.get('recent_30d_hit', 0)}건 ({_pct(r.get('recent_30d_rate_pct'))})**")
     lines.append("")
 
     lines.append("## 3. 검증률")
     v = data.get("verification", {})
-    lines.append(f"- 검증된 (verified=1): **{v.get('verified', 0)}건 ({v.get('verified_rate_pct', 0)}%)**")
-    lines.append(f"- reusable_score 분포: {v.get('reusable_score_dist', {})}")
+    if v.get("error"):
+        lines.append(f"- 측정 불가 ({v['error']})")
+    else:
+        lines.append(f"- 검증된 (verified=1): **{v.get('verified', 0)}건 ({_pct(v.get('verified_rate_pct'))})**")
+        lines.append(f"- reusable_score 분포: {v.get('reusable_score_dist', {})}")
     lines.append("")
 
     lines.append("## 4. 재발 원인 저장률")
     rc = data.get("root_cause", {})
-    lines.append(f"- recurrence_rules: {rc.get('rules_total', 0)}건 · 상세 description (20자+): **{rc.get('rules_rich_rate_pct', 0)}%**")
-    lines.append(f"- recurrence_events: {rc.get('events_total', 0)}건 · 상세 detail: **{rc.get('events_detail_rate_pct', 0)}%**")
-    lines.append(f"- `root_cause` 컬럼 존재: {rc.get('root_cause_column_exists', False)}")
+    if rc.get("error"):
+        lines.append(f"- 측정 불가 ({rc['error']})")
+    else:
+        lines.append(f"- recurrence_rules: {rc.get('rules_total', 0)}건 · 상세 description (20자+): **{_pct(rc.get('rules_rich_rate_pct'))}**")
+        lines.append(f"- recurrence_events: {'측정 불가' if rc.get('events_total') is None else str(rc['events_total']) + '건'} · 상세 detail: **{_pct(rc.get('events_detail_rate_pct'))}**")
+        lines.append(f"- `root_cause` 컬럼 존재: {rc.get('root_cause_column_exists', False)}")
     lines.append("")
 
     lines.append("## 5. 검색 적중률")
     sr = data.get("search", {})
-    if sr.get("log_exists"):
+    if sr.get("log_exists") and sr.get("hit_rate_pct") is None:
+        lines.append("- 미측정 (로그에 검색 기록 없음)")
+    elif sr.get("log_exists"):
         lines.append(f"- 최근 로그 1000줄 중 검색: {sr.get('searches', 0)}건 · hit: {sr.get('hits', 0)}건 · 적중률 **{sr.get('hit_rate_pct', 0)}%**")
     else:
         lines.append(f"- {sr.get('note', sr.get('error', '측정 X'))}")
@@ -249,45 +272,57 @@ def _summary(data):
 
     lines.append("## 6. Standing Requirements")
     sg = data.get("standing", {})
-    lines.append(f"- 총 {sg.get('total', 0)}건 · ACTIVE {sg.get('active', 0)}건 · verify_pattern 설정 {sg.get('verify_pattern_set', 0)}건")
+    if sg.get("error"):
+        lines.append(f"- 측정 불가 ({sg['error']})")
+    else:
+        lines.append(f"- 총 {sg.get('total', 0)}건 · ACTIVE {sg.get('active', 0)}건 · verify_pattern 설정 {sg.get('verify_pattern_set', 0)}건")
     lines.append("")
 
     lines.append("## 7. Golden Test")
     g = data.get("golden", {})
-    lines.append(f"- 최근: {g.get('passed', 0)}/{g.get('total', 0)} · {g.get('last_run', '?')}")
+    if g.get("error"):
+        lines.append(f"- 측정 불가 ({g['error']})")
+    else:
+        lines.append(f"- 최근: {g.get('passed', 0)}/{g.get('total', 0)} · {g.get('last_run', '?')}")
     lines.append("")
 
     lines.append("## 8. Experience 분류 체계")
     cl = data.get("classification", {})
-    lines.append(f"- 현재 category 분포: {cl.get('categories', {})}")
+    lines.append(f"- 측정 불가 ({cl['error']})" if cl.get("error") else f"- 현재 category 분포: {cl.get('categories', {})}")
     lines.append(f"- 사용자 제안 분류 (TASK/STANDING/EXPERIENCE/CORRECTION/FAILURE/IMPROVEMENT_CANDIDATE): **없음**")
     lines.append("")
 
     # 평가 (바닥선 판정)
     lines.append("## 바닥선 판정 (Phase 1 결정 참고)")
-    ever_hit = data.get("reuse", {}).get("ever_hit_rate_pct", 0)
-    verified = data.get("verification", {}).get("verified_rate_pct", 0)
-    rich = data.get("root_cause", {}).get("rules_rich_rate_pct", 0)
+    ever_hit = data.get("reuse", {}).get("ever_hit_rate_pct")
+    verified = data.get("verification", {}).get("verified_rate_pct")
+    rich = data.get("root_cause", {}).get("rules_rich_rate_pct")
     hit_rate = data.get("search", {}).get("hit_rate_pct", 0) if data.get("search", {}).get("log_exists") else None
     judgments = []
-    if ever_hit < 30:
+    if ever_hit is None:
+        judgments.append("❌ 재사용률 **측정 불가**")
+    elif ever_hit < 30:
         judgments.append(f"❌ **재사용률 {ever_hit}%** (<30% · 저장만 되고 안 쓰임)")
     elif ever_hit < 70:
         judgments.append(f"⚠ 재사용률 {ever_hit}% (70% 미만 · 검색·활용 체계 약함)")
     else:
         judgments.append(f"✅ 재사용률 {ever_hit}% (양호)")
-    if verified < 20:
+    if verified is None:
+        judgments.append("❌ 검증률 **측정 불가**")
+    elif verified < 20:
         judgments.append(f"❌ 검증률 {verified}% (<20% · 미검증 저장 다수)")
     else:
         judgments.append(f"✅ 검증률 {verified}%")
-    if rich == 0:
+    if rich is None:
+        judgments.append("❌ root_cause 저장률 **측정 불가**")
+    elif rich == 0:
         judgments.append(f"❌ root_cause 저장률 {rich}% (**원인 분석 체계 없음** · 사용자 제안 핵심)")
     elif rich < 50:
         judgments.append(f"⚠ root_cause 저장률 {rich}%")
     else:
         judgments.append(f"✅ root_cause 저장률 {rich}%")
     if hit_rate is None:
-        judgments.append(f"❌ 검색 적중률 **측정 불가** (lookup 로그 없음)")
+        judgments.append(f"❌ 검색 적중률 **측정 불가** (검색 기록 없음)")
     elif hit_rate < 50:
         judgments.append(f"❌ 검색 적중률 {hit_rate}% (<50%)")
     else:

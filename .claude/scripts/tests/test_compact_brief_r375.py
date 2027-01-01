@@ -138,6 +138,25 @@ def test_git_context_since_only_with_registered_time(monkeypatch, ts, want):
     assert [x for x in log if x.startswith("--since")] == want
 
 
+@pytest.mark.parametrize("tz, ts, want", [
+    ("KST-9", "2027-01-02T00:20:00", ["R1 09:30", "R1 00:30"]),      # 자정 직후(KST 00~09시)에 등록 — UTC 로는 아직 전날
+    ("UTC0", "2027-01-02T00:20:00", ["R1 09:30"]),                   # 같은 글자라도 그 PC 의 지역 시각으로 읽는다
+    ("KST-9", None, ["R1 09:30", "R1 00:30", "R1 00:10"]),           # 등록 시각이 없으면 빠뜨리지 않는다
+])
+def test_git_context_since_boundary_with_real_git(tmp_path, monkeypatch, tz, ts, want):
+    """R796: 실제 git 으로 본 KST 경계 — 등록 직전 커밋은 빼고 직후 커밋은 넣는다."""
+    m = _load()
+    monkeypatch.setattr(m, "ROOT", tmp_path)
+    monkeypatch.setenv("TZ", tz)
+    git = ["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.hooksPath=none"]
+    subprocess.run([*git, "init", "-q"], check=True, timeout=30)
+    for hm in ("00:10", "00:30", "09:30"):
+        at = f"2027-01-02T{hm}:00 +0900"
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", f"R1 {hm}"], check=True, timeout=30,
+                       env={**os.environ, "GIT_COMMITTER_DATE": at, "GIT_AUTHOR_DATE": at})
+    assert [c.split(" ", 1)[1] for c in m._git_context({"id": "R1", "ts": ts})["commits"]] == want
+
+
 def test_git_context_matches_request_id_exactly():
     m = _load()
     ctx = m._git_context({"id": "R1", "ts": "2026-01-01T00:00:00"})

@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -363,3 +364,93 @@ def test_standing_gate_does_not_pass_when_store_is_unreadable(tmp_path, body):
     first, again, manual = (gate(s) for s in ('{"stop_hook_active": false}', '{"stop_hook_active": true}', ""))
     assert (first.returncode, "읽지 못해" in first.stderr, again.returncode, manual.returncode) == (2, True, 0, 2), first.stderr
     assert store.read_text(encoding="utf-8") == body
+
+
+def _adaptive(tmp_path, rows=(), log=None, standing=None, db=True, rules=None):
+    """임시 저장소에서 adaptive-measure.py 를 돌린 JSON 과 보고서 글."""
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True)
+    (tmp_path / ".claude" / "logs").mkdir()
+    if standing is not None:
+        (st / "standing-requirements.json").write_text(json.dumps(standing), encoding="utf-8")
+    if log is not None:
+        (tmp_path / ".claude" / "logs" / "lookup-rule.log").write_text(log, encoding="utf-8")
+    if db:
+        c = sqlite3.connect(st / "orca.db")
+        if rows is not None:                                                 # None = 표가 없는 DB
+            c.execute("CREATE TABLE problem_solutions (id INTEGER PRIMARY KEY, hit_count INTEGER, last_hit_ts TEXT)")
+            c.executemany("INSERT INTO problem_solutions (hit_count, last_hit_ts) VALUES (1, ?)", [(r,) for r in rows])
+        if rules is not None:
+            c.execute("CREATE TABLE recurrence_rules (description TEXT)")
+            c.executemany("INSERT INTO recurrence_rules VALUES (?)", [(r,) for r in rules])
+        c.commit()
+        c.close()
+    script = Path(os.environ.get("AM_SRC") or Path(__file__).resolve().parents[1] / "adaptive-measure.py")
+    out = [subprocess.run([sys.executable, "-X", "utf8", str(script), cmd], env={**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path)},
+                          capture_output=True, text=True, encoding="utf-8", timeout=60).stdout for cmd in ("json", "md")]
+    return json.loads(out[0]), out[1]
+
+
+def test_adaptive_measure_counts_standing_requirements(tmp_path):
+    """2027-01-02: 등록부({번호: 기준})에서 «requirements» 키를 찾아 기준이 몇 건이든 0건으로 셌다."""
+    got, _ = _adaptive(tmp_path, standing={
+        "U1": {"status": "ACTIVE", "verify_pattern": "x"}, "U2": {"status": "ACTIVE"}, "U3": {"status": "DISABLED"}})
+    assert got["standing"] == {"total": 3, "active": 2, "verify_pattern_set": 1}
+
+
+def test_adaptive_measure_recent_hits_accept_both_time_formats(tmp_path):
+    """2027-01-02: «날짜 시각»(UTC)으로 적힌 재사용이 경계일이면 최근 30일에서 빠졌다 (실제 DB 41건 ← 60건)."""
+    from datetime import datetime, timedelta, timezone
+    day = timedelta(days=30)
+    def utc(d):
+        return (datetime.now(timezone.utc) - d).strftime("%Y-%m-%d %H:%M:%S")
+    def local(d):
+        return (datetime.now() - d).isoformat(timespec="seconds")
+    near, far = day - timedelta(minutes=5), day + timedelta(minutes=5)      # 30일 경계의 5분 안쪽·바깥쪽
+    got, _ = _adaptive(tmp_path, rows=[utc(near), local(near), utc(far), local(far), None])
+    assert got["reuse"]["recent_30d_hit"] == 2
+
+
+def test_adaptive_measure_reads_the_log_that_records_searches(tmp_path):
+    """2027-01-02: 오류만 적히는 lookup-history.log 를 읽어 검색 적중률을 늘 «0% 실패» 로 판정했다."""
+    (tmp_path / "a").mkdir()
+    got, md = _adaptive(tmp_path / "a", log="".join(
+        f"2027-01-02T00:00:00 | [{tag}] | query='{q}' | n=1\n" for tag, q in (("search", "q1"), ("hit", "q1"), ("search", "[hit] q2"), ("miss", "[hit] q2"))))
+    assert (got["search"]["searches"], got["search"]["hits"], got["search"]["hit_rate_pct"]) == (2, 1, 50.0)
+    (tmp_path / "b").mkdir()
+    got, md = _adaptive(tmp_path / "b", log="")                     # 기록이 없으면 0% 가 아니라 미측정
+    assert got["search"]["hit_rate_pct"] is None and "적중률 **측정 불가**" in md and "적중률 0%" not in md
+
+
+@pytest.mark.parametrize("case", [{"db": False}, {"rows": None}])
+def test_adaptive_measure_report_says_unmeasured_without_db_or_table(tmp_path, case):
+    """2027-01-02: DB 나 표가 없어 못 잰 것을 보고서가 «총 0건 · 재사용률 0% 실패» 로 적었다."""
+    _, md = _adaptive(tmp_path, **case)
+    assert "측정 불가" in md and "총 solution" not in md and "재사용률 0%" not in md and "검증률 0%" not in md
+
+
+def test_adaptive_measure_report_does_not_judge_empty_tables_or_missing_parts(tmp_path):
+    """2027-01-02: 잴 것이 0건인 표를 «0% 실패», 못 읽은 표를 «-1건», 없는 파일을 «0/0» 으로 적었다."""
+    got, md = _adaptive(tmp_path)                                            # problem_solutions 0행 · 나머지 표와 파일 없음
+    assert got["reuse"]["ever_hit_rate_pct"] is None
+    assert "재사용률 **측정 불가**" in md
+    assert not [w for w in ("재사용률 0%", "(0%)", "| -1 |", "-1건", "0/0", "총 0건 ·") if w in md]
+
+
+def test_adaptive_audit_does_not_report_a_drop_when_nothing_was_measured(monkeypatch):
+    """2027-01-02: 현재 값을 못 쟀는데 «38.7→0 (Δ -38.7)» 처럼 나빠진 것으로 적었다."""
+    import importlib.util
+    script = os.environ.get("AA_SRC") or Path(__file__).resolve().parents[1] / "adaptive-audit.py"
+    spec = importlib.util.spec_from_file_location("adaptive_audit_t", script)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.setattr(mod, "_run", lambda *a, **k: (0, '{"error": "orca.db 없음"}', ""))
+    got = mod.axis4_before_after()
+    assert got["comparison"] and all(r["current"] is None for r in got["comparison"]) and "측정 완료" not in got["status"]
+
+
+def test_adaptive_measure_missing_events_table_keeps_the_rules_result(tmp_path):
+    """2027-01-02: recurrence_events 표만 없으면 «-1건» 으로 적었다 — 잰 규칙 값은 남기고 못 잰 쪽만 측정 불가."""
+    got, md = _adaptive(tmp_path, rules=["원인을 스무 글자보다 길게 적은 재발 규칙 설명입니다"])
+    assert got["root_cause"]["rules_rich_rate_pct"] == 100.0 and got["root_cause"]["events_total"] is None
+    assert "recurrence_events: 측정 불가" in md and "✅ root_cause 저장률 100.0%" in md

@@ -199,11 +199,11 @@ def axis4_before_after():
         "classification_distinct": 8,   # TASK/EXP 분류 X · category 만
     }
     cur = {
-        "ever_hit_rate_pct": current.get("reuse", {}).get("ever_hit_rate_pct", 0),
-        "verified_rate_pct": current.get("verification", {}).get("verified_rate_pct", 0),
-        "events_root_cause_rate_pct": current.get("root_cause", {}).get("events_detail_rate_pct", 0),
+        "ever_hit_rate_pct": current.get("reuse", {}).get("ever_hit_rate_pct"),
+        "verified_rate_pct": current.get("verification", {}).get("verified_rate_pct"),
+        "events_root_cause_rate_pct": current.get("root_cause", {}).get("events_detail_rate_pct"),
         "search_hit_rate_pct": current.get("search", {}).get("hit_rate_pct") if current.get("search", {}).get("log_exists") else None,
-        "classification_distinct": current.get("classification", {}).get("distinct", 0),
+        "classification_distinct": current.get("classification", {}).get("distinct"),
     }
     # learning-report short (신 포맷)
     rc2, out2, _ = _run([sys.executable, "-X", "utf8", str(ROOT / ".claude/scripts/learning-report.py"), "short"])
@@ -224,7 +224,7 @@ def axis4_before_after():
         rows.append({"metric": k, "baseline": b, "current": c, "delta": delta})
 
     return {
-        "status": "✅ 측정 완료",
+        "status": "✅ 측정 완료" if any(v is not None for v in cur.values()) else "⚠ UNVERIFIED (현재 값을 하나도 못 쟀음)",
         "baseline_date": "2026-10-19 10:10 (Phase 0)",
         "current_date": datetime.now().isoformat(timespec="seconds"),
         "comparison": rows,
