@@ -4311,6 +4311,15 @@ def _gate_resume_notice(sid: str, seen: dict, gate_bg: bool, now: "int | None" =
             seen["gate_wait_since"] = now
             seen["gate_wait_tree"] = _staged_tree()
             seen["_gate_ack_dirty"] = True
+        elif seen.get("gate_wait_tree"):
+            # 2027-01-02: 기다리던 게이트를 끝내거나 중지하고 다른 트리로 다시 시작함 → 새 게이트를 기다린다 (앞 트리로만 찾으면 새 결과를 «게시 없음» 으로 안내).
+            #   스테이징만 바뀐 것 · 중단된 실행이 남긴 표식(주인 없음)은 바꾸지 않는다.
+            #   기다리던 게이트가 아직 살아 있으면 다른 세션이 게이트를 시작해도 바꾸지 않는다 (앞 결과, 특히 실패를 잃는다).
+            #   git write-tree 는 인덱스를 잠가 같은 순간의 git add·commit 을 실패시키므로 다른 트리의 게이트만 살아 있을 때 부른다.
+            live = {t[:12] for t in _live_gate_trees()}
+            cur = _staged_tree() if live and seen["gate_wait_tree"] not in live else ""
+            if cur in live:
+                seen["gate_wait_since"], seen["gate_wait_tree"], seen["_gate_ack_dirty"] = now, cur, True
         return ""
     since = seen.get("gate_wait_since")
     if not isinstance(since, (int, float)):
@@ -4460,9 +4469,10 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     if seen.pop("_gate_ack_dirty", None):
         try:
             _guard_operational(f)
-            f.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
+            _auto_write(sid, seen)       # 임시 파일 뒤 교체 — 바로 덮어쓰다 끊기면 대기 기록이 사라졌다
         except (OSError, LedgerError):   # 쓰기 차단(시험)·실패 = 안내 안 함 (쓰기는 막힌 그대로)
-            gate_note = ""     # ACK 를 못 남기면 같은 안내가 반복될 수 있어 안내하지 않음
+            if gate_note:      # ACK 를 못 남기면 같은 안내가 반복될 수 있어 안내하지 않음 · 아래 저장이 ACK 만 남기지 않게 되돌려 다음 평가에서 안내
+                gate_note, seen = "", _auto_read(sid)
     _inv: dict = {}
     seen["_hold_facts_keep"] = True          # 이 평가에서 잰 값을 세션 상태에 60초 보관 (다음 Stop 이 다시 재지 않게)
     held = _held_now(seen, dropped=_inv)
@@ -4859,11 +4869,8 @@ def _unproven_failure_block(payload: dict) -> int:
         return _stop_check_failed("원인 미증명", e)
 
 
-def _gate_covered_pending(cp: dict) -> list:
-    """12-24 실측: 격리 게이트가 도는 동안 Stop 이 «계약 시험을 돌려라» 를 반복 → 그대로 pytest 를 띄우면 gate-reservations 예약을
-    잡아 게이트 일꾼을 뺏음(게이트 5차 «직렬 1»). 살아 있는 gate-isolated 실행 표식이 있으면, 작업본 = 색인(스테이징 내용 그대로)인
-    파일은 그 게이트 스냅샷이 시험한다 → 그 파일 목록 (작업본에만 바뀐 파일은 게이트 밖 = 제외 · 조회 실패 = [] = 종전대로)."""
-    import subprocess
+def _live_gate_trees() -> list:
+    """주인 프로세스가 살아 있는 격리 게이트의 대상 트리 (단일·스냅샷 표식 모두 · 판정 불가 = [])."""
     try:
         import psutil as _ps
     except ImportError:
@@ -4878,6 +4885,15 @@ def _gate_covered_pending(cp: dict) -> list:
         tree = str(d.get("tree") or "")
         if pid and _ps.pid_exists(pid) and re.fullmatch(r"[0-9a-f]{40}", tree):
             trees.append(tree)
+    return trees
+
+
+def _gate_covered_pending(cp: dict) -> list:
+    """12-24 실측: 격리 게이트가 도는 동안 Stop 이 «계약 시험을 돌려라» 를 반복 → 그대로 pytest 를 띄우면 gate-reservations 예약을
+    잡아 게이트 일꾼을 뺏음(게이트 5차 «직렬 1»). 살아 있는 gate-isolated 실행 표식이 있으면, 작업본 = 색인(스테이징 내용 그대로)인
+    파일은 그 게이트 스냅샷이 시험한다 → 그 파일 목록 (작업본에만 바뀐 파일은 게이트 밖 = 제외 · 조회 실패 = [] = 종전대로)."""
+    import subprocess
+    trees = _live_gate_trees()
     if not trees or not cp:
         return []
     # 12-24 실측: 추적 안 된 파일은 git diff 에 안 나와 «작업본 = 색인» 으로 오판(test_hook_early_exit_ast 가 대기로 잡힘) ·

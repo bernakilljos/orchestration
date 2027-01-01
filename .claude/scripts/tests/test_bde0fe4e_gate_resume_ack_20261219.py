@@ -3,6 +3,9 @@ Stop 의 independent_next 가 세션별 event_id ACK 로 1번만 재개 안내�
 게시 없이 끝남 = 1번만 «게시 없음» · 게이트를 기다리지 않은 세션 = 안내 X. 운영 원장·로그는 건드리지 않는다 (경로 전부 tmp)."""
 import importlib.util
 import json
+import os
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -105,6 +108,88 @@ def test_unrelated_earlier_other_tree_publish_is_not_completion(rl, tmp_path, mo
     out = rl._gate_resume_notice(SID, seen, False, now=1100)          # t=1100 이 세션 게이트는 게시 없이 끝남
     assert "게이트 완료 이벤트" not in out and "게시 없음" in out, out
     assert "bbbbbbbbbbbb:x" not in (seen.get("gate_acked") or [])
+
+
+def _marker(tmp_path, name, pid, tree="b"):
+    (tmp_path / ".claude" / "state" / name).write_text(json.dumps({"tree": tree * 40, "pid": pid}), encoding="utf-8")
+
+
+@pytest.mark.parametrize("name", ["gate-isolated.bbbbbbbbbbbb.running.json", "gate-isolated.running.json"])
+@pytest.mark.parametrize("a,b,want", [(None, "pass", "bbbbbbbbbbbb · pass"), (None, "regression", "bbbbbbbbbbbb · regression"), ("pass", "regression", "bbbbbbbbbbbb · regression"), ("pass", None, "게시 없음")])
+def test_replaced_gate_reports_its_own_result(rl, tmp_path, monkeypatch, a, b, want, name):
+    """게이트를 중지하거나 끝낸 뒤 같은 턴에 다른 트리로 다시 시작하면 앞 트리로만 찾아, 통과한 게이트를 «게시 없음» 으로, 실패한 게이트를 앞 게이트의 통과로 안내했다."""
+    monkeypatch.setattr(rl, "_staged_tree", lambda: tree[0])
+    tree, seen = ["aaaaaaaaaaaa"], {}
+    rl._gate_resume_notice(SID, seen, True, now=1000)
+    if a:
+        _publish(tmp_path, "aaaaaaaaaaaa:ev", at=1180, tree="aaaaaaaaaaaa", status=a)
+    tree[0] = "bbbbbbbbbbbb"
+    _marker(tmp_path, name, os.getpid())
+    rl._gate_resume_notice(SID, seen, True, now=1200)
+    assert seen["gate_wait_since"] == 1200                            # 앞 게이트 때의 게시·종료 사유를 새 게이트 것으로 읽지 않게
+    if b:
+        _publish(tmp_path, "bbbbbbbbbbbb:ev", at=1500, tree="bbbbbbbbbbbb", status=b)
+    out = rl._gate_resume_notice(SID, seen, False, now=1600)
+    assert want in out and "aaaaaaaaaaaa" not in out and rl._gate_resume_notice(SID, seen, False, now=1700) == ""
+
+
+@pytest.mark.parametrize("leftover", [False, True])
+def test_staging_during_a_gate_does_not_lose_its_result(rl, tmp_path, monkeypatch, leftover):
+    """도는 중에 스테이징만 바뀌고 새 게이트가 없으면 (중단된 실행이 남긴 표식이 있어도) 기다리던 트리를 그대로 둔다."""
+    monkeypatch.setattr(rl, "_staged_tree", lambda: tree[0])
+    tree, seen = ["aaaaaaaaaaaa"], {}
+    rl._gate_resume_notice(SID, seen, True, now=1000)
+    tree[0] = "bbbbbbbbbbbb"
+    if leftover:
+        p = subprocess.Popen([sys.executable, "-c", ""])
+        p.wait()
+        _marker(tmp_path, "gate-isolated.bbbbbbbbbbbb.running.json", p.pid)
+        del p                                                         # 핸들을 닫아야 끝난 pid 가 사라진다
+    rl._gate_resume_notice(SID, seen, True, now=1200)
+    _publish(tmp_path, "aaaaaaaaaaaa:ev", at=1500, tree="aaaaaaaaaaaa")
+    assert "aaaaaaaaaaaa:ev" in rl._gate_resume_notice(SID, seen, False, now=1600)
+
+
+@pytest.mark.parametrize("b_done", [False, True])
+def test_another_gate_starting_does_not_hide_the_awaited_failure(rl, tmp_path, monkeypatch, b_done):
+    """기다리는 게이트가 도는 중에 다른 세션이 스테이징하고 게이트를 시작해도 기다리던 결과를 알린다."""
+    monkeypatch.setattr(rl, "_staged_tree", lambda: tree[0])
+    tree, seen = ["aaaaaaaaaaaa"], {}
+    _marker(tmp_path, "gate-isolated.aaaaaaaaaaaa.running.json", os.getpid(), "a")
+    rl._gate_resume_notice(SID, seen, True, now=1000)
+    tree[0] = "bbbbbbbbbbbb"
+    _marker(tmp_path, "gate-isolated.bbbbbbbbbbbb.running.json", os.getpid())
+    rl._gate_resume_notice(SID, seen, True, now=1200)
+    if b_done:
+        _publish(tmp_path, "bbbbbbbbbbbb:ev", at=1400, tree="bbbbbbbbbbbb")
+    _publish(tmp_path, "aaaaaaaaaaaa:ev", at=1500, tree="aaaaaaaaaaaa", status="regression")
+    assert "aaaaaaaaaaaa · regression" in rl._gate_resume_notice(SID, seen, False, now=1600)
+
+
+def test_waiting_does_not_lock_the_index_on_every_stop(rl, tmp_path, monkeypatch):
+    """git write-tree 는 인덱스를 잠근다 — 기다리는 동안 Stop 마다 부르면 같은 순간의 git add·commit 이 실패했다."""
+    calls, seen = [], {}
+    monkeypatch.setattr(rl, "_staged_tree", lambda: calls.append(1) or "b" * 12)
+    for n in range(4):
+        rl._gate_resume_notice(SID, seen, True, now=1000 + n)
+        _marker(tmp_path, "gate-isolated.bbbbbbbbbbbb.running.json", os.getpid())      # 기다리는 게이트 자신의 표식
+    assert len(calls) == 1
+
+
+def test_failed_save_postpones_the_notice(rl, tmp_path, monkeypatch):
+    """안내 기록을 한 번 못 쓰면 이번엔 안내하지 않고 다음 평가에서 안내한다 (뒤의 다른 저장이 «안내함» 만 남겨 영영 빠졌다)."""
+    monkeypatch.setattr(rl, "_staged_tree", lambda: "d02de004d4d9")
+    _stop(rl, GATE)
+    _publish(tmp_path, "d02de004d4d9:ev")
+    real, left = rl.os.replace, [1]
+
+    def replace(a, b):
+        if "auto-" in str(b) and left and left.pop():
+            raise OSError("잠깐 쓰지 못함")
+        return real(a, b)
+    monkeypatch.setattr(rl.os, "replace", replace)
+    assert "d02de004d4d9:ev" not in _stop(rl, [])
+    assert "d02de004d4d9:ev" in _stop(rl, []) and "d02de004d4d9:ev" not in _stop(rl, [])
 
 
 def test_same_tree_publish_within_tolerance_is_completion(rl, tmp_path, monkeypatch):

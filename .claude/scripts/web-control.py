@@ -357,7 +357,7 @@ def key_chain(key: str, root: Path = None) -> dict:
 
 def _review_stage(req: dict, collab: list[dict]) -> tuple[str, str]:
     """독립 검토 단계 — 원장의 연결 필드 → 요청 문구에 적힌 협업 번호·항목 key 순으로 협업 원장과 대조 (3fec6744 12-17).
-    협업 원장이 아예 없는 저장소만 «해당 없음» · 원장은 있는데 연결 기록이 없으면 필수 여부를 모르므로 미측정 (완료를 막음)."""
+    협업 원장이 없거나 원장에 요청이 하나도 없는 저장소만 «해당 없음» · 원장은 있는데 연결 기록이 없으면 필수 여부를 모르므로 미측정 (완료를 막음)."""
     st = _collab_state()
     if st is None and (ROOT / ".ai-collab" / "state.json").exists():
         return UNK, "협업 원장을 읽지 못함"
@@ -365,7 +365,7 @@ def _review_stage(req: dict, collab: list[dict]) -> tuple[str, str]:
     reqs, seen, done = st.get("requests") or {}, st.get("review_items_seen") or {}, st.get("review_items_done") or {}
     link = str(req.get("collab_request") or req.get("review_key") or "")
     if not link and not reqs and not seen:
-        return NA, "협업 원장 없음"
+        return NA, "협업 요청 없음"
     text = link or str(req.get("desc") or "")
     keys = {k for t in _KEY_RX.findall(text) for k in seen if k.startswith(t)}
     if keys:
