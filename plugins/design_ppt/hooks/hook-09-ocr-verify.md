@@ -71,7 +71,7 @@
 ## 검증 원리 (verify-ppt-overflow.py)
 
 - 각 PNG 의 **하단 30px** + **우측 30px** 가장자리 픽셀 분석
-- RGB < 80 (다크) 인 픽셀 비율 측정
+- 배경이 아닌 픽셀 비율 측정: 밝은 배경은 어두운 픽셀(RGB < 80), 어두운 배경은 밝은 픽셀
 - 임계치 (default 10%) 초과 시 `[!] suspect` 마킹
 - 의도된 디자인 (검은 terminal 박스) 도 false-positive 가능 → **Claude OCR 이 최종 판정**
 

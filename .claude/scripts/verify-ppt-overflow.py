@@ -136,7 +136,7 @@ def main():
     ap.add_argument("--dir", default=None,
                     help="PPT 작업 폴더 (예: outputs/ppt-automation). 미지정시 outputs/ppt* 전부")
     ap.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD,
-                    help="가장자리 다크 픽셀 비율 임계치 (default: 0.10)")
+                    help="가장자리에서 배경이 아닌 픽셀의 비율 임계치 (기본 0.10)")
     args = ap.parse_args()
 
     project_root = Path(__file__).resolve().parent.parent.parent

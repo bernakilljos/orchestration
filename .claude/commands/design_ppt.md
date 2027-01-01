@@ -322,7 +322,7 @@ python .claude/scripts/verify-ppt-overflow.py --threshold 0.10
 
 이 스크립트가:
 - 모든 `outputs/ppt*/html-source/png-output/slide-*.png` 의 하단·우측 가장자리 30px 픽셀 분석
-- RGB < 80 (다크) 픽셀 비율이 임계치 (default 10%) 초과 → 잘림 의심 마킹
+- 배경이 아닌 픽셀(밝은 배경은 RGB < 80, 어두운 배경은 밝은 픽셀) 비율이 임계치 (default 10%) 초과 → 잘림 의심 마킹
 - 결과를 `outputs/<dir>/overflow-report.md` 자동 생성
 - 의심 발견 시 exit code 2 + system message 로 Claude 에게 알림
 

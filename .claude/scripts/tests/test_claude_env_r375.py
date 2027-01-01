@@ -288,3 +288,46 @@ def test_r375_resolve_setting_invalid_utf8_in_json(tmp_path, monkeypatch):
     assert any(c.get("status") == "invalid" and c.get("scope") == "project" for c in r["chain"])
     # error 메시지에 UnicodeDecodeError 명시
     assert any("UnicodeDecodeError" in e for e in r["errors"])
+
+
+@pytest.mark.parametrize("broken", ["busy_once", "busy_always", "half_file"])
+def test_unreadable_standing_store_keeps_user_rules(tmp_path, monkeypatch, broken):
+    """등록부를 못 읽었을 때 seed 만으로 다시 써서 사용자가 등록·해제한 기준이 사라지던 것 (Stop 때마다 저장)."""
+    m = _load("standing-requirements.py")
+    store = tmp_path / "standing-requirements.json"
+    body = json.dumps({"USER-1": {"type": "STANDING_REQUIREMENT", "status": "ACTIVE", "rule": "사용자 기준"}}, ensure_ascii=False)
+    store.write_text(body[:-9] if broken == "half_file" else body, encoding="utf-8")
+    before = store.read_bytes()
+    monkeypatch.setattr(m, "STORE", store)
+    real, left = Path.read_text, [{"busy_once": 1, "busy_always": 999, "half_file": 0}[broken]]
+
+    def busy(self, *a, **k):
+        if self == store and left[0]:
+            left[0] -= 1
+            raise PermissionError(13, "in use")
+        return real(self, *a, **k)
+    monkeypatch.setattr(Path, "read_text", busy)
+    rc = m.cmd_add("NEW-1", "STANDING_REQUIREMENT", "새 기준")
+    monkeypatch.setattr(Path, "read_text", real)
+    if broken == "busy_once":
+        assert (rc, {"USER-1", "NEW-1"} <= set(json.loads(store.read_text(encoding="utf-8")))) == (0, True)
+    else:
+        assert (rc, store.read_bytes()) == (1, before)      # 못 읽으면 쓰지 않고 실패로 알림
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+@pytest.mark.parametrize("body", ['{"U1": {"status": "ACT', "[]", "null"])
+def test_standing_gate_does_not_pass_when_store_is_unreadable(tmp_path, body):
+    """등록부를 못 읽어 사용자 기준을 하나도 검사하지 못했는데 통과(0)로 끝내지 않는다 · 반복 Stop 은 통과."""
+    store = tmp_path / ".claude" / "state" / "standing-requirements.json"
+    store.parent.mkdir(parents=True)
+    store.write_text(body, encoding="utf-8")
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path)}
+
+    def gate(stdin):
+        return subprocess.run([sys.executable, "-X", "utf8", str(SCRIPTS / "standing-requirements.py"), "gate"],
+                              input=stdin, capture_output=True, text=True,
+                              encoding="utf-8", env=env, timeout=30)
+    first, again, manual = (gate(s) for s in ('{"stop_hook_active": false}', '{"stop_hook_active": true}', ""))
+    assert (first.returncode, "읽지 못해" in first.stderr, again.returncode, manual.returncode) == (2, True, 0, 2), first.stderr
+    assert store.read_text(encoding="utf-8") == body

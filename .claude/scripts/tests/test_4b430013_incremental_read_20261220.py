@@ -613,3 +613,109 @@ def test_d9a7_reverse_check_head_only_fingerprint_misses(scan, monkeypatch):
     inc(p)
     p.write_bytes((_big(0, 30) + _big(1000, 1200, tokens=55)).encode("utf-8"))
     assert inc(p) != full(p)
+
+
+# ── 2027-01-01: 게이트가 메모리 부족으로 두 번 끊긴 날, 상태줄 렌더 1회가 1,153MB 를 썼다 ──
+def _sl_fresh():
+    import importlib.util
+    p = Path(__file__).resolve().parents[1] / "statusline_context.py"
+    sp = importlib.util.spec_from_file_location("sl_mem_20270101", p)
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m
+
+
+def test_busy_cache_file_is_not_treated_as_empty(tmp_path, monkeypatch):
+    """다른 렌더가 바꿔 쓰는 순간의 열기 실패 1회를 «캐시 없음» 으로 보면 모든 기록을 처음부터 다시 읽는다."""
+    import builtins
+    m = _sl_fresh()
+    c = tmp_path / "scan.json"
+    c.write_text('{"k": {"size": 1}}', encoding="utf-8")
+    monkeypatch.setattr(m, "_SCAN_PATH", str(c))
+    monkeypatch.setattr(m, "_SCAN", None)
+    real, left = builtins.open, [1]
+
+    def busy(f, *a, **k):
+        if str(f) == str(c) and left[0]:
+            left[0] -= 1
+            raise PermissionError(13, "busy")
+        return real(f, *a, **k)
+    monkeypatch.setattr(builtins, "open", busy)
+    assert m._scan_load() == {"k": {"size": 1}}
+
+
+def test_large_record_is_not_loaded_whole(tmp_path, monkeypatch):
+    """큰 기록을 통째로 올리지 않는다 — 읽는 동안 파이썬 할당 최대값이 파일 크기의 절반보다 작다."""
+    import json
+    import tracemalloc
+    m = _sl_fresh()
+    f = tmp_path / "big.jsonl"
+    with open(f, "w", encoding="utf-8", newline="\n") as fh:
+        for i in range(2000):
+            fh.write(json.dumps({"type": "user", "p": "x" * 8000}) + "\n")
+        fh.write(json.dumps({"type": "assistant", "message": {"id": "a", "model": "claude-opus-5-5", "usage": {"input_tokens": 3}}}) + "\n")
+        fh.write('{"type":"assistant","message":{"id":"half"')
+    monkeypatch.setattr(m, "_SCAN_PATH", str(tmp_path / "scan.json"))
+    monkeypatch.setattr(m, "_SCAN", {})
+    tracemalloc.start()
+    try:
+        got = m._scan_jsonl(str(f))
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    m._SCAN_DIRTY = False
+    assert got[1] == 3 and peak < f.stat().st_size / 2, (got, peak, f.stat().st_size)
+
+
+def test_line_appended_while_reading_waits_for_next_scan(tmp_path, monkeypatch):
+    """읽는 도중 덧붙은 줄까지 세면 off > size 로 저장돼 다음 렌더가 항목을 손상으로 보고 전체를 다시 읽는다."""
+    m = _sl_fresh()
+    f = tmp_path / "grow.jsonl"
+    f.write_text("".join(rec(i) for i in range(2000)), encoding="utf-8", newline="\n")
+    monkeypatch.setattr(m, "_SCAN_PATH", str(tmp_path / "scan.json"))
+    monkeypatch.setattr(m, "_SCAN", {})
+    real, left = m.pick_rate, [1]
+
+    def grow(model):
+        if left[0]:
+            left[0] -= 1
+            with open(f, "a", encoding="utf-8", newline="\n") as fh:
+                fh.write(rec(99999))
+        return real(model)
+    monkeypatch.setattr(m, "pick_rate", grow)
+    m._scan_jsonl(str(f))
+    ent = next(iter(m._SCAN.values()))
+    ok = m._scan_entry_ok(ent)
+    total = m._scan_jsonl(str(f))[1]
+    m._SCAN_DIRTY = False
+    assert ok and total == 20010, (ent["off"], ent["size"], total)
+
+
+@pytest.mark.parametrize("fails", [1, 999])
+def test_busy_cost_ledger_is_not_overwritten(tmp_path, monkeypatch, fails):
+    """장부 열기 실패(1회 · 계속)를 «장부 없음» 으로 보면 대화 기록이 지워진 날의 비용이 영영 사라진다."""
+    import builtins
+    m = _sl_fresh()
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    led = tmp_path / "cost-daily.json"
+    led.write_text(json.dumps({"v": 1, "project": "proj", "days": {"2026-05-01": 100.0}}), encoding="utf-8")
+    (proj / "a.jsonl").write_text(json.dumps({
+        "type": "assistant", "timestamp": "2026-12-01T01:00:00Z",
+        "message": {"id": "m1", "model": "claude-opus-5-5", "usage": {"input_tokens": 1000000, "output_tokens": 0}}}) + "\n",
+        encoding="utf-8")
+    monkeypatch.setattr(m, "cwd_to_proj_dir", lambda cwd: str(proj))
+    monkeypatch.setattr(m, "_COST_DAILY_PATH", str(led))
+    monkeypatch.setattr(m, "_SCAN_PATH", str(tmp_path / "scan.json"))
+    monkeypatch.setattr(m, "_SCAN", {})
+    real, left = builtins.open, [fails]
+
+    def busy(f, *a, **k):
+        if str(f) == str(led) and left[0]:
+            left[0] -= 1
+            raise PermissionError(13, "in use")
+        return real(f, *a, **k)
+    monkeypatch.setattr(builtins, "open", busy)
+    m._cost_daily_ledger_raw(str(tmp_path), "claude-opus-5-5")
+    monkeypatch.setattr(builtins, "open", real)
+    assert json.loads(led.read_text(encoding="utf-8"))["days"].get("2026-05-01") == 100.0

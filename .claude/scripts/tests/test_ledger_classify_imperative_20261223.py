@@ -105,3 +105,28 @@ def test_real_cancel_after_why_word_stays_cancel():
     m = _m()
     for t in ("왜냐면 위험해서 배포는 안 해", "왜냐하면 오늘은 전파 안해", "왜 자꾸 그래 배포는 안 해"):
         assert m._classify(t) == "cancel", t
+
+
+def test_noun_ending_an_request_is_execute():
+    """2027-01-01: «제안해줘»·«보안해줘» 의 «안해» 글자 때문에 요청이 취소로 분류되던 것."""
+    m = _m()
+    for t in ("개선점 제안해줘", "보안해줘", "디자인 제안해봐", "초안 해줘", "대안 해봐", "삭제하지 말고 제안해줘"):
+        assert m._classify(t) == "execute", t
+
+
+def test_noun_ending_an_real_cancel_stays_cancel():
+    m = _m()
+    for t in ("삭제안해", "결제안해", "이제안해", "개선 제안해 주지 마", "수정 제안해 멈춰", "수정 제안해 금지",
+              "코드 수정 제안할 필요 없어", "삭제 제안해도 소용없어", "배포 대안해서는 안돼", "보안 해제 배포 하지마"):
+        assert m._classify(t) == "cancel", t
+
+
+def test_why_do_it_dont_stays_cancel():
+    """2027-01-01: «왜 해 안 해»(하지 말라는 말)가 이유를 묻는 말로 분류돼 취소가 안 되던 것."""
+    m = _m()
+    for t in ("배포는 왜 해 안 해", "왜 해 안 해", "왜 배포해 안 해", "왜 삭제해 안 해", "왜 회의해 안 해",
+              "왜 그런지 모르겠지만 일단 배포는 안 해", "왜인지 몰라도 이번엔 push 안 해",
+              "왜 실패했는지 알 때까지 배포 안 해", "왜 그런지 확인하기 전에는 삭제 안 해", "원인이 왜 그런지 나올 때까지 커밋 안 해"):
+        assert m._classify(t) == "cancel", t
+    for t in ("왜 내 말을 이해 안 해", "왜 요청에 대해 안 해주는 거야", "왜 아직도 이해 안 해줘", "왜 지금까지 안 해", "왜 아직까지도 안 해줘", "왜 전에 말한 거 안 해"):
+        assert m._classify(t) != "cancel", t

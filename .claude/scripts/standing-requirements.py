@@ -36,6 +36,7 @@ import argparse
 import json
 import os
 import sys
+import time
 try:  # 한글 콘솔(cp949) 에서 비 cp949 문자 출력 시 UnicodeEncodeError 로 죽던 것 — 출력을 UTF-8 로 고정 (2026-11-18 R277)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
@@ -54,13 +55,30 @@ STORE = ROOT / ".claude" / "state" / "standing-requirements.json"
 SEED = Path(__file__).resolve().parent / "standing-requirements.seed.json"
 
 
-def _load() -> dict:
-    data: dict = {}
-    if STORE.exists():
+_UNREAD = False     # 등록부가 있는데 못 읽음 — 이때 저장하면 사용자가 등록·해제한 기준이 사라진다 (2027-01-01 재현)
+
+
+def _read_store() -> dict:
+    """등록부 원문. 다른 세션이 바꿔 쓰는 순간의 읽기 실패는 잠깐 뒤 다시 읽고, 끝내 못 읽으면 저장을 막는다."""
+    global _UNREAD
+    _UNREAD = False
+    for i in range(5):
         try:
-            data = json.loads(STORE.read_text(encoding="utf-8"))
-        except Exception:
-            data = {}
+            d = json.loads(STORE.read_text(encoding="utf-8"))
+            if isinstance(d, dict):
+                return d
+        except FileNotFoundError:
+            return {}
+        except (OSError, ValueError):
+            pass
+        if i < 4:
+            time.sleep(0.03)
+    _UNREAD = True
+    return {}
+
+
+def _load() -> dict:
+    data = _read_store()
     try:
         seed = json.loads(SEED.read_text(encoding="utf-8")) if SEED.exists() else {}
     except Exception:
@@ -77,9 +95,31 @@ def _load() -> dict:
     return data
 
 
-def _save(data: dict) -> None:
+def _save(data: dict) -> bool:
+    """임시 파일에 쓴 뒤 바꿔 끼운다 (읽는 쪽이 반쪽 파일을 보지 않게). 저장하지 못하면 False."""
+    if _UNREAD:
+        print(f"[req] 저장 안 함 — {STORE.name} 을 읽지 못했습니다 (기존 기준 보호 · 파일 내용을 확인하세요)", file=sys.stderr)
+        return False
     STORE.parent.mkdir(parents=True, exist_ok=True)
-    STORE.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp = STORE.with_name(f"{STORE.name}.{os.getpid()}.tmp")
+    err = None
+    try:
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        for _ in range(5):
+            try:
+                os.replace(tmp, STORE)
+                return True
+            except PermissionError as e:    # Windows: 다른 세션이 읽는 중
+                err = e
+                time.sleep(0.03)
+    except (OSError, ValueError) as e:
+        err = e
+    try:
+        tmp.unlink()
+    except OSError:
+        pass
+    print(f"[req] 저장 실패 — {STORE.name}: {type(err).__name__}", file=sys.stderr)
+    return False
 
 
 def cmd_add(rid: str, rtype: str, rule: str, verify_pattern: str = "", verify_target: str = "") -> int:
@@ -94,7 +134,8 @@ def cmd_add(rid: str, rtype: str, rule: str, verify_pattern: str = "", verify_ta
         "created_at": datetime.now().isoformat(timespec="seconds"),
         "last_verified_at": None,
     }
-    _save(data)
+    if not _save(data):
+        return 1
     print(f"[req] + {rid} [{rtype}] ACTIVE: {rule[:80]}")
     return 0
 
@@ -303,6 +344,9 @@ def _stop_hook_active() -> bool:
 def cmd_gate() -> int:
     """Stop hook 용. ACTIVE requirements 중 verify FAIL 있으면 exit 2."""
     data = _load()
+    if _UNREAD:     # 사용자 기준을 하나도 못 봤다 = 통과가 아님 (반복 Stop 만 통과 · 입력 없이 부른 점검은 실패)
+        print(f"[standing-req] {STORE} 을 읽지 못해 기준을 검사하지 못했습니다 — 파일 내용을 확인하세요", file=sys.stderr)
+        return 0 if _stop_hook_active() else 2
     active = [(rid, r) for rid, r in data.items() if r.get("status") == "ACTIVE"]
     if not active:
         return 0
@@ -349,7 +393,8 @@ def cmd_resolve(rid: str) -> int:
         return 2
     data[rid]["status"] = "RESOLVED"
     data[rid]["resolved_at"] = datetime.now().isoformat(timespec="seconds")
-    _save(data)
+    if not _save(data):
+        return 1
     print(f"[req] ✓ {rid} RESOLVED")
     return 0
 
@@ -360,7 +405,8 @@ def cmd_disable(rid: str) -> int:
         print(f"[req] {rid} not found", file=sys.stderr)
         return 2
     data[rid]["status"] = "DISABLED"
-    _save(data)
+    if not _save(data):
+        return 1
     print(f"[req] - {rid} DISABLED")
     return 0
 

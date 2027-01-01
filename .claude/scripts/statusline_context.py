@@ -1264,12 +1264,29 @@ _SCAN: dict | None = None
 _SCAN_DIRTY = False
 
 
+def _scan_read_raw(tries: int = 10, wait: float = 0.03, path: str | None = None) -> bytes:
+    """캐시 원문 — 다른 렌더가 os.replace 하는 순간의 열기 실패(Windows PermissionError)는 잠깐 뒤 다시 읽는다.
+    2027-01-01: 한 번의 읽기 실패를 «캐시 없음» 으로 봐 모든 기록(1GB 넘음)을 다시 읽고 그 결과로 캐시를 덮어쓸 수 있었다
+    (전체 다시 읽기 실측: 렌더 1회 최대 1,153MB · 약 10초). 파일이 없으면 기다리지 않는다."""
+    import time as _tm
+    for i in range(tries):
+        try:
+            with open(path or _SCAN_PATH, "rb") as f:
+                return f.read()
+        except FileNotFoundError:
+            raise
+        except OSError:
+            if i == tries - 1:
+                raise
+            _tm.sleep(wait)
+    return b""
+
+
 def _scan_load() -> dict:
     global _SCAN
     if _SCAN is None:
         try:
-            with open(_SCAN_PATH, "rb") as f:
-                raw = f.read()
+            raw = _scan_read_raw()
             # R375 ce9fa9bd (12-20 실측 3회): 이 캐시(2.19MB)는 렌더마다 읽힌다 — json 50.8ms vs orjson 20.6ms · 결과 dict 동일 ·
             #   orjson 없는 PC = 표준 json (같은 결과) · 쓰기(_scan_save)는 표준 json 그대로 (형식 불변)
             try:
@@ -1441,12 +1458,14 @@ def _scan_jsonl(jsonl_path: str, default_model: str = "", ts_prefix: str = "") -
     if ent["size"] != size or ent.get("mtime") != st.st_mtime_ns:
         try:
             with open(jsonl_path, "rb") as f:
-                f.seek(ent["off"])
-                buf = f.read()
-            end = buf.rfind(b"\n")
-            if end >= 0:
+                # 한 줄씩 읽는다 — 통째로 읽으면 큰 기록 1개에 1GB 넘게 썼다 (2027-01-01 실측) · 줄바꿈이 없는 끝 줄과 읽는 도중 덧붙은 줄은 다음에 센다
                 n0 = ent["off"]
-                for i, raw in enumerate(buf[:end].split(b"\n")):
+                f.seek(n0)
+                used = 0
+                for i, raw in enumerate(f):
+                    if not raw.endswith(b"\n") or n0 + used + len(raw) > size:
+                        break
+                    used += len(raw)
                     if b'"assistant"' not in raw:
                         continue
                     try:
@@ -1465,7 +1484,7 @@ def _scan_jsonl(jsonl_path: str, default_model: str = "", ts_prefix: str = "") -
                     cw1h_r = _cw1h_rate(msg.get("model") or default_model, in_r)
                     cost = (ti * in_r + (u.get("output_tokens", 0) or 0) * out_r + (tw - t1h) * cw_r + t1h * cw1h_r + tr * cr_r) / 1_000_000
                     ent["ids"][msg.get("id") or f"_off{n0}_{i}"] = [cost, ti, tw, tr, str(rec.get("timestamp") or "")[:10]]
-                ent["off"] += end + 1
+                ent["off"] = n0 + used
             ent["size"] = size
             ent["mtime"] = st.st_mtime_ns
             ent["seen"] = __import__("time").time_ns()
@@ -1551,9 +1570,13 @@ def _cost_daily_ledger_raw(cwd: str, model_id: str) -> dict:
         proj_dir = os.path.abspath(cwd_to_proj_dir(cwd))
     except Exception:  # noqa: BLE001
         return {}
+    unread = False
     try:
-        with open(_COST_DAILY_PATH, encoding="utf-8") as f:
-            led = json.load(f)
+        led = json.loads(_scan_read_raw(path=_COST_DAILY_PATH).decode("utf-8"))
+    except FileNotFoundError:
+        led = {}
+    except OSError:      # 파일은 있는데 못 읽음 = 빈 장부가 아님 → 저장하면 지워진 기록의 과거 비용이 사라진다 (2027-01-01 재현)
+        led, unread = {}, True
     except Exception:  # noqa: BLE001
         led = {}
     days = dict((led.get("days") or {}) if led.get("project") in (None, os.path.basename(proj_dir)) else {})
@@ -1580,7 +1603,7 @@ def _cost_daily_ledger_raw(cwd: str, model_id: str) -> dict:
         if c > float(days.get(d, 0.0)) + 1e-6:
             days[d] = c
             changed = True
-    if changed:
+    if changed and not unread:
         try:
             os.makedirs(os.path.dirname(_COST_DAILY_PATH), exist_ok=True)
             tmp = "%s.%d.tmp" % (_COST_DAILY_PATH, os.getpid())
