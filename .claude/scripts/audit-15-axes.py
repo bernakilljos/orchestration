@@ -16,10 +16,8 @@ print("=" * 60)
 # 11. Setup 실행 가능
 print("\n[11] Setup 실행 가능성")
 setup_bat = R/"setup/setup.bat"
-setup_sh = R/"setup/setup.sh"
-install_bat = R/"setup/install.bat"
+install_bat = R/"install.bat"
 print(f"  setup.bat: {setup_bat.exists()} ({setup_bat.stat().st_size if setup_bat.exists() else 0} B)")
-print(f"  setup.sh: {setup_sh.exists()}")
 print(f"  install.bat: {install_bat.exists()}")
 modules = sorted((R/"setup/modules").glob("*.bat"))
 print(f"  setup/modules: {len(modules)}")

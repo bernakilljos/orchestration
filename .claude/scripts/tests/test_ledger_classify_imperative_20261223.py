@@ -130,3 +130,16 @@ def test_why_do_it_dont_stays_cancel():
         assert m._classify(t) == "cancel", t
     for t in ("왜 내 말을 이해 안 해", "왜 요청에 대해 안 해주는 거야", "왜 아직도 이해 안 해줘", "왜 지금까지 안 해", "왜 아직까지도 안 해줘", "왜 전에 말한 거 안 해"):
         assert m._classify(t) != "cancel", t
+
+
+def test_why_not_given_complaint_is_not_cancel():
+    """2027-01-01 설계 검증 20회차: «왜 …지만·…때까지 안 해줘» 가 제외 조건 때문에 취소로 뒤집히던 것."""
+    m = _m()
+    for t in ("왜 여러 번 말했지만 안 해줘", "왜 끝날 때까지 안 해줘", "왜 부탁하기 전에는 안해줘"):
+        assert m._classify(t) != "cancel", t
+    for t in ("왜 그런지 모르겠지만 배포는 안 해줘도 돼", "왜 자꾸 그래 배포는 안 해줘도 돼",
+              "왜 그런지 모르겠지만 배포는 안 해줘야 해", "왜 그런지 모르겠지만 push 안 해줘야 한다",
+              "왜 그런지 모르겠지만 배포는 안 해줘 부탁해", "왜인지 몰라도 push는 안 해줘 부탁드려요"):
+        assert m._classify(t) == "cancel", t
+    for t in ("왜 삭제해 안 해줘", "왜 마음대로 해 안 해줘", "왜 말해 안 해줘"):
+        assert m._classify(t) != "execute", t
