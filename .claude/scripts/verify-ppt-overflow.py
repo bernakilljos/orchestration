@@ -8,6 +8,7 @@ verify-ppt-overflow.py — PPT 렌더 후 잘림(overflow) 의심 영역 자동 
 
 원리:
 - slides 가장자리 (하단 30px-우측 30px) 의 다크 픽셀 (텍스트-코드-박스 보더) 비율 측정
+- 배경이 어두운 슬라이드(전체와, 위나 왼쪽 띠가 어두움)는 반대로 밝은 픽셀 비율을 잰다
 - 임계치 초과 = 콘텐츠가 영역 끝까지 차있음 = 잘림 가능성
 - 단순 픽셀 분석이라 100% 정확하지 않음 — Claude 의 Read tool OCR 보완용
 
@@ -30,10 +31,15 @@ except ImportError:
 EDGE_BAND_PX = 30
 DARK_THRESHOLD_RGB = 80
 DEFAULT_THRESHOLD = 0.10
+DARK_BACKGROUND_RATIO = 0.5
 
 
 def edge_dark_ratio(img: Image.Image, band_px: int = EDGE_BAND_PX) -> tuple[float, float]:
-    """slides 하단-우측 가장자리 영역의 다크 픽셀 비율."""
+    """slides 하단-우측 가장자리 영역에서 배경이 아닌 픽셀의 비율.
+
+    밝은 배경이면 어두운 픽셀, 어두운 배경이면 밝은 픽셀을 센다.
+    (2027-01-01: 어두운 표지는 배경 전체가 어두운 픽셀이라 잘린 것이 없어도 항상 의심으로 나왔다)
+    """
     rgb = img.convert("RGB")
     w, h = rgb.size
 
@@ -48,7 +54,15 @@ def edge_dark_ratio(img: Image.Image, band_px: int = EDGE_BAND_PX) -> tuple[floa
         )
         return dark / max(1, len(pixels))
 
-    return dark_ratio(bottom), dark_ratio(right)
+    top = rgb.crop((0, 0, w, band_px))
+    left = rgb.crop((0, 0, band_px, h))
+    b, r = dark_ratio(bottom), dark_ratio(right)
+    # 아래-오른쪽만 어두우면 잘린 어두운 상자일 수 있으므로 배경은 전체와 위-왼쪽 띠로 판단한다
+    # (전체를 함께 보는 이유: 밝은 슬라이드의 어두운 머리띠와 왼쪽 띠를 배경으로 읽지 않기 위함)
+    whole = rgb.resize((max(1, w // 8), max(1, h // 8)), Image.Resampling.NEAREST)
+    if dark_ratio(whole) > DARK_BACKGROUND_RATIO and max(dark_ratio(top), dark_ratio(left)) > DARK_BACKGROUND_RATIO:
+        return 1 - b, 1 - r
+    return b, r
 
 
 def scan_dir(png_dir: Path, threshold: float) -> list[dict]:
@@ -79,8 +93,8 @@ def write_report(results: list[dict], out_path: Path, threshold: float, src_dir:
         "",
         f"- 대상 폴더: `{src_dir}`",
         f"- 전체 슬라이드: {len(results)}",
-        f"- 잘림 의심 (가장자리 어두운 비율 >{threshold:.0%}): **{len(suspects)}**",
-        f"- 기준: 아래·오른쪽 띠 {EDGE_BAND_PX}px · 어두움 = RGB < {DARK_THRESHOLD_RGB}",
+        f"- 잘림 의심 (가장자리에서 배경이 아닌 비율 >{threshold:.0%}): **{len(suspects)}**",
+        f"- 기준: 아래·오른쪽 띠 {EDGE_BAND_PX}px · 어두움 = RGB < {DARK_THRESHOLD_RGB} · 어두운 배경은 밝은 픽셀로 잼",
         "",
         "## 전체 슬라이드",
         "",

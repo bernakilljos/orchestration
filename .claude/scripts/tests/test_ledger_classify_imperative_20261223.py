@@ -86,3 +86,22 @@ def test_give_ending_counterexamples():
               "좀 쉬어줘", "오늘은 이만 접어줘", "잠깐 손 떼 줘", "내버려둬 줘", "그냥 나둬줘", "알려 좀 줘", "보여만 줘", "답 좀 줘", "답변 줘",
               "의견 좀 줘", "시간 좀 더 줘", "이거 언제 줘", "몇 개 줘", "진행상황 봐줘", "그냥 둬", "어떻게 돌려", "왜 계속 해"):
         assert m._classify(t) != "execute", t
+
+
+def test_asking_why_not_done_is_not_cancel():
+    """2027-01-01: «안해» 글자 때문에 안 한 것을 따지거나 묻는 말이 취소로 분류되던 것 (ledger-raw 실제 글)."""
+    m = _m()
+    got = {t: m._classify(t) for t in (
+        "왜 일안해", "왜 개발 안해?", "판결 14종이래 왜 안해줘", "개발관제는 왜 디지털 트윈을 안해주는거야!!!", "push는 안해?",
+        "이건 왜 안해주는건지 확인해줘", "개발은안해", "왜 또 해, 안해도돼", "그거 안해도돼?", "왜 불안해 그만해")}
+    assert got == {
+        "왜 일안해": "status", "왜 개발 안해?": "status", "판결 14종이래 왜 안해줘": "status",
+        "개발관제는 왜 디지털 트윈을 안해주는거야!!!": "status", "push는 안해?": "question",
+        "이건 왜 안해주는건지 확인해줘": "execute",                       # 이유를 확인하라는 지시
+        "개발은안해": "cancel", "왜 또 해, 안해도돼": "cancel", "그거 안해도돼?": "cancel", "왜 불안해 그만해": "cancel"}
+
+
+def test_real_cancel_after_why_word_stays_cancel():
+    m = _m()
+    for t in ("왜냐면 위험해서 배포는 안 해", "왜냐하면 오늘은 전파 안해", "왜 자꾸 그래 배포는 안 해"):
+        assert m._classify(t) == "cancel", t

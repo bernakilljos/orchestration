@@ -308,6 +308,15 @@ _CANCEL_END_RE = re.compile(r"(?:그만|하지\s*마|안\s*해|안\s*할|취소)
 #   → 마지막 문장 어디든 취소어가 있거나 «하라고» 끝에 «왜» 가 있으면 명령형 분기를 건너뛰고 12-23 이전 판정을 따른다
 _CANCEL_ANY_RE = re.compile(r"그만|하지\s*마|안\s*해|안\s*할|취소|중단|멈춰|멈추라")
 _WHY_RE = re.compile(r"왜")
+# 2027-01-01 결함 점검 영역 5: «이건 왜 안해주는건지 확인해줘»·«왜 개발 안해?» 가 «안해» 글자 때문에 취소로 분류됐다 (ledger-raw 실측)
+#   → «왜 … 안 해»·«… 안 해?» 는 하지 말라는 말이 아니라 안 한 것을 따지는 말이므로 취소 판정에서만 가린다. «왜 해, 안 해도 돼» 는 그대로 취소
+_WHY_NOT_DONE_RE = re.compile(r"(왜(?!냐)(?:(?![그이저]래\s)[^\n.!?,。？]){0,40}?)(?<![미불편])안\s*해(?!\s*도)")
+_ASK_NOT_DONE_RE = re.compile(r"(?<![미불편])안\s*해(?!\s*도)(?=[가-힣]{0,6}\s*[?？])")
+
+
+def _mask_not_done(text: str) -> str:
+    """취소 판정용 글 — «왜 … 안 해» 의 «안 해» 와 «… 안 해?» 의 «안 해» 를 뺀다."""
+    return _ASK_NOT_DONE_RE.sub(" ", _WHY_NOT_DONE_RE.sub(r"\1 ", text))
 # 12-31 결함 점검: «15건도 종결부탁하고»·«push하고»·«확인해서 해결하고» 처럼 이어 말하는 꼴로 끝난 지시가 unknown·status 로 빠져
 #   원장에 안 올라갔다 (ledger-raw 9238·9239 행 · 같은 꼴 20여 건) → 마지막 문장이 «~하고·~해주고·~부탁(하고)» 로 끝나면 실행 지시.
 #   멈추라는 말(중지·정지·보류)·안 했다는 말(안하고·못하고)·남이 한 말(라고 하고)·묻는 말(왜·뭐·어떻게)은 뺀다
@@ -358,7 +367,7 @@ def _classify(text: str) -> str:
     #   원장에 안 올라갔다 (ledger-raw 13:06:04·13:04:41) → 마지막 문장이 명령형으로 끝나고(물음표·취소 끝 아님) 실행 동사가 있거나
     #   «하라고·하도록» 으로 끝나면 실행 지시 (짧은 조회·취소 판정보다 먼저)
     _lastc = [x.strip() for x in re.split(r"[\n.!。…]+", low) if x.strip()]
-    _lastc = _lastc[-1] if _lastc else low
+    _lastc = _mask_not_done(_lastc[-1] if _lastc else low)     # «왜 안해줘» 의 «해줘» 도 시키는 말이 아니다
     if not _lastc.endswith(("?", "？")) and not _CANCEL_END_RE.search(_lastc) and not _CANCEL_ANY_RE.search(_lastc):
         if (_HARAGO_END_RE.search(_lastc) and not _WHY_RE.search(_lastc)) or (_CMD_LAST_END_RE.search(_lastc) and any(k in low for k in _EXEC_KEYWORDS)):
             return "execute"
@@ -371,7 +380,7 @@ def _classify(text: str) -> str:
     # 명시적 취소 — 짧은 메시지만. 긴 지시 안의 "삭제하지 마" 같은 제약 문장을 취소로 읽지 않는다 (2026-11-06)
     if len(low) < 60:
         for k in _CANCEL_KEYWORDS:
-            if k in low:
+            if k in _mask_not_done(low):
                 return "cancel"
     # 상태 조회 (짧은 메시지 + 조회 키워드)
     if len(low) < 60:
