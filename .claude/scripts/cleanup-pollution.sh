@@ -280,11 +280,11 @@ if disc.get("name_regex"):
     for dp, dns, _ in os.walk(root):
         rel = os.path.relpath(dp, root).replace("\\", "/")
         depth = 0 if rel == "." else rel.count("/") + 1
-        dns[:] = [x for x in dns if x not in skip and (rel + "/" + x).lstrip("./") not in skip]
+        dns[:] = [x for x in dns if x not in skip and os.path.normpath(rel + "/" + x).replace(os.sep, "/") not in skip]
         if depth >= int(disc.get("max_depth", 3)):
             dns[:] = []
         for x in list(dns):
-            sub = (rel + "/" + x).lstrip("./") if rel != "." else x
+            sub = rel + "/" + x if rel != "." else x
             # 76차 D6: 규칙 있는지 판정도 대소문자 구분(삭제 쪽과 같게)
             if not rx.search(x) or any(fnmatch.fnmatchcase(sub, _gnorm(g)) or fnmatch.fnmatchcase(sub + "/x", _gnorm(g)) for g in covered):
                 continue

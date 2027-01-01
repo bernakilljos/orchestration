@@ -77,10 +77,9 @@ if (-not (Test-Path $envFile)) {
 
 GOOGLE_API_KEY=YOUR_GOOGLE_API_KEY_HERE
 
-# 선택: Gemini 모델 선택 (기본값: gemini-2.0-flash)
-# gemini-2.0-flash     — 최신, 빠르고 저단가
-# gemini-1.5-pro       — 고성능, 1M 컨텍스트
-# GEMINI_MODEL=gemini-2.0-flash
+# 선택: Gemini 모델 선택 (기본값: gemini-3.8-flash)
+# gemini-3.8-flash     — 1M 컨텍스트 (2.0 Flash 와 1.5 Pro 는 공식 종료)
+# GEMINI_MODEL=gemini-3.8-flash
 
 # 선택: 일일 토큰 한도 (초과 시 경고, 기본값: 무제한)
 # GEMINI_DAILY_LIMIT_USD=20
@@ -138,8 +137,8 @@ if "%GOOGLE_API_KEY%"=="" (
 rem --- CLI 검증 ---
 where gemini >nul 2>&1 || (echo [ERROR] gemini CLI 미설치 - npm i -g @google/gemini-cli & exit /b 1)
 
-rem --- 모델 선택 (기본값: gemini-2.0-flash) ---
-if "%GEMINI_MODEL%"=="" set "GEMINI_MODEL=gemini-2.0-flash"
+rem --- 모델 선택 (기본값: gemini-3.8-flash) ---
+if "%GEMINI_MODEL%"=="" set "GEMINI_MODEL=gemini-3.8-flash"
 
 rem --- 일일 예산 체크 (선택) ---
 if not "%GEMINI_DAILY_LIMIT_USD%"=="" (
@@ -270,7 +269,7 @@ Write-Host "    gemini-go.bat          자연어 명령 단축기"
 Write-Host "    tasks\README.md        배치 사용법"
 Write-Host ""
 Write-Host "  선택 설정:"
-Write-Host "    - 모델 선택: .env 에 GEMINI_MODEL=gemini-1.5-pro 추가 (1M 컨텍스트)"
+Write-Host "    - 모델 선택: .env 의 GEMINI_MODEL (기본 gemini-3.8-flash · 1M 컨텍스트)"
 Write-Host "    - 일일 예산: .env 에 GEMINI_DAILY_LIMIT_USD=20 추가"
 Write-Host ""
 Write-Host "============================================================"

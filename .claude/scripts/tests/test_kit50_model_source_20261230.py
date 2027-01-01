@@ -154,3 +154,18 @@ def test_routing_guides_do_not_copy_prices_or_versions(rel):
     """가격·모델 판 번호는 pricing.py·ai-registry.yaml 이 정본 · 없는 상태 파일을 안내하지 않는다."""
     text = _skill(rel)
     assert re.findall(r"\$\d|(?:Opus|Sonnet|Haiku|Fable|Mythos|Gemini) ?\d(?!M)|CLAUDE_\w+_\d|metrics\.db|workers\.db|budget_tokens: \d+|budget-guard\.sh|state/quota-check\.sh|200k tokens|claude-(?:opus|sonnet|haiku|fable)-\d|자정 UTC에 자동 reset|state_db\.py -c", text) == []
+
+
+def test_external_context_windows_match_official_limits():
+    """2027-01-01: gemini·gpt-5.2 를 2M 으로 적어 120만·180만 토큰 입력에 gemini 를 고르던 것 (공식 입력 한도 1,048,576 · 400,000)."""
+    assert (reg.get_context_window("gemini"), reg.get_context_window("gpt-5.2")) == (1_048_576, 400_000)
+    assert [reg.preferred_for(k, 1_200_000) for k in ("design", "implement", "verify")] == [None] * 3
+
+
+def test_shut_down_gemini_models_are_not_recommended():
+    """2.0 Flash(2026-06-01)와 1.5 Pro 는 공식 종료 — 실행 명령·기본값·설치 안내가 다시 가리키지 않게 한다 (종료됐다는 설명은 허용)."""
+    files = [*ROOT.glob("plugins/**/*.md"), *ROOT.glob(".claude/rules/*.md"), *ROOT.glob("templates/standalone/*"), ROOT / "GEMINI.md",
+             ROOT / "install_gemini.ps1", ROOT / ".claude/config/ai-registry.yaml"]
+    bad = [f"{p.name}: {m}" for p in files if p.is_file()
+           for m in re.findall(r"gemini-(?:2[.-]0|1[.-]5)-[\w-]+", p.read_text(encoding="utf-8", errors="replace"))]
+    assert bad == []

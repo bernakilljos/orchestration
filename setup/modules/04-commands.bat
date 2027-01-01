@@ -32,11 +32,17 @@ for %%F in (codex-a codex-auto codex-auto-global gemini-a gemini-auto gemini-aut
 )
 
 echo [+] Normalizing CRLF line endings...
-powershell -NoProfile -Command "$enc=New-Object System.Text.UTF8Encoding($false); foreach($n in 'codex-a','codex-auto','codex-auto-global','gemini-a','gemini-auto','gemini-auto-global','gemini-verify','claude-auto','haiku-auto'){ $p=Join-Path '%APPDATA%\npm' ($n+'.bat'); if(Test-Path $p){$c=Get-Content $p -Raw -Encoding UTF8; $c=$c -replace '\r?\n',([char]13+[char]10); [System.IO.File]::WriteAllText($p,$c,$enc)} }" >nul 2>&1
+powershell -NoProfile -Command "$enc=New-Object System.Text.UTF8Encoding($false); $bad=0; foreach($n in 'codex-a','codex-auto','codex-auto-global','gemini-a','gemini-auto','gemini-auto-global','gemini-verify','claude-auto','haiku-auto'){ $p=Join-Path '%APPDATA%\npm' ($n+'.bat'); if(Test-Path $p){ try{ $c=Get-Content $p -Raw -Encoding UTF8 -ErrorAction Stop; $c=$c -replace '\r?\n',([char]13+[char]10); [System.IO.File]::WriteAllText($p,$c,$enc) }catch{$bad=1} } }; exit $bad" >nul 2>&1
+set "CRLF_RC=!errorlevel!"
 
 rem Also fix scripts in .claude\scripts
-powershell -NoProfile -Command "$enc=New-Object System.Text.UTF8Encoding($false); Get-ChildItem ($env:TARGET + '\.claude\scripts') -Filter '*.bat' -File -ErrorAction SilentlyContinue | ForEach-Object { $c=Get-Content $_.FullName -Raw -Encoding UTF8; $c=$c -replace '\r?\n',([char]13+[char]10); [System.IO.File]::WriteAllText($_.FullName,$c,$enc) }" >nul 2>&1
-echo       Done
+powershell -NoProfile -Command "$enc=New-Object System.Text.UTF8Encoding($false); $bad=0; Get-ChildItem ($env:TARGET + '\.claude\scripts') -Filter '*.bat' -File -ErrorAction SilentlyContinue | ForEach-Object { $n=$_.FullName; try{ $c=Get-Content $n -Raw -Encoding UTF8 -ErrorAction Stop; $c=$c -replace '\r?\n',([char]13+[char]10); [System.IO.File]::WriteAllText($n,$c,$enc) }catch{$bad=1} }; exit $bad" >nul 2>&1
+if not "!errorlevel!"=="0" set "CRLF_RC=1"
+if not "!CRLF_RC!"=="0" (
+  echo       [WARN] some .bat files could not be rewritten - line endings unchanged
+) else (
+  echo       Done
+)
 
 echo [Module 04] Commands OK
 endlocal

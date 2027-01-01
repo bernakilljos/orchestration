@@ -238,3 +238,20 @@ def test_logs_of_gates_blocked_before_start_are_removed(tmp_path):
         os.utime(tmp / name, (at, at))
     r = _run(proj, tmp)
     assert (r.returncode, sorted(p.name for p in tmp.iterdir())) == (0, ["gate_new.log", "gateway.log"]), r.stdout + r.stderr
+
+
+def test_discover_keeps_leading_dot_of_hidden_folders(tmp_path):
+    """2027-01-01: 경로 앞의 점을 지워 .claude/state/x 가 claude/state/x 로 적히고 «.claude/…» 규칙·제외 목록과 대조가 늘 실패했다."""
+    proj = tmp_path / "proj"
+    for rel in (".claude/config", ".claude/state/old_backup", ".claude/backups/kit-merge-1", ".claude/skipme_backup", "work/old_backup"):
+        (proj / rel).mkdir(parents=True)
+        (proj / rel / "f.bin").write_bytes(b"x" * 2048)
+    (proj / ".claude" / "config" / "retention.json").write_text(json.dumps({
+        "rules": [{"name": "r", "type": "keep_newest", "keep": 9, "base": "PROJECT", "glob": ".claude/backups/kit-merge-*"}],
+        "discover": {"name_regex": "_backup|kit-merge", "min_mb": 0.001, "max_depth": 3, "skip": [".claude/skipme_backup"]},
+    }), encoding="utf-8")
+    (tmp_path / "temp").mkdir()
+    r = _run(proj, tmp_path / "temp")
+    assert r.returncode == 0, r.stderr
+    rep = json.loads((proj / ".claude" / "state" / "retention-report.json").read_text(encoding="utf-8"))
+    assert sorted(f["path"] for f in rep["large_unruled"]) == [".claude/state/old_backup", "work/old_backup"]

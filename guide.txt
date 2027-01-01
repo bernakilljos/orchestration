@@ -598,7 +598,7 @@
     statusline 순서 고정 (1012)              디자인·개발 섹션 count DESC 정렬 X → 고정 순서 (디자인: 산출물기한·이모지·여백·버전관리 / 개발: 전수조사skip·미반영·증명지시) · 오류 카운트에서 mcp-health.log 제외 (MCP 섹션 중복 방지)
     changelog 자율 반영 (1012)               공식 Anthropic API changelog 10/5~10/9 자율 반영: Haiku 5.5 출시 · Sonnet 5.5 cache $0.20→$0.10 · Managed Agents Dynamic Workflows beta · web_fetch URL 제한 · 신설 hook notify-changelog-new.sh (SessionStart 알림 노출 결함 fix) · daily-artifact-refresh.log 잠금 삭제
     codex→subagent 대체 (1012)               (옛 기록 · R337 로 대체: 줄 수 기준 위임 X · 메인 직접 기본 · Codex 는 사용자 명시 때만) · CLI 세팅 X · Opus 상속 · 격리 컨텍스트 · 한 메시지 내 병렬 (Agent(A)+Agent(B)+Agent(C))
-    Grok/GPT-5.2 fallback (1012)             Claude 처음·막힘 시 Grok (리서치) · GPT-5.2 (2M+ recall) · Fable/Mythos 는 fallback X (초난도·vision·long-running 전용)
+    Grok/GPT-5.2 fallback (1012)             Claude 처음·막힘 시 Grok (리서치) · GPT-5.2 (두 번째 의견 · 400K) · Fable/Mythos 는 fallback X (초난도·vision·long-running 전용)
     Headroom+claude-mem 삭제 (1012)         DEPRECATED. 설치만 되고 ANTHROPIC_BASE_URL 미세팅 → 실제 압축 0% · RAM 2.5GB·디스크 620MB 낭비 · 요청 overhead 81ms. "무료 설치 = 사실상 비용" 패턴. 재설치 금지. mcp-autostart.sh noop · mcp-integration.md 삭제 · 6 룰 DEPRECATION 블록 · MEMORY.md 정리. Anthropic 네이티브 prompt caching (90% 절감) 만 사용
     codex-auto 조건부+10분 loop (1012)       codex-auto = loop 진행 중 + 세션 메모리 ≥65% (또는 토큰 ≥80%) 자동 발동 · 10분 Task Scheduler 기본: 메모리 조회 + 추가 메모리 확보 (claude 세션 과다 감지·orca.db VACUUM·cleanup-pollution 재발동)
     결함 audit 4 과제 완료 (1012)            ① skills 49/60 frontmatter 복구 (plugins 원본 + .claude sync) ② 신규 스크립트 5: nightly-optimize·weekly-audit·hook-profile·auto-optimize-image·verify-hook-scope ③ Task Scheduler Orca_10MinLoop·Orca_NightlyOptimize·Orca_WeeklyAudit 등록 ④ 멀티에이전트 UI: track-agent-dispatch.sh + statusline 🤖 Agents 섹션 (🟢🟡🟠🔴 색깔)
@@ -3432,3 +3432,8 @@ scheduler_only goal 33 등록 (PENDING · 수동 호출 X) · 다음 자연 사�
 - 2027-01-01 개선 전후 판정(R802 · verify-improvement.py observe): 사람이 직접 쓴 말의 수로 사용량을 맞춰 재발 건수를 비교 — 거의 쓰지 않은 기간의 0건을 «개선» 으로, 많이 쓴 기간을 «악화» 로 보지 않음 · 잴 수 없으면 «사용량=미측정» 으로 적고 종전처럼 건수만 비교
 - 2027-01-01 통합 감사(integrated-audit.py)의 축별 요약 4곳: 라우팅 실패·기록 없음·라벨 누락이어도 ✅ 로 적던 고정 문구 → 측정값에서 만듦
 - 2027-01-01 설치 16단계가 2026-10-12 에 지운 Headroom 과 claude-mem 을 다시 깔던 것 수정: 16번 모듈은 task-observer 만 설치. docker-compose 의 두 서비스, Dockerfile 포트, CI 안내, 교재(build_claude_process_100.py)의 옛 안내도 제거 · 시험 test_setup_negative_rc_20261222.py
+- 2027-01-01 설치 4단계(전역 명령): .bat 줄바꿈 정리가 읽기 전용·잠긴 파일에서 실패해도 Done 으로 적던 것 수정 → 하나라도 못 고치면 [WARN], 나머지 파일은 그대로 정리 · 시험 test_setup_negative_rc_20261222.py
+- 2027-01-01 외부 모델 정보 정정(공식 문서 대조): 종료된 gemini-2.0-flash·gemini-1.5-pro → gemini-3.8-flash (에이전트·스킬 명령, GEMINI.md, 단독 설치) · 등록부의 2M 한도 → Gemini 1,048,576 · GPT-5.2 400,000 · Gemini 단가 $1.5/$7.5 · 1M 을 넘는 입력은 gemini 를 고르지 않고 «분할 필요» 로 보류 · /gpt-dispatch 는 max_completion_tokens
+- 2027-01-01 커밋 연결 기록: 따옴표·heredoc 안의 «git commit» 글자를 커밋으로 세어 누락률이 부풀던 것 수정(실제 명령 349건 비교: 잘못 센 누락 23건 제외, 연결된 기록 판정은 그대로). 공백 있는 -C 경로, git.exe, 줄바꿈으로 나눈 폴더 이동도 인식
+- 2027-01-01 숨김 폴더 경로: 경로 앞의 점을 지워 .claude 가 claude 로 바뀌던 것 수정. 판정 근거로 든 .claude 파일이 늘 «근거 없음» 이 되던 것(independent_verifier.py), 정리 규칙·제외 목록이 .claude 폴더에 맞지 않던 것(cleanup-pollution.sh)
+- 2027-01-01 결정과 커밋 연결: PowerShell 도구로 한 git commit 도 기록·연결 (decision_commit_link · commit_head_before · 종전 Bash 만)

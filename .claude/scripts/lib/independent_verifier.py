@@ -7647,7 +7647,7 @@ def evidence_is_anchored(evidence: str, anchors: Dict[str, Any]) -> bool:
     root = Path(anchors.get("root") or ".")
     changed = [p.replace("\\", "/") for p in anchors.get("paths") or []]
     for m in _PATH_REF.finditer(fact):
-        ref = m.group(1).replace("\\", "/").lstrip("./")
+        ref = re.sub(r"^(?:\.{1,2}/)+", "", m.group(1).replace("\\", "/"))   # 점 글자만 지우면 .claude 가 claude 가 된다
         rel = next((p for p in changed if p == ref or p.endswith("/" + ref)), None)
         if rel is None and ref in output.replace("\\", "/"):
             rel = ref

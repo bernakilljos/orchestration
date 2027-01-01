@@ -72,7 +72,7 @@ PRE = [
     ("pre-commit-full-check", "pre_commit_full_check", "Bash|PowerShell", 30, None),
     # R351 F1 (2026-11-20): pre-commit-infra-check 등록 제거 — 판정 경로가 full-check 와 같고 막는 경우가 그 부분 집합
     #   (문서 3종 모두 없음 ⊂ guide.txt 없음) 이라 매 커밋마다 같은 검사를 한 번 더 돌릴 뿐이었다 · 파일은 보존 (test_r351_commit_hooks_dedup)
-    ("commit-head-before", "commit_head_before", "Bash", 5, None),   # 12-28 7eeb42a1: 커밋 직전 HEAD 기록 (연결은 POST 쪽)
+    ("commit-head-before", "commit_head_before", "Bash|PowerShell", 5, None),   # 12-28 7eeb42a1: 커밋 직전 HEAD 기록 (연결은 POST 쪽)
     ("track-agent-dispatch", "track_agent_dispatch", "Agent", 5, "pending"),
     ("wait-with-work", "wait_with_work", "Yield", 5, None),   # 12-10: 실행 가능한 독립 작업이 있는데 기다리기만 하는 것 방지
 ]
@@ -95,7 +95,7 @@ POST = [
     ("orca-heartbeat", "heartbeat", ".*", 60, None),
     ("korean-report-drift", "korean_report_drift", ".*", 3, None),   # §83 턴 중간 영어 보고 즉시 교정 안내
     ("contract-tests-record", "contract_tests_record", "Edit|Write|MultiEdit|Bash|PowerShell", 5, None),   # 12-15 기존 계약 시험 미실행 감지 기록
-    ("decision-commit-link", "decision_commit_link", "Bash", 5, None),   # 12-19 7eeb42a1: git commit 성공 → 같은 세션 최근 결정에 HEAD 연결 · 누락 사유 기록
+    ("decision-commit-link", "decision_commit_link", "Bash|PowerShell", 5, None),   # 12-19 7eeb42a1: git commit 성공 → 같은 세션 최근 결정에 HEAD 연결 · 누락 사유 기록
     ("periodic-snapshot", "periodic_snapshot", ".*", 5, None),
     ("propagate-rule-change", "propagate_rule_change", "Edit|Write", 60, None),
     # R357: 종전 settings 의 별도 동기 훅 (bash 1 + python 3 · Edit 마다 응답 대기) → in-process 기록

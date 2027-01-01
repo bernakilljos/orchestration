@@ -14,6 +14,7 @@ Microsoft 문서 (https://learn.microsoft.com/en-us/windows-server/administratio
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -342,3 +343,31 @@ def test_step16_does_not_reinstall_removed_tools(tmp_path):
     assert "--skill task-observer" in calls, (calls, r.stdout)            # 유지하기로 한 스킬은 그대로 설치를 시도한다
     assert "headroom" not in calls and "claude-mem" not in calls, calls
     assert "[warn] task-observer install failed" in r.stdout.decode("utf-8", "replace")
+
+
+@windows
+@pytest.mark.parametrize("locked", ["none", "target", "appdata"])
+def test_step04_reports_line_ending_rewrite_failure(tmp_path, locked):
+    """읽기 전용 .bat 의 줄바꿈 정리에 실패해도 Done 을 출력하던 것 (2027-01-01) — 임시 폴더에서 모듈을 그대로 실행한다."""
+    mod = tmp_path / "04-commands.bat"
+    src = (subprocess.run(["git", "-C", str(ROOT), "show", f"{BASE}:setup/modules/04-commands.bat"], capture_output=True, check=True).stdout
+           if BASE else (ROOT / "setup/modules/04-commands.bat").read_bytes())
+    mod.write_bytes(src.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    target, npm = tmp_path / "t", tmp_path / "app" / "npm"
+    files = {"target": target / ".claude" / "scripts" / "x.bat", "appdata": npm / "codex-a.bat"}   # 원본이 없는 이름이라 복사 단계는 건너뛴다
+    for f in files.values():
+        f.parent.mkdir(parents=True)
+        f.write_bytes(b"@echo off\n")
+    if locked in files:
+        files[locked].chmod(stat.S_IREAD)
+    env = {**os.environ, "APPDATA": str(tmp_path / "app")}
+    try:
+        r = subprocess.run(["cmd", "/d", "/c", str(mod), str(target)], capture_output=True, env=env, timeout=120,
+                           stdin=subprocess.DEVNULL, check=False, creationflags=NW, cwd=str(tmp_path))
+        got = {k: f.read_bytes() for k, f in files.items()}
+    finally:
+        for f in files.values():
+            f.chmod(stat.S_IREAD | stat.S_IWRITE)
+    out = r.stdout.decode("utf-8", "replace")
+    assert got == {k: b"@echo off\n" if k == locked else b"@echo off\r\n" for k in files}, out   # 나머지 파일은 그대로 정리된다
+    assert ("[WARN] some .bat" in out, "Done" in out) == (locked != "none", locked == "none"), out

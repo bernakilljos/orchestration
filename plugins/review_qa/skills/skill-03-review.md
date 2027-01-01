@@ -11,7 +11,7 @@ Team Lead decides whether to adopt the findings.
 ## Basic Review Call
 
 ```bash
-gemini --model gemini-2.0-flash \
+gemini --model gemini-3.8-flash \
   --prompt "Review the following implementation results.
 
 [task-instruction]
@@ -38,7 +38,7 @@ SECURITY: [security issues]" \
 ## In-Depth Review with Search
 
 ```bash
-gemini --model gemini-2.0-flash \
+gemini --model gemini-3.8-flash \
   --tools google_search \
   --prompt "Compare whether the following implementation aligns with 2025 best practices.
 $(cat docs/implementation-report.md)" \
@@ -55,7 +55,7 @@ grep -rE "(password|secret|api_key|token)\s*=\s*['\"][^'\"]{5,}" \
   > docs/security-report.md
 
 # Gemini security review
-gemini --model gemini-2.0-flash \
+gemini --model gemini-3.8-flash \
   --prompt "Find security vulnerabilities in the following code. Based on OWASP Top 10.
 $(cat docs/implementation-report.md)" \
   >> docs/security-report.md

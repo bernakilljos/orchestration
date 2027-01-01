@@ -148,14 +148,14 @@ kit 이 SoT 이므로 세션 가드 교정은 반드시 kit 에도 반영할 것
 | 검증 (기본) | **Haiku 5.5 [NEW 2026-10-07]** / Haiku 4.5 (×2 병렬) | `haiku-auto` · **Haiku 5.5**: `claude-haiku-5-5` · 1M context · 128k 출력 · **adaptive thinking (effort)** · high-volume·latency-sensitive 전용. **Breaking**: `budget_tokens` 수동 thinking X · `temperature`·`top_p`·`top_k` X · prefill X · `computer_20250124` X (→ `computer_toolset_20260801`) — Haiku 4.5 코드 그대로 쓰면 400 error |
 | 검증 (초장문/멀티모달) | Gemini Flash | >500k 토큰만 `gemini-auto` |
 | 가벼운·빠른 응답 (대량) | Grok | `route.py --check grok` (Perplexity Computer 패턴, API key 필요 시만 활성) |
-| 초장기 컨텍스트 recall (2M+) | GPT-5.2 | `route.py --check gpt-5.2` (Perplexity Computer 패턴, API key 필요 시만 활성) |
+| 다른 회사 모델의 두 번째 의견 (400K 까지) | GPT-5.2 | `route.py --check gpt-5.2` (API key 필요 시만 활성 · 1M 을 넘는 입력은 나눠서 처리) |
 
 **Claude 가 처음 보는 문제 / 못 풀겠다 싶을 때 fallback 매트릭스**:
 | 상황 | 1차 fallback | 2차 fallback | fallback 대상 아님 |
 |---|---|---|---|
-| 처음 보는 라이브러리·프레임워크·도메인 | **Grok** (대량 리서치·최신 트렌드 저렴) | **GPT-5.2** (초장기 컨텍스트 recall) | Fable 5.1/Mythos 5.1 ✗ (성능 특화 — 초난도 전용) |
-| Claude 가 반복 실패·막힘 | **Grok** 다른 각도 조명 | **GPT-5.2** 전체 코드베이스 recall | Fable 5.1/Mythos 5.1 ✗ |
-| 2M+ 토큰 recall 필요 | **GPT-5.2** | Gemini Flash (1M+ 멀티모달) | Opus 5.5 (1M 한계) |
+| 처음 보는 라이브러리·프레임워크·도메인 | **Grok** (대량 리서치·최신 트렌드 저렴) | **GPT-5.2** (컨텍스트 400K) | Fable 5.1/Mythos 5.1 ✗ (성능 특화 — 초난도 전용) |
+| Claude 가 반복 실패·막힘 | **Grok** 다른 각도 조명 | **GPT-5.2** 두 번째 의견 (400K) | Fable 5.1/Mythos 5.1 ✗ |
+| 1M 토큰을 넘는 입력 | **분할 처리** (등록된 활성 모델의 한도는 1M) | Gemini Flash (1M · 멀티모달) 로 조각별 요약 | GPT-5.2 (400K) |
 | 즉시 다량 응답 (품질↓ OK) | **Grok** / Haiku 5.5 | Sonnet 5.5 | Opus/Fable (느림·비쌈) |
 
 **Fable 5.1 / Mythos 5.1 쓸 때만** (fallback X · 특화 트리거만):

@@ -8,7 +8,7 @@ Does not modify code directly. Only submits opinions.
 
 ### Basic Review
 ```bash
-gemini --model gemini-2.0-flash \
+gemini --model gemini-3.8-flash \
   --prompt "Please review the following code. Focus on security, quality, and improvements.
 $(cat docs/implementation-report.md)" \
   > docs/review-report.md
@@ -16,7 +16,7 @@ $(cat docs/implementation-report.md)" \
 
 ### Review with Search (Latest Pattern Comparison)
 ```bash
-gemini --model gemini-2.0-flash \
+gemini --model gemini-3.8-flash \
   --tools google_search \
   --prompt "Compare the following implementation with the latest best practices.
 $(cat docs/implementation-report.md)" \
@@ -25,7 +25,7 @@ $(cat docs/implementation-report.md)" \
 
 ### Implementation Participation for Load Balancing
 ```bash
-gemini --model gemini-2.0-flash \
+gemini --model gemini-3.8-flash \
   --prompt "$(cat .claude/tasks/task-instruction.md)
 Assigned files: [only files assigned to Gemini from task-instruction]" \
   > docs/gemini-implementation.md

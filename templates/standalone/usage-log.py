@@ -58,7 +58,7 @@ def main():
     )
     parser.add_argument("--mode", required=True, choices=["codex", "gemini"],
                         help="모드 (codex 또는 gemini)")
-    parser.add_argument("--model", required=False, help="모델명 (기본: gpt-4 또는 gemini-2.0-flash)")
+    parser.add_argument("--model", required=False, help="모델명 (기본: gpt-4 또는 gemini-3.8-flash)")
     parser.add_argument("--in", type=int, required=True, dest="tokens_in",
                         help="입력 토큰 수")
     parser.add_argument("--out", type=int, required=True, dest="tokens_out",
@@ -70,7 +70,7 @@ def main():
 
     # 기본 모델명
     if not args.model:
-        args.model = "gpt-4" if args.mode == "codex" else "gemini-2.0-flash"
+        args.model = "gpt-4" if args.mode == "codex" else "gemini-3.8-flash"
 
     log_usage(args.mode, args.model, args.tokens_in, args.tokens_out, args.cost)
 

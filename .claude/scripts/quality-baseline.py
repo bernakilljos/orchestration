@@ -518,8 +518,8 @@ def m01(days: float = 0) -> dict:
                          "actual_tier": tier(fb), "ok": bool(fb) and fb != pick and tier(fb) in _M01_FALLBACK_OK[k]})
             ar._CACHE = copy.deepcopy(base)
             big = ar.preferred_for(k, _M01_BIG_TOKENS)
-            rows.append({"kind": k, "cond": "resource", "tokens": _M01_BIG_TOKENS, "expected": "context_window ≥ tokens",
-                         "actual": big, "actual_tier": tier(big), "actual_context": ctx(big), "ok": bool(big) and ctx(big) >= _M01_BIG_TOKENS})
+            rows.append({"kind": k, "cond": "resource", "tokens": _M01_BIG_TOKENS, "expected": "context_window ≥ tokens · 받을 활성 모델이 없으면 None(분할)",
+                         "actual": big, "actual_tier": tier(big), "actual_context": ctx(big), "ok": ctx(big) >= _M01_BIG_TOKENS if big else not any(ctx(n) >= _M01_BIG_TOKENS for n in ar.list_models())})
     finally:
         ar._CACHE = None
     sel = [r for r in rows if r["cond"] in ("normal", "resource")]

@@ -39,7 +39,7 @@ python .claude/scripts/route.py --check gemini
 
 ```bash
 gemini exec --task .claude/tasks/task-<slug>.md \
-            --model gemini-2.0-flash
+            --model gemini-3.8-flash
 ```
 
 ## 리뷰 결과 처리 (Claude 책임)

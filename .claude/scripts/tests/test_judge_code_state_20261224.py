@@ -83,3 +83,16 @@ def test_state_fp_is_deterministic_and_nonempty(repo):
     r, _q = repo
     a, b = iv._judge_code_state(r), iv._judge_code_state(r)
     assert a and a == b and a.startswith("js:")
+
+
+@pytest.mark.parametrize("ref", [".claude/scripts/a.py:2", "./.claude/scripts/a.py", "src/b.py:1", "./src/b.py"])
+def test_evidence_accepts_hidden_folder_paths(tmp_path, ref):
+    """2027-01-01: 인용 경로 앞의 점을 지워 .claude 아래 파일을 든 근거는 실재해도 늘 «근거 없음» 이었다."""
+    for rel in (".claude/scripts/a.py", "src/b.py"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text("1\n2\n", encoding="utf-8")
+    anchors = {"root": str(tmp_path), "paths": [".claude/scripts/a.py", "src/b.py"], "verified_output": ""}
+    assert iv.evidence_is_anchored(f"[확인] {ref} 읽음", anchors) is True
+    assert iv.evidence_is_anchored("[확인] .claude/scripts/a.py:9 읽음", anchors) is False       # 줄 수 밖
+    assert iv.evidence_is_anchored("[확인] .claude/scripts/none.py 읽음", anchors) is False      # 없는 파일
+    assert iv.evidence_is_anchored("[확인] claude/scripts/a.py 읽음", anchors) is False          # 점 없는 다른 경로

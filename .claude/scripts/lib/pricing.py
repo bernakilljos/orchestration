@@ -177,11 +177,11 @@ PRICING = {
         "cache_read": None,
         "tokenizer_factor": 1.0,
     },
-    "gemini": {
-        "input": 0.075,
-        "output": 0.3,
+    "gemini": {                       # Gemini 3.8 Flash 표준 단가 (ai.google.dev/gemini-api/docs/pricing · 2027-01-01 부터)
+        "input": 1.5,
+        "output": 7.5,
         "cache_write": None,
-        "cache_read": None,
+        "cache_read": 0.15,
         "tokenizer_factor": 1.0,
     },
 }

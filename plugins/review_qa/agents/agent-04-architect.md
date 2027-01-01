@@ -29,7 +29,7 @@ Read research-report.md
 
 ### 2. Gemini 구조 비교 요청 (선택)
 ```bash
-gemini --model gemini-2.0-flash \
+gemini --model gemini-3.8-flash \
   --tools google_search \
   --prompt "이 프로젝트 기술 스택 기준으로 아래 두 설계 대안을 비교해 줘.
 

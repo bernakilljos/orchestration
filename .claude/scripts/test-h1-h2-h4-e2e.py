@@ -79,16 +79,18 @@ def main() -> int:
     check(small_route.ai.value in [m for m in active + provisional] + ["wait", "breaker"],
           f"small_task route 결과가 registered 모델 ({small_route.ai.value})")
 
-    large_pref = preferred_for("implement", 1_500_000)
+    large_pref = preferred_for("implement", 900_000)
     check(
         large_pref is not None and is_available(large_pref),
         f"recall_task preferred 가 registry active 모델 ({large_pref})",
     )
-    # 1.5M 는 long_context tier (gemini) 가 default
+    # 1.5M 를 한 번에 받는 활성 모델은 없음 (Claude·Gemini 모두 1M) → 억지 선택 대신 None
+    check(preferred_for("implement", 1_500_000) is None, "1.5M tokens → 맞는 활성 모델 없음 (분할)")
+    # 900K 는 long_context tier (gemini) 가 default
     long_models = select_by_tier("long_context")
     check(
         large_pref in long_models or large_pref in select_by_tier("external_coder"),
-        f"1.5M tokens → long_context 또는 external_coder tier ({large_pref})",
+        f"900K tokens → long_context 또는 external_coder tier ({large_pref})",
     )
 
     # 3) H2 · thinking_budget Registry 참조

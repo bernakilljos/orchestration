@@ -192,9 +192,9 @@ models:
 
   gemini:
     provider: google
-    api_id: "gemini-2.0-flash"  # Flash 1M+ 멀티모달
+    api_id: "gemini-3.8-flash"  # 2.0 Flash 는 2026-06-01 종료 (ai.google.dev/gemini-api/docs/deprecations)
     tier: long_context
-    context_window: 2000000  # 2M (Flash)
+    context_window: 1048576  # 공식 입력 한도 (ai.google.dev/gemini-api/docs/models/gemini-3.8-flash · 2027-01-01 확인)
     availability: active
     verified_from: "Gemini CLI 설치 확인 · hook-00-init.sh"
     verified_at: "2026-10-28"
@@ -214,7 +214,7 @@ models:
     provider: openai
     api_id: "gpt-5.2"
     tier: long_recall
-    context_window: 2000000
+    context_window: 400000  # 공식 모델 문서 (developers.openai.com/api/docs/models/gpt-5.2 · 2027-01-01 확인)
     availability: provisional
     verified_from: "route.py:113-124 등록 · 실 API 미검증"
     verified_at: "2026-10-28"

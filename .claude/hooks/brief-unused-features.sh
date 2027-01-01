@@ -42,7 +42,7 @@ features=(
 "/loop <interval> <command> (주기 실행 - 예: /loop 5m /babysit-prs)"
 "/schedule (cron 스케줄 - Anthropic Managed routine)"
 "/verify (앱 실제 실행 후 UI 확인 - Playwright 자동)"
-"/gpt-dispatch - /grok-dispatch (GPT-5.2 2M+ 컨텍스트 - Grok 대량 처리)"
+"/gpt-dispatch - /grok-dispatch (GPT-5.2 두 번째 의견 - Grok 대량 처리)"
 "/music_studio-compose (Suno-Udio-MusicGen - 장르-BPM-키-길이 지정)"
 "/audio-restore (오디오 노이즈제거-대역확장-스템분리-보이스클로닝)"
 "/video-restore (90년대~2000년대 저화질 영상 -> 고화질 복원)"

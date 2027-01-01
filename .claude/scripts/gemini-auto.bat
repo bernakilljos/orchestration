@@ -373,7 +373,7 @@ for %%F in ("%PICKED_REPORT%") do (
 rem --- Record metrics to SQLite ---
 for %%F in ("%PICKED_REPORT%") do set /a TOKENS_IN=(%%~zF)/4
 python "%PROJECT_ROOT%\.claude\scripts\lib\record_call.py" ^
-  --ai gemini --model gemini-2-0-flash ^
+  --ai gemini --model gemini-cli-default ^
   --tokens-in !TOKENS_IN! --tokens-out 0 ^
   --latency-ms 0 --success %RETRY% ^
   --task-id "verify-%%~nF" 2>nul

@@ -180,7 +180,7 @@ Gemini Flash 는 저단가 · 빠른 검증에 강점. 다음에 우선 활용:
 2. **저단가** — 반복 검증·요약에 경제적
 3. **다목적** — 검증·구현·요약·문서화 모두 가능
 4. **자동 로깅** — 모든 호출이 `.gemini/usage.jsonl` 에 기록 (비용 추적)
-5. **모델 선택** — `gemini-2.0-flash` (기본, 빠름) 또는 `gemini-1.5-pro` (1M 컨텍스트)
+5. **모델 선택** — `gemini-3.8-flash` (기본, 1M 컨텍스트 · 2.0 Flash 와 1.5 Pro 는 공식 종료)
 
 ### 사용법
 
@@ -237,7 +237,7 @@ set GOOGLE_API_KEY=... && gemini-go "작업"
 
 ```env
 # .env 또는 환경변수로 설정
-GEMINI_MODEL=gemini-1.5-pro             # 모델 선택 (기본: gemini-2.0-flash)
+GEMINI_MODEL=gemini-3.8-flash           # 모델 선택 (기본값과 같음)
 GEMINI_DAILY_LIMIT_USD=20               # 일일 예산 상한
 ```
 
@@ -245,12 +245,13 @@ GEMINI_DAILY_LIMIT_USD=20               # 일일 예산 상한
 
 | 모델 | 컨텍스트 | 속도 | 가격 | 추천 |
 |------|---------|------|------|------|
-| **gemini-2.0-flash** | 일반 | 매우 빠름 | 매우 저가 | 기본 선택 |
-| **gemini-1.5-pro** | **1M 토큰** | 빠름 | 저가 | 대용량 파일 분석 |
+| **gemini-3.8-flash** | **1M 토큰** (입력 1,048,576) | 빠름 | 입력 $1.50 · 출력 $7.50 / 1M | 기본 선택 |
+
+다른 모델 이름과 단가: https://ai.google.dev/gemini-api/docs/models · https://ai.google.dev/gemini-api/docs/pricing
 
 ```bash
 # 모델 변경
-set GEMINI_MODEL=gemini-1.5-pro && gemini-go "..."
+set GEMINI_MODEL=gemini-3.8-flash && gemini-go "..."
 ```
 
 ### 사용량 추적
@@ -260,18 +261,18 @@ set GEMINI_MODEL=gemini-1.5-pro && gemini-go "..."
 type .gemini\usage.jsonl
 
 # 형식: JSON Lines (JSONL)
-# 예: {"ts": "2026-04-24T10:30:00Z", "model": "gemini-2.0-flash", "in": 1500, "out": 800, "cost_usd": 0.001}
+# 예: {"ts": "2026-04-24T10:30:00Z", "model": "gemini-3.8-flash", "in": 1500, "out": 800, "cost_usd": 0.00825}
 ```
 
-### 비용 예시 (gemini-2.0-flash)
+### 비용 예시 (gemini-3.8-flash · 2027-01-01 단가)
 
 | 작업 | 입력 토큰 | 출력 토큰 | 비용 |
 |------|---------|---------|------|
-| 코드 리뷰 | ~500 | ~300 | $0.0001 |
-| 요약 (100MB) | ~50,000 | ~1,000 | $0.005 |
-| 문서 생성 | ~1,000 | ~2,000 | $0.0005 |
+| 코드 리뷰 | ~500 | ~300 | $0.003 |
+| 요약 (100MB) | ~50,000 | ~1,000 | $0.083 |
+| 문서 생성 | ~1,000 | ~2,000 | $0.017 |
 
-일일 예산 `$20` 이면 대용량 작업 수천 개 처리 가능.
+일일 예산 `$20` 이면 위 요약 크기의 작업 약 240건.
 
 ### 역할 비교: Standalone vs Full
 

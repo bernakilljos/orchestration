@@ -1,12 +1,13 @@
 ---
-description: GPT-5.2 호출 — 초장기 컨텍스트 recall (2M+) (Perplexity Computer 패턴)
+description: GPT-5.2 호출 — 다른 회사 모델의 두 번째 의견 (컨텍스트 400K)
 allowed-tools: Bash(python:*), Bash(curl:*), Read, Write
 ---
 
 # /gpt-dispatch — GPT-5.2 API 호출 wrapper
 
 > **근거**: `docs/2026-06-16/tooling-comparison.md` §  Perplexity Computer 패턴.
-> **사용**: **2M+ 토큰** 초장기 문서 recall·전체 codebase 분석 (Gemini Flash 의 1M 부족 시).
+> **사용**: Claude 가 막혔을 때 다른 회사 모델의 두 번째 의견. 컨텍스트는 400K(출력 포함)라서 Claude·Gemini(1M)보다 짧다.
+> **1M 을 넘는 입력**: 등록된 활성 모델 중 한 번에 받는 것이 없다 → 나눠서 처리한다.
 > **요구**: `OPENAI_API_KEY` (.env)
 
 ## 사용
@@ -25,7 +26,7 @@ python .claude/scripts/route.py --check gpt-5.2
 # 2. 환경변수 확인
 [ -z "$OPENAI_API_KEY" ] && echo "[FAIL] OPENAI_API_KEY 미설정" && exit 1
 
-# 3. 크기 어림 (2M 제한 사전 확인 · 토큰 수는 어림값이고 정확한 값은 응답의 usage)
+# 3. 크기 어림 (400K 제한 사전 확인 · 토큰 수는 어림값이고 정확한 값은 응답의 usage)
 cat <files> | wc -m     # 영문은 글자 수 ÷ 4, 한글은 글자 수와 비슷하게 잡는다
 
 # 4. API 호출 (OpenAI 공식 endpoint)
@@ -35,7 +36,7 @@ curl -s https://api.openai.com/v1/chat/completions \
   -d '{
     "model": "gpt-5.2",
     "messages": [...],
-    "max_tokens": 16384
+    "max_completion_tokens": 16384
   }'
 
 # 5. 결과 → .claude/tasks/done/<slug>-gpt52.md
@@ -45,25 +46,24 @@ curl -s https://api.openai.com/v1/chat/completions \
 
 | 적합 | 부적합 |
 |---|---|
-| **2M+ 토큰** 초장기 recall | <500k (Sonnet/Haiku) |
-| 전체 codebase 통합 분석 | 단순 implementation (Codex) |
-| 멀티 파일 cross-reference | 설계·결정 (Opus 4.8) |
-| Gemini 1M 부족 case | 멀티모달 (Gemini Flash 가 vision 강함) |
+| Claude 결과와 대조할 두 번째 의견 | 400K 를 넘는 입력 (Claude·Gemini 1M, 그 이상은 분할) |
+| 여러 파일 교차 확인 (400K 안) | 단순 implementation (Codex) |
+| | 설계·결정 (Opus) |
 
-## 비용 (2026-06 기준)
+## 비용 (2027-01-01 공식 문서 확인)
 
-- GPT-5.2: $10/$30 per MTok (참고 — 2M context 사용 시 입력 비용 큼)
-- 2M token 입력 = $20 단발 — **cost critical 알림 임계 ($5+) 초과 — 사용자 사전 승인 필수**
+- GPT-5.2: 입력 $1.75 · 캐시 입력 $0.175 · 출력 $14 per MTok
+- 유료 호출이므로 실행 전 사용자 승인을 받는다
 
 ## 폴링·재시도
 
-- 120초 timeout (2M 처리)
+- 120초 timeout
 - 429/503 → 지수 backoff
 - context 초과 → 자동 분할 + sequential 호출 + merge
 
 ## 참조
 
-- [OpenAI Platform — GPT-5.2](https://platform.openai.com/docs/models/gpt-5-2)
+- [OpenAI Platform — GPT-5.2](https://developers.openai.com/api/docs/models/gpt-5.2)
 - CLAUDE.md § 3.2 라우팅 표 — GPT-5.2 행
 - CLAUDE.md § 7-11 cost critical 알림
 - `.claude/scripts/route.py --check gpt-5.2`

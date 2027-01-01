@@ -1,4 +1,4 @@
-"""PostToolUse Bash — 커밋 시점 결정 자동 연결 (12-19 R375 7eeb42a1 잔여 «커밋 시점 자동 연결 · 장기 누락률»).
+"""PostToolUse Bash·PowerShell — 커밋 시점 결정 자동 연결 (12-19 R375 7eeb42a1 잔여 «커밋 시점 자동 연결 · 장기 누락률»).
 
 `git commit` 이 성공한 직후 같은 세션의 가장 최근 결정(log-decision · replay_json.session_id)에 HEAD SHA 를
 log-decision.link_result 로 연결한다 (write-once 계약 그대로 · 이미 연결된 결정은 link_result 가 판정).
@@ -9,6 +9,7 @@ log-decision.link_result 로 연결한다 (write-once 계약 그대로 · 이미
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -26,16 +27,42 @@ GIT_TIMEOUT_SEC = 3
 FRESH_SEC = 300          # 출력에서 커밋 SHA 를 못 읽었을 때만: HEAD 커밋 시각이 이 안이면 방금 만든 커밋으로 본다
 CREATE_NO_WINDOW = 0x08000000
 # git [전역 옵션] commit — commit-tree·commit-graph 는 제외
-_COMMIT_RX = re.compile(r"(?:^|[\s;&|(])git(?:\s+-[cC]\s+\S+|\s+--[\w-]+(?:=\S+)?)*\s+commit(?![\w-])")
+_COMMIT_RX = re.compile(r"(?:^|[\s;&|(])git(?:\.exe)?(?:\s+-[cC]\s+\S+|\s+--[\w-]+(?:=\S+)?)*\s+commit(?![\w-])")
 _DRY_RX = re.compile(r"\s--dry-run\b")
 # git commit 표준 출력 첫 줄: "[브랜치 (root-commit) abc1234] 제목"
 _OUT_SHA_RX = re.compile(r"^\[[^\]\n]*?\s([0-9a-f]{7,40})\]", re.M)
 
 
-def is_commit_command(cmd: str) -> bool:
+# 따옴표 글·주석·PowerShell here-string — 왼쪽부터 한 번에 읽어 주석 속 아포스트로피가 다음 명령을 삼키지 않게 한다
+_TEXT_FMT = r"""(?<![^\s;&|(])\#[^\n]*|@'\r?\n.*?\n'@|@"\r?\n.*?\n"@|"(?:[^"ESC]|ESC.)*"|'[^']*'|ESC[^\r\n]"""
+_TEXT_RX = re.compile(_TEXT_FMT.replace("ESC", r"\\"), re.S)
+_TEXT_PS_RX = re.compile("<#.*?#>|" + _TEXT_FMT.replace("ESC", "`"), re.S)
+# 따옴표 안을 명령으로 실행하는 호출
+_RUNS_TEXT_RX = re.compile(r"(?:^|[\s;&|(/])(?:bash|sh|zsh|dash|powershell|pwsh|cmd)(?:\.exe)?\s[^;&|\n]*?\s?(?:-\w*c|-Command|//?c)\s|\b(?:eval|iex|Invoke-Expression)\b", re.I)
+
+
+def _views(cmd: str, powershell: bool = False):
+    """(heredoc 본문을 뺀 명령, 같은 길이로 따옴표 글을 가린 명령) — 글 속 «git commit» 을 커밋으로 세지 않는다.
+    heredoc 처리는 block_file_deletion 정본(셸이 받는 본문은 명령으로 남김) · "$(…)" 안은 실행되므로 남긴다."""
+    if "<<" in cmd and not powershell:
+        spec = importlib.util.spec_from_file_location("tool_bfd_shared", str(Path(__file__).with_name("block_file_deletion.py")))
+        bfd = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bfd)
+        cmd = bfd._strip_heredocs(cmd)
+    masked = (_TEXT_PS_RX if powershell else _TEXT_RX).sub(
+        lambda m: m.group(0) if m.group(0)[0] == '"' and "$(" in m.group(0) else "Q" * len(m.group(0)), cmd)
+    return cmd, re.sub(r"[\\`]\r?\n", lambda m: " " * len(m.group(0)), masked)      # 줄 잇기
+
+
+def is_commit_command(cmd: str, powershell: bool = False) -> bool:
     if "commit" not in cmd or "git" not in cmd:
         return False
-    return bool(_COMMIT_RX.search(cmd)) and not _DRY_RX.search(cmd)
+    text, masked = _views(cmd, powershell)
+    if not _COMMIT_RX.search(masked):
+        if not _RUNS_TEXT_RX.search(masked):
+            return False
+        masked = re.sub(r"[\"']", " ", text)
+    return any(not _DRY_RX.search(re.split(r"[;&|\n]", masked[m.end():], maxsplit=1)[0]) for m in _COMMIT_RX.finditer(masked))
 
 
 def _repo_key(repo: str) -> str:
@@ -48,20 +75,24 @@ def _repo_key(repo: str) -> str:
     return paths.canon(repo)
 
 
-def _repo_dir(cmd: str, cwd: str) -> str:
-    """git -C <경로> 또는 맨 앞 cd <경로> 가 있으면 그 폴더 (상대 경로는 cwd 기준) · 없으면 cwd."""
-    target = None
-    m = re.search(r"\bgit\s+-C\s+(\"[^\"]+\"|'[^']+'|\S+)", cmd)
-    if m:
-        target = m.group(1)
+def _repo_dir(cmd: str, cwd: str, powershell: bool = False) -> str:
+    """git -C <경로> 또는 맨 앞 cd <경로> (pushd·Set-Location·Push-Location·sl 포함 · 구분은 && ; 줄바꿈) 가 있으면 그 폴더 (상대 경로는 cwd 기준) · 없으면 cwd."""
+    text, masked = _views(cmd, powershell)
+    c = _COMMIT_RX.search(masked)       # 커밋 명령 자신의 -C 만 (메시지 글·앞 명령의 -C 는 아님)
+    if c:
+        m = re.search(r"\s-C\s+(\S+)", c.group(0))
+        target = text[c.start() + m.start(1):c.start() + m.end(1)] if m else None
     else:
-        m = re.match(r"\s*cd\s+(\"[^\"]+\"|'[^']+'|[^\s;&|]+)\s*(?:&&|;)", cmd)
+        m = re.search(r"\bgit\s+-C\s+(\"[^\"]+\"|'[^']+'|\S+)", cmd)
+        target = m.group(1) if m else None
+    if not target:
+        m = re.match(r"\s*(?:cd|pushd|(?i:Set-Location|Push-Location|sl))(?:\s+-(?i:LiteralPath|Path))?\s+(\"[^\"]+\"|'[^']+'|[^\s;&|]+)[ \t]*(?:&&|;|\r?\n)", cmd)
         if m:
             target = m.group(1)
     if not target:
         return cwd
     try:
-        target = shlex.split(target)[0]
+        target = target.strip("\"'") if powershell else shlex.split(target)[0]   # PowerShell 의 \ 는 이스케이프가 아니다
     except ValueError:
         target = target.strip("\"'")
     p = Path(msys_to_win(target))   # 12-25 7eeb42a1: `cd /c/...` 가 C:\c\... 로 붙어 HEAD 조회 실패하던 누락 159건
@@ -117,7 +148,7 @@ def _seen_sha(log_path: Path, sha: str, tail_bytes: int = 256 * 1024) -> bool:
 def _target(payload: dict) -> str:
     ti = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
     cwd = str(payload.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
-    return _repo_dir(str(ti.get("command") or ""), cwd)
+    return _repo_dir(str(ti.get("command") or ""), cwd, payload.get("tool_name") == "PowerShell")
 
 
 def remember_before(payload: dict, ld) -> None:
@@ -262,9 +293,9 @@ def summary(log_path) -> dict:
 
 def run(ctx):
     try:
-        if tool_name(ctx) != "Bash":
+        if tool_name(ctx) not in ("Bash", "PowerShell"):   # 2027-01-01: PowerShell 로 한 커밋은 연결도 누락 기록도 없었다
             return None
-        if not is_commit_command(str(tool_input(ctx).get("command") or "")):
+        if not is_commit_command(str(tool_input(ctx).get("command") or ""), tool_name(ctx) == "PowerShell"):
             return None
         ld = load_script("log-decision")
         if ld is None:

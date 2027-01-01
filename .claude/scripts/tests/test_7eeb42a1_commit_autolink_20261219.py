@@ -202,7 +202,7 @@ def test_summary_miss_rate_and_dispatcher_registration(tmp_path, monkeypatch):
     assert s["by_reason"] == {"no_session": 1, "no_decision": 1}
     src = (HOOKS / "tool-dispatch.py").read_text(encoding="utf-8")
     post = src.split("POST = [", 1)[1].split("]\n", 1)[0]
-    assert '("decision-commit-link", "decision_commit_link", "Bash", 5, None)' in post
+    assert '("decision-commit-link", "decision_commit_link", "Bash|PowerShell", 5, None)' in post
     assert "decision_commit_link" not in src.split("POST = [", 1)[0]
 
 
@@ -316,7 +316,7 @@ def test_head_moved_by_other_action_is_missed(tmp_path, monkeypatch):
 
 def test_before_record_registered_and_torn_line_ignored(tmp_path, monkeypatch):
     src = (HOOKS / "tool-dispatch.py").read_text(encoding="utf-8")
-    assert '("commit-head-before", "commit_head_before", "Bash", 5, None)' in src.split("POST = [", 1)[0]
+    assert '("commit-head-before", "commit_head_before", "Bash|PowerShell", 5, None)' in src.split("POST = [", 1)[0]
     h = _hook(monkeypatch, _ld(tmp_path))
     f = tmp_path / "b.jsonl"
     f.write_text(json.dumps({"tool_use_id": "tu1", "repo": h._repo_key("r"), "head": "a" * 40})
@@ -336,3 +336,64 @@ def test_other_session_commit_during_my_failed_command_is_missed(tmp_path, monke
 
 def test_message_not_in_command_is_missed(tmp_path, monkeypatch):
     assert _one(tmp_path, monkeypatch, lambda r: _commit(r, "mine.txt"), cmd="git commit -q -F msg.txt")[:3] == (None, "missed", "message_unconfirmed")
+
+
+@pytest.mark.parametrize("prefix", ["", "Set-Location '{r}'; ", "cd {r}; ", "Set-Location '{r}'\n", "cd {r}\r\n", "sl {r}; ", "Push-Location '{r}'; "])
+def test_powershell_commit_is_linked(tmp_path, monkeypatch, prefix):
+    """PowerShell 도구로 한 커밋은 전 HEAD 기록도 연결도 없던 것 (2027-01-01) — 역슬래시 경로 그대로."""
+    ld = _ld(tmp_path)
+    did = ld.log("지시", "claude", 0, {"rationale": "a", "session_id": S1})["decision_id"]
+    h = _hook(monkeypatch, ld)
+    repo = _repo(tmp_path)
+    _commit(repo, "seed.txt")
+    p = _payload(S1, repo if not prefix else tmp_path, "", prefix.format(r=repo) + "git commit -q -m 'c mine.txt'")
+    p["tool_name"] = "PowerShell"
+    _pre(monkeypatch, ld, p)
+    head, _out = _commit(repo, "mine.txt")
+    h.run(_ctx(p))
+    assert (_replay(ld, did).get("result_sha"), [r["outcome"] for r in _log_rows(ld)]) == (head, ["linked"])
+
+
+# ── 2027-01-01: 따옴표·heredoc 안의 글자를 커밋으로 세어 누락률이 부풀던 것 (운영 기록 13:05·13:13 두 줄) ──
+@pytest.mark.parametrize("cmd,ps,want", [
+    ('grep -rhoE "PowerShell\\(git commit[^)]*|git commit" a.txt', False, False),
+    ("python - <<'E'\nx = 'git commit 도 기록'\n git commit 도 연결\nE\necho ok", False, False),
+    ("echo 'run git commit now'", False, False),
+    ("@'\nit's git commit\n'@ | Out-File a.txt", True, False),
+    ("# don't stop\ngit commit -m 'x'", False, True),
+    ("python - <<'E'\ngit commit\nE\ngit commit -m x", False, True),
+    ("git commit -m \"$(cat <<'EOF'\nfix --dry-run\nEOF\n)\"", False, True),
+    ('out="$(git commit -m x)"', False, True),
+    ('bash -c "git commit -m x"', False, True),
+    ("bash <<'E'\ngit commit -m x\nE", False, True),
+    ('git -C "C:/a b" commit -m x', False, True),
+    ("git.exe commit -m x", True, True),
+    ('cd "C:\\a\\"; git commit -m "x"', True, True),
+    ("git add a # it's\ngit commit -m 'x'", False, True),      # 줄 끝 주석의 따옴표가 다음 줄 커밋을 가리던 것
+    ("git add a # it's\ngit commit -m 'x'", True, True),
+    ('ls # say "hi\ngit commit -m "x"', False, True),
+    ("echo it\\'s; git commit -m 'x'", False, True),
+    ("<# it's #>\ngit commit -m 'x'", True, True),
+    ("ls # git commit", False, False),
+    ('grep "git commit" x.sh; bash y.sh', False, False),
+    ("git push --dry-run && git commit -m x", False, True),
+    ("git commit -m x && git push --dry-run", False, True),
+    ("git commit -m 'x' --dry-run", False, False),
+    ("git \\\n  commit -m x", False, True),
+    ("git `\n  commit -m x", True, True),
+])
+def test_commit_words_inside_text_are_not_commits(tmp_path, monkeypatch, cmd, ps, want):
+    h = _hook(monkeypatch, _ld(tmp_path))
+    args = (cmd, True) if ps else (cmd,)
+    assert h.is_commit_command(*args) is want
+
+
+@pytest.mark.parametrize("cmd,ps,want", [
+    ("cd sub && git commit -m 'see git -C other x'", False, "sub"),
+    ('git -C "a b" commit -m x', False, "a b"),
+    ("git -C other status && git commit -m x", False, "."),
+    ("cd -LiteralPath 'sub'; git commit -m x", True, "sub"),
+])
+def test_repo_dir_uses_the_commit_itself(tmp_path, monkeypatch, cmd, ps, want):
+    h = _hook(monkeypatch, _ld(tmp_path))
+    assert Path(h._repo_dir(cmd, str(tmp_path), ps)) == tmp_path / want
