@@ -98,7 +98,7 @@ setup.bat C:\work\myproject
 | 13 | init-state-db.bat | SQLite 통합 상태 DB 초기화 · 종료 코드 0 성공/1 실패/2 필수 누락 · 블록 안 echo 괄호 rc 255 결함·`if errorlevel 0` 항상 참 결함 수정 (2026-12-18 R375 7fae0f83 A) |
 | 14 | mcp-figma.bat | ClaudeTalkToFigma MCP 등록 |
 | 15 | auto-dev.bat | 24/7 자동 개발 에이전트 (Task Scheduler 4h + auto-dev flag) · SessionStart 안내 훅은 파일만 만들고 등록하지 않음 · `~/.claude/NO-SCHTASKS` 있으면 즉시 skip |
-| 16 | mcp-headroom-claude-mem.bat | Headroom 프롬프트 압축 프록시 + claude-mem 자동 관측 통합 |
+| 16 | mcp-headroom-claude-mem.bat | task-observer 스킬 설치 (Headroom 과 claude-mem 설치는 2027-01-01 제거, 파일 이름만 남음) |
 | 17 | community-standards.bat | 커뮤니티 표준 kit 통합 |
 | 18 | daily-artifact-refresh.bat | (본체 기본 꺼짐 · 2026-12-10 · `ORCH_ARTIFACT_REFRESH=1` 일 때만 문서를 바꿈) Task Scheduler `Orca_DailyArtifactRefresh` 매일 04:00 · OVERDUE 산출물 (강의 docx·pptx·md·README) 자동 refresh · `~/.claude/NO-SCHTASKS` honor (2026-09-16 신설) |
 | 19 | webtech-sync.bat | Task Scheduler Orca_WebTechSync 일요일 05:00 · Java/.NET/Python/Node LTS 등 최신 버전 자동 fetch · WebSearch 능동 반영 (2026-10-13 신설) |
@@ -110,6 +110,7 @@ setup.bat C:\work\myproject
 | (공통) | 설치 결과 안내 | (2026-12-17 R375 a3137f0e) 06·09 는 설치 명령이 실패하면 성공으로 알리지 않음 · 17·09 는 npm 설치본(claude.cmd)에서도 뒤 항목까지 실행(`call`) · 15 의 등록 후처리(배터리·숨김)는 등록 성공 때만 · 시험 test_high_risk_points_20261217.py (가짜 명령) |
 | 01 | core.bat 명령 이름 | (2027-01-01) 플러그인 명령을 `.claude/commands` 로 펼칠 때 이름을 동기화 정본(sync-plugins.py RENAME_MAP)과 맞춤 · 종전에는 exec_remote 의 setup·ssh·deploy·mobile·tmux 가 접두사 없이 하나씩 더 생김 · 시험 test_1a4f9ad8_plugins_copy_verify_20261219.py |
 | (공통) | 10·11 설치 결과 표시 | (2027-01-01) 10-video-restore·11-media-enhance 는 설치 명령이 실패하면 `[OK]` 대신 `[WARN]` 을 출력 · 7곳 · 나머지 단계는 계속 진행 · 시험 test_setup_negative_rc_20261222.py |
+| (공통) | 설치 본체·01·03·04·05·08·15 결과 표시와 설정 파일 | (2027-01-01) 복사·git·npm·winget 이 실패하면 성공 표시 대신 `[WARN]` 을 출력 (15 는 rc 1) · 04 와 설치 본체의 전역 명령은 지난 설치 파일이 남아 있어도 이번 복사 결과로 판정 · 설정 JSON 을 고치는 줄(설치 본체·03·09)은 UTF-8 로 읽어 한글 값을 보존하고, 읽지 못하는 JSON 은 비우지 않고 그대로 둠 · 시험 test_setup_negative_rc_20261222.py |
 | (공통) | 음수 종료 코드 | (2026-12-22 R375) `if errorlevel 1` 은 «rc ≥ 1» 이라 충돌한 외부 프로그램의 음수 rc(-1·0xC0000005 등)를 성공으로 봄 (Microsoft `if` 문서) → 외부 명령(reg·powershell·schtasks·winget·pip·python·git·npm·npx·claude·wscript·다른 배치 call) 뒤 판정 40곳을 0 과 정확히 비교 (`if not "!errorlevel!"=="0"` · 지연 확장 없는 18·20 은 `%errorlevel%`) · robocopy(01·install.bat) 는 기존 `if errorlevel 8` 블록 뒤에 음수 판정 블록을 따로 둠 (기존 계약 유지) · 0/1/2 만 돌려주는 where·findstr·choice·pushd·copy·start 뒤는 그대로 · 19-orca-10min-loop 는 별도 수정 · 시험 test_setup_negative_rc_20261222.py |
 | (공통) | bash 찾기 | (2026-12-18 R375 a3137f0e) 12(kit sync)와 매일 09시 공식 기능 점검은 PATH 에 bash 가 없으면 Git 설치 폴더에서 찾음 — 예약 실행 환경에는 Git\cmd 만 있어 매일 실패하던 것 · 시험 test_bash_lookup_without_path_20261218.py · PATH 에서 찾을 때 System32·WindowsApps 의 WSL 안내용 bash.exe 는 제외 |
 | (공통) | 후처리 결과 확인 | (2026-12-23 R375 65272410) 15·18·19-webtech 는 배터리/StartWhenAvailable·숨김 실행 후처리 rc 가 0 이 아니면 rc 1 (종전 무시하고 0 · 15 는 «Auto-Dev OK» 배너 안 냄) · register-official-features-task.ps1 은 같은 이름 작업도 `_task-run-hidden.ps1 -Expect` 로 지금 wrapper 를 실행할 때만 유지(rc 6 = 다른 명령 → 재등록 · 그 밖 rc = 손대지 않고 실패로 셈) · 등록·후처리 실패가 하나라도 있으면 rc 1 (종전 항상 0) · `~/.claude/NO-SCHTASKS` 를 스크립트 안에서도 확인 |

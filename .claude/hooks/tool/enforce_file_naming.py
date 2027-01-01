@@ -9,13 +9,13 @@ import contextlib
 import io
 import json
 
-from _common import append_text, ensure_dir, load_script, root_path
+from _common import append_text, ensure_dir, load_script, project_path
 
 
 def run(ctx):
-    log_dir = root_path(".claude", "logs")
+    log_dir = project_path(ctx, ".claude", "logs")
     ensure_dir(log_dir)
-    log = root_path(".claude", "logs", "file-audit.log")
+    log = project_path(ctx, ".claude", "logs", "file-audit.log")
     path = ""
     try:
         open(log, "ab").close()  # 원본은 경로 추출 python 에 2>>"$LOG" 가 있어 로그 파일이 (비어 있어도) 생긴다

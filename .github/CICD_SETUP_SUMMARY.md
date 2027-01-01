@@ -22,7 +22,7 @@
 |------|------|---------|
 | **.github/dependabot.yml** | 1.2K | Weekly pip/GitHub Actions/Docker dependency updates |
 | **Dockerfile** | 4.4K | Multi-stage build · builder + runtime · non-root user · health check |
-| **docker-compose.yml** | 5.1K | 6 services: kit + headroom + memory + postgres + redis + prometheus |
+| **docker-compose.yml** | 5.1K | 4 services: kit + postgres + redis + prometheus |
 | **.dockerignore** | 800B | Excludes: .git, __pycache__, .venv, logs, .env, docs/ |
 | **.github/workflows/ci-cd.md** | 10K | Full documentation (workflows, Docker, usage, troubleshooting) |
 
@@ -205,12 +205,10 @@ PATH=/kit/.claude/scripts:$PATH  # Scripts in PATH
 ### Exposed Ports
 
 ```dockerfile
-EXPOSE 8787 9080 37777
+EXPOSE 9080
 ```
 
-- **8787**: Headroom proxy (prompt compression)
 - **9080**: Ask-Web relay (Web ↔ CLI dialogue)
-- **37777**: claude-mem worker (auto-memory)
 
 ---
 
@@ -221,8 +219,6 @@ EXPOSE 8787 9080 37777
 | Service | Image | Profile | Purpose |
 |---------|-------|---------|---------|
 | **kit** | Local Dockerfile | default | Main orchestration container |
-| **headroom** | headroom-ai:latest | with-headroom | Prompt compression proxy (60-95% savings) |
-| **mem-worker** | node:20-alpine | with-memory | claude-mem auto-memory worker |
 | **postgres** | postgres:16-alpine | with-db | Distributed state storage |
 | **redis** | redis:7-alpine | with-cache | Caching & pub-sub |
 | **prometheus** | prom/prometheus:latest | with-monitoring | Metrics collection |
@@ -234,8 +230,6 @@ EXPOSE 8787 9080 37777
 **Volumes** (Docker named volumes):
 - `orch-state` — kit state + SQLite
 - `orch-logs` — kit logs
-- `orch-cache` — headroom cache
-- `orch-memory` — claude-mem Chroma DB
 - `orch-postgres` — PostgreSQL data
 - `orch-redis` — Redis persistence
 - `orch-prometheus` — Prometheus TSDB
@@ -246,12 +240,8 @@ EXPOSE 8787 9080 37777
 # Basic (kit only)
 docker-compose up -d kit
 
-# Development (kit + headroom + memory)
-docker-compose --profile with-headroom --profile with-memory up -d
-
 # Full stack (all services)
-docker-compose --profile with-headroom --profile with-memory \
-  --profile with-db --profile with-cache --profile with-monitoring up -d
+docker-compose --profile with-db --profile with-cache --profile with-monitoring up -d
 
 # Check health
 docker-compose ps
@@ -263,8 +253,6 @@ docker-compose exec kit bash
 
 ```text
 kit ←─────────── (depends_on, condition: service_healthy)
-├── headroom (optional)
-├── mem-worker (optional)
 ├── postgres (optional)
 ├── redis (optional)
 └── prometheus (optional)
@@ -341,14 +329,11 @@ docker run -it orch-kit:dev bash
 # Set env vars
 export ANTHROPIC_API_KEY=sk-...
 
-# Full stack (with memory + DB + cache + monitoring)
-docker-compose --profile with-headroom --profile with-memory \
-  --profile with-db --profile with-cache --profile with-monitoring up -d
+# Full stack (with DB + cache + monitoring)
+docker-compose --profile with-db --profile with-cache --profile with-monitoring up -d
 
 # Verify health
 docker-compose ps
-curl http://localhost:37777/api/health  # claude-mem
-curl http://localhost:8787/health       # headroom
 ```
 
 ### CI/CD on GitHub

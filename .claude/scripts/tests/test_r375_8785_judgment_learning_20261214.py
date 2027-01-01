@@ -214,6 +214,25 @@ def test_decision_links_old_schema_returns_empty(tmp_path):
     assert ss.decision_links(c, ["s-1"]) == {}                                         # decisions·conversations 없음 = 빈 연결
 
 
+def test_decision_links_reads_decisions_once_and_keeps_rules():
+    """R798 실측(2027-01-01): 세션마다 두 표를 통째로 이어 검색 1회가 8~9초 → 결정 표는 한 번만 읽는다 · 5분·앞 200자·사용자 말 규칙은 그대로."""
+    ss = _load("ss8785c", ".claude/scripts/save_solution.py")
+    c = sqlite3.connect(":memory:")
+    c.execute("CREATE TABLE decisions (id INTEGER PRIMARY KEY, ts TEXT, user_msg TEXT)")
+    c.execute("CREATE TABLE conversations (session_id TEXT, role TEXT, content TEXT, ts TEXT)")
+    head = "가" * 200
+    c.executemany("INSERT INTO decisions VALUES (?,?,?)", [
+        (1, "2027-01-01 00:04:59", head + "뒤가 달라도 같다"), (2, "2027-01-01 00:05:02", head), (3, "2027-01-01 00:00:00", "다른 말"),
+        (4, None, head), (5, "2027-01-01 00:00:00", None), (6, "2027-01-01 00:00:10", "둘째")])
+    c.executemany("INSERT INTO conversations VALUES (?,?,?,?)", [
+        ("s1", "user", head + "x", "2027-01-01 00:00:00"), ("s1", "user", head, "2027-01-01 00:00:01"), ("s1", "assistant", "다른 말", "2027-01-01 00:00:00"),
+        ("s2", "user", "둘째", "2027-01-01T00:00:00"), ("s3", "user", "없음", "2027-01-01 00:00:00")])
+    seen = []
+    c.set_trace_callback(seen.append)
+    assert ss.decision_links(c, ["s2", "s1", "s3", "", None]) == {"s1": [1], "s2": [6]}
+    assert sum("decisions" in q for q in seen) == 1, seen
+
+
 # ---- M02 사례 재사용 · holdout최초성공률 ----
 def _m02(root: Path, table_rows):
     ev = root / ".ai-collab" / "evidence" / "RX" / "m02-cases"

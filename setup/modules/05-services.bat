@@ -28,10 +28,17 @@ if not exist "%SCRIPT_DIR%status-push.ps1" (
   exit /b 1
 )
 
+set "SP_COPY_FAIL=0"
 for %%F in (status-push.ps1 status-push-silent.vbs remote-agent.ps1 remote-agent-silent.vbs) do (
-  if exist "%SCRIPT_DIR%%%F" copy /Y "%SCRIPT_DIR%%%F" "!REAL_USERPROFILE!\.claude\%%F" >nul 2>&1
+  if exist "%SCRIPT_DIR%%%F" (
+    copy /Y "%SCRIPT_DIR%%%F" "!REAL_USERPROFILE!\.claude\%%F" >nul 2>&1 || set "SP_COPY_FAIL=1"
+  )
 )
-echo       Files copied to !REAL_USERPROFILE!\.claude\
+if "!SP_COPY_FAIL!"=="1" (
+  echo [WARN] status-push / remote-agent file copy failed: !REAL_USERPROFILE!\.claude\
+) else (
+  echo       Files copied to !REAL_USERPROFILE!\.claude\
+)
 
 rem Register project path
 set "PROJ_CONFIG=!REAL_USERPROFILE!\.claude\status-projects.txt"

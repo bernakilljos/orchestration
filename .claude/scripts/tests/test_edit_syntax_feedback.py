@@ -32,7 +32,8 @@ def _dispatch_post(path: Path) -> str:
     #   pytest 경로 행을 매 실행 2행씩 남기던 것 → 상태 DB 만 시험 임시 폴더로 (phase20 _dispatch 와 같은 ORCHESTRATION_ROOT 격리)
     state = path.parent / "_orch_state"
     state.mkdir(exist_ok=True)
-    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(ROOT), PYTHONIOENCODING="utf-8", ORCHESTRATION_ROOT=str(state))
+    # 2027-01-01: 훅 기록(.claude/logs)은 CLAUDE_PROJECT_DIR 를 따른다 → 저장소를 주면 운영 로그에 시험 줄이 쌓인다
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(state), PYTHONIOENCODING="utf-8", ORCHESTRATION_ROOT=str(state))
     p = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / ".claude" / "hooks" / "tool-dispatch.py"), "post"],
                        input=_payload(path), capture_output=True, env=env, timeout=120)
     return p.stdout.decode("utf-8", "replace")

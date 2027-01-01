@@ -1,5 +1,5 @@
 {
-  "_comment": "install 배포용 settings template. setup/modules/03-settings.bat 가 $HOME/.claude/settings.json 과 target/.claude/settings.json 로 배포. 2026-10-13 생성 (15축 audit MISSING fix)",
+  "_comment": "settings 기준 template (감사 도구 audit-15-axes 와 시험이 읽음). 설치가 이 파일을 복사하지는 않음 - 대상의 .claude/settings.json 은 키트의 .claude/settings.json 을 복사하고, 03-settings.bat 은 전역·대상 설정의 일부 키만 고침 (2027-01-01 확인). 2026-10-13 생성 (15축 audit MISSING fix)",
   "language": "Korean",
   "permissions": {
     "allow": [

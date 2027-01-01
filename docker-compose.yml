@@ -43,63 +43,6 @@ services:
       - "com.orchestration.service=kit"
       - "com.orchestration.version=1.0"
 
-  # Headroom proxy for prompt compression (optional)
-  headroom:
-    image: headroom-ai:latest
-    container_name: orch-headroom
-    environment:
-      HEADROOM_PORT: 8787
-      HEADROOM_WORKERS: 4
-      ANTHROPIC_BASE_URL: http://kit:8787
-    volumes:
-      - orch-cache:/headroom/cache
-    networks:
-      - orch-network
-    ports:
-      - "8787:8787"
-    depends_on:
-      kit:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8787/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-    restart: unless-stopped
-    profiles: ["with-headroom"]
-    labels:
-      - "com.orchestration.service=compression"
-
-  # claude-mem worker for auto-memory (optional)
-  mem-worker:
-    image: node:20-alpine
-    container_name: orch-mem-worker
-    working_dir: /mem
-    command: npx -y claude-mem start --port 37777
-    environment:
-      CLAUDE_MEM_WORKER_PORT: 37777
-      NODE_ENV: production
-    volumes:
-      - orch-memory:/root/.claude-mem
-    networks:
-      - orch-network
-    ports:
-      - "37777:37777"
-    depends_on:
-      kit:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:37777/api/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 15s
-    restart: unless-stopped
-    profiles: ["with-memory"]
-    labels:
-      - "com.orchestration.service=memory"
-
   # PostgreSQL for distributed state (optional)
   postgres:
     image: postgres:16-alpine
@@ -179,10 +122,6 @@ volumes:
   orch-state:
     driver: local
   orch-logs:
-    driver: local
-  orch-cache:
-    driver: local
-  orch-memory:
     driver: local
   orch-postgres:
     driver: local

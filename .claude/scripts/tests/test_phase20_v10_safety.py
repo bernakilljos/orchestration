@@ -579,6 +579,7 @@ def _gone(pid):
 def test_runner_reaps_owned_leftover_on_success_and_failure(tmp_path, monkeypatch):
     import runner
     monkeypatch.setattr(runner, "DB", tmp_path / "exec.db")     # 운영 executions 에 시험 기록을 남기지 않는다
+    monkeypatch.setattr(runner, "LOG", tmp_path / "runner.log")   # 운영 runner.log 도 같다 (로그 오류 안내 훅이 읽는 파일)
     for code in (0, 3):
         script, pidf = _child_script(tmp_path, code)
         r = runner.run([sys.executable, str(script)], timeout=30)
@@ -590,6 +591,7 @@ def test_runner_reaps_owned_leftover_on_success_and_failure(tmp_path, monkeypatc
 def test_runner_never_touches_unowned_process(tmp_path, monkeypatch):
     import runner
     monkeypatch.setattr(runner, "DB", tmp_path / "exec.db")
+    monkeypatch.setattr(runner, "LOG", tmp_path / "runner.log")
     other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
     try:
         r = runner.run([sys.executable, "-c", "print('ok')"], timeout=20)
@@ -604,6 +606,7 @@ def test_runner_interrupt_cleans_owned_process(tmp_path, monkeypatch):
     import pytest
     import runner
     monkeypatch.setattr(runner, "DB", tmp_path / "exec.db")
+    monkeypatch.setattr(runner, "LOG", tmp_path / "runner.log")
     script, pidf = _child_script(tmp_path, 0)
 
     def interrupted(self, *a, **k):
@@ -1145,6 +1148,7 @@ def test_regression_with_real_runner_and_real_pytest(tmp_path, monkeypatch):
     import independent_verifier as iv
     import runner
     monkeypatch.setattr(runner, "DB", tmp_path / "exec.db")
+    monkeypatch.setattr(runner, "LOG", tmp_path / "runner.log")
     init_repo(tmp_path, user=("t", "t@example.com"))
     (tmp_path / "shipping.py").write_text("def fee(w):\n    return w * 2\n", encoding="utf-8")
     (tmp_path / "test_shipping.py").write_text("import shipping\n\n\ndef test_fee():\n    assert shipping.fee(2) == 4\n",
@@ -1473,7 +1477,8 @@ def _dispatch(event, payload):
         import atexit
         import shutil
         atexit.register(shutil.rmtree, _DISPATCH_STATE, True)
-    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(ROOT), "PYTHONUTF8": "1", "ORCHESTRATION_ROOT": _DISPATCH_STATE}
+    # 2027-01-01: 훅 기록(.claude/logs)은 CLAUDE_PROJECT_DIR 를 따른다 → 저장소를 주면 운영 bash_commands.log 에 시험 명령이 쌓인다
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": _DISPATCH_STATE, "PYTHONUTF8": "1", "ORCHESTRATION_ROOT": _DISPATCH_STATE}
     return subprocess.run([sys.executable, "-X", "utf8", str(ROOT / ".claude" / "hooks" / "tool-dispatch.py"), event],
                           input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8", env=env,
                           timeout=60)

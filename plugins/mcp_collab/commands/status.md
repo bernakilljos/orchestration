@@ -1,5 +1,5 @@
 ---
-description: "협업 MCP 설치 상태 확인 (Slack·Notion·Jira·Trello·Telegram)"
+description: "협업 MCP 설치 상태 확인 (Slack·Notion·Jira·Trello·Telegram·Zendesk)"
 allowed-tools: Bash(claude:*)
 ---
 
@@ -12,7 +12,7 @@ allowed-tools: Bash(claude:*)
 위 목록에서 협업 MCP 상태 확인:
 
 ```bash
-claude mcp list 2>/dev/null | grep -E "slack|notion|jira|trello|telegram" || echo "협업 MCP 미설치"
+claude mcp list 2>/dev/null | grep -E "slack|notion|jira|trello|telegram|zendesk" || echo "협업 MCP 미설치"
 ```
 
 **결과 해석**:
@@ -24,6 +24,7 @@ claude mcp list 2>/dev/null | grep -E "slack|notion|jira|trello|telegram" || ech
 | `jira` | ✓ | ✗ | @rui.branco/jira-mcp (권장) |
 | `trello` | ✓ | ✗ | trello-mcp (권장) |
 | `telegram` | ✓ | ✗ | telegram-bot-mcp-server (Bot API) |
+| `zendesk` | ✓ | ✗ | @fruggr/zendesk-mcp-server |
 | Gmail | ✓* | - | claude.ai 내장 (*자동) |
 | Google Calendar | ✓* | - | claude.ai 내장 (*자동) |
 
@@ -35,6 +36,9 @@ echo "JIRA_API_TOKEN=${JIRA_API_TOKEN:+set}"
 echo "TRELLO_API_TOKEN=${TRELLO_API_TOKEN:+set}"
 echo "TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:+set}"
 echo "TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:+set}"
+echo "ZENDESK_SUBDOMAIN=${ZENDESK_SUBDOMAIN:+set}"
+echo "ZENDESK_EMAIL=${ZENDESK_EMAIL:+set}"
+echo "ZENDESK_API_TOKEN=${ZENDESK_API_TOKEN:+set}"
 ```
 
 **다음 단계**:

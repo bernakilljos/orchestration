@@ -65,7 +65,7 @@ claude mcp add figma -s user \
 
  `@modelcontextprotocol/server-office` — 404 (npm 존재 안 함)
  `@googleapis/mcp-server-slides` — 404 (npm 존재 안 함)
- "Gamma claude.ai 내장" — Claude Code CLI에는 없음 (claude.ai 웹 전용)
+ "Gamma claude.ai 내장" — claude.ai 계정에서 Gamma 를 연결한 경우에만 Claude Code 에도 `mcp__claude_ai_Gamma__*` 도구로 나타남 (연결 전에는 없음)
  "Canva/Figma/Gamma 내장" — 가정 제거
 
 ## 사용 가능 파이프라인
@@ -76,9 +76,9 @@ claude mcp add figma -s user \
 | **중급** | + Figma PAT | 기존 Figma 디자인 → PPT 템플릿 |
 | **고급** | + Canva OAuth | 전문 디자인 · 클라우드 저장 |
 
-## Gamma는?
+## Gamma 연결
 
-공개 API 없음. 대체:
-1. **Claude 직접 설계** → python-pptx 로 PPT 생성 (추천)
-2. **Playwright MCP** + 웹 자동화 (실험적)
-3. **claude.ai 웹** 에서 직접 사용
+공식 MCP 서버와 REST API 가 있다 (2027-01-01 공식 문서 확인: https://developers.gamma.app). 생성하면 Gamma 계정의 크레딧이 쓰인다.
+1. **이미 연결됨** — `mcp__claude_ai_Gamma__*` 도구가 보이면 그대로 사용
+2. **공식 MCP 서버** (로그인 필요, 모든 요금제) — `claude mcp add --transport http gamma https://mcp.gamma.app/mcp` 뒤 `/mcp` 에서 로그인
+3. **Gamma 없이** — Claude 직접 설계 → python-pptx 로 PPT 생성 (추천 · 비용 없음)

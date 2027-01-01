@@ -64,7 +64,11 @@ if not "%SCRIPT_DIR%"=="" (
     if not "%TARGET%"=="" (
       if not exist "%TARGET%\docs" mkdir "%TARGET%\docs" >nul 2>&1
       copy /Y "%SCRIPT_DIR%docs\CLAUDE_SETUP_GUIDE.md" "%TARGET%\docs\CLAUDE_SETUP_GUIDE.md" >nul 2>&1
-      echo       Setup guide copied for first-run MCP config
+      if not "!errorlevel!"=="0" (
+        echo [WARN] Setup guide copy failed
+      ) else (
+        echo       Setup guide copied for first-run MCP config
+      )
     )
   )
 )

@@ -195,8 +195,9 @@ def test_touch_after_activity_following_earlier_grace_gives_new_grace(wc):
 def test_touch_without_grace_reports_and_open_control_restarts(wc, monkeypatch):
     """유예를 이미 쓰고 활동도 없고 남은 수명이 짧으면 None(유예 없음)을 알리고 서버가 바로 내려간다 → open_control 은 새 서버로 연다."""
     wc.GRACE_S = 1.0
-    t, info = _start(wc, 1)
-    time.sleep(0.1)
+    t, info = _start(wc, 30)                                           # 유휴 점검은 30초 뒤에 처음 돈다 (1로 시작하면 여유가 0.3초라 느린 CI 에서 먼저 꺼짐)
+    time.sleep(0.5)                                                    # 점검 스레드가 30초 대기에 들어간 뒤
+    wc.IDLE_S = 1
     assert wc._touch(info) is True
     time.sleep(1.6)                                                    # 유예·유휴 모두 지남 (점검 주기 전)
     assert wc._touch(info) is None

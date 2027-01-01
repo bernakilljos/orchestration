@@ -222,7 +222,8 @@ def r4_codex():
             out["codex_tasks_7d"] = {"error": "tasks schema 다름"}
     # Web 검증 — WebFetch/WebSearch 사용 기록을 재는 코드가 없으므로 미측정으로 둔다
     out["web_search_used_this_session"] = None
-    out["status"] = "⚠ UNVERIFIED (Codex CLI 명시 트리거 라우팅 ✅ · 실제 호출·결과 회수 이번 세션 X)"
+    out["status"] = ("⚠ UNVERIFIED (라우팅 ✅ · 실제 호출·결과 회수는 재지 않음)" if out["codex_routing"]["returned_codex"]
+                     else f"❌ 라우팅 실패 (exit {rc1}) · 실제 호출·결과 회수는 재지 않음")
     return out
 
 
@@ -305,7 +306,9 @@ def r6_quality():
             out["hardcoded"] = {"status": aud.get("status", "?"), "total_hits": aud.get("total_hits", 0)}
         except Exception as e:
             out["hardcoded"] = {"error": str(e)}
-    out["status"] = "✅ 재발률 데이터 저장 · 하드코딩 실측 상태"
+    got = {k: bool(out.get(k)) and "error" not in out[k] for k in ("recurrence", "hardcoded")}
+    out["status"] = ("✅ " if all(got.values()) else "⚠ ") + " · ".join(
+        f"{name} {'읽음' if got[k] else '미측정'}" for k, name in (("recurrence", "재발률 기록"), ("hardcoded", "하드코딩 감사 기록")))
     return out
 
 
@@ -340,7 +343,8 @@ def r7_statusline():
     except Exception as e:
         out["render_ok"] = False
         out["error"] = str(e)
-    out["status"] = "✅ 렌더 OK · 라벨 전수 노출 · ⏳/?/— 세분화 적용" if out.get("render_ok") else "❌ 렌더 실패"
+    lost = [k for k, v in out.get("labels_present", {}).items() if not v]
+    out["status"] = "❌ 렌더 실패" if not out.get("render_ok") else f"⚠ 렌더 OK · 없는 라벨 {', '.join(lost)}" if lost else "✅ 렌더 OK · 라벨 전수 노출"
     return out
 
 
@@ -381,7 +385,8 @@ def r8_propagation():
     st = [v["status"] for v in out["targets"].values()]
     out["target_counts"] = {"registered": len(targets), "ok": st.count("ok"), "skipped": st.count("skipped"), "failed": st.count("failed")}
     out["dry_run_works"] = bool(targets) and st.count("failed") == 0 and st.count("ok") > 0
-    out["status"] = "✅ SKIP_PARTS state·logs·backups 제외 · dry-run 작동 · 백업 디렉토리 존재" if out["skip_parts_present"] and out["dry_run_works"] else "⚠"
+    out["status"] = (f"✅ SKIP_PARTS state·logs·backups 제외 · dry-run 작동 · 백업 폴더 있는 대상 {len(out['backup_dirs'])}곳"
+                     if out["skip_parts_present"] and out["dry_run_works"] else "⚠")
     return out
 
 

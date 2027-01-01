@@ -8,6 +8,7 @@ import os
 import re
 
 from _common import append_text, bash_strip, head_bytes, is_loop_prompt, read_lines, write_text
+from detect_user_emotion import in_target
 
 MESSAGE = (
     "[중복 요청 감지 — 유사도 @SCORE@ 키워드 · 3회+ 반복]\n"
@@ -23,6 +24,10 @@ MESSAGE = (
     "관련 룰: .claude/rules/user-emotion.md (3회+ → explainlikeim5)\n"
     "         .claude/rules/consistency.md § 기준 일관성"
 )
+
+# 결함 50건 4번 (2027-01-01): 훅·규칙을 고치라는 두 줄은 키트 저장소의 일 — 전파 대상에서는 제품을 보게 한다
+KIT_LINES = MESSAGE[MESSAGE.index("  4) "):MESSAGE.index("\n관련 룰")]
+TARGET_LINES = "  4) 이 프로젝트 제품에서 재현 → 원인 → 수정 → 확인 (키트의 훅·규칙은 고치지 않는다)\n"
 
 _KW = re.compile(r"[가-힣a-zA-Z][가-힣a-zA-Z0-9_-]+")
 
@@ -66,5 +71,6 @@ def run(ctx):
         write_text(hist, "\n".join(lines[-10:]) + "\n")
 
     if score >= 3:
-        return MESSAGE.replace("@SCORE@", str(score))
+        text = MESSAGE.replace(KIT_LINES, TARGET_LINES) if in_target(getattr(ctx, "root", None)) else MESSAGE
+        return text.replace("@SCORE@", str(score))
     return None

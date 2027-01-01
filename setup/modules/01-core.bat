@@ -20,7 +20,13 @@ if exist "%TARGET%\.claude" (
   set BNAME=.claude_backup_%DATE:~0,4%%DATE:~5,2%%DATE:~8,2%_%TIME:~0,2%%TIME:~3,2%%TIME:~6,2%
   set BNAME=!BNAME: =0!
   robocopy "%TARGET%\.claude" "%TARGET%\!BNAME!" /E /NFL /NDL /NJH /NJS /NP >nul 2>&1
-  echo       Backed up to !BNAME!
+  if !errorlevel! GEQ 8 (
+    echo [WARN] Backup incomplete - check !BNAME! ^(robocopy rc !errorlevel!^)
+  ) else if !errorlevel! LSS 0 (
+    echo [WARN] Backup incomplete - check !BNAME! ^(robocopy rc !errorlevel!^)
+  ) else (
+    echo       Backed up to !BNAME!
+  )
 ) else (
   echo       Fresh install
 )
@@ -62,7 +68,13 @@ rem --- Plugin manifest (.claude-plugin/) ---
 if exist "%SCRIPT_DIR%.claude-plugin" (
   if not exist "%TARGET%\.claude-plugin" mkdir "%TARGET%\.claude-plugin"
   robocopy "%SCRIPT_DIR%.claude-plugin" "%TARGET%\.claude-plugin" /E /IS /IT /IM /NFL /NDL /NJH /NJS /NP >nul 2>&1
-  echo       .claude-plugin/ copied
+  if !errorlevel! GEQ 8 (
+    echo [WARN] .claude-plugin copy failed ^(robocopy rc !errorlevel!^)
+  ) else if !errorlevel! LSS 0 (
+    echo [WARN] .claude-plugin copy failed ^(robocopy rc !errorlevel!^)
+  ) else (
+    echo       .claude-plugin/ copied
+  )
 )
 
 rem --- Local plugins (exec_*, design_*, mcp_*, review_*, exec_session_guard 등) ---
@@ -181,14 +193,22 @@ echo [4/4] Configuring deploy-config and .gitignore...
 if not exist "%TARGET%\.claude\deploy-config.env" (
   if exist "%TARGET%\.claude\deploy-config.env.example" (
     copy /Y "%TARGET%\.claude\deploy-config.env.example" "%TARGET%\.claude\deploy-config.env" >nul 2>&1
-    echo       deploy-config.env created
+    if not "!errorlevel!"=="0" (
+      echo [WARN] deploy-config.env copy failed
+    ) else (
+      echo       deploy-config.env created
+    )
   )
 )
 rem .env.example → .env 자동 복사 (API 키 placeholder)
 if not exist "%TARGET%\.env" (
   if exist "%TARGET%\.env.example" (
     copy /Y "%TARGET%\.env.example" "%TARGET%\.env" >nul 2>&1
-    echo       .env created from .env.example
+    if not "!errorlevel!"=="0" (
+      echo [WARN] .env copy failed - copy .env.example to .env manually
+    ) else (
+      echo       .env created from .env.example
+    )
   )
 )
 if not exist "%TARGET%\.gitignore" echo.> "%TARGET%\.gitignore"

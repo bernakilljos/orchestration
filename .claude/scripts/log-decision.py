@@ -30,7 +30,8 @@ except ImportError:  # 단독 사본(orch_names.py 없이 복사) — 정본 lib
             return _P(root) / ".claude" / "state" / _orch_names.state_db_filename()
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
-DB_PATH = _orch_names.state_db_path(PROJECT_ROOT)
+# 2027-01-01: 통째로 격리한 실행이면 그쪽 상태 DB (정본 orch_names.isolated_root · 운영은 그대로)
+DB_PATH = _orch_names.state_db_path(getattr(_orch_names, "isolated_root", Path)(PROJECT_ROOT))
 
 
 def ensure_table(conn):

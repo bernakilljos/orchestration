@@ -230,6 +230,42 @@ def test_integrated_audit_verdict_follows_measurements():
     assert axis("R2", checks={**r2, "evidence_integrity": {"no_evidence": 3}}).startswith("⚠")
 
 
+@pytest.mark.parametrize("routed,mark", [(True, "라우팅 ✅"), (False, "❌ 라우팅 실패")])
+def test_integrated_audit_codex_summary_follows_routing(monkeypatch, routed, mark):
+    """01-01: 라우팅이 실패해도 «종합: … 라우팅 ✅» 가 출력되던 것."""
+    ia = _load("ia_codex", ".claude/scripts/integrated-audit.py")
+    monkeypatch.setattr(ia, "DB", ":memory:")
+    monkeypatch.setattr(ia, "_run", lambda *a, **k: (0, '{"ai": "codex"}', "") if routed else (1, "", "죽음"))
+    assert mark in ia.r4_codex()["status"]
+
+
+def test_integrated_audit_quality_and_screen_summary_follow_measurements(tmp_path, monkeypatch):
+    """01-01: 기록 파일이 없어도 «재발률 데이터 저장», 라벨이 빠져도 «라벨 전수 노출» 이던 것."""
+    ia = _load("ia_quality", ".claude/scripts/integrated-audit.py")
+    monkeypatch.setattr(ia, "ROOT", tmp_path)
+    assert ia.r6_quality()["status"] == "⚠ 재발률 기록 미측정 · 하드코딩 감사 기록 미측정"
+
+    class Out:
+        returncode, stdout = 0, "토큰\n" * 8
+    monkeypatch.setattr(ia.subprocess, "run", lambda *a, **k: Out)
+    got = ia.r7_statusline()["status"]
+    assert got.startswith("⚠") and "디자인" in got and "토큰" not in got
+
+
+def test_integrated_audit_propagation_summary_counts_backups(tmp_path, monkeypatch):
+    """01-01: 백업 폴더가 하나도 없어도 «백업 디렉토리 존재» 로 적던 것."""
+    import paths as real
+    ia = _load("ia_backup", ".claude/scripts/integrated-audit.py")
+    sols = [tmp_path / "sol_alpha", tmp_path / "sol_bravo"]
+    for s in sols:
+        s.mkdir()
+    monkeypatch.setattr(real, "registered_targets", lambda *a, **k: sols)
+    monkeypatch.setattr(ia, "_run", lambda *a, **k: (0, "", ""))
+    assert ia.r8_propagation()["status"].endswith("백업 폴더 있는 대상 0곳")
+    (sols[0] / ".claude" / "backups").mkdir(parents=True)
+    assert ia.r8_propagation()["status"].endswith("백업 폴더 있는 대상 1곳")
+
+
 def test_final_verification_checks_paths_and_partial(tmp_path, monkeypatch):
     """01-01: 증거 경로는 확인 없이 PASS, 부분 통과가 있어도 최종 PASS 였다."""
     fv = _load("fv_verdict", ".claude/scripts/final-verification.py")

@@ -164,6 +164,58 @@ def test_overlapping_improvements_do_not_double_count(tmp_path, monkeypatch):
 
 
 @pytest.mark.timing   # 벽시계 상한 시험 — 게이트의 병렬 부하 뒤 단독 단계에서 실행 (상한은 그대로)
+def _expired(tmp_path, monkeypatch):
+    vi, db, now = _vi(tmp_path, monkeypatch), _db(tmp_path), datetime(2026, 12, 25, 12, 0, 0)
+    imp = _start(db, "R", now - timedelta(days=10))
+    _events(db, "R", now - timedelta(days=12), 10)
+    _events(db, "R", now - timedelta(days=8), 2)
+    return vi, db, now, imp
+
+
+def test_concurrent_judgement_is_not_overwritten(tmp_path, monkeypatch):
+    """R802 반례(2027-01-01): 읽은 뒤 다른 세션이 먼저 판정했으면 그 판정을 덮지 않고, 처리했다고도 하지 않는다."""
+    vi, db, now, imp = _expired(tmp_path, monkeypatch)
+    real = vi._count_verdict
+
+    def other_session_first(a, b):
+        with sqlite3.connect(db) as c:
+            c.execute("UPDATE recurrence_improvements SET status='REJECTED', post_metric=99, post_measured_at='먼저' WHERE improvement_id=?", (imp,))
+        return real(a, b)
+    monkeypatch.setattr(vi, "_count_verdict", other_session_first)
+    assert vi.observe(days=7, now=now, db=db) == []
+    assert (_row(db, imp)[0], _row(db, imp)[3]) == ("REJECTED", 99)
+
+
+def test_judged_on_next_call_after_lock_is_released(tmp_path, monkeypatch):
+    """R802 반례: 잠겨 있으면 아무것도 바꾸지 않고, 풀린 뒤 다음 호출에서 판정한다."""
+    vi, db, now, imp = _expired(tmp_path, monkeypatch)
+    lock = sqlite3.connect(db, isolation_level=None)
+    lock.execute("BEGIN EXCLUSIVE")
+    with pytest.raises(sqlite3.OperationalError):
+        vi.observe(days=7, now=now, db=db, busy_timeout=0.1)
+    lock.execute("ROLLBACK")
+    lock.close()
+    assert _row(db, imp)[0] == "OBSERVING"
+    assert [d["status"] for d in vi.observe(days=7, now=now, db=db)] == ["VERIFIED"] and _row(db, imp)[0] == "VERIFIED"
+
+
+def test_failure_in_the_middle_leaves_every_row_unjudged(tmp_path, monkeypatch):
+    """R802 반례(원자 갱신): 두 건을 판정하다 중간에 죽으면 앞 건도 남기지 않는다."""
+    vi, db, now, imp = _expired(tmp_path, monkeypatch)
+    second = _start(db, "S", now - timedelta(days=9))
+    real, calls = vi._count_verdict, []
+
+    def dies_on_second(a, b):
+        calls.append(1)
+        if len(calls) > 1:
+            raise RuntimeError("중단")
+        return real(a, b)
+    monkeypatch.setattr(vi, "_count_verdict", dies_on_second)
+    with pytest.raises(RuntimeError):
+        vi.observe(days=7, now=now, db=db)
+    assert _row(db, imp)[0] == _row(db, second)[0] == "OBSERVING"
+
+
 def test_locked_db_gives_up_quickly(tmp_path, monkeypatch):
     """O6: 프롬프트 훅 경로에서 잠긴 DB 를 5~7초 기다렸다 → busy_timeout 인자로 짧게."""
     import time
@@ -235,3 +287,44 @@ def test_dv_same_counts_label(tmp_path, monkeypatch):
     vi.observe(days=7, now=now, db=db)
     st = _row(db, a)
     assert "표본 부족" not in st[4], st
+
+
+def _talk(db, at: datetime, n: int, text="고쳐줘", tags=None):
+    utc = at.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    with sqlite3.connect(db) as c:
+        c.execute("CREATE TABLE IF NOT EXISTS conversations (id INTEGER PRIMARY KEY, role TEXT, content TEXT, ts TEXT, tags TEXT)")
+        c.executemany("INSERT INTO conversations (role, content, ts, tags) VALUES ('user', ?, ?, ?)", [(text, utc, tags)] * n)
+
+
+@pytest.mark.parametrize("pre_n,post_n,pre_use,post_use,status,note", [
+    (10, 10, 50, 50, "OBSERVING", "차이 작음"),        # 사용량이 같으면 종전 판정 그대로
+    (10, 12, 50, 200, "VERIFIED", ""),                 # 4배 쓰고 12건 = 줄었다 (종전: 악화)
+    (10, 9, 200, 50, "REJECTED", ""),                  # 4분의 1만 쓰고 9건 = 늘었다 (종전: 개선)
+    (10, 0, 200, 4, "OBSERVING", "사용량 부족"),       # 거의 안 쓴 구간의 0건 (종전: 개선)
+    (10, 0, 0, 50, "VERIFIED", "미측정"),              # 시작 전 대화 기록 없음 = 잴 수 없음 → 건수 비교
+])
+def test_r802_counts_are_compared_at_equal_usage(tmp_path, monkeypatch, pre_n, post_n, pre_use, post_use, status, note):
+    vi, db, now = _vi(tmp_path, monkeypatch), _db(tmp_path), datetime(2026, 12, 25, 12)
+    t0 = now - timedelta(days=40)
+    imp = _start(db, "r", t0)
+    for at, n, use in ((t0 - timedelta(days=2), pre_n, pre_use), (t0 + timedelta(days=2), post_n, post_use)):
+        _events(db, "r", at, n)
+        _talk(db, at, use)
+    vi.observe(now=now, db=db)
+    row = _row(db, imp)
+    assert row[0] == status and note in row[4], row
+
+
+@pytest.mark.parametrize("text,tags", [("[10분 주기 결함 점검] 실행", None), ("<task-notification> 끝남", None), ("고쳐줘", "meta")])
+def test_r802_automatic_prompts_are_not_usage(tmp_path, monkeypatch, text, tags):
+    """예약 프롬프트·알림이 늘어난 것은 사용량이 아니다 — 세면 그대로인 재발이 «감소» 가 된다."""
+    vi, db, now = _vi(tmp_path, monkeypatch), _db(tmp_path), datetime(2026, 12, 25, 12)
+    t0 = now - timedelta(days=40)
+    imp = _start(db, "r", t0)
+    for d in (-2, 2):
+        _events(db, "r", t0 + timedelta(days=d), 10)
+        _talk(db, t0 + timedelta(days=d), 50)
+    _talk(db, t0 + timedelta(days=2), 500, text, tags)
+    vi.observe(now=now, db=db)
+    row = _row(db, imp)
+    assert row[0] == "OBSERVING" and "사용량=50→50" in row[4], row

@@ -179,7 +179,20 @@ def _observe_days(days):
     return days if days == days and days > 0 else 7.0
 
 
-def _count_verdict(pre_w: int, post_w: int) -> str:
+# 사람이 직접 쓴 말만 — 예약 프롬프트·완료 알림·훅 안내까지 세면 자동 점검을 늘린 것만으로 «재발률 감소» 가 된다
+_HUMAN_SQL = ("SELECT COUNT(*) FROM conversations WHERE role='user' AND COALESCE(tags,'')<>'meta' AND ts>=? AND ts<? "
+              "AND (content LIKE '<pasted_content%' OR (substr(ltrim(content),1,1) NOT IN ('<','[') "
+              "AND content NOT LIKE 'Stop hook feedback%' AND content NOT LIKE 'Another Claude session%' "
+              "AND content NOT LIKE 'This session is being continued%'))")
+
+
+def _expected(pre_w: int, exposure):
+    """시작 전과 같은 비율로 재발했다면 시작 후에 나올 건수 — 사용량(사람이 쓴 말 수)이 달라진 만큼 늘리거나 줄인다.
+    exposure = (시작 전, 시작 후) · None·시작 전 0 = 잴 수 없음 → 종전처럼 건수 그대로 비교."""
+    return pre_w if not exposure or exposure[0] <= 0 else pre_w * exposure[1] / exposure[0]
+
+
+def _count_verdict(pre_w: float, post_w: int) -> str:
     """재발 건수(낮을수록 좋음) 구간 비교 판정 — 12-25 설계 검증 O1·O2·O3.
     VERIFIED = 시작 전 표본 5 이상 + 시작 후가 10% 이상 줄어듦 (0건 = 가장 좋은 결과도 포함)
     REJECTED = 시작 후 표본 5 이상 + 시작 전보다 늘어남 (시작 전 0건에서 늘어난 악화 포함)
@@ -189,6 +202,13 @@ def _count_verdict(pre_w: int, post_w: int) -> str:
     if post_w >= OBSERVE_MIN_SAMPLE and post_w > pre_w:
         return "REJECTED"
     return "OBSERVING"
+
+
+def _fair_verdict(pre_w: int, post_w: int, exposure) -> str:
+    """01-01 R802 «동일 노출 정규화»: 시작 전 건수를 사용량에 맞춘 기대 건수로 바꿔 비교 · 거의 쓰지 않은 구간의 0건은 개선이 아니다.
+    실제로 센 시작 전 재발이 표본 하한보다 적으면 기대 건수가 커도 «개선» 이라 하지 않는다."""
+    st = _count_verdict(_expected(pre_w, exposure), post_w)
+    return "OBSERVING" if st == "VERIFIED" and pre_w < OBSERVE_MIN_SAMPLE else st
 
 
 def observe(days: float = None, now: datetime = None, db: str = None, busy_timeout: float = 5.0) -> list:
@@ -240,25 +260,34 @@ def observe(days: float = None, now: datetime = None, db: str = None, busy_timeo
                 # 12-25 설계 검증 #1: 시작 후 구간을 다음 개선에서 끊으면 시작 전 구간도 같은 길이로 (길이가 다른 두 구간 비교 = 가짜 VERIFIED)
                 eff = min(win, cut) if cut is not None else win
                 q = "SELECT COUNT(*) FROM recurrence_events WHERE rule_id=? AND detected_at>=? AND detected_at<?"
-                return (c.execute(q, (rule_id, _utc_text(started, -eff), s0)).fetchone()[0],
-                        c.execute(q, (rule_id, s0, _utc_text(started, eff))).fetchone()[0])
+                a, b = _utc_text(started, -eff), _utc_text(started, eff)
+                try:
+                    use = (c.execute(_HUMAN_SQL, (a, s0)).fetchone()[0], c.execute(_HUMAN_SQL, (s0, b)).fetchone()[0])
+                except sqlite3.OperationalError as e:
+                    if "no such" not in str(e):         # 잠금 등은 그대로 올린다 (다음 호출이 다시 판정)
+                        raise
+                    use = None                          # 대화 기록 표가 없는 설치 = 사용량 미측정
+                return c.execute(q, (rule_id, a, s0)).fetchone()[0], c.execute(q, (rule_id, s0, b)).fetchone()[0], use
             w = days                                    # 먼저 관찰 기간 그대로 (같은 길이 두 구간)
-            pre_w, post_w = _counts(w)
-            st = _count_verdict(pre_w, post_w)
+            pre_w, post_w, use = _counts(w)
+            st = _fair_verdict(pre_w, post_w, use)
             if cut is not None and cut < days:          # 관찰 기간을 채우기 전에 새 개선 시작 = 이 개선 단독 효과는 판정 불가
                 st = "OBSERVING"
             if st == "OBSERVING" and not later and age > days:   # 표본 부족·차이 작음 → 경과 시간만큼 늘려 다시
                 w = min(age, days * OBSERVE_MAX_WINDOWS)
-                pre_w, post_w = _counts(w)
-                st = _count_verdict(pre_w, post_w)
+                pre_w, post_w, use = _counts(w)
+                st = _fair_verdict(pre_w, post_w, use)
             final = st != "OBSERVING" or w >= days * OBSERVE_MAX_WINDOWS or bool(later)
             if not final:
                 done.append({"id": imp_id, "rule": rule_id, "pre": pre_w, "post": post_w, "status": "WAIT"})
                 continue
             short = max(pre_w, post_w) < OBSERVE_MIN_SAMPLE          # 12-25 #9: 표본 충분·차이 작음(10→10)은 «차이 작음»
+            idle = not short and max(_expected(pre_w, use), post_w) < OBSERVE_MIN_SAMPLE      # 재발이 나올 만큼 쓰지 않음
             note = "" if st != "OBSERVING" else ("|판정 보류=새 개선 시작" if cut is not None and cut < days
-                                                 else "|판정 보류=표본 부족" if short else "|판정 보류=차이 작음")
-            summ = (summary or "") + f"|pre_total={pre_total}|window={w:g}일|auto" + note
+                                                 else "|판정 보류=표본 부족" if short
+                                                 else "|판정 보류=사용량 부족" if idle else "|판정 보류=차이 작음")
+            used = f"|사용량={use[0]}→{use[1]}" if use and use[0] > 0 else "|사용량=미측정"
+            summ = (summary or "") + f"|pre_total={pre_total}|window={w:g}일|auto" + used + note
             ts = now.isoformat(timespec="seconds")
             if was == "VERIFIED":
                 shown = round(min(w, cut) if cut is not None else w, 1)      # 다음 개선에서 끊겼으면 실제로 비교한 일수
@@ -266,18 +295,20 @@ def observe(days: float = None, now: datetime = None, db: str = None, busy_timeo
                 end = (t0 + timedelta(days=w)).isoformat(timespec="seconds")
                 if any(started < s < end for s in fixes.get(rule_id, [])):
                     trend, note = "판정 보류", "|판정 보류=다른 해결과 겹침"
-                base = "|".join(p for p in (summary or "").split("|") if not p.startswith(("전후=", "window=", "판정 보류=")))
+                base = "|".join(p for p in (summary or "").split("|") if not p.startswith(("전후=", "window=", "사용량=", "판정 보류=")))
                 n = c.execute("UPDATE recurrence_improvements SET pre_metric=?, pre_sample_size=?, problem_summary=?, post_metric=?, "
                               "post_sample_size=?, post_measured_at=? WHERE improvement_id=? AND status='VERIFIED' "
                               "AND post_measured_at IS NULL AND pre_measured_at=?",      # 그 사이 재발·재통과·다른 세션의 판정이 있으면 적지 않음
-                              (pre_w, pre_w, f"{base}|window={shown:g}일|전후={trend}" + note, float(post_w), post_w, ts, imp_id, started)).rowcount
+                              (pre_w, pre_w, f"{base}{used}|window={shown:g}일|전후={trend}" + note, float(post_w), post_w, ts, imp_id, started)).rowcount
                 if n:
                     done.append({"id": imp_id, "rule": rule_id, "pre": pre_w, "post": post_w, "status": was, "trend": trend})
                 continue
-            c.execute("UPDATE recurrence_improvements SET pre_metric=?, pre_sample_size=?, problem_summary=?, post_metric=?, "
-                      "post_sample_size=?, post_measured_at=?, verified=?, status=?, ts_updated=? WHERE improvement_id=?",
-                      (pre_w, pre_w, summ, float(post_w), post_w, ts, 1 if st == "VERIFIED" else 0, st, ts, imp_id))
-            done.append({"id": imp_id, "rule": rule_id, "pre": pre_w, "post": post_w, "status": st})
+            n = c.execute("UPDATE recurrence_improvements SET pre_metric=?, pre_sample_size=?, problem_summary=?, post_metric=?, "
+                          "post_sample_size=?, post_measured_at=?, verified=?, status=?, ts_updated=? WHERE improvement_id=? "
+                          "AND status='OBSERVING' AND post_measured_at IS NULL",       # 그 사이 다른 세션이 판정했으면 덮지 않음 (위 VERIFIED 갱신과 같은 조건)
+                          (pre_w, pre_w, summ, float(post_w), post_w, ts, 1 if st == "VERIFIED" else 0, st, ts, imp_id)).rowcount
+            if n:
+                done.append({"id": imp_id, "rule": rule_id, "pre": pre_w, "post": post_w, "status": st})
     return done
 
 

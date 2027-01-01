@@ -368,6 +368,16 @@ def test_ten_minute_loop_vacuums_only_when_space_can_be_reclaimed(tmp_path, monk
     assert m.optimize_orca_db() is True and db.stat().st_size < len(before) and logs[-1] == "DB VACUUM: OK"
 
 
+def test_one_time_backup_folder_is_not_backed_up_again(tmp_path, monkeypatch):
+    """2027-01-01: 작업 전에 떠 둔 backup-<작업>-<날짜> 폴더의 DB(69MB)를 야간 백업이 매일 다시 복사했다 · 다른 하위 폴더 DB 는 그대로 백업한다."""
+    m = _load("nightly-optimize")
+    monkeypatch.setattr(m, "DB", tmp_path / "orca.db")
+    for rel in ("orca.db", "improvement/improvement.db", "backup-75d0096b-20261230/orca-before.db", "backup-note.db"):
+        (tmp_path / rel).parent.mkdir(exist_ok=True)
+        (tmp_path / rel).write_bytes(b"x")
+    assert sorted(p.relative_to(tmp_path).as_posix() for p in m._state_dbs()) == ["backup-note.db", "improvement/improvement.db", "orca.db"]
+
+
 def test_old_backup_sidecar_shm_wal_removed_with_backup(tmp_path, monkeypatch):
     """12-26 결함 점검 #14: 백업 검사로 생긴 <날짜>-shm·-wal 짝 파일은 날짜가 8자리가 아니라 영구히 남았다(14개 실물).
     NO_SRC 로 옛 판 역검증."""

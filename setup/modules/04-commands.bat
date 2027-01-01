@@ -23,10 +23,10 @@ for %%F in (codex-a codex-auto codex-auto-global gemini-a gemini-auto gemini-aut
   if exist "%TARGET%\.claude\scripts\%%F.bat" (
     if exist "%APPDATA%\npm\%%F.bat" attrib -r "%APPDATA%\npm\%%F.bat" >nul 2>&1
     copy /Y "%TARGET%\.claude\scripts\%%F.bat" "%APPDATA%\npm\%%F.bat" >nul 2>&1
-    if exist "%APPDATA%\npm\%%F.bat" (
-      echo       %%F.bat installed
-    ) else (
+    if not "!errorlevel!"=="0" (
       echo       [WARN] %%F.bat copy failed
+    ) else (
+      echo       %%F.bat installed
     )
   )
 )

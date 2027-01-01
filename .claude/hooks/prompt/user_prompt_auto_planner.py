@@ -238,6 +238,9 @@ def _release_rag_lock(lock, token: str) -> None:
         pass  # noqa: BLE001
 
 
+_JSON_VALUE = r'"%s"\s*:\s*"((?:[^"\\]|\\.)*)"'     # 값 안의 \" 까지 읽는다 (2027-01-01: 따옴표가 든 설명이 «\» 한 글자로 잘려 나오던 것)
+
+
 def _lines(rx: str, text: str, label: str, limit: int) -> list[str]:
     """grep -oE '"key": "..."' | sed | head -N."""
     return [f"- ({label}) {m}" for m in re.findall(rx, text)][:limit]
@@ -354,8 +357,8 @@ def run(ctx):
     ctx.mark("log-activation")
 
     # Memory 자동 recall 문구 (원본 grep/sed 파이프라인을 정규식으로)
-    mem_lines = _lines(r'"description"\s*:\s*"([^"]*)"', rec_text, "kw", 3)
-    rag_lines = _lines(r'"preview"\s*:\s*"([^"]*)"', rag_text, "rag", 2)
+    mem_lines = _lines(_JSON_VALUE % "description", rec_text, "kw", 3)
+    rag_lines = _lines(_JSON_VALUE % "preview", rag_text, "rag", 2)
     rag_lines += [f"- (규칙·기억) {name}: {text}" for name, text in rule_hits]
     combined = mem_lines + rag_lines
     memory_guide = ""

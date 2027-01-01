@@ -38,7 +38,12 @@ if not exist "%TARGET%\.claude\scripts" mkdir "%TARGET%\.claude\scripts" >nul 2>
 
 if exist "%WRAPPER_SRC%" (
   copy /Y "%WRAPPER_SRC%" "%WRAPPER_DST%" >nul 2>&1
-  echo       Copied to !WRAPPER_DST!
+  if not "!errorlevel!"=="0" (
+    echo [WARN] auto-dev-wrapper.bat copy failed
+    set "FAIL=1"
+  ) else (
+    echo       Copied to !WRAPPER_DST!
+  )
 ) else (
   echo       [WARN] auto-dev-wrapper.bat not found at %WRAPPER_SRC%
   set "FAIL=1"

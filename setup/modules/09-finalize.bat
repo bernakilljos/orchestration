@@ -94,8 +94,12 @@ if not "!LOCAL_LLM_TYPE!"=="null" (
   if errorlevel 2 (
     echo       [SKIP] 로컬 LLM 비활성화
   ) else (
-    powershell -NoProfile -Command "$cfg = Get-Content ($env:TARGET + '\.claude\orca-workers-config.json') | ConvertFrom-Json; $cfg.local_llm.type = '!LOCAL_LLM_TYPE!'; $cfg | ConvertTo-Json -Depth 5 | Set-Content ($env:TARGET + '\.claude\orca-workers-config.json')"
-    echo       [OK] orca-workers-config.json 업데이트됨
+    powershell -NoProfile -Command "$ErrorActionPreference='Stop'; $f = $env:TARGET + '\.claude\orca-workers-config.json'; $cfg = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json; $cfg.local_llm.type = '!LOCAL_LLM_TYPE!'; [System.IO.File]::WriteAllText($f, ($cfg | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding $false))"
+    if not "!errorlevel!"=="0" (
+      echo [WARN] orca-workers-config.json not updated - check JSON syntax
+    ) else (
+      echo       [OK] orca-workers-config.json 업데이트됨
+    )
   )
 ) else (
   echo       로컬 LLM 없음 - 나중에 설치 후 .claude\orca-workers-config.json 에서 설정 가능

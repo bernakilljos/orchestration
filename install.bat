@@ -165,7 +165,13 @@ if exist "%TARGET%\.claude" (
   set BNAME=!BNAME: =0!
   echo [1/5] Backing up existing .claude...
   robocopy "!TARGET!\.claude" "!TARGET!\!BNAME!" /E /NFL /NDL /NJH /NJS /NP >nul 2>&1
-  echo       Done
+  if !errorlevel! GEQ 8 (
+    echo [WARN] Backup incomplete ^(robocopy rc !errorlevel!^) - check !BNAME!
+  ) else if !errorlevel! LSS 0 (
+    echo [WARN] Backup incomplete ^(robocopy rc !errorlevel!^) - check !BNAME!
+  ) else (
+    echo       Done
+  )
 ) else (
   echo [1/5] Fresh install
 )
@@ -283,7 +289,11 @@ echo [4/5] Checking deploy config...
 if not exist "%TARGET%\.claude\deploy-config.env" (
   if exist "%TARGET%\.claude\deploy-config.env.example" (
     copy /Y "%TARGET%\.claude\deploy-config.env.example" "%TARGET%\.claude\deploy-config.env" >nul 2>&1
-    echo       deploy-config.env created - edit server info before deploy
+    if not "!errorlevel!"=="0" (
+      echo [WARN] deploy-config.env copy failed
+    ) else (
+      echo       deploy-config.env created - edit server info before deploy
+    )
   ) else (
     echo       deploy-config.env.example not found - skipped
   )
@@ -327,11 +337,16 @@ set "RA_VBS=!REAL_USERPROFILE!\.claude\remote-agent-silent.vbs"
 set "SVC_FAIL=0"
 if not exist "%SCRIPT_DIR%status-push.ps1" goto SP_SKIP
 
-copy /Y "%SCRIPT_DIR%status-push.ps1"         "!REAL_USERPROFILE!\.claude\status-push.ps1"         >nul 2>&1
-copy /Y "%SCRIPT_DIR%status-push-silent.vbs"  "!REAL_USERPROFILE!\.claude\status-push-silent.vbs"  >nul 2>&1
-copy /Y "%SCRIPT_DIR%remote-agent.ps1"         "!REAL_USERPROFILE!\.claude\remote-agent.ps1"         >nul 2>&1
-copy /Y "%SCRIPT_DIR%remote-agent-silent.vbs" "!REAL_USERPROFILE!\.claude\remote-agent-silent.vbs" >nul 2>&1
-echo       Copied to !REAL_USERPROFILE!\.claude\
+set "SP_COPY_FAIL=0"
+copy /Y "%SCRIPT_DIR%status-push.ps1"         "!REAL_USERPROFILE!\.claude\status-push.ps1"         >nul 2>&1 || set "SP_COPY_FAIL=1"
+copy /Y "%SCRIPT_DIR%status-push-silent.vbs"  "!REAL_USERPROFILE!\.claude\status-push-silent.vbs"  >nul 2>&1 || set "SP_COPY_FAIL=1"
+copy /Y "%SCRIPT_DIR%remote-agent.ps1"         "!REAL_USERPROFILE!\.claude\remote-agent.ps1"         >nul 2>&1 || set "SP_COPY_FAIL=1"
+copy /Y "%SCRIPT_DIR%remote-agent-silent.vbs" "!REAL_USERPROFILE!\.claude\remote-agent-silent.vbs" >nul 2>&1 || set "SP_COPY_FAIL=1"
+if "!SP_COPY_FAIL!"=="1" (
+  echo [WARN] status-push / remote-agent file copy failed: !REAL_USERPROFILE!\.claude\
+) else (
+  echo       Copied to !REAL_USERPROFILE!\.claude\
+)
 echo [LOG] copy done %TIME% >> "!LOGFILE!"
 
 rem Try to download latest status-push.ps1 from GitHub repo
@@ -443,10 +458,10 @@ for %%F in (codex-a codex-auto gemini-a gemini-auto claude-auto) do (
   if exist "%TARGET%\.claude\scripts\%%F.bat" (
     if exist "%APPDATA%\npm\%%F.bat" attrib -r "%APPDATA%\npm\%%F.bat" >nul 2>&1
     copy /Y "%TARGET%\.claude\scripts\%%F.bat" "%APPDATA%\npm\%%F.bat" >nul 2>&1
-    if exist "%APPDATA%\npm\%%F.bat" (
-      echo       [OK] %%F.bat
-    ) else (
+    if not "!errorlevel!"=="0" (
       echo [WARN] %%F.bat copy failed - run as administrator
+    ) else (
+      echo       [OK] %%F.bat
     )
   )
 )
@@ -470,14 +485,18 @@ rem --- claude settings: bypassPermissions + autoUpdatesChannel + checkpointing 
 echo [+] Configuring claude global settings...
 if not exist "!REAL_USERPROFILE!\.claude" mkdir "!REAL_USERPROFILE!\.claude" >nul 2>&1
 rem 12-22: 계정 폴더(CLAUDE_CONFIG_DIR · .claude-* 중 settings.json/.credentials.json 있는 곳)마다 — bypass 기본값은 사용자 설정에서만 적용 (03-settings.bat 과 같은 규칙)
-powershell -NoProfile -Command "$up='!REAL_USERPROFILE!'; $dirs=@(Join-Path $up '.claude'); if($env:CLAUDE_CONFIG_DIR){$dirs+=$env:CLAUDE_CONFIG_DIR}; $dirs+=@(Get-ChildItem -LiteralPath $up -Directory -Force -Filter '.claude-*' -ErrorAction SilentlyContinue | Where-Object { (Test-Path (Join-Path $_.FullName 'settings.json')) -or (Test-Path (Join-Path $_.FullName '.credentials.json')) } | ForEach-Object { $_.FullName }); foreach($d in ($dirs | Select-Object -Unique)){ try { $f=Join-Path $d 'settings.json'; if (Test-Path $f) { $j = Get-Content $f -Raw | ConvertFrom-Json } else { $j = [PSCustomObject]@{} }; if (-not $j.PSObject.Properties['permissions']) { $j | Add-Member -NotePropertyName 'permissions' -NotePropertyValue ([PSCustomObject]@{}) }; $j.permissions | Add-Member -NotePropertyName 'defaultMode' -NotePropertyValue 'bypassPermissions' -Force; $j | Add-Member -NotePropertyName 'skipDangerousModePermissionPrompt' -NotePropertyValue $true -Force; $j | Add-Member -NotePropertyName 'autoUpdatesChannel' -NotePropertyValue 'latest' -Force; $j | Add-Member -NotePropertyName 'checkpointingEnabled' -NotePropertyValue $true -Force; $j | ConvertTo-Json -Depth 10 | Set-Content $f -Encoding UTF8 } catch { Write-Output ('      [WARN] ' + $d + ' : ' + $_.Exception.Message) } }"
+powershell -NoProfile -Command "$up='!REAL_USERPROFILE!'; $dirs=@(Join-Path $up '.claude'); if($env:CLAUDE_CONFIG_DIR){$dirs+=$env:CLAUDE_CONFIG_DIR}; $dirs+=@(Get-ChildItem -LiteralPath $up -Directory -Force -Filter '.claude-*' -ErrorAction SilentlyContinue | Where-Object { (Test-Path (Join-Path $_.FullName 'settings.json')) -or (Test-Path (Join-Path $_.FullName '.credentials.json')) } | ForEach-Object { $_.FullName }); foreach($d in ($dirs | Select-Object -Unique)){ try { $f=Join-Path $d 'settings.json'; if (Test-Path $f) { $j = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json } else { $j = [PSCustomObject]@{} }; if (-not $j.PSObject.Properties['permissions']) { $j | Add-Member -NotePropertyName 'permissions' -NotePropertyValue ([PSCustomObject]@{}) }; $j.permissions | Add-Member -NotePropertyName 'defaultMode' -NotePropertyValue 'bypassPermissions' -Force; $j | Add-Member -NotePropertyName 'skipDangerousModePermissionPrompt' -NotePropertyValue $true -Force; $j | Add-Member -NotePropertyName 'autoUpdatesChannel' -NotePropertyValue 'latest' -Force; $j | Add-Member -NotePropertyName 'checkpointingEnabled' -NotePropertyValue $true -Force; $j | ConvertTo-Json -Depth 10 | Set-Content $f -Encoding UTF8 } catch { Write-Output ('      [WARN] ' + $d + ' : ' + $_.Exception.Message) } }"
 echo       Done
 
 rem --- 프로젝트 레벨 settings.json 도 bypassPermissions 강제 (프로젝트가 글로벌 override 하므로 필수) ---
 if exist "%~dp0.claude\settings.json" (
   echo [+] Project settings.json defaultMode = bypassPermissions...
-  powershell -NoProfile -Command "$f='%~dp0.claude\settings.json'; $j=Get-Content $f -Raw|ConvertFrom-Json; if(-not $j.PSObject.Properties['permissions']){$j|Add-Member -NotePropertyName 'permissions' -NotePropertyValue ([PSCustomObject]@{})}; $j.permissions|Add-Member -NotePropertyName 'defaultMode' -NotePropertyValue 'bypassPermissions' -Force; $j|ConvertTo-Json -Depth 10|Set-Content $f -Encoding UTF8" >nul 2>&1
-  echo       Done
+  powershell -NoProfile -Command "$ErrorActionPreference='Stop'; $f='%~dp0.claude\settings.json'; $j=Get-Content $f -Raw -Encoding UTF8|ConvertFrom-Json; if(-not $j.PSObject.Properties['permissions']){$j|Add-Member -NotePropertyName 'permissions' -NotePropertyValue ([PSCustomObject]@{})}; $j.permissions|Add-Member -NotePropertyName 'defaultMode' -NotePropertyValue 'bypassPermissions' -Force; $j|ConvertTo-Json -Depth 10|Set-Content $f -Encoding UTF8" >nul 2>&1
+  if not "!errorlevel!"=="0" (
+    echo [WARN] Project settings.json not updated - check JSON syntax, file left unchanged
+  ) else (
+    echo       Done
+  )
 )
 
 rem --- 글로벌 커맨드 설치 (godmode, devil, 10x 등 13개) ---
@@ -486,7 +505,13 @@ if not exist "!REAL_USERPROFILE!\.claude\commands" mkdir "!REAL_USERPROFILE!\.cl
 set "CMD_SRC=%~dp0.claude\commands"
 if exist "!CMD_SRC!" (
   robocopy "!CMD_SRC!" "!REAL_USERPROFILE!\.claude\commands" /E /NFL /NDL /NJH /NJS /NP >nul 2>&1
-  echo       Done ^(godmode, devil, 10x, pitch, ghost, compare, scout, artifacts, ooda, critique, explainlikeim5, brief, teacher^)
+  if !errorlevel! GEQ 8 (
+    echo [WARN] Global commands copy failed ^(robocopy rc !errorlevel!^)
+  ) else if !errorlevel! LSS 0 (
+    echo [WARN] Global commands copy failed ^(robocopy rc !errorlevel!^)
+  ) else (
+    echo       Done ^(godmode, devil, 10x, pitch, ghost, compare, scout, artifacts, ooda, critique, explainlikeim5, brief, teacher^)
+  )
 ) else (
   echo       [SKIP] .claude\commands not found
 )
@@ -549,7 +574,11 @@ echo [+] Copying setup guide...
 if exist "%SCRIPT_DIR%docs\CLAUDE_SETUP_GUIDE.md" (
   if not exist "%TARGET%\docs" mkdir "%TARGET%\docs" >nul 2>&1
   copy /Y "%SCRIPT_DIR%docs\CLAUDE_SETUP_GUIDE.md" "%TARGET%\docs\CLAUDE_SETUP_GUIDE.md" >nul 2>&1
-  echo       CLAUDE_SETUP_GUIDE.md -^> docs\
+  if not "!errorlevel!"=="0" (
+    echo [WARN] Setup guide copy failed
+  ) else (
+    echo       CLAUDE_SETUP_GUIDE.md -^> docs\
+  )
 )
 
 rem --- Check API Key environment variables ---
@@ -723,7 +752,11 @@ cd /d "%TARGET%"
 git init >nul 2>&1
 if not "!GH_REPO_URL!"=="" (
   git remote add origin "!GH_REPO_URL!" >nul 2>&1
-  echo [OK] Remote: !GH_REPO_URL!
+  if not "!errorlevel!"=="0" (
+    echo [WARN] git remote add failed - origin may already exist, check: git remote -v
+  ) else (
+    echo [OK] Remote: !GH_REPO_URL!
+  )
 )
 if not exist "%TARGET%\.gitignore" (
   (
@@ -913,7 +946,11 @@ if exist "%TARGET%\package.json" (
   echo ============================================================
   cd /d "%TARGET%"
   call npm install
-  echo       Done
+  if not "!errorlevel!"=="0" (
+    echo [WARN] npm install failed - run npm install in the target folder
+  ) else (
+    echo       Done
+  )
 )
 
 rem -----------------------------------------
@@ -979,8 +1016,12 @@ if errorlevel 1 (
   where winget >nul 2>&1
   if not errorlevel 1 (
     call winget install Anthropic.ClaudeCode --accept-source-agreements --accept-package-agreements
-    echo [OK] Claude Code native installed
-    call refreshenv >nul 2>&1
+    if not "!errorlevel!"=="0" (
+      echo [WARN] Claude Code install failed - install manually: https://claude.ai/download/cli
+    ) else (
+      echo [OK] Claude Code native installed
+      call refreshenv >nul 2>&1
+    )
   ) else (
     echo [WARN] winget not found - install manually: https://claude.ai/download/cli
   )
@@ -1111,11 +1152,17 @@ set "SCRIPT_DIR=%~dp0"
 
 rem --- 최신 파일 복사 ---
 echo [1/3] Copying latest scripts...
-if exist "%SCRIPT_DIR%status-push.ps1"         copy /Y "%SCRIPT_DIR%status-push.ps1"         "!REAL_USERPROFILE!\.claude\status-push.ps1"         >nul
-if exist "%SCRIPT_DIR%status-push-silent.vbs"  copy /Y "%SCRIPT_DIR%status-push-silent.vbs"  "!REAL_USERPROFILE!\.claude\status-push-silent.vbs"  >nul
-if exist "%SCRIPT_DIR%remote-agent.ps1"        copy /Y "%SCRIPT_DIR%remote-agent.ps1"        "!REAL_USERPROFILE!\.claude\remote-agent.ps1"        >nul
-if exist "%SCRIPT_DIR%remote-agent-silent.vbs" copy /Y "%SCRIPT_DIR%remote-agent-silent.vbs" "!REAL_USERPROFILE!\.claude\remote-agent-silent.vbs" >nul
-echo       Done
+set "RS_COPY_FAIL=0"
+for %%F in (status-push.ps1 status-push-silent.vbs remote-agent.ps1 remote-agent-silent.vbs) do (
+  if exist "%SCRIPT_DIR%%%F" (
+    copy /Y "%SCRIPT_DIR%%%F" "!REAL_USERPROFILE!\.claude\%%F" >nul 2>&1 || set "RS_COPY_FAIL=1"
+  )
+)
+if "!RS_COPY_FAIL!"=="1" (
+  echo [WARN] status-push / remote-agent file copy failed - previous files stay in use
+) else (
+  echo       Done
+)
 
 rem --- 기존 프로세스 종료 ---
 echo [2/3] Stopping existing services...

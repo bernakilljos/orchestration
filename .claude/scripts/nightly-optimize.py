@@ -51,7 +51,9 @@ def _state_dbs() -> list:
     """상태 폴더에 실제로 있는 DB 전부 (이름을 고정하지 않음 · 하위 1단계까지).
     Chroma 는 뺌 — sqlite 밖의 벡터 색인 파일과 짝이 맞아야 해서 DB 파일만 떠서는 복원본이 되지 않음 · 원문(규칙·기억 글)에서 다시 만드는 색인."""
     st = DB.parent
-    return sorted(p for pat in ("*.db", "*/*.db") for p in st.glob(pat) if p.is_file() and p.stat().st_size)
+    # 2027-01-01: 작업 전에 떠 둔 사본 폴더(backup-<작업>-<날짜>)는 바뀌지 않는 백업본이라 뺀다 — 69MB 를 매일 다시 복사하고 있었다
+    return sorted(p for pat in ("*.db", "*/*.db") for p in st.glob(pat)
+                  if p.is_file() and p.stat().st_size and not (p.parent != st and p.parent.name.startswith("backup-")))
 
 
 def backup_one(src: Path, stamp: str) -> bool:

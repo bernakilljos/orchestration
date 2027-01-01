@@ -83,6 +83,8 @@ TARGET_ACTIONS = {
     "[짜증 감지]": "[짜증 감지] -> 이 프로젝트 제품의 결함으로 보고 재현 → 원인 → 수정 → 확인. 키트의 훅·규칙은 고치지 않는다.\n",
     "[design 불만]": "[design 불만] -> 이 프로젝트의 해당 화면을 고친다 (공통 스타일·컴포넌트 우선).\n",
     "[방향 오해]": "[방향 오해] -> 이 프로젝트 안에서 고칠 화면·파일을 다시 확인하고 그것부터 한다.\n",
+    "[install 언급]": "[install 언급] -> 이 프로젝트의 설치·배포 절차를 확인하고 그대로 따른다.\n",
+    "[하드코딩 지적]": "[하드코딩 지적] -> 이 프로젝트 안에서 같은 종류(사용자명·경로·상수)를 모두 찾아 설정으로 뺀다.\n",
     "[망각 지적]": "[망각 지적] -> 지적받은 내용을 이 프로젝트의 CLAUDE.md 에 한 줄로 남기고 바로 반영한다.\n",
 }
 
@@ -109,8 +111,11 @@ def _is_command(txt: str) -> bool:
 def _for_repo(txt: str, root) -> str:
     """전파 대상이면 키트 개선 안내를 제품 안내로 바꾼다 · 판정 실패 = 종전 문구."""
     alt = TARGET_ACTIONS.get(txt.split(" ->", 1)[0])
-    if not alt:
-        return txt
+    return alt if alt and in_target(root) else txt
+
+
+def in_target(root) -> bool:
+    """훅이 들어 있는 저장소가 전파 대상인가 · 판정 실패 = 아님 (키트 문구 유지)."""
     try:
         import sys
         from pathlib import Path
@@ -118,9 +123,9 @@ def _for_repo(txt: str, root) -> str:
         if lib not in sys.path:
             sys.path.insert(0, lib)
         from target_scope import is_target
-        return alt if is_target(root) else txt
+        return bool(is_target(root))
     except Exception:  # noqa: BLE001
-        return txt
+        return False
 
 
 def run(ctx):
@@ -136,4 +141,4 @@ def run(ctx):
                           else search(rx, prompt, ic) and not (typo_fix and txt.startswith(_NOT_FOR_TYPO))))
     if not actions:
         return None
-    return HEADER + actions + FOOTER
+    return HEADER + actions + ("" if in_target(getattr(ctx, "root", None)) else FOOTER)      # 꼬리말은 키트 파일 안내뿐

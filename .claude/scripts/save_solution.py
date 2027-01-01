@@ -426,6 +426,9 @@ def _ro(db):
     return sqlite3.connect("file:" + quote(Path(db).resolve().as_posix(), safe="/:") + "?mode=ro", uri=True)
 
 
+DECISION_LINK_SEC = 300                  # 같은 원문이 이 시간 안에 기록되면 같은 세션의 결정으로 본다
+
+
 def decision_links(c, session_ids) -> dict:
     """8785569513028f8d: decisions ↔ problem_solutions 연결 (스키마 변경·별도 저장소 없이 기존 열로 계산 · 읽기 전용).
     decisions 에는 세션 열이 없다 → 같은 사용자 원문(앞 200자)이 conversations(role=user) 에 5분 안에 기록된 세션 = 그 결정의 세션
@@ -433,17 +436,22 @@ def decision_links(c, session_ids) -> dict:
     35 에 problem_solutions 있음. 반환 {session_id: [decision id 오름차순]} · 표가 없는 옛 DB = 빈 dict."""
     sids = sorted({s for s in session_ids if s})
     out: dict = {}
-    for sid in sids:
-        try:
-            rows = c.execute(
-                "SELECT DISTINCT d.id FROM conversations v JOIN decisions d "
-                "ON substr(d.user_msg, 1, 200) = substr(v.content, 1, 200) "
-                "AND abs(julianday(d.ts) - julianday(v.ts)) * 86400 <= 300 "
-                "WHERE v.session_id = ? AND v.role = 'user' ORDER BY d.id", (sid,)).fetchall()
-        except sqlite3.OperationalError:
-            return {}
-        if rows:
-            out[sid] = [x[0] for x in rows]
+    if not sids:
+        return out
+    # 2027-01-01 R798 실측: 두 표를 SQL 로 바로 이으면 (세션 대화 × 결정 3,670) 마다 글자·시각을 계산해 검색 1회가 8~9초 → 원문 앞 200자를 키로 한 번만 읽어 맞춘다
+    try:
+        decided: dict = {}
+        for did, head, at in c.execute("SELECT id, substr(user_msg, 1, 200), julianday(ts) FROM decisions"):
+            if head is not None and at is not None:
+                decided.setdefault(head, []).append((did, at))
+        for sid in sids:
+            hit = {did for head, at in c.execute("SELECT substr(content, 1, 200), julianday(ts) FROM conversations "
+                                                 "WHERE session_id = ? AND role = 'user'", (sid,)) if at is not None
+                   for did, d_at in decided.get(head, ()) if abs(d_at - at) * 86400 <= DECISION_LINK_SEC}
+            if hit:
+                out[sid] = sorted(hit)
+    except sqlite3.OperationalError:
+        return {}
     return out
 
 

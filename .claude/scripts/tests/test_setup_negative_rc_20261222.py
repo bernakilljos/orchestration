@@ -11,6 +11,7 @@ Microsoft 문서 (https://learn.microsoft.com/en-us/windows-server/administratio
 (실제 설치기·schtasks·winget·pip·레지스트리·네트워크 0 · 창 없음).
 역검증: SETUP_NEG_RC_BASE=88e5e94c 로 돌리면 음수 rc 시험이 실패해야 한다 (수정 전 판 = 음수를 성공으로 봄).
 """
+import json
 import os
 import re
 import subprocess
@@ -26,7 +27,7 @@ BASE = os.environ.get("SETUP_NEG_RC_BASE", "").strip()
 
 # 대역으로 바꿀 외부 명령 (줄 첫 낱말 · call 뒤 낱말 포함)
 EXTERNAL = {"robocopy", "reg", "powershell", "winget", "git", "python", "python3", "pip", "npm", "npx", "claude",
-            "schtasks", "wscript", "headroom", "cmd", "!python_cmd!", '"%python_path%"', "refreshenv", "timeout", "pause"}
+            "schtasks", "copy", "wscript","headroom", "cmd", "!python_cmd!", '"%python_path%"', "refreshenv", "timeout", "pause"}
 HEAD_RE = re.compile(r"(?i)^\s*setlocal\b.*$", re.M)
 
 # (파일, 명령 줄 고유 문자열, 끝 줄(앞뒤 공백 포함 정확히 같은 줄 · "!" 로 시작하면 그 줄 직전까지), 실패 표지, 성공 표지)
@@ -70,10 +71,6 @@ CASES = {
                      "[WARN] MCP registration failed", "[OK] ClaudeTalkToFigma MCP registered"),
     "15-auto-dev schtasks": ("setup/modules/15-auto-dev.bat", 'schtasks /create /tn "%TASK_NAME%"', ")",
                              "[WARN] Task Scheduler registration failed", "SNIPPET_END"),
-    "16-mcp pip": ("setup/modules/16-mcp-headroom-claude-mem.bat", 'python -m pip install "headroom-ai[all]"', "  )",
-                   "[warn] headroom-ai install failed", "[ok] headroom-ai installed"),
-    "16-mcp register": ("setup/modules/16-mcp-headroom-claude-mem.bat", "  headroom mcp install", "!)",
-                        "SNIPPET_END", "[ok] Headroom MCP registered"),
     "18-daily schtasks": ("setup/modules/18-daily-artifact-refresh.bat", 'schtasks /create /tn "%TASK_NAME%"', ")",
                           "schtasks register FAILED", "SNIPPET_END"),
     "19-webtech schtasks": ("setup/modules/19-webtech-sync.bat", "schtasks /create", ")",
@@ -91,6 +88,56 @@ CASES = {
                         "SNIPPET_END", "Whisper 이미 설치됨"),
     "install node": ("install.bat", "call winget install --id OpenJS.NodeJS.LTS", ")",
                      "[WARN] Node.js install failed", "SNIPPET_END"),
+    "install claude": ("install.bat", "call winget install Anthropic.ClaudeCode", "!  ) else (",
+                       "[WARN] Claude Code install failed", "[OK] Claude Code native installed"),
+    # 2027-01-01: 복사·npm·git 결과를 보지 않고 늘 성공을 출력하던 곳
+    "install backup robocopy": ("install.bat", 'robocopy "!TARGET!\\.claude" "!TARGET!\\!BNAME!"', "!) else (",
+                                "[WARN] Backup incomplete", "      Done"),
+    "install commands robocopy": ("install.bat", 'robocopy "!CMD_SRC!"', "!) else (",
+                                  "[WARN] Global commands copy failed", "      Done"),
+    "install service files": ("install.bat", 'set "SP_COPY_FAIL=0"', ")",
+                              "[WARN] status-push / remote-agent file copy failed", "      Copied to"),
+    "install npm": ("install.bat", "  call npm install\r\n", "!)", "[WARN] npm install failed", "      Done"),
+    "install git remote": ("install.bat", 'git remote add origin "!GH_REPO_URL!"', "!)",
+                           "[WARN] git remote add failed", "[OK] Remote:"),
+    "01-core backup robocopy": ("setup/modules/01-core.bat", 'robocopy "%TARGET%\\.claude" "%TARGET%\\!BNAME!"', "!) else (",
+                                "[WARN] Backup incomplete", "Backed up to"),
+    "01-core manifest robocopy": ("setup/modules/01-core.bat", 'robocopy "%SCRIPT_DIR%.claude-plugin"', "!)",
+                                  "[WARN] .claude-plugin copy failed", ".claude-plugin/ copied"),
+    "03-settings commands robocopy": ("setup/modules/03-settings.bat", 'robocopy "!CMD_SRC!"', "!) else (",
+                                      "[WARN] Global commands copy failed", "      Done"),
+    "03-settings claude md": ("setup/modules/03-settings.bat", 'copy /Y "!GCLAUDE_SRC!"', "!) else (",
+                              "[WARN] Global CLAUDE.md copy failed", "      Done"),
+    "08-plugins guide": ("setup/modules/08-plugins.bat", 'copy /Y "%SCRIPT_DIR%docs\\CLAUDE_SETUP_GUIDE.md"', "!    )",
+                         "[WARN] Setup guide copy failed", "Setup guide copied"),
+    "15-auto-dev wrapper": ("setup/modules/15-auto-dev.bat", 'copy /Y "%WRAPPER_SRC%"', "!) else (",
+                            "[WARN] auto-dev-wrapper.bat copy failed", "      Copied to"),
+    "04-commands wrapper": ("setup/modules/04-commands.bat", 'copy /Y "%TARGET%\\.claude\\scripts\\%%F.bat"', "    )",   # 옛 파일이 남아 있으면 성공으로 보던 곳
+                            "[WARN] %F.bat copy failed", "%F.bat installed"),
+    "install wrapper": ("install.bat", 'copy /Y "%TARGET%\\.claude\\scripts\\%%F.bat"', "    )",
+                        "[WARN] %F.bat copy failed", "[OK] %F.bat"),
+    "01-core deploy config": ("setup/modules/01-core.bat", 'copy /Y "%TARGET%\\.claude\\deploy-config.env.example"', "!  )",
+                              "[WARN] deploy-config.env copy failed", "deploy-config.env created"),
+    "01-core env": ("setup/modules/01-core.bat", 'copy /Y "%TARGET%\\.env.example"', "!  )",
+                    "[WARN] .env copy failed", ".env created from .env.example"),
+    "install deploy config": ("install.bat", 'copy /Y "%TARGET%\\.claude\\deploy-config.env.example"', "!  ) else (",
+                              "[WARN] deploy-config.env copy failed", "deploy-config.env created"),
+    "install guide": ("install.bat", 'copy /Y "%SCRIPT_DIR%docs\\CLAUDE_SETUP_GUIDE.md"', "!)",
+                      "[WARN] Setup guide copy failed", "CLAUDE_SETUP_GUIDE.md ->"),
+    "install restart files": ("install.bat", "echo [1/3] Copying latest scripts...", "!rem --- 기존 프로세스 종료 ---",
+                              "[WARN] status-push / remote-agent file copy failed", "      Done"),
+    "05-services files": ("setup/modules/05-services.bat", "for %%F in (status-push.ps1", "!rem Register project path",
+                          "[WARN] status-push / remote-agent file copy failed", "      Files copied to"),
+    "03-settings profile": ("setup/modules/03-settings.bat", "$PROFILE.CurrentUserAllHosts", "!rem --- 글로벌 커맨드 설치 (godmode, devil, 10x 등 13개) ---",
+                             "[WARN] PowerShell profile not updated", "      Done"),
+    "03-settings project json": ("setup/modules/03-settings.bat", "$f=$env:TARGET + ", "!)",
+                                 "[WARN] Project settings.json not updated", "      Done"),
+    "03-settings vscode json": ("setup/modules/03-settings.bat", "$dst='!VSC_DST!'", "!  ) else (",
+                                "[WARN] .vscode/settings.json not updated", "      Done"),
+    "09-finalize llm json": ("setup/modules/09-finalize.bat", "$cfg.local_llm.type", "!  )",
+                             "[WARN] orca-workers-config.json not updated", "[OK] orca-workers-config.json"),
+    "install project json": ("install.bat", "$f='%~dp0.claude\\settings.json'", "!)",
+                             "[WARN] Project settings.json not updated", "      Done"),
 }
 
 
@@ -117,7 +164,8 @@ def _stub_line(line: str, rc: int) -> str:
     if first.startswith("for") and any(t in body.lower() for t in ("powershell", "git ", "python")):
         return ind + "rem stubbed-for"
     if first in EXTERNAL or first.rstrip("^") in EXTERNAL:
-        return ind + f"cmd /d /c exit {rc}"
+        keep = re.search(r'(?i)\|\|\s*set\s+"\w+=\w+"\s*$', body)          # «|| set 실패표시» 는 판정의 일부라 남긴다
+        return ind + f"cmd /d /c exit {rc}" + (" " + keep.group(0) if keep else "")
     return line
 
 
@@ -157,7 +205,12 @@ def _run(tmp: Path, name: str, rc: int):
                       r"wscript|headroom|!python_cmd!)(?:\.exe)?\s")
     hit = real.search(bat.read_text(encoding="utf-8"))
     assert not hit, (name, hit and hit.group(0))                     # 실제 외부 명령이 명령 자리에 하나라도 남으면 실행하지 않는다
-    env = {**os.environ, "USERPROFILE": str(tmp), "TEMP": str(tmp), "TMP": str(tmp)}
+    (tmp / "npm").mkdir()
+    (tmp / "npm" / "%F.bat").write_text("rem old\n", encoding="utf-8")   # 지난 설치가 남긴 파일 (반복문 밖이라 %%F = 글자 %F)
+    for f in ("status-push.ps1", "status-push-silent.vbs", "remote-agent.ps1", "remote-agent-silent.vbs"):
+        (tmp / f).write_text("", encoding="utf-8")
+    env = {**os.environ, "USERPROFILE": str(tmp), "TEMP": str(tmp), "TMP": str(tmp), "APPDATA": str(tmp),
+           "REAL_USERPROFILE": str(tmp), "SCRIPT_DIR": f"{tmp}\\"}
     r = subprocess.run(["cmd", "/d", "/c", str(bat)], capture_output=True, env=env, timeout=60,
                        stdin=subprocess.DEVNULL, creationflags=NW, cwd=str(tmp))
     return r.returncode, (r.stdout + r.stderr).decode("utf-8", "replace")
@@ -189,6 +242,51 @@ def test_positive_rc_still_failure_and_zero_still_success(tmp_path, name):
     rc, out = _run(tmp_path / "z", name, 0)
     _, _, _, fail, ok = CASES[name]
     assert ok in out and (fail == "SNIPPET_END" or fail not in out), ("rc0", name, rc, out)
+
+
+# ── 2027-01-01: 설정 JSON 을 고치는 PowerShell 줄 — 실제 줄을 임시 폴더에서 실행 (한글 값 보존 · 못 읽는 파일은 그대로) ──
+JSON_LINES = {                                                       # (파일, 줄 고유 문자열, 고치는 파일)
+    "03-settings account": ("setup/modules/03-settings.bat", "'statusLine'", ".claude/settings.json"),
+    "03-settings project": ("setup/modules/03-settings.bat", "$f=$env:TARGET + ", ".claude/settings.json"),
+    "03-settings vscode": ("setup/modules/03-settings.bat", "$dst='!VSC_DST!'", ".vscode/settings.json"),
+    "09-finalize llm": ("setup/modules/09-finalize.bat", "$cfg.local_llm.type", ".claude/orca-workers-config.json"),
+    "install account": ("install.bat", "'autoUpdatesChannel'", ".claude/settings.json"),
+    "install project": ("install.bat", "$f='%~dp0.claude\\settings.json'", ".claude/settings.json"),
+}
+
+
+def _run_json_line(tmp: Path, name: str, body: str) -> bytes:
+    rel, key, target = JSON_LINES[name]
+    line = next(x.strip() for x in _source(rel).split("\r\n") if key in x and x.strip().startswith("powershell"))
+    dst = tmp / target
+    dst.parent.mkdir(parents=True)
+    dst.write_bytes(body.encode("utf-8"))
+    (tmp / "vs.json").write_text('{"python.defaultInterpreterPath": "__PYTHON_PATH__"}', encoding="utf-8")
+    bat = tmp / "line.bat"
+    bat.write_bytes("\r\n".join([
+        "@echo off", "chcp 65001 >nul", "setlocal enabledelayedexpansion", f'set "REAL_USERPROFILE={tmp}"', "set LOCAL_LLM_TYPE=ollama",
+        f'set "VSC_SRC={tmp / "vs.json"}"', f'set "VSC_DST={dst}"', line.replace("%~dp0", f"{tmp}\\"), ""]).encode("utf-8"))
+    env = {**os.environ, "TARGET": str(tmp), "USERPROFILE": str(tmp)}
+    env.pop("CLAUDE_CONFIG_DIR", None)                               # 실제 계정 설정에 쓰지 않는다
+    subprocess.run(["cmd", "/d", "/c", str(bat)], capture_output=True, env=env, timeout=60, check=False,
+                   stdin=subprocess.DEVNULL, creationflags=NW, cwd=str(tmp))
+    return dst.read_bytes()
+
+
+@windows
+@pytest.mark.parametrize("name", sorted(JSON_LINES))
+def test_settings_json_keeps_korean_values(tmp_path, name):
+    body = '{"note": "한글 설명", "permissions": {}, "local_llm": {"type": null}}'
+    got = _run_json_line(tmp_path, name, body)
+    assert got != body.encode("utf-8")                               # 줄이 실제로 실행돼 값을 고쳤다
+    assert json.loads(got.decode("utf-8-sig"))["note"] == "한글 설명"
+
+
+@windows
+@pytest.mark.parametrize("name", sorted(set(JSON_LINES) - {"03-settings vscode"}))   # vscode 는 .bak 을 남기고 새로 쓰는 것이 계약
+def test_unreadable_settings_json_is_left_unchanged(tmp_path, name):
+    body = '{"note": "a", // comment\n "permissions": {}}'
+    assert _run_json_line(tmp_path, name, body) == body.encode("utf-8")
 
 
 # ── 남은 «if [not] errorlevel» 은 0/1/2 만 돌려주는 내부·검색 명령 뒤에만 (19-orca-10min-loop 는 별도 분기에서 수정) ──
@@ -223,3 +321,24 @@ def test_remaining_errorlevel_sites_follow_low_risk_commands_only():
             if first not in LOW_RISK:
                 bad.append(f"{f.relative_to(ROOT)}:{n + 1}: {prev[:80]}")
     assert not bad, "\n".join(bad)
+
+
+@windows
+def test_step16_does_not_reinstall_removed_tools(tmp_path):
+    """2026-10-12 에 지우고 다시 설치하지 않기로 한 두 도구를 새 설치가 다시 깔던 것 (2027-01-01) — 대역 명령만 실행한다."""
+    mod = next((ROOT / "setup/modules").glob("16-*"))
+    if BASE:
+        old = subprocess.run(["git", "-C", str(ROOT), "show", f"{BASE}:setup/modules/{mod.name}"], capture_output=True, check=True).stdout
+        mod = tmp_path / mod.name
+        mod.write_bytes(old.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    stub, log = tmp_path / "bin", tmp_path / "calls.txt"
+    stub.mkdir()
+    for n in ("python", "npx", "headroom"):
+        (stub / f"{n}.cmd").write_text(f'@echo {n} %*>>"{log}"\r\n@exit /b 1\r\n', encoding="ascii")
+    env = {**os.environ, "PATH": f"{stub};{os.environ['SystemRoot']}\\System32", "USERPROFILE": str(tmp_path)}
+    r = subprocess.run(["cmd", "/d", "/c", str(mod), str(tmp_path)], capture_output=True, env=env, timeout=60,
+                       stdin=subprocess.DEVNULL, check=False, creationflags=NW, cwd=str(tmp_path))
+    calls = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+    assert "--skill task-observer" in calls, (calls, r.stdout)            # 유지하기로 한 스킬은 그대로 설치를 시도한다
+    assert "headroom" not in calls and "claude-mem" not in calls, calls
+    assert "[warn] task-observer install failed" in r.stdout.decode("utf-8", "replace")

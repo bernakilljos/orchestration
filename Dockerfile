@@ -84,10 +84,8 @@ USER orchestration
 VOLUME ["/kit/.claude/state", "/kit/plugins", "/kit/setup", "/kit/docs"]
 
 # Expose ports (optional — used only in server mode)
-# 8787: Headroom proxy
 # 9080: Ask-Web relay
-# 37777: claude-mem worker
-EXPOSE 8787 9080 37777
+EXPOSE 9080
 
 # Default entrypoint: bash shell (developer friendly)
 ENTRYPOINT ["/bin/bash"]

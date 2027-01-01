@@ -11,6 +11,7 @@ import pytest
 KIT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(KIT / ".claude" / "hooks" / "prompt"))
 import _common  # noqa: E402
+import detect_repeat_request as rp  # noqa: E402
 import detect_user_emotion as em  # noqa: E402
 import ledger_auto_register as lg  # noqa: E402
 import lookup_history as lh  # noqa: E402
@@ -86,11 +87,22 @@ def test_planner_block_is_replaced_only_for_tell_only():
 
 
 @pytest.mark.parametrize("p,kit_word", [("짜증나는 버그네 다시 봐줘", "감지 시스템 강화"), ("디자인이 별로야", "plugins/design_"),
-                                        ("왜 또 까먹었어", "hook 감지")])
+                                        ("왜 또 까먹었어", "hook 감지"), ("install 했어?", "kit 편집"),
+                                        ("하드코딩 하지 말라고 했잖아", "대상 4갈래"), ("짜증나는 버그네", "plugins/exec_orch")])
 def test_target_repo_gets_product_guidance(tmp_path, p, kit_word):
     assert kit_word in (em.run(_ctx(KIT, prompt=p)) or "")
     got = em.run(_ctx(tmp_path, prompt=p)) or ""
     assert got and kit_word not in got and "이 프로젝트" in got
+
+
+def test_repeated_complaint_in_target_repo_points_to_product(tmp_path, monkeypatch):
+    """결함 50건 4번: 같은 불만을 되풀이할 때도 전파 대상에는 훅·규칙을 고치라는 안내를 붙이지 않는다."""
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
+    p = "결제 화면 버튼 색이 계속 이상해 다시 봐줘"
+    assert rp.run(_ctx(tmp_path, prompt=p)) is None
+    got, kit = rp.run(_ctx(tmp_path, prompt=p)), rp.run(_ctx(KIT, prompt=p))
+    assert "hook-rule-memory" in kit and "시스템 결함 신호" in kit
+    assert "hook-rule-memory" not in got and "시스템 결함 신호" not in got and "이 프로젝트 제품" in got and "관련 룰" in got
 
 
 def _hist(tmp_path, monkeypatch, rows):
@@ -173,6 +185,13 @@ def test_no_command_for_negated_or_product_build(p):
                                    ("회의 음원 정리해줘", "[회의/녹음]"), ("이 파일 stt 돌려줘", "[회의/녹음]"), ("README.md. 오타 고쳐줘", "[결함 지적"), ("회의 속기 정리해줘", "[회의/녹음]"), ("이 음성 파일 텍스트로 바꿔줘", "[회의/녹음]"), ("wav 파일 받아써줘", "[회의/녹음]")])
 def test_real_requests_keep_guidance(p, tag):
     assert tag in (em.run(_ctx(KIT, prompt=p)) or "")
+
+
+def test_recall_line_keeps_quoted_description():
+    """설명이 따옴표로 시작하면 «- (kw) \\» 만 나오던 것 — 값 전체를 그대로(JSON 글자 상태로) 싣는다."""
+    text = json.dumps([{"description": '"빠르게" 는 쓰지 않기', "file": "a"}, {"description": "그냥", "file": "b"}], ensure_ascii=False, indent=2)
+    got = ap._lines(ap._JSON_VALUE % "description", text, "kw", 3)
+    assert [json.loads(f'"{g}"') for g in got] == ['- (kw) "빠르게" 는 쓰지 않기', "- (kw) 그냥"]
 
 
 def test_planner_block_is_proportional():

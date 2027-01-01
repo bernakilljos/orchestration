@@ -1467,7 +1467,8 @@ def _git_context(req: dict) -> dict:
         except (OSError, subprocess.SubprocessError):
             return None
     rid = req.get("id") or ""
-    log = g("log", f"--since={req.get('ts') or '1970-01-01'}", "--format=%h %s")      # None = 조회 실패 (요청 ID 커밋 없음과 구분)
+    # R796 제보 (2027-01-01): 등록 시각이 없을 때 쓰던 «1970-01-01» 은 git 이 지금 시각을 붙여 읽어 UTC 보다 이른 지역의 오전엔 음수가 된다 → 옵션을 뺀다
+    log = g("log", *([f"--since={req['ts']}"] if req.get("ts") else []), "--format=%h %s")      # None = 조회 실패 (요청 ID 커밋 없음과 구분)
     if log is None and g("symbolic-ref", "-q", "HEAD") and g("rev-parse", "-q", "--verify", "HEAD") is None and g("for-each-ref", "--count=1") == "":
         log = ""                                 # 커밋이 하나도 없는 저장소
     st = g("-c", "core.quotepath=off", "status", "--porcelain=v1")       # None = 조회 실패 (미커밋 0 과 구분)

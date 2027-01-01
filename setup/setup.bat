@@ -306,7 +306,7 @@ echo [STEP] 15-auto-dev %TIME% >> "!LOGFILE!"
 call "%MOD%\15-auto-dev.bat" "!TARGET!" "%SETUP_DIR%" "!REAL_USERPROFILE!"
 call :STEP_RESULT 15-auto-dev
 
-echo [Step 16/17] MCP Headroom + claude-mem...
+echo [Step 16/17] task-observer skill...
 echo [STEP] 16-mcp-headroom-claude-mem %TIME% >> "!LOGFILE!"
 call "%MOD%\16-mcp-headroom-claude-mem.bat" "!TARGET!"
 call :STEP_RESULT 16-mcp-headroom-claude-mem

@@ -128,6 +128,16 @@ def test_resume_text_restores_items_evidence_commits_and_approval():
     assert "fix(R8)" in out and "다시 실행하지 않음" in out
 
 
+@pytest.mark.parametrize("ts,want", [(None, []), ("", []), ("2027-01-01T07:30:00", ["--since=2027-01-01T07:30:00"])])
+def test_git_context_since_only_with_registered_time(monkeypatch, ts, want):
+    """R796 제보: 등록 시각이 없으면 --since 를 붙이지 않는다 (날짜만 주면 git 이 지금 시각을 붙여 KST 00~09시에 음수 시각)."""
+    m, calls = _load(), []
+    monkeypatch.setattr(subprocess, "run", lambda a, **k: calls.append(a) or subprocess.CompletedProcess(a, 0, "", ""))
+    m._git_context({"id": "R1", "ts": ts})
+    log = next(a for a in calls if "log" in a)
+    assert [x for x in log if x.startswith("--since")] == want
+
+
 def test_git_context_matches_request_id_exactly():
     m = _load()
     ctx = m._git_context({"id": "R1", "ts": "2026-01-01T00:00:00"})

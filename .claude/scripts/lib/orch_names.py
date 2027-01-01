@@ -137,6 +137,13 @@ def state_db_path(project_root) -> Path:
     return Path(project_root) / ".claude" / "state" / state_db_filename()
 
 
+def isolated_root(default) -> Path:
+    """훅이 부르는 기록기의 기준 폴더 — CLAUDE_PROJECT_DIR 와 ORCHESTRATION_ROOT 가 같은 폴더면(통째로 격리한 실행) 그 폴더, 아니면 default.
+    2027-01-01: 격리 지정을 무시하고 스크립트 위치의 운영 DB 에 가짜 사용자 지시를 남긴 사고. 하나만 지정된 경우(복사본을 그 자리에서 실행)는 종전대로 둔다."""
+    a, b = os.environ.get("ORCHESTRATION_ROOT"), os.environ.get("CLAUDE_PROJECT_DIR")
+    return Path(a) if a and b and Path(a) == Path(b) else Path(default)
+
+
 def global_queue_root(home=None) -> Path:
     """전역 큐 폴더 (~/.claude/<이름>) — 만들지 않는다."""
     return Path(home) / ".claude" / physical_name("global_queue") if home else Path.home() / ".claude" / physical_name("global_queue")

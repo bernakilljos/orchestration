@@ -131,9 +131,7 @@ The orchestration-kit-v1 uses a comprehensive GitHub Actions CI/CD pipeline with
 - `/kit/docs` — Documentation (read-only)
 
 **Exposed Ports**:
-- 8787 — Headroom proxy (optional)
 - 9080 — Ask-Web relay (optional)
-- 37777 — claude-mem worker (optional)
 
 ---
 
@@ -149,30 +147,18 @@ The orchestration-kit-v1 uses a comprehensive GitHub Actions CI/CD pipeline with
    - Restart: unless-stopped
    - Network: orch-network (172.30.0.0/16)
 
-2. **headroom** (optional, profile: with-headroom)
-   - Image: headroom-ai:latest
-   - Purpose: Prompt compression proxy (60-95% savings)
-   - Port: 8787
-   - Depends on: kit (healthy)
-
-3. **mem-worker** (optional, profile: with-memory)
-   - Image: node:20-alpine
-   - Purpose: claude-mem auto-memory worker
-   - Port: 37777
-   - Volume: ~/.claude-mem (persistent)
-
-4. **postgres** (optional, profile: with-db)
+2. **postgres** (optional, profile: with-db)
    - Image: postgres:16-alpine
    - Purpose: Distributed state storage
    - Init script: setup/sql/init-schema.sql
    - Password: `POSTGRES_PASSWORD` env var
 
-5. **redis** (optional, profile: with-cache)
+3. **redis** (optional, profile: with-cache)
    - Image: redis:7-alpine
    - Purpose: Caching / pub-sub
    - Password: `REDIS_PASSWORD` env var
 
-6. **prometheus** (optional, profile: with-monitoring)
+4. **prometheus** (optional, profile: with-monitoring)
    - Image: prom/prometheus:latest
    - Purpose: Metrics collection
    - Config: setup/prometheus/prometheus.yml
@@ -183,11 +169,11 @@ The orchestration-kit-v1 uses a comprehensive GitHub Actions CI/CD pipeline with
 # Basic: kit only
 docker-compose up -d kit
 
-# Full stack: kit + headroom + memory + DB + cache + monitoring
+# Full stack: kit + DB + cache + monitoring
 ANTHROPIC_API_KEY=sk-... \
 POSTGRES_PASSWORD=secret \
 REDIS_PASSWORD=secret \
-docker-compose --profile with-headroom --profile with-memory --profile with-db --profile with-cache --profile with-monitoring up -d
+docker-compose --profile with-db --profile with-cache --profile with-monitoring up -d
 
 # Check health
 docker-compose ps

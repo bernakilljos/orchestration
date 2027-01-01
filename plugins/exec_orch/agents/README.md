@@ -48,7 +48,7 @@ LLM-as-judge 로 결과물 0~10 점수화 → `.claude/state/evaluations.jsonl` 
 
 ---
 
-## 4. 결정 가이드 — 어떤 걸 호출?
+## 4. 에이전트 선택 기준
 
 ```text
 질문 → 카테고리?

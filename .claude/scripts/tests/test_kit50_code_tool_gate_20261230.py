@@ -1,6 +1,5 @@
 """12-30 «키트 결함 50건» 20번 — 코드를 실행하는 브라우저·노트북 도구가 셸과 같은 위험 판정을 받는가 (코드는 실행하지 않고 훅에 글자만 넣음)."""
 import json
-import os
 import re
 import subprocess
 import sys
@@ -13,9 +12,16 @@ PW = "mcp__playwright__browser_run_code_unsafe"
 RM = "require('fs')." + "rmSync('C:/data', {recursive: true, force: true})"
 
 
+@pytest.fixture(autouse=True)
+def _own_logs(tmp_path, monkeypatch):
+    """2027-01-01: 훅 기록(.claude/logs)은 CLAUDE_PROJECT_DIR 를 따른다 → 저장소를 주면 운영 로그에 시험 줄이 쌓인다."""
+    (tmp_path / "plugins").mkdir()   # 이 폴더가 있는 프로젝트에서만 동작하는 훅 (project_guard)
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
+
+
 def _hook(tool, ti):
     r = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / ".claude/hooks/pre-dispatch-guard.py"), "tool-dispatch.py", "pre"], cwd=ROOT,
-                       env={**os.environ, "CLAUDE_PROJECT_DIR": str(ROOT)}, capture_output=True, text=True, encoding="utf-8", timeout=60,
+                       capture_output=True, text=True, encoding="utf-8", timeout=60,
                        input=json.dumps({"tool_name": tool, "tool_input": ti, "hook_event_name": "PreToolUse", "session_id": "t-code"}))
     return r.returncode, r.stdout + r.stderr
 
