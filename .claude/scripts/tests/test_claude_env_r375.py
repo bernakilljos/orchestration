@@ -316,6 +316,38 @@ def test_unreadable_standing_store_keeps_user_rules(tmp_path, monkeypatch, broke
     assert not list(tmp_path.glob("*.tmp"))
 
 
+@pytest.mark.parametrize("op", [["stats"], ["list"], ["resolve", "U1"], ["disable", "U1"]])
+def test_unreadable_standing_store_is_not_answered_as_absent(tmp_path, op):
+    """등록부를 못 읽었는데 기본 기준만 세어 «전체 N건»·«not found» 로 답하던 것 (상태줄·상태 점검이 정상 수치로 보임)."""
+    store = tmp_path / ".claude" / "state" / "standing-requirements.json"
+    store.parent.mkdir(parents=True)
+    store.write_text('{"U1": {"status": "ACT', encoding="utf-8")
+    r = subprocess.run([sys.executable, "-X", "utf8", str(SCRIPTS / "standing-requirements.py"), *op], capture_output=True, text=True,
+                       encoding="utf-8", env={**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path)}, timeout=30)
+    assert (r.returncode, r.stdout, "읽지 못했습니다" in r.stderr) == (1, "", True), r.stderr
+
+
+def test_standing_gate_keeps_changes_made_while_checking(tmp_path, monkeypatch):
+    """검사하는 동안 다른 세션이 등록·해제한 기준을 앞서 읽은 내용으로 덮던 것."""
+    m = _load("standing-requirements.py")
+    store = tmp_path / "standing-requirements.json"
+    rule = {"type": "STANDING_REQUIREMENT", "status": "ACTIVE", "rule": "기준"}
+    store.write_text(json.dumps({"U1": rule, "U2": rule}, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(m, "STORE", store)
+    monkeypatch.setattr(m, "SEED", tmp_path / "none.json")
+    monkeypatch.setattr(m, "_stop_hook_active", lambda: False)
+
+    def verify(r):
+        if "U3" not in json.loads(store.read_text(encoding="utf-8")):
+            store.write_text(json.dumps({"U1": rule, "U2": {**rule, "status": "RESOLVED"}, "U3": rule}, ensure_ascii=False), encoding="utf-8")
+        return "PASS"
+    monkeypatch.setattr(m, "_verify", verify)
+    assert m.cmd_gate() == 0
+    got = json.loads(store.read_text(encoding="utf-8"))
+    assert {k: v["status"] for k, v in got.items()} == {"U1": "ACTIVE", "U2": "RESOLVED", "U3": "ACTIVE"}
+    assert got["U1"]["last_verified_at"]
+
+
 @pytest.mark.parametrize("body", ['{"U1": {"status": "ACT', "[]", "null"])
 def test_standing_gate_does_not_pass_when_store_is_unreadable(tmp_path, body):
     """등록부를 못 읽어 사용자 기준을 하나도 검사하지 못했는데 통과(0)로 끝내지 않는다 · 반복 Stop 은 통과."""

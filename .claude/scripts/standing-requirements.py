@@ -77,6 +77,13 @@ def _read_store() -> dict:
     return {}
 
 
+def _unread() -> bool:
+    """등록부를 못 읽었으면 알리고 True — 기본 기준만 보고 «없음»·«전체 N건» 으로 답하지 않는다 (2027-01-02 재현)."""
+    if _UNREAD:
+        print(f"[req] {STORE.name} 을 읽지 못했습니다 — 파일 내용을 확인하세요", file=sys.stderr)
+    return _UNREAD
+
+
 def _load() -> dict:
     data = _read_store()
     try:
@@ -142,6 +149,8 @@ def cmd_add(rid: str, rtype: str, rule: str, verify_pattern: str = "", verify_ta
 
 def cmd_list(active_only: bool = False) -> int:
     data = _load()
+    if _unread():
+        return 1
     if not data:
         print("[req] empty")
         return 0
@@ -352,17 +361,23 @@ def cmd_gate() -> int:
         return 0
     failed = []
     unknown = []
+    passed = {}
     for rid, r in active:
         result = _verify(r)
         if result == "PASS":
-            r["last_verified_at"] = datetime.now().isoformat(timespec="seconds")
+            passed[rid] = datetime.now().isoformat(timespec="seconds")
         elif result == "FAIL":
             failed.append((rid, r))
         elif result == "HUMAN":
             continue
         else:  # UNKNOWN — verify_pattern 미제공 (P0a-C fix: 자동 True X)
             unknown.append((rid, r))
-    _save(data)
+    # 검사하는 동안 다른 세션이 등록·해제한 기준을 앞서 읽은 내용으로 덮지 않게, 저장 직전에 다시 읽어 확인 시각만 더한다 (2027-01-02 재현)
+    fresh = _load()
+    for rid, at in passed.items():
+        if rid in fresh:
+            fresh[rid]["last_verified_at"] = at
+    _save(fresh)
     if not failed and not unknown:
         return 0
     msg = f"[standing-req] {len(active)-len(failed)-len(unknown)}/{len(active)} 유지"
@@ -388,6 +403,8 @@ def cmd_gate() -> int:
 
 def cmd_resolve(rid: str) -> int:
     data = _load()
+    if _unread():
+        return 1
     if rid not in data:
         print(f"[req] {rid} not found", file=sys.stderr)
         return 2
@@ -401,6 +418,8 @@ def cmd_resolve(rid: str) -> int:
 
 def cmd_disable(rid: str) -> int:
     data = _load()
+    if _unread():
+        return 1
     if rid not in data:
         print(f"[req] {rid} not found", file=sys.stderr)
         return 2
@@ -620,7 +639,10 @@ def main() -> int:
     if args.op == "lang-check":
         return cmd_lang_check()
     if args.op == "stats":
-        print(json.dumps(cmd_stats(), ensure_ascii=False))
+        out = cmd_stats()
+        if _unread():
+            return 1       # 상태 점검·상태줄은 실패 코드를 «미측정» 으로 보인다
+        print(json.dumps(out, ensure_ascii=False))
         return 0
     if args.op == "resolve":
         return cmd_resolve(args.rid)

@@ -163,11 +163,14 @@ def test_9c_running_marker_older_than_4h_is_stale_even_if_pid_alive(m, tmp_path)
     assert _pend(m, root, calls, alive=lambda pid: True) == 1
 
 
-def test_running_marker_written_after_spawn(m, tmp_path):
+@pytest.mark.parametrize("start, extra", [("", {}), ("777", {"pstart": "777"})])
+def test_running_marker_written_after_spawn(m, tmp_path, monkeypatch, start, extra):
+    # 가짜 pid 4242 를 그 PC 의 진짜 프로세스가 쓰고 있으면 시작 시각이 덧붙어 실패했다 (CI 9d58c6c2) → 시작 시각 조회도 가짜로
+    monkeypatch.setattr(m, "_pid_start", lambda pid: start)
     root, calls = _root(tmp_path), []
     _pend(m, root, calls)
     r = json.loads((root / ".claude/state/propagate-retry.running.json").read_text(encoding="utf-8"))
-    assert r == {"pid": 4242, "at": NOW, "pin": TIP}
+    assert r == {"pid": 4242, "at": NOW, "pin": TIP, **extra}
 
 
 def test_second_attempt_same_pin_increments_fails(m, tmp_path):
