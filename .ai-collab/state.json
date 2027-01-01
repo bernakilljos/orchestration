@@ -274,27 +274,27 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "66c7fb868cdc00fdc28ca8097e387e5ab18a90ac",
-      "base_commit": "350e149a2b691527fe4a6cf719d2ca1d6c048382",
-      "range_tip": "66c7fb868cdc00fdc28ca8097e387e5ab18a90ac",
+      "head_commit": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
+      "base_commit": "66c7fb868cdc00fdc28ca8097e387e5ab18a90ac",
+      "range_tip": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2027-01-01T17:45:01+00:00",
+      "reported_at": "2027-01-01T22:55:19+00:00",
       "reviewed": false,
       "items_sig": "100db711c331",
-      "report_blob": "97a17fbb81c9b9759d258ca9d9fc76504b3cc94f",
+      "report_blob": "cc20838207fde8ce2ee31653c6ec3d70544527c9",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
-          "blob": "c34de07dd3159e80a3958180e6fc222a531d1b91",
+          "blob": "fce5e603edc6299485796dd499cebd38823fbc7c",
           "session": "8036b14e1d6c",
-          "attempt": 3
+          "attempt": 0
         }
       ],
       "answered": {
-        ".ai-collab/reviews/R375.md": "c34de07dd3159e80a3958180e6fc222a531d1b91"
+        ".ai-collab/reviews/R375.md": "fce5e603edc6299485796dd499cebd38823fbc7c"
       },
-      "report_body_updated_at": "2027-01-01T17:47:25+00:00"
+      "report_body_updated_at": "2027-01-01T22:55:30+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -891,7 +891,7 @@
       "report_pushed_at": "2027-01-01T06:22:08+00:00"
     }
   },
-  "last_head": "66c7fb868cdc00fdc28ca8097e387e5ab18a90ac",
+  "last_head": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -947,7 +947,7 @@
     ".ai-collab/reviews/R797.md": "c45d56a25261a169fb9c044f5564ef9b1c974605",
     ".ai-collab/reviews/R791.md": "529d7db71d4879e76b62ee66ad6a5bb266aef48f"
   },
-  "last_poll_hit": "2027-01-01T17:12:29+00:00",
+  "last_poll_hit": "2027-01-01T22:53:39+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -969,7 +969,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "66c7fb868cdc00fdc28ca8097e387e5ab18a90ac",
+    "R375": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -1051,43 +1051,83 @@
       "sid": "711e9753c739"
     },
     ".ai-collab/reviews/R792.md": {
-      "blob": "b30fa74b74b6eba4a79cf5a7fd831b9465e7d0ed",
-      "at": "2027-01-01T05:07:04+00:00",
-      "n": 2,
-      "first": "2027-01-01T01:37:22+00:00",
-      "wh": "74427f3fa85f8869274e5101ada41ab2074c262f",
-      "sid": "711e9753c739"
+      "blob": "24ee533fd23891ab7faca3d9cf374403a93ece97",
+      "at": "2027-01-01T22:53:39+00:00",
+      "n": 0,
+      "first": "2027-01-01T22:53:39+00:00",
+      "wh": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
+      "sid": "8036b14e1d6c"
     },
     ".ai-collab/reviews/R795.md": {
-      "blob": "e622f7a0fe29b2d0fd719c0d9a66ee58a20baeea",
-      "at": "2027-01-01T05:07:04+00:00",
-      "n": 2,
-      "first": "2027-01-01T01:37:22+00:00",
-      "wh": "74427f3fa85f8869274e5101ada41ab2074c262f",
-      "sid": "711e9753c739"
+      "blob": "1a22d396d33f79afa8588b3949602d037731817d",
+      "at": "2027-01-01T22:47:01+00:00",
+      "n": 0,
+      "first": "2027-01-01T22:47:01+00:00",
+      "wh": "2e7802eed3d19ea35a8577e84b861929bfef62c2",
+      "sid": "8036b14e1d6c"
     },
     ".ai-collab/reviews/R802.md": {
-      "blob": "f53cce4996652a0c3395d7ad07b5a07f9ac4153f",
-      "at": "2027-01-01T05:07:04+00:00",
-      "n": 2,
-      "first": "2027-01-01T01:37:22+00:00",
-      "wh": "74427f3fa85f8869274e5101ada41ab2074c262f",
-      "sid": "711e9753c739"
+      "blob": "7e4c2f4e24fcb3a75a7ed5a9da69c15c9f4d12c2",
+      "at": "2027-01-01T22:52:36+00:00",
+      "n": 0,
+      "first": "2027-01-01T22:52:36+00:00",
+      "wh": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
+      "sid": "8036b14e1d6c"
     },
     ".ai-collab/reviews/R803.md": {
-      "blob": "dc449134ab1451e76948a93dd6147947bdb19513",
-      "at": "2027-01-01T05:07:04+00:00",
-      "n": 2,
-      "first": "2027-01-01T01:37:22+00:00",
-      "wh": "74427f3fa85f8869274e5101ada41ab2074c262f",
-      "sid": "711e9753c739"
+      "blob": "b6f057285362c325f73686700f2755e7dbd49ecd",
+      "at": "2027-01-01T22:47:01+00:00",
+      "n": 0,
+      "first": "2027-01-01T22:47:01+00:00",
+      "wh": "2e7802eed3d19ea35a8577e84b861929bfef62c2",
+      "sid": "8036b14e1d6c"
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "c34de07dd3159e80a3958180e6fc222a531d1b91",
-      "at": "2027-01-01T17:12:29+00:00",
-      "n": 3,
-      "first": "2027-01-01T14:43:42+00:00",
-      "wh": "42c8ed44ac273ea9c50bc4b19cc58caab8836039",
+      "blob": "fce5e603edc6299485796dd499cebd38823fbc7c",
+      "at": "2027-01-01T22:52:36+00:00",
+      "n": 0,
+      "first": "2027-01-01T22:52:36+00:00",
+      "wh": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
+      "sid": "8036b14e1d6c"
+    },
+    ".ai-collab/reviews/R793.md": {
+      "blob": "2210ea6efe654e903ad7177c40add97451763412",
+      "at": "2027-01-01T22:53:39+00:00",
+      "n": 0,
+      "first": "2027-01-01T22:53:39+00:00",
+      "wh": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
+      "sid": "8036b14e1d6c"
+    },
+    ".ai-collab/reviews/R794.md": {
+      "blob": "69f88d4edf440ee0fdeb83136caa20847a33a6b5",
+      "at": "2027-01-01T22:47:01+00:00",
+      "n": 0,
+      "first": "2027-01-01T22:47:01+00:00",
+      "wh": "2e7802eed3d19ea35a8577e84b861929bfef62c2",
+      "sid": "8036b14e1d6c"
+    },
+    ".ai-collab/reviews/R796.md": {
+      "blob": "62e894045f01143593fca31c962bbed2609f0865",
+      "at": "2027-01-01T22:52:36+00:00",
+      "n": 0,
+      "first": "2027-01-01T22:52:36+00:00",
+      "wh": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
+      "sid": "8036b14e1d6c"
+    },
+    ".ai-collab/reviews/R799.md": {
+      "blob": "30b8c8ddfe5a05daafafaf7f87367f0047f1fe86",
+      "at": "2027-01-01T22:52:36+00:00",
+      "n": 0,
+      "first": "2027-01-01T22:52:36+00:00",
+      "wh": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
+      "sid": "8036b14e1d6c"
+    },
+    ".ai-collab/reviews/R791.md": {
+      "blob": "e63d60543e5484b280149276f5ce1d3fe54ef4dd",
+      "at": "2027-01-01T22:53:39+00:00",
+      "n": 0,
+      "first": "2027-01-01T22:53:39+00:00",
+      "wh": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
       "sid": "8036b14e1d6c"
     }
   },
