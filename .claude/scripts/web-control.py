@@ -70,6 +70,12 @@ def _read_json(p: Path, default=None):
         return default
 
 
+def _collab_state() -> dict | None:
+    """협업 원장 — 못 읽었거나 모양이 틀리면 None (빈 원장과 구분)."""
+    d = _read_json(ROOT / ".ai-collab" / "state.json")
+    return d if isinstance(d, dict) else None
+
+
 def _pid_alive(pid) -> bool | None:
     try:
         import proc_lock
@@ -174,7 +180,8 @@ def _gate() -> dict:
             "last_kind": _gate_kind(last),
             "last_tree": str(last.get("tree", ""))[:12],
             "last_reason": _short(last.get("reason", "")),
-            "last_at": last.get("tested_at") or last.get("at"),
+            "last_at": last.get("tested_at") or last.get("at"),              # 시작 시각
+            "last_end": (last.get("gate_timing") or {}).get("finished_at"),
             "runs": _gate_runs({r["tree"] for r in running})}
 
 
@@ -351,7 +358,10 @@ def key_chain(key: str, root: Path = None) -> dict:
 def _review_stage(req: dict, collab: list[dict]) -> tuple[str, str]:
     """독립 검토 단계 — 원장의 연결 필드 → 요청 문구에 적힌 협업 번호·항목 key 순으로 협업 원장과 대조 (3fec6744 12-17).
     협업 원장이 아예 없는 저장소만 «해당 없음» · 원장은 있는데 연결 기록이 없으면 필수 여부를 모르므로 미측정 (완료를 막음)."""
-    st = _read_json(ROOT / ".ai-collab" / "state.json", {}) or {}
+    st = _collab_state()
+    if st is None and (ROOT / ".ai-collab" / "state.json").exists():
+        return UNK, "협업 원장을 읽지 못함"
+    st = st or {}
     reqs, seen, done = st.get("requests") or {}, st.get("review_items_seen") or {}, st.get("review_items_done") or {}
     link = str(req.get("collab_request") or req.get("review_key") or "")
     if not link and not reqs and not seen:
@@ -394,7 +404,7 @@ def _criteria_count(st: dict) -> dict[str, dict]:
 
 
 def _collab(head_tree_reader=_git) -> list[dict]:
-    st = _read_json(ROOT / ".ai-collab" / "state.json", {}) or {}
+    st = _collab_state() or {}
     acked, web = st.get("acked") or {}, _web_base(head_tree_reader)
     reqs = [(rid, r) for rid, r in (st.get("requests") or {}).items() if isinstance(r, dict) and r.get("answered")]
     reqs.sort(key=lambda x: x[1].get("reported_at") or "", reverse=True)
@@ -719,15 +729,16 @@ def _agents(now: float) -> dict:
 
 
 def _next_work() -> dict:
-    st = _read_json(ROOT / ".ai-collab" / "state.json", {}) or {}
+    raw = _collab_state()
+    st = raw or {}
     run = [{"id": str(r.get("id", "")), "text": _short(r.get("text", ""))}
            for r in (st.get("runnable") or []) if isinstance(r, dict)][:5]
-    return {"runnable": run, "last_poll": st.get("last_poll_hit")}
+    return {"runnable": run, "last_poll": st.get("last_poll_hit"), "read": raw is not None}
 
 
 def _closure() -> dict | None:
     """협업 검토 항목 종결 수 — 가장 최근에 보고한 요청의 원장(review_items_seen·done) 그대로 셈 · 기록 없음 = None (비율을 만들지 않음)."""
-    st = _read_json(ROOT / ".ai-collab" / "state.json", {}) or {}
+    st = _collab_state() or {}
     seen, done = st.get("review_items_seen") or {}, st.get("review_items_done") or {}
     reqs = st.get("requests") or {}
     rids = {v.get("rid") for v in seen.values() if isinstance(v, dict) and v.get("rid")}
@@ -778,6 +789,7 @@ def _common_extra(ledger, gate, prop, now, git=_git) -> dict:
     return {"resources": res, "fleet": _fleet(git, res), "agents": _agents(now), "next": _next_work(), "closure": _closure(),
             "repeat_errors": _repeat_errors(), "cost": _cost(now),
             "events": _events(ledger, gate, prop),
+            "ledger_read": "requests" in (ledger or {}),
             "ledger_open": sum(1 for r in (ledger or {}).get("requests", [])
                                if isinstance(r, dict) and r.get("classification") in ("execute", "redo")
                                and r.get("status") not in ("done", "completed", "cancelled"))}
@@ -828,8 +840,8 @@ def topology(s: dict, now: float | None = None, git=_git, device=None) -> dict:
     prop, collab, req = s.get("propagation") or {}, s.get("collab") or [], s.get("request")
     nxt, clo = s.get("next") or {}, s.get("closure")
     hw_ok = res.get("hw") not in (None, UNK) and not res.get("stale")
-    led_file = (STATE / "request-ledger.json").exists()
-    collab_file = (ROOT / ".ai-collab" / "state.json").exists()
+    led_has, collab_has = (STATE / "request-ledger.json").exists(), (ROOT / ".ai-collab" / "state.json").exists()
+    led_file, collab_file = led_has and s.get("ledger_read", True), collab_has and nxt.get("read", True)      # 있어도 못 읽었으면 «대기» 가 아니라 UNKNOWN
     web = _web_base(git)
     peers = [p for p in (s.get("fleet") or {}).get("pcs", [])[1:]]
     n = []
@@ -844,20 +856,21 @@ def topology(s: dict, now: float | None = None, git=_git, device=None) -> dict:
         node(f"peer{k}", p.get("name") or "다른 PC", NORECV, "상태를 보내는 기록 경로 없음 — 정상도 실패도 아님", observed=False)
     poll = nxt.get("last_poll")
     node("collab", "ChatGPT 협업", ("새 지시" if any(str(c.get("ack", "")).startswith("새 지시") for c in collab) else "최신 보고") if collab else WAIT,
-         (f"최근 poll {poll} · " if poll else "") + (f"요청 {len(collab)}건 · 최근 {collab[0]['id']} {collab[0]['received']}" if collab else "보고한 협업 요청 없음"),
+         (f"최근 poll {poll} · " if poll else "") + (f"요청 {len(collab)}건 · 최근 {collab[0]['id']} {collab[0]['received']}" if collab else "보고한 협업 요청 없음" if collab_file else "협업 원장이 없거나 읽지 못함"),
          observed=collab_file)
     node("orch", "Orchestration 세션", (req or {}).get("status") or WAIT,
          (f"{req['id']} {req['desc']}" + (" · STALE" if req.get("stale") else "")) if req else (s.get("note") or "실행 요청 없음"),
-         observed=led_file)
+         observed=led_file, stale=bool((req or {}).get("stale")), failed=(req or {}).get("verification") in ("FAIL", "BLOCKED"),
+         recent=recent((req or {}).get("completed_at")))
     node("gate", "회귀 게이트", RUN if gate.get("running") else gate.get("last_kind") or UNK,
          f"실행 {len(gate.get('running') or [])}개 · 최근 {gate.get('last_tree') or '-'} {gate.get('last_kind') or ''}",
-         observed=bool(gate.get("running")) or gate.get("last_status") not in (None, UNK))
+         observed=bool(gate.get("running")) or gate.get("last_status") not in (None, UNK), recent=recent(gate.get("last_end") or gate.get("last_at")))
     node("agents", "Agent pool", f"실행 {len(ag.get('running') or [])}개",
-         " · ".join(x["desc"] for x in (ag.get("running") or [])[:3]) or "실행 중인 하위 Agent 없음", observed=ag.get("known"),
-         count=len(ag.get("running") or []),
+         " · ".join(x["desc"] for x in (ag.get("running") or [])[:3]) or ("실행 중인 하위 Agent 없음" if ag.get("known") else "Agent 기록 없음"), observed=ag.get("known"),
+         count=len(ag.get("running") or []), roles=[_short(x.get("type") or "Agent") for x in (ag.get("running") or [])],
          seats=[{"name": _short(x.get("type") or "Agent"), "on": True} for x in (ag.get("running") or [])[:6]])
-    node("ledger", "원장", f"열린 요청 {s.get('ledger_open', 0)}건",
-         f"요청 원장 {'있음' if led_file else '없음'} · 협업 원장 {'있음' if collab_file else '없음'}"
+    node("ledger", "원장", f"열린 요청 {TW_UNK}" if not led_file else f"열린 요청 {s.get('ledger_open', 0)}건",
+         " · ".join(f"{k} 원장 {'있음' if ok else '읽지 못함' if has else '없음'}" for k, has, ok in (("요청", led_has, led_file), ("협업", collab_has, collab_file)))
          + (f" · {clo['id']} 종결 {clo['done']}/{clo['total']}" if clo else ""), observed=led_file or collab_file)
     node("github", "GitHub", f"kit {s.get('kit_head')}" if s.get("kit_head") else UNK,
          (f"원격 {web[len('https://github.com/'):]}" if web else "원격 GitHub 주소 미확인") + (f" · HEAD {s.get('kit_head')}" if s.get("kit_head") else ""),
@@ -906,7 +919,7 @@ def _snapshot(rid: str | None = None, now: float | None = None, git=_git) -> dic
     if not req:
         return {"request": None, "stages": [], "progress": None, "complete": False,
                 "close_allowed": False, "gate": gate, "propagation": prop, "collab": collab,
-                "kit_head": (kit_head or "")[:8], "at": now, "note": "이 PC 원장에 실행 요청 없음",
+                "kit_head": (kit_head or "")[:8], "at": now, "note": "이 PC 원장에 실행 요청 없음" if "requests" in ledger else "이 PC 요청 원장을 읽지 못함" if (STATE / "request-ledger.json").exists() else "이 PC 요청 원장이 없음",
                 **_common_extra(ledger, gate, prop, now, git)}
 
     status = req.get("status") or UNK
@@ -967,7 +980,7 @@ def _snapshot(rid: str | None = None, now: float | None = None, git=_git) -> dic
         progress = {"done": items[0], "total": items[1], "pct": round(items[0] * 100 / items[1])}
     return {
         "request": {"id": req.get("id"), "desc": _short(req.get("desc")), "status": status,
-                    "verification": ver, "ts": req.get("ts"), "stale": stale,
+                    "verification": ver, "ts": req.get("ts"), "completed_at": req.get("completed_at"), "stale": stale,
                     "session": str(req.get("session_id", ""))[:8]},
         "stages": [{"name": n, "state": s, "detail": _short(d or "")} for n, s, d in stages],
         "progress": progress, "complete": complete, "close_allowed": complete,
@@ -1069,6 +1082,16 @@ button[disabled]{background:#26344b;color:#9fb0c8;cursor:not-allowed}
 .tw3 .unk .ft,.tw3 .unk .fl,.tw3 .unk .fr{fill:#15233a;fill-opacity:.75}.tw3 .unk .rt{fill:#101c31;stroke-dasharray:7 5}.tw3 .unk .lf{fill:#2b4456}.tw3 .unk .bm,.tw3 .unk .glow{display:none}.tw3 .unk .ct,.tw3 .unk .cl,.tw3 .unk .cr{fill:#30425f}.tw3 .unk .lit{fill-opacity:.3}
 .tw3 .flr{fill:url(#gF)}.tw3 .flr.s2{fill:#060d19}.tw3 .wall{fill:url(#gW)}.tw3 .w2{fill:#13213a}.tw3 .wd{fill:#1f4a78;fill-opacity:.45}.tw3 .edge{fill:none;stroke:#2b86b8;stroke-width:2}
 .tw3 .grid{stroke:#1b2e4c;stroke-width:1;fill:none}.tw3 .cab{stroke:#081222;stroke-width:13;fill:none;stroke-linejoin:round}.tw3 .cab.active{stroke:#0e5a70}.tw3 .tw-e.idle{stroke:#2a8ca3;stroke-width:3}.tw3 .tw-e.active{stroke:#22d3ee;stroke-width:4}.tw3 .pk{fill:#e0fbff}.tw3 .hit{fill:transparent}.tw3 .cab,.tw3 .tw-e,.tw3 .pk,.tw3 .tw-l{pointer-events:none}
+/* 3D+ 캐릭터 (2027-01-01 사용자 지시) — 색 = 역할, 동작 = 기록된 상태. 움직임은 transform·opacity 만 */
+.lg[hidden]{display:none}.lg .r::before{border-radius:50%;height:12px;width:12px;background:var(--c);border-color:transparent}
+.wh .wf{fill:var(--g)}.wh .wk{fill:var(--k)}.wh .wa{stroke:var(--c);stroke-width:7;stroke-linecap:round;fill:none}.wh .wv{fill:#0a1424;stroke:#020617;stroke-opacity:.5}.wh .we{fill:#67e8f9}.wh .wy{fill:none;stroke:#67e8f9;stroke-width:2.2;stroke-linecap:round}
+.wh .wp{fill:#1b2c49;stroke:#a8cdf5;stroke-width:1.2}.wh .wg{fill:#22d3ee}.wh .wt{fill:none;stroke:#e2e8f0;stroke-width:3;stroke-linecap:round}.wh .wn{fill:#f1f5f9}.wh .wi{stroke:#64748b;stroke-width:1.4}.wh .wsh{fill:#02060d;fill-opacity:.5}.wh .hl{fill:#fff;fill-opacity:.32}
+.tw3 .tw-n .wh text,.tw3 .wh text{font-weight:700;text-anchor:middle}.tw3 .tw-n .wh text.wz,.tw3 .wh text.wz{fill:#a5c8f5;font-size:15px}.tw3 .tw-n .wh text.wq,.tw3 .wh text.wq{fill:#9fb0c8;font-size:17px}.tw3 .tw-n .wh text.wx,.tw3 .wh text.wx{fill:#fff;font-size:15px}.wh .wr{fill:#ef4444}.wh .ws{fill:#fde68a}
+.wh.q-unk .wf,.wh.q-unk .wk{fill:#26364f;stroke:#64789a;stroke-width:1.2;stroke-dasharray:4 3}.wh.q-unk .wa{stroke:#26364f}.wh.q-unk .wg{fill:#30425f}.wh.q-unk .hl{fill-opacity:.1}.tw3 .nm.who{font-size:14px;font-weight:600;fill:#dbe8fb;paint-order:stroke;stroke:#0c182b;stroke-width:4px;stroke-linejoin:round}
+.tw3 .sf{fill:#31508a}.tw3 .sfl{fill:#1c3260}.tw3 .sfr{fill:#25407a}.tw3 .sft{fill:#3f64a8}.tw3 .wdl{fill:#4a3526}.tw3 .wdr{fill:#5b4330}.tw3 .wdt{fill:#7a5b41}
+/* 계단식 = 초당 4번만 다시 그린다 (매 프레임 그리면 큰 SVG 전체가 다시 칠해져 CPU 를 많이 쓴다) */.q-type .wm{animation:twtap .5s steps(2,jump-none) infinite alternate}.q-review .wm{animation:twsway 2s steps(8,jump-none) infinite alternate}.q-test .wm{animation:twup 2s steps(8) infinite}.q-rest .wm{animation:twup 3s steps(12) infinite}.q-cheer .wb{animation:twhop 1s steps(4,jump-none) 10 alternate}.q-alert .wm{animation:twhop .5s steps(2,jump-none) infinite alternate}.tw3.p3 .tw-e.active{animation:twflow 2s steps(8) infinite}
+@keyframes twtap{to{transform:translateY(-3px)}}@keyframes twsway{from{transform:translateX(-4px)}to{transform:translateX(4px)}}@keyframes twup{from{transform:translateY(4px);opacity:0}40%{opacity:1}to{transform:translateY(-9px);opacity:0}}@keyframes twhop{to{transform:translateY(-5px)}}
+.tw3.lite .wh *,.tw3.lite .tw-e.active,.tw3.still .wh *,.tw3.still .tw-e.active{animation:none}.tw3.hold .wh *,.tw3.hold .tw-e.active{animation-play-state:paused}@media (prefers-reduced-motion:reduce){.wh *,.tw3.p3 .tw-e.active{animation:none!important}}
 @media (max-width:1100px){.twg{grid-template-columns:minmax(0,1fr)}.twg .flow{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:1000px){.grid3,.grid2{grid-template-columns:1fr}}
 @media (max-width:760px){body{padding:14px 16px}header{display:block}.right{text-align:left;margin-top:8px;white-space:normal}
@@ -1077,10 +1100,10 @@ button[disabled]{background:#26344b;color:#9fb0c8;cursor:not-allowed}
 </style></head><body>
 <header><div><h1>개발 관제</h1><div class="req" id="req">불러오는 중…</div></div>
 <div class="right sub"><b>로컬 관제</b> · 이 PC 전용<br><span id="head"></span></div></header>
-<section class="card twin" id="twin-panel" aria-label="Digital Twin 토폴로지"><h2><span>Digital Twin 개발 관제<span class="tw-m" role="group" aria-label="보기 전환"><button type="button" id="tw3b" aria-pressed="true">3D</button><button type="button" id="tw2b" aria-pressed="false">2D</button></span></span> <small>기록된 상태만 표시 · 구역을 누르면 상세</small></h2>
-<div class="twg"><div><div id="twin"></div><div class="sub" id="twd">구역을 누르면 근거가 여기 표시됩니다</div></div>
+<section class="card twin" id="twin-panel" aria-label="Digital Twin 토폴로지"><h2><span>Digital Twin 개발 관제<span class="tw-m" role="group" aria-label="보기 전환"><button type="button" id="tw3p" aria-pressed="false">3D+</button><button type="button" id="tw3b" aria-pressed="true">3D</button><button type="button" id="tw2b" aria-pressed="false">2D</button></span></span> <small>기록된 상태만 표시 · 구역을 누르면 상세</small></h2>
+<div class="twg"><div><div id="twin"></div><div class="sub" id="twd" aria-live="polite">구역을 누르면 근거가 여기 표시됩니다</div></div>
 <aside><h4>작업 단계</h4><section class="flow" id="flow" aria-label="작업 흐름"></section><h4>상태 범례</h4><div class="lg"><span style="--c:var(--ok)">완료 · 정상</span><span style="--c:var(--run)">진행 중</span><span style="--c:var(--bad)">실패 · 막힘</span><span style="--c:var(--acc)">그 밖의 기록된 상태</span><span class="u" style="--c:#64789a">UNKNOWN (기록 없음)</span>
-<span class="f" style="--c:#22d3ee">흐름 = 최근 10분 실제 이벤트 (실행은 열린 요청)</span><span class="f" style="--c:#2a8ca3">연결됨 · 최근 이벤트 없음</span><span class="f u" style="--c:#64789a">연결 상태 UNKNOWN</span></div></aside></div></section>
+<span class="f" style="--c:#22d3ee">흐름 = 최근 10분 실제 이벤트 (실행은 열린 요청)</span><span class="f" style="--c:#2a8ca3">연결됨 · 최근 이벤트 없음</span><span class="f u" style="--c:#64789a">연결 상태 UNKNOWN</span></div><div class="lg" id="twc" hidden></div></aside></div></section>
 <section class="grid3">
  <div class="card"><h2>진행률 <small id="pscope"></small></h2><div id="prog"></div></div>
  <div class="card"><h2>Agent · 회귀시험 <small id="agsub"></small></h2><div id="ag"></div></div>
@@ -1117,16 +1140,18 @@ function links(c){const l=Object.entries(c.links||{}).filter(x=>x[1].startsWith(
 function row(n,v){return v===''||v==null?'':'<dt>'+esc(n)+'</dt><dd>'+v+'</dd>'}
 // TW-1: 배치 좌표만 화면 고정 — 노드·상태·간선은 서버 기록 (다른 PC 는 기록에 있는 만큼 아래로)
 const TWP={collab:[500,40],pc:[140,140],orch:[500,190],agents:[860,120],gate:[860,250],ledger:[670,320],github:[330,320],prop:[500,410]};
-let twSel=null,twFoc=null,twLast=null,twSig='',twMode='3d',twMid=0;
-try{if(localStorage.getItem('twMode')==='2d')twMode='2d'}catch(_){}   // 저장이 막힌 브라우저 = 매번 3D 로 시작
+let twSel=null,twFoc=null,twLast=null,twSig='',twSub='',twMode='3d',twMid=0,twLite=false;
+try{const v=localStorage.getItem('twMode');if(v==='2d'||v==='3d+')twMode=v}catch(_){}   // 저장이 막혔거나 모르는 값 = 3D 로 시작
 function twSet(m){twMode=m;try{localStorage.setItem('twMode',m)}catch(_){}twBtn();if(twLast)twin(twLast)}
-function twBtn(){$('tw3b').ariaPressed=String(twMode==='3d');$('tw2b').ariaPressed=String(twMode==='2d')}
-$('tw3b').onclick=()=>twSet('3d');$('tw2b').onclick=()=>twSet('2d');twBtn();
+function twBtn(){$('tw3b').ariaPressed=String(twMode==='3d');$('tw2b').ariaPressed=String(twMode==='2d');$('tw3p').ariaPressed=String(twMode==='3d+');$('twc').hidden=twMode!=='3d+'}
+$('tw3b').onclick=()=>twSet('3d');$('tw2b').onclick=()=>twSet('2d');$('tw3p').onclick=()=>twSet('3d+');twBtn();
 function twPos(id,i){if(TWP[id])return TWP[id];return [140,250+90*(+String(id).replace('peer','')||0)]}
 // 상태 색 = 범례와 같게, 2D·3D 공용
 function twTone(n){const v=TONE[ko(n.state)];return !n.observed?'unk':v==='완료'?'ok':v==='진행'||(n.id==='agents'&&n.count)?'run':v==='실패'?'bad':''}
+let twSaid='구역을 누르면 근거가 여기 표시됩니다';
 function twDetail(){const n=twLast&&twLast.nodes.filter(x=>x.id===twSel)[0];
- $('twd').innerHTML=n?'<b>'+esc(n.label)+'</b> · '+esc(ko(n.state))+' · '+esc(n.detail):'구역을 누르면 근거가 여기 표시됩니다'}
+ const h=n?'<b>'+esc(n.label)+'</b> · '+esc(ko(n.state))+' · '+esc(n.detail)+(twMode==='3d+'?twCast(n,twLast).map(c=>' · '+TWC[c[0]][0]+' '+TWQ[c[1]]).join(''):''):'구역을 누르면 근거가 여기 표시됩니다';
+ if(h!==twSaid)$('twd').innerHTML=twSaid=h}   // 같은 글을 다시 쓰면 화면 낭독기가 또 읽는다
 // 3D = 외부 라이브러리 없는 등각 SVG 관제실 (12-31 사용자 확정 시안). 가구·방 배치는 노드 종류, 색·흐름·개수는 서버 기록만 따른다
 const TWS=280,TWR=94,TW3={orch:[0,0],collab:[-1,-1],pc:[-1,0],agents:[0,-1],gate:[1,0],github:[0,1],ledger:[1,-1],prop:[1,1]};
 // 다른 PC = 왼쪽 구역부터, 더 있으면 바깥 한 줄씩 빈칸 없이
@@ -1161,7 +1186,39 @@ function twSlots(n){return [[-52,-34],[0,-34],[52,-34],[-52,34],[0,34],[52,34]].
 function twMore(s,c){if(c<=6)return '';const a=s.p(80,84,6).split(',');return '<text class="s" x="'+a[0]+'" y="'+a[1]+'" text-anchor="middle">+'+(c-6)+'</text>'}
 // 자리 이름 = 기록에 있는 전파 대상·Agent 역할만
 function twNames(s,n,z,cy){return (n.seats||[]).slice(0,6).map((v,i)=>{const q=twSlots(6)[i],a=s.p(q[0],q[1]-12,z).split(','),m=String(v.name);return '<text class="nm" x="'+a[0]+'" y="'+Math.max(a[1],cy-92).toFixed(1)+'" text-anchor="middle">'+esc(m.length>10?m.slice(0,9)+'…':m)+'</text>'}).join('')}
-function twShape(n,cx,cy){const s=twSolid(cx,cy),b=s.box,f=s.face,c=+n.count||0,on=n.observed?'lit':'';
+// 3D+ (2027-01-01 사용자 지시): 3D 관제실에 역할 캐릭터와 휴게실만 더한다. 누가 있고 무엇을 하는지는 서버 기록만 따른다 — 기록이 없으면 회색 «?», 연결 기록이 없는 Codex 는 그리지 않는다
+const TWC={claude:['Claude','#f28b4f','#9a4216'],chatgpt:['ChatGPT','#34d399','#0b6e4e'],codex:['Codex','#60a5fa','#1e46b8'],worker:['Worker','#fbbf24','#946008'],orch:['Orchestrator','#f8fafc','#8fa1ba']};
+const TWQ={type:'작업 중',review:'검토 중',test:'시험 중',note:'새 지시 있음',rest:'대기',alert:'실패·확인 필요',cheer:'완료',idle:'기록 있음',old:'오래 갱신 없음',unk:'UNKNOWN'};
+function twPose(n){const v=ko(n.state),t=twTone(n);return t==='unk'?'unk':t==='bad'||v==='승인 필요'||n.state==='blocked'||t==='run'&&n.failed||/^(실패|보류|중단)\(/.test(v)?'alert':t==='run'?(n.stale?'old':'type'):t==='ok'&&n.recent!==false?'cheer':v==='대기'||v==='보류'?'rest':'idle'}
+function twCast(n,t){
+ if(n.id==='orch')return [['orch',twPose(n)]];
+ if(n.id==='collab')return [['chatgpt',!n.observed?'unk':n.state==='새 지시'?'note':n.state==='대기'?'rest':'idle']];
+ if(n.id==='pc'){const e=t.edges.filter(x=>x.from==='pc'&&x.to==='orch')[0];const o=t.nodes.filter(x=>x.id==='orch')[0],q=o&&twPose(o);return [['claude',!e||e.state==='unknown'?'unk':q==='old'||q==='type'&&e.state==='active'?q:'rest']]}   // Claude Code 세션 = 이 PC 의 열린 요청 기록
+ if(n.id==='gate'){const q=twPose(n);return q==='unk'||ko(n.state)==='미측정'?[]:[['worker',q==='type'?'test':q]]}
+ if(n.id==='agents'&&n.observed)return (n.roles||(n.seats||[]).map(s=>s.name)).map(s=>{const m=String(s);return [/codex/i.test(m)?'codex':'worker',/review|judge|critique|audit|security/i.test(m)?'review':/qa|test|performance/i.test(m)?'test':'type']});
+ return []}
+// 캐릭터 1명: 발끝 = (x,y) · 둥근 머리 + 작은 몸
+function twWho(r,q,x,y,k,name){const c=TWC[r],e=q==='rest'?'<path class="wy" d="M-10-46q3 3 6 0M4-46q3 3 6 0"/>':q==='cheer'?'<path class="wy" d="M-10-44q3-5 6 0M4-44q3-5 6 0"/>':q==='unk'?'<text class="wq" y="-40">?</text>':'<ellipse class="we" cx="-6.5" cy="-46" rx="2.8" ry="4"/><ellipse class="we" cx="6.5" cy="-46" rx="2.8" ry="4"/>';
+ const arm=(a,b)=>'<path class="wa" d="M-11-27L'+a+'M11-27L'+b+'"/>',low=arm('-15-15','15-15');
+ const P={type:'<path class="wp" d="M-15-27h30l2 18h-34z"/><circle class="wg" cy="-18" r="2.6"/><g class="wm"><circle class="wf" cx="-15" cy="-10" r="4"/><circle class="wf" cx="15" cy="-10" r="4"/></g>',
+  review:arm('-15-15','18-24')+'<g class="wm"><path class="wt" d="M19-22l-4 8"/><circle class="wt" cx="23" cy="-30" r="8"/><circle class="hl" cx="23" cy="-30" r="7"/></g>',
+  test:arm('-15-15','18-22')+'<path class="hl" d="M19-38h6v8l6 11q1 3-2 3h-14q-3 0-2-3l6-11z"/><path class="wg" d="M16-24h12l3 5q1 3-2 3h-14q-3 0-2-3z"/><g class="wm"><circle class="wg" cx="21" cy="-40" r="2"/><circle class="wg" cx="25" cy="-45" r="1.5"/></g>',
+  note:arm('-15-15','16-22')+'<path class="wn" d="M12-40h16v20h-16z"/><path class="wi" d="M15-35h10M15-30h10M15-25h6"/>',
+  rest:low+'<g class="wm"><text class="wz" x="22" y="-60">z</text><text class="wz" x="31" y="-71">Z</text></g>',
+  alert:arm('-20-40','20-40')+'<g class="wm"><circle class="wr" cy="-82" r="11"/><text class="wx" y="-76.5">!</text></g>',
+  cheer:arm('-22-42','22-42')+'<path class="ws" d="M-27-62l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM28-70l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>',idle:low,old:low,unk:low};
+ return '<g class="wh q-'+q+'" data-role="'+r+'" data-pose="'+q+'" transform="translate('+(+x).toFixed(1)+' '+(+y).toFixed(1)+') scale('+k+')" style="--c:'+c[1]+';--g:url(#gC'+r+');--k:'+c[2]+'"><title>'+c[0]+' · '+TWQ[q]+'</title><ellipse class="wsh" rx="18" ry="7"/><g class="wb"><path class="wk" d="M-10-12h8v8a4 4 0 0 1-8 0zM2-12h8v8a4 4 0 0 1-8 0z"/><path class="wf" d="M-14-11Q-16-34 0-34T14-11Q0-5-14-11z"/>'
+  +(r==='orch'?'<path class="wi" d="M0-67v-7"/><circle class="wg" cy="-76" r="3.5"/>':'')+'<circle class="wk" cx="-19" cy="-47" r="4.5"/><circle class="wk" cx="19" cy="-47" r="4.5"/><circle class="wf" cy="-48" r="20"/><ellipse class="hl" cx="-7" cy="-61" rx="7" ry="3.5"/><path class="wv" d="M-5.5-56h11a9.5 10 0 0 1 0 20h-11a9.5 10 0 0 1 0-20z"/>'+e+P[q]+'</g></g>'
+  +(name?'<text class="nm who" x="'+(+x).toFixed(1)+'" y="'+(+y+17).toFixed(1)+'" text-anchor="middle">'+c[0]+'</text>':'')}
+// 구역 안의 서 있는 자리. 대기는 휴게실에 있으므로 여기서 뺀다
+const TWA={orch:[66,66,8],collab:[6,66,0],pc:[4,46,0],gate:[52,62,0]};
+function twStand(n,cx,cy){const a=TWA[n.id],c=a&&twCast(n,twLast)[0];if(!c||c[1]==='rest')return '';const q=twSolid(cx,cy).p(a[0],a[1],a[2]).split(',');return twWho(c[0],c[1],q[0],q[1],1,1)}
+function twLounge(cx,cy){const s=twSolid(cx,cy),who=twLast.nodes.filter(n=>n.id!=='agents').map(n=>twCast(n,twLast)[0]).filter(c=>c&&c[1]==='rest');
+ return '<g class="lounge">'+twRoom({id:'lounge',observed:true},cx,cy)+s.plant(-70,-70)+s.sh(4,-38,70,26)+s.box(62,7,40,0,0,-58,'sf')+s.box(62,17,18,0,0,-36,'sf')+s.box(7,20,28,0,-62,-38,'sf')+s.box(7,20,28,0,62,-38,'sf')
+  +who.map((c,i)=>{const q=s.p([-45,0,45][i],-26,12).split(',');return twWho(c[0],c[1],q[0],q[1],.92,0)}).join('')+s.sh(4,36,44,22)+s.box(34,16,4,16,0,32,'wd')+s.box(3,3,16,0,-26,40,'wd')+s.box(3,3,16,0,26,40,'wd')+s.box(4,4,7,20,-10,32,'c')+s.box(4,4,7,20,14,30,'c')+'<text class="nm who" x="'+cx.toFixed(1)+'" y="'+(cy+74).toFixed(1)+'" text-anchor="middle">휴게실'+(who.length?' · '+who.length+'명 대기':'')+'</text></g>'}
+function twLegend(t){const on={},ag=t.nodes.filter(n=>n.id==='agents')[0];t.nodes.forEach(n=>twCast(n,t).forEach(c=>{const a=on[c[0]]=on[c[0]]||[];if(!a.includes(TWQ[c[1]]))a.push(TWQ[c[1]])}));   // 그림을 못 보는 사람도 같은 상태를 글로 읽는다
+ $('twc').innerHTML='<h4>캐릭터</h4>'+Object.keys(TWC).map(r=>'<span class="r" style="--c:'+TWC[r][1]+'">'+TWC[r][0]+' · '+(on[r]?on[r].join(', '):ag&&!ag.observed?'UNKNOWN':'실행 기록 없음')+'</span>').join('')+(twLite?'<div>메모리가 부족해 움직임을 껐습니다</div>':'')}
+function twShape(n,cx,cy,plus){const s=twSolid(cx,cy),b=s.box,f=s.face,c=+n.count||0,on=n.observed?'lit':'';
  if(n.id==='pc'){const lap=n.state==='노트북',tower=String(n.state).startsWith('데스크톱');
   return s.rack(-62,-58,52,'')+s.plant(66,-66)+(lap?s.desk(4,-6,52,'')+b(24,14,2,23,4,-4)+s.flat('ky',4,-2,19,8,25.2)+b(24,1.5,30,25,4,-18)+f('lit',-16.5,-17,25,28,52)
    :s.desk(4,-6,52,tower?'lit':'')+(tower?b(7,11,26,23,42,-6)+f('lit',5,39,45,42,44):''))+s.chair(4,38)}
@@ -1171,7 +1228,8 @@ function twShape(n,cx,cy){const s=twSolid(cx,cy),b=s.box,f=s.face,c=+n.count||0,
   return '<ellipse class="glow" cx="'+cx+'" cy="'+cy+'" rx="190" ry="110"/>'+b(74,74,8,0,0,0)+f('lit',74,-70,70,3,5)+s.side('lit',74,-70,70,3,5)+b(60,60,10,8,0,0)+f('lit',60,-54,54,12,14.5)+s.side('lit',60,-54,54,12,14.5)
    +s.q('bm',[[-34,34,18],[34,34,18],[34,-34,18],[58,-58,112],[-58,58,112]])+b(34,34,46,18,0,0)+[26,36,46].map((z,i)=>f('lit',34,-26,26-i*12,z,z+4)+s.side('lit',34,-26+i*12,26,z,z+4)).join('')+b(26,26,8,64,0,0)+f('lit',26,-20,20,67,69)+s.side('lit',26,-20,20,67,69)
    +b(13,13,18,76,0,0,'c')+'<circle class="glow" cx="'+e[0]+'" cy="'+e[1]+'" r="40"/>'}
- if(n.id==='agents')return twSlots(c).map((v,i)=>s.desk(v[0],v[1]-6,21,i<c?'lit':'off')+s.chair(v[0],v[1]+18)).join('')+twNames(s,n,52,cy)+twMore(s,c);
+ if(n.id==='agents'){const all=plus?twCast(n,twLast):[],ix=all.map((_,i)=>i),far=ix.filter(i=>i>5&&all.findIndex(c=>c[0]===all[i][0])===i);if(far.length)ix[5]=far[0];   // 6자리보다 많아도 역할마다 1명은 앉힌다
+  const who=ix.map(i=>all[i]),nm=n.roles||(n.seats||[]).map(v=>v.name);return twSlots(c).map((v,i)=>s.desk(v[0],v[1]-6,21,i<c?'lit':'off')+(who[i]?twWho(who[i][0],who[i][1],s.p(v[0],v[1]+20,0).split(',')[0],s.p(v[0],v[1]+20,0).split(',')[1],.74,0):s.chair(v[0],v[1]+18))).join('')+(plus?twSlots(c).map((v,i)=>{const a=s.p(v[0],v[1]+20,0).split(','),m=String(nm[ix[i]]||'');return m?'<text class="nm ag" x="'+a[0]+'" y="'+(+a[1]+12).toFixed(1)+'" text-anchor="middle">'+esc(m.length>8?m.slice(0,7)+'…':m)+'</text>':''}).join(''):twNames(s,n,52,cy))+twMore(s,c)}
  if(n.id==='gate')return s.rack(-68,-60,60,on)+b(17,30,10,0,0,-50)+s.flat('ky',0,-50,14,30,10.2)+b(9,13,62,0,-44,0)+b(17,28,10,0,0,8)+s.flat('ky',0,8,14,28,10.2)+(on?f(on,0,-32,32,30,32):'')+b(9,13,62,0,44,0)+b(53,13,13,62,0,0)+(on?f(on,13,-42,42,66,71)+f(on,13,-47,-41,12,52)+f(on,13,41,47,12,52):'')+b(17,20,10,0,0,58)+s.flat('ky',0,58,14,20,10.2)+s.desk(-52,56,20,on);
  if(n.id==='ledger'){const cyl=(x,y,r,k)=>{const a=s.p(x,y,0).split(',').map(Number);return [...Array(k).keys()].map(i=>{const z=a[1]-i*19;
    return '<path class="fl" d="M'+(a[0]-r)+' '+(z-15)+'v15a'+r+' '+r/2+' 0 0 0 '+2*r+' 0v-15z"/><ellipse class="ft" cx="'+a[0]+'" cy="'+(z-15)+'" rx="'+r+'" ry="'+r/2+'"/>'+(on?'<path class="ln" d="M'+(a[0]-r*.86)+' '+(z+r*.26-7)+'a'+r+' '+r/2+' 0 0 0 '+(r*1.1).toFixed(1)+' '+(r*.2).toFixed(1)+'"/>':'')}).join('')};
@@ -1182,18 +1240,19 @@ function twShape(n,cx,cy){const s=twSolid(cx,cy),b=s.box,f=s.face,c=+n.count||0,
  return s.rack(-58,-56,50,'')+s.desk(6,-4,44,'')+b(24,1.5,26,26,6,-10)+s.chair(6,40)}
 function twRoom(n,x,y){const s=twSolid(x,y),R=TWR,w=(c,z)=>s.q(c,[[-R,R,z],[-R,-R,z],[R,-R,z]].concat([[R,-R,0],[-R,-R,0],[-R,R,0]]));
  return s.box(R,R,9,-9,0,0,'r')+(n.observed?s.flat('pl',0,0,R-4,R-4,.05):'')+s.flat('rg',0,0,R-6,R-6,.1)+w('wl',n.id==='orch'?0:26)}
-function twDraw3(t){const P={},W={};let k=0,x0=-1,x1=1,y0=-1,y1=1;
+function twDraw3(t,plus){const P={},W={};let k=0,x0=-1,x1=1,y0=-1,y1=1;
  t.nodes.forEach(n=>{const w=W[n.id]=TW3[n.id]||twPeer(k++);P[n.id]=twXY(w[0],w[1]);x0=Math.min(x0,w[0]);x1=Math.max(x1,w[0]);y0=Math.min(y0,w[1]);y1=Math.max(y1,w[1])});
+ const lo=plus?twPeer(k):null;if(lo){x0=Math.min(x0,lo[0]);x1=Math.max(x1,lo[0]);y0=Math.min(y0,lo[1]);y1=Math.max(y1,lo[1])}   // 휴게실 = PC 다음 빈칸
  x0-=.42;y0-=.42;x1+=.42;y1+=.42;const H=78,F=(x,y,z)=>{const a=twXY(x,y);return a[0].toFixed(1)+','+(a[1]-(z||0)).toFixed(1)};
  const poly=(c,a)=>'<polygon class="'+c+'" points="'+a.join(' ')+'"/>',L=twXY(x0,y1)[0]-10,Rt=twXY(x1,y0)[0]+10,Tp=twXY(x0,y0)[1]-H-14,Bt=twXY(x1,y1)[1]+34;
- const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;let g='',win='';
+ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches||plus&&twLite;let g='',win='';
  for(let i=Math.ceil(x0*5);i<=x1*5;i++)g+='M'+F(i/5,y0)+'L'+F(i/5,y1);
  for(let i=Math.ceil(y0*5);i<=y1*5;i++)g+='M'+F(x0,i/5)+'L'+F(x1,i/5);
  for(let x=x0+.12;x<x1-.3;x+=.36)win+=poly('wd',[F(x,y0,24),F(x+.26,y0,24),F(x+.26,y0,62),F(x,y0,62)]);
  for(let y=y0+.12;y<y1-.3;y+=.36)win+=poly('wd',[F(x0,y,24),F(x0,y+.26,24),F(x0,y+.26,62),F(x0,y,62)]);
  const grad=(i,a,b,h)=>'<linearGradient id="'+i+'" x1="0" y1="0" x2="'+(h?1:0)+'" y2="1"><stop offset="0" stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'"/></linearGradient>';
  const mw=((Rt-L)*.79).toFixed(0);   // 상태 글자 11px 아래로 줄이지 않음 — 넘치면 옆으로 밀어 봄
- let o='<svg class="tw3" style="min-width:'+mw+'px;max-height:max(820px,'+(mw*(Bt-Tp)/(Rt-L)).toFixed(0)+'px)" viewBox="'+[L,Tp,Rt-L,Bt-Tp].map(v=>v.toFixed(0)).join(' ')+'" role="img" aria-label="Digital Twin 3D 관제실"><defs>'+grad('gT','#86a0c9','#4a628c',1)+grad('gL','#2c3d5c','#0e1729')+grad('gR','#46608c','#1c2c49')+grad('gF','#172b4b','#081120',1)+grad('gW','#22385e','#0a1323')
+ let o='<svg class="tw3'+(plus?' p3'+(twLite?' lite':''):'')+'" style="min-width:'+mw+'px;max-height:max(820px,'+(mw*(Bt-Tp)/(Rt-L)).toFixed(0)+'px)" viewBox="'+[L,Tp,Rt-L,Bt-Tp].map(v=>v.toFixed(0)).join(' ')+'" role="img" aria-label="Digital Twin 3D 관제실"><defs>'+(plus?Object.keys(TWC).map(r=>'<radialGradient id="gC'+r+'" cx=".35" cy=".25" r=".85"><stop offset=".1" stop-color="'+TWC[r][1]+'"/><stop offset="1" stop-color="'+TWC[r][2]+'"/></radialGradient>').join(''):'')+grad('gT','#86a0c9','#4a628c',1)+grad('gL','#2c3d5c','#0e1729')+grad('gR','#46608c','#1c2c49')+grad('gF','#172b4b','#081120',1)+grad('gW','#22385e','#0a1323')
   +['acc','ok','run','bad'].map(k=>'<radialGradient id="gP'+k+'" r=".55"><stop offset="0" style="stop-color:var(--'+k+')" stop-opacity=".34"/><stop offset="1" style="stop-color:var(--'+k+')" stop-opacity=".03"/></radialGradient>').join('')
   +'<radialGradient id="gS"><stop offset=".35" stop-color="#02060d" stop-opacity=".78"/><stop offset="1" stop-color="#02060d" stop-opacity="0"/></radialGradient><radialGradient id="gO"><stop offset="0" stop-color="#22d3ee" stop-opacity=".5"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></radialGradient></defs>'
   +poly('flr s2',[F(x0,y1),F(x1,y1),F(x1,y0),F(x1,y0,-20),F(x1,y1,-20),F(x0,y1,-20)])+poly('flr',[F(x0,y0),F(x1,y0),F(x1,y1),F(x0,y1)])+'<path class="grid" d="'+g+'"/>'
@@ -1201,16 +1260,20 @@ function twDraw3(t){const P={},W={};let k=0,x0=-1,x1=1,y0=-1,y1=1;
  const lab=[];
  t.edges.forEach(e=>{const A=W[e.from],B=W[e.to];if(!A||!B)return;const r=twRoute(TW3[e.from]?e.from:'peer',TW3[e.to]?e.to:'peer',A,B),d='M'+r[0].map(v=>F(v[0],v[1])).join(' L');lab.push([e,twXY(r[1][0],r[1][1])]);
   o+='<path class="cab '+esc(e.state)+'" d="'+d+'"/><path class="tw-e '+esc(e.state)+'" d="'+d+'"/>';
-  if(e.state==='active'&&!calm)o+=[0,-1.2].map(x=>'<circle class="pk" r="6"><animateMotion dur="2.4s" begin="'+x+'s" repeatCount="indefinite" path="'+d+'"/></circle>').join('')});
+  if(e.state==='active'&&!calm)o+=(plus?[]:[0,-1.2]).map(x=>'<circle class="pk" r="6"><animateMotion dur="2.4s" begin="'+x+'s" repeatCount="indefinite" path="'+d+'"/></circle>').join('')});
+ if(lo){const q=twXY(lo[0],lo[1]);o+=twLounge(q[0],q[1])}
  t.nodes.slice().sort((a,b)=>P[a.id][1]-P[b.id][1]).forEach(n=>{const p=P[n.id],up=n.id==='orch'?192:158,y=p[1]-up,w=98,q=TWR*1.732;
   o+='<g class="tw-n '+twTone(n)+(n.id===twSel?' sel':'')+'" tabindex="0" data-id="'+esc(n.id)+'"><title>'+esc(n.detail)+'</title><polygon class="hit" points="'+[[-w,-up],[w,-up],[w,50-up],[q,0],[0,TWR+9],[-q,0],[-w,50-up]].map(v=>(p[0]+v[0]).toFixed(0)+','+(p[1]+v[1]).toFixed(0)).join(' ')+'"/>'
-   +twRoom(n,p[0],p[1])+twShape(n,p[0],p[1])
+   +twRoom(n,p[0],p[1])+twShape(n,p[0],p[1],plus)+(plus?twStand(n,p[0],p[1]):'')
    +'<rect x="'+(p[0]-w).toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+2*w+'" height="50" rx="8"/><text x="'+p[0].toFixed(1)+'" y="'+(y+21).toFixed(1)+'" text-anchor="middle">'+esc(n.label)+'</text><text class="s" x="'+p[0].toFixed(1)+'" y="'+(y+40).toFixed(1)+'" text-anchor="middle">'+esc(String(ko(n.state)).slice(0,22))+'</text></g>'});
  lab.forEach(v=>{o+='<text class="tw-l" x="'+v[1][0].toFixed(1)+'" y="'+(v[1][1]-8).toFixed(1)+'" text-anchor="middle">'+esc(v[0].label)+(v[0].state==='unknown'?' ?':'')+'</text>'});
  return o+'</svg>'}
-function twin(t){twLast=t;const sig=twMode+'|'+twSel+'|'+JSON.stringify(t||null);if(sig===twSig)return;twSig=sig;const a=document.activeElement;twFoc=a&&$('twin').contains(a)?a.getAttribute('data-id'):null;   // 다시 그려도 키보드 위치 유지 · 값이 그대로면 다시 그리지 않음 (흐름이 3초마다 처음으로 돌아가지 않게)
- if(!t||!t.nodes.length){$('twin').innerHTML='<div class="미측정">'+esc((t&&t.error)||'토폴로지 기록 없음 (UNKNOWN)')+'</div>';twDetail();return}
- if(twMode==='3d'){const w=$('twin');w.innerHTML=twDraw3(t);if(!twMid){twMid=1;w.scrollLeft=(w.scrollWidth-w.clientWidth)/2}twBind();return}   // 좁은 화면은 처음 한 번 가운데(허브)부터
+function twin(t){twLast=t;const plus=twMode==='3d+',sig=twMode+(plus&&twLite?'L':'')+'|'+twSel+'|'+(plus?JSON.stringify(t||null,(k,v)=>k==='detail'?undefined:v):JSON.stringify(t||null)),sub=JSON.stringify(t||null);
+ if(sig===twSig){if(sub!==twSub){twSub=sub;$('twin').querySelectorAll('.tw-n').forEach(g=>{const n=t.nodes.filter(x=>x.id===g.getAttribute('data-id'))[0];g.querySelector('title').textContent=n.detail});twDetail()}return}   // 3D+: 설명 속 측정값만 바뀌면 글만 바꾼다 (움직임이 처음으로 돌아가지 않게)
+ twSig=sig;twSub=sub;const a=document.activeElement;twFoc=a&&$('twin').contains(a)?a.getAttribute('data-id'):null;   // 다시 그려도 키보드 위치 유지 · 값이 그대로면 다시 그리지 않음 (흐름이 3초마다 처음으로 돌아가지 않게)
+ if(!t||!t.nodes.length){$('twc').innerHTML='';$('twin').innerHTML='<div class="미측정">'+esc((t&&t.error)||'토폴로지 기록 없음 (UNKNOWN)')+'</div>';twDetail();return}
+ if(plus)twLegend(t);
+ if(twMode!=='2d'){const w=$('twin');w.innerHTML=twDraw3(t,plus);if(!twMid){twMid=1;w.scrollLeft=(w.scrollWidth-w.clientWidth)/2}twBind();twHold();return}   // 좁은 화면은 처음 한 번 가운데(허브)부터
  const P={};let h=460;t.nodes.forEach((n,i)=>{P[n.id]=twPos(n.id,i);h=Math.max(h,P[n.id][1]+50)});
  const W=170,H=56;let o='<svg viewBox="0 0 1000 '+h+'" role="img" aria-label="Digital Twin 토폴로지">';
  t.edges.forEach(e=>{const a=P[e.from],b=P[e.to];if(!a||!b)return;
@@ -1220,24 +1283,28 @@ function twin(t){twLast=t;const sig=twMode+'|'+twSel+'|'+JSON.stringify(t||null)
    +'<text x="'+p[0]+'" y="'+(p[1]-4)+'" text-anchor="middle">'+esc(n.label)+'</text><text class="s" x="'+p[0]+'" y="'+(p[1]+16)+'" text-anchor="middle">'+esc(String(ko(n.state)).slice(0,22))+'</text></g>'});
  $('twin').innerHTML=o+'</svg>';twBind()}
 function twBind(){$('twin').querySelectorAll('.tw-n').forEach(g=>{const f=()=>{twSel=g.getAttribute('data-id');twin(twLast)};g.onclick=f;g.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();f()}};if(g.getAttribute('data-id')===twFoc)g.focus({preventScroll:true})});twDetail()}
+// 가려진 동안 3D+ 움직임을 멈추고 돌아오면 잇는다 — tick 이 부른다 (2D·3D 는 종전 그대로)
+let twFail=false;   // 갱신이 끊긴 동안은 지금 상태를 모르므로 움직이지 않는다
+function twHold(){const v=twMode==='3d+'&&$('twin').querySelector('svg');if(v){v.classList.toggle('hold',document.hidden);v.classList.toggle('still',twFail)}}   // 갱신 실패 = 첫 프레임에 굳으면 글자가 안 보이므로 움직임 자체를 끈다
 let busy=false,shown=0;   // 27차 W6: 한 번도 값을 못 받았으면 «이전 값» 이 없다
-function failHead(){const h=$('head');if(!/갱신 실패/.test(h.textContent))h.textContent+=shown?' · 갱신 실패 (아래는 이전 값)':' · 갱신 실패 (아직 값 없음)'}
-async function tick(){if(document.hidden||busy)return;busy=true;let got=0;const ac=new AbortController(),tmo=setTimeout(()=>ac.abort(),10000);   // 30차 D5: 응답이 멈추면 10초 뒤 끊고 «응답 없음» · 25차 #2: 200 응답 뒤 화면 그리기 오류를 «응답 없음» 으로 오판 · 27차 W4: got 0 응답 전 · 1 응답 받음 · 2 본문 해석 끝
+function failHead(){twFail=true;twHold();const h=$('head');if(!/갱신 실패/.test(h.textContent))h.textContent+=shown?' · 갱신 실패 (아래는 이전 값)':' · 갱신 실패 (아직 값 없음)'}
+async function tick(){twHold();if(document.hidden||busy)return;busy=true;let got=0;const ac=new AbortController(),tmo=setTimeout(()=>ac.abort(),10000);   // 30차 D5: 응답이 멈추면 10초 뒤 끊고 «응답 없음» · 25차 #2: 200 응답 뒤 화면 그리기 오류를 «응답 없음» 으로 오판 · 27차 W4: got 0 응답 전 · 1 응답 받음 · 2 본문 해석 끝
  try{const r=await fetch('/api/state?t='+T,{cache:'no-store',signal:ac.signal});got=1;
  if(!r.ok){let m='';try{m=(await r.json()).error||''}catch(_){}
   failHead();
   $('req').textContent=r.status===503?((m||'상태 계산 실패')+' — 서버는 살아 있음 · 작업은 계속됨'):('관제 서버 응답 이상 (HTTP '+r.status+') — 화면 다시 열기 필요 · 작업은 계속됨');return;}
- const s=await r.json();if(!s||typeof s!=='object'||Array.isArray(s)||!('kit_head' in s))throw new Error('상태 응답 모양 이상');got=2;   // 30차 D6
+ const s=await r.json();if(!s||typeof s!=='object'||Array.isArray(s)||!('kit_head' in s))throw new Error('상태 응답 모양 이상');got=2;twFail=false;twHold();   // 30차 D6
  $('head').textContent='kit '+s.kit_head+' · '+tm(s.at)+' 갱신';shown=1;
  const q=s.request;$('req').textContent=q?(q.id+'  '+q.desc+(q.stale?' (오래 갱신 없음)':'')):(s.note||'');
  $('flow').innerHTML=s.stages.length?s.stages.map(x=>{const c=cls(ko(x.state));const k=c==='진행'?'cur':c==='실패'?'fail':'';
   const d=x.name==='요청'?iso(x.detail):ko(x.detail);
-  return '<div class="st '+k+'"><h3>'+esc(x.name)+'</h3><div class="s '+esc(c)+'">'+(ICON[x.state]||'○')+' '+esc(ko(x.state))+'</div><div class="d">'+esc(d)+'</div></div>'}).join(''):'<div class="sub">표시할 요청 없음</div>';
+  return '<div class="st '+k+'"><h3>'+esc(x.name)+'</h3><div class="s '+esc(c)+'">'+(ICON[x.state]||'○')+' '+esc(ko(x.state))+'</div><div class="d">'+esc(d)+'</div></div>'}).join(''):'<div class="sub">'+(s.ledger_read===false?'미측정 (요청 원장이 없거나 읽지 못함)':'표시할 요청 없음')+'</div>';
+ twLite=['constrained','blocked'].includes(((s.resources||{}).admission||{}).level);
  twin(s.topology);
  const c=s.closure,pg=s.progress;$('pscope').textContent=c?c.id+' 검토 항목 기준':'';
  $('prog').innerHTML=(c?'<div class="big"><b>'+c.done+'</b><span>/ '+c.total+'건 종결 · '+c.pct+'% · '+(c.total-c.done)+'건 남음</span></div><div class="bar"><i style="width:'+c.pct+'%"></i></div>'
    +(c.recent.length?'<h4>최근 종결</h4><ul>'+c.recent.map(x=>'<li><code>'+esc(x.key)+'</code> <span class="sub">'+iso(x.at)+'</span></li>').join('')+'</ul>':''):'<div class="sub">협업 검토 항목 기록 없음 (미측정)</div>')
-  +'<h4>현재 요청</h4><dl class="kv">'+row('하위 요구',pg?pg.done+' / '+pg.total+' ('+pg.pct+'%)':'번호 항목 없음 — 비율 계산 안 함')+row('상태',q?pill(q.status):'-')+row('검증',q&&q.verification?pill(q.verification):'기록 없음')+row('열린 요청',s.ledger_open+'건 (원장 전체)')+'</dl>';
+  +'<h4>현재 요청</h4><dl class="kv">'+row('하위 요구',pg?pg.done+' / '+pg.total+' ('+pg.pct+'%)':s.ledger_read===false?'미측정':'번호 항목 없음 — 비율 계산 안 함')+row('상태',q?pill(q.status):'-')+row('검증',q&&q.verification?pill(q.verification):s.ledger_read===false?'미측정':'기록 없음')+row('열린 요청',s.ledger_read===false?'미측정 (요청 원장이 없거나 읽지 못함)':s.ledger_open+'건 (원장 전체)')+'</dl>';
  const a=s.agents,g=s.gate;$('agsub').textContent=a.known?('실행 중 Agent '+a.running.length+'개'):'Agent 기록 없음';
  $('ag').innerHTML='<h4 style="margin-top:0">회귀 게이트</h4><dl class="kv">'+row('지금',g.running.length?g.running.map(x=>pill('실행 중')+' <code>'+esc(x.tree)+'</code> '+(x.since?ago(x.since,s.at):'')).join('<br>'):'실행 없음')
    +row('최근 결과',pill(g.last_kind)+' <code>'+esc(g.last_tree)+'</code> '+(g.last_at?tm(g.last_at)+' 시작':''))+row('품질 근거',esc(String(g.last_summary||'미측정'))+(g.last_file?' · <code>'+esc(g.last_file)+'</code>':''))+(g.last_reason?row('사유','<details><summary>펼치기</summary>'+esc(g.last_reason)+'</details>'):'')
@@ -1251,12 +1318,12 @@ async function tick(){if(document.hidden||busy)return;busy=true;let got=0;const 
  $('res').innerHTML=(hw.length?hw.join(''):'<div class="g"><span>하드웨어</span><span class="미측정">'+esc(rs.hw)+'</span></div>')
   +(cm?gauge('가상 메모리',+cm[2],cm[1]):'<div class="g"><span>가상 메모리</span><span class="미측정">'+esc(rs.commit)+'</span></div>')
   +'<h4>새 작업 허용</h4><dl class="kv">'+row('단계',esc(String(ad.level))+' · 동시 '+esc(String(ad.max_parallel))+'개 · 작업당 예상 '+esc(String(ad.task_est_gb))+'GB')+row(/^(blocked|constrained)$/.test(ad.level)?'대기 이유':'판정 근거 (여유분 포함)',esc(String(ad.reason)))+row('프로세스',esc(String(rs.procs)))+row('고아 프로세스',esc(String(rs.orphans||'UNKNOWN')))+row('반복 오류',(function(r){r=r||{state:'미측정',rows:[]};if(r.state!=='측정')return esc(String(r.state));return r.rows.length?r.rows.map(function(x){return esc(x.rule)+' '+esc(String(x.count))+'회'}).join(' · '):'없음'})(s.repeat_errors))+row('비용',(function(c){c=c||{state:'미측정',total:0};if(c.state!=='측정')return esc(String(c.state))+' · 기록 '+esc(String(c.total||0))+'건';return '$'+esc(String(c.usd))+' (최근 '+esc(String(c.days))+'일 · 비용 기록 '+esc(String(c.with_cost))+'/'+esc(String(c.total))+'건)'})(s.cost))+row('로컬 LLM',esc(rs.llm))+row('토큰','미측정 (상태줄에서만 표시)')+'</dl>';
- $('col').innerHTML='<tr><th>요청</th><th>상태</th><th>수신 확인</th><th>보고</th><th class="hide">근거</th></tr>'+(s.collab.length?s.collab.map(c=>'<tr><td>'+esc(c.id)+' <span class="sub">'+(String(c.path).includes('/requests/')?'지시':'검토')+' <code>'+esc(c.review_blob)+'</code></span></td><td>'+pill(c.status)+(c.criteria?' <span class="sub">기준 '+esc(String(c.criteria.met))+'/'+esc(String(c.criteria.total))+' 충족'+(c.criteria.user?' · 사용자 결정으로 닫음 '+esc(String(c.criteria.user)):'')+'</span>':'')+'</td><td>'+esc(c.received)+(c.received_at?' <span class="sub">'+iso(c.received_at)+'</span>':'')+'</td><td'+(c.ack.startsWith('새 지시')?' class="진행"':'')+'>'+esc(c.ack)+'</td><td class="hide">'+links(c)+'</td></tr>').join(''):'<tr><td colspan=5 class="sub">협업 기록 없음</td></tr>');
+ $('col').innerHTML='<tr><th>요청</th><th>상태</th><th>수신 확인</th><th>보고</th><th class="hide">근거</th></tr>'+(s.collab.length?s.collab.map(c=>'<tr><td>'+esc(c.id)+' <span class="sub">'+(String(c.path).includes('/requests/')?'지시':'검토')+' <code>'+esc(c.review_blob)+'</code></span></td><td>'+pill(c.status)+(c.criteria?' <span class="sub">기준 '+esc(String(c.criteria.met))+'/'+esc(String(c.criteria.total))+' 충족'+(c.criteria.user?' · 사용자 결정으로 닫음 '+esc(String(c.criteria.user)):'')+'</span>':'')+'</td><td>'+esc(c.received)+(c.received_at?' <span class="sub">'+iso(c.received_at)+'</span>':'')+'</td><td'+(c.ack.startsWith('새 지시')?' class="진행"':'')+'>'+esc(c.ack)+'</td><td class="hide">'+links(c)+'</td></tr>').join(''):'<tr><td colspan=5 class="sub">'+(s.next.read===false?'미측정 (협업 원장이 없거나 읽지 못함)':'협업 기록 없음')+'</td></tr>');
  $('prop').innerHTML='<tr><th>대상</th><th>상태</th><th class="hide">커밋</th><th class="hide">소요</th><th>시각</th></tr>'+(s.propagation.targets.length?s.propagation.targets.map(t=>'<tr><td>'+esc(t.target)+'</td><td>'+pill(t.state)+(t.reason?'<div class="sub">'+esc(t.reason)+'</div>':'')+'</td><td class="hide"><code>'+esc(t.head)+'</code></td><td class="hide">'+(t.sec!=null?esc(t.sec)+'초':'')+'</td><td>'+iso(t.at)+'</td></tr>').join(''):'<tr><td colspan=5 class="sub">전파 기록 없음 (미측정)</td></tr>');
  const fl=s.fleet;$('pcs').innerHTML='<h4>자동 개발 환경 · 정책 '+(/^[\x20-\x7e]+$/.test(fl.policy.head)?'<code>'+esc(fl.policy.head)+'</code>':esc(fl.policy.head))+' '+iso(fl.policy.at)+'</h4><table><tr><th>PC</th><th>정책 적용</th><th>동시 작업</th><th>최근 회귀 자원 (평균 CPU / 최고 메모리)</th></tr>'
   +fl.pcs.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+pill(p.auto_dev)+(p.diff?' <span class="sub">'+esc(p.diff)+'개</span>':'')+'</td><td>'+esc(p.parallel)+'</td><td>'+(p.trend.length?p.trend.map(t=>esc(t.cpu==null?'?':Math.round(t.cpu))+'/'+esc(t.mem==null?'?':Math.round(t.mem))).join(' → ')+' <span class="sub">%</span>':'<span class="미측정">'+(p.auto_dev==='미수신'?'미수신':'미측정')+'</span>')+'</td></tr>').join('')+'</table>';
  $('evl').innerHTML=s.events.length?s.events.map(e=>'<li class="ev"><time>'+tm(e.t)+'</time><em>'+esc(e.src)+'</em><span>'+esc(e.text.replace(/^(\S+) ([a-z_]+)(?= ·|$)/,(m,i,x)=>i+' '+ko(x)))+'</span></li>').join(''):'<li class="sub">기록 없음</li>';
- if(!$('nxt').querySelector('details[open]'))$('nxt').innerHTML=s.next.runnable.length?s.next.runnable.map((n,i)=>{const m=n.text.split(' ');return '<li><details><summary>'+(i+1)+'. '+esc(m.slice(0,9).join(' '))+(m.length>9?' …':'')+'</summary><div class="sub">'+esc(n.text)+'<br><code>'+esc(n.id)+'</code></div></details></li>'}).join(''):'<li class="sub">실행 가능 후보 없음</li>';
+ if(!$('nxt').querySelector('details[open]'))$('nxt').innerHTML=s.next.runnable.length?s.next.runnable.map((n,i)=>{const m=n.text.split(' ');return '<li><details><summary>'+(i+1)+'. '+esc(m.slice(0,9).join(' '))+(m.length>9?' …':'')+'</summary><div class="sub">'+esc(n.text)+'<br><code>'+esc(n.id)+'</code></div></details></li>'}).join(''):'<li class="sub">'+(s.next.read===false?'미측정 (협업 원장이 없거나 읽지 못함)':'실행 가능 후보 없음')+'</li>';
  $('close').disabled=!s.close_allowed;$('cnote').textContent=s.close_allowed?'전부 완료 — 닫아도 작업·원장은 그대로':'닫기는 전부 완료됐을 때만 — 화면만 닫고 작업·원장은 그대로';
  }catch(e){const h=$('head');if(got===2){if(!/갱신 실패|표시 오류/.test(h.textContent))h.textContent+=' · 일부 표시 오류'}else failHead();   // 26차 #3: 표시 오류 뒤 응답 없음도 «이전 값» 표시
   $('req').textContent=got===2?('화면 표시 오류 — '+String(e&&e.message||e).slice(0,120)+' · 서버는 응답함 · 작업은 계속됨'):got===1?'관제 서버 응답 이상 (본문 해석 실패) — 화면 다시 열기 필요 · 작업은 계속됨':'관제 서버 응답 없음 — 작업은 계속됨';}finally{clearTimeout(tmo);busy=false;}}

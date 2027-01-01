@@ -150,11 +150,11 @@ def test_served_page_and_state_include_topology(wc):
 
 # ── 3D 보기 (12-31 사용자 «개발관제는 왜 디지털 트윈을 안해주는거야») — 화면 스크립트를 node 로 실제 실행 ──
 _STUB = r"""
-const fs=require('fs');const cfg=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const els={};let writes=0;
+const fs=require('fs');const cfg=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const els={};let writes=0,said=0;
 function el(){let h='';return {attrs:{},textContent:'',setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]},addEventListener(){},
- nodes:[],querySelectorAll(){return this.nodes},contains(x){return this.nodes.includes(x)},
- set innerHTML(v){h=v;writes++;if(this.nodes.includes(document.activeElement))document.activeElement=null;
-  this.nodes=[...v.matchAll(/data-id="([^"]*)"/g)].map(m=>({getAttribute:()=>m[1],focus(){document.activeElement=this}}))},get innerHTML(){return h}}}
+ nodes:[],querySelectorAll(){return this.nodes},querySelector(){return null},contains(x){return this.nodes.includes(x)},
+ set innerHTML(v){h=v;writes++;if(this===els.twd)said++;if(this.nodes.includes(document.activeElement))document.activeElement=null;
+  this.nodes=[...v.matchAll(/data-id="([^"]*)"/g)].map(m=>({getAttribute:()=>m[1],title:{textContent:''},querySelector(){return this.title},focus(){document.activeElement=this}}))},get innerHTML(){return h}}}
 global.document={hidden:true,activeElement:null,getElementById:i=>els[i]||(els[i]=el()),addEventListener(){}};global.window=global;global.addEventListener=()=>{};
 const store=Object.assign({},cfg.store);
 Object.defineProperty(global,'localStorage',{configurable:true,get(){if(cfg.blocked)throw new Error('blocked');return {getItem:k=>k in store?store[k]:null,setItem:(k,v)=>{store[k]=v}}}});
@@ -163,7 +163,7 @@ Object.defineProperty(global,'navigator',{configurable:true,value:{sendBeacon(){
 (0,eval)(cfg.js+"\n;globalThis.__twin=twin;");
 const out=[];for(const st of cfg.steps){let stopped=false;if(st.click)els[st.click].onclick();
  else if(st.key){const g=els.twin.nodes.find(x=>x.getAttribute()===st.on);g.focus();g.onkeydown({key:st.key,preventDefault(){stopped=true}})}else{writes=0;__twin(st.t)}
- out.push({stopped,focus:document.activeElement?document.activeElement.getAttribute():null,detail:els.twd?els.twd.innerHTML:'',html:els.twin?els.twin.innerHTML:'',writes,store:Object.assign({},store),pressed:els.tw3b.ariaPressed})}
+ out.push({stopped,titles:Object.fromEntries(els.twin.nodes.map(x=>[x.getAttribute(),x.title.textContent])),focus:document.activeElement?document.activeElement.getAttribute():null,detail:els.twd?els.twd.innerHTML:'',html:els.twin?els.twin.innerHTML:'',legend:els.twc?els.twc.innerHTML:'',writes,said,store:Object.assign({},store),pressed:els.tw3b.ariaPressed})}
 fs.writeFileSync(process.argv[3],JSON.stringify(out));process.exit(0);
 """
 
@@ -397,3 +397,267 @@ def test_zone_light_only_for_recorded_state(wc, tmp_path):
     used = set(re.findall(r"url\(#(\w+)\)", wc.PAGE))
     assert used and used <= set(re.findall(r'id="(\w+)"', h)), used - set(re.findall(r'id="(\w+)"', h))   # 없는 색을 가리키면 그 면이 사라짐
     assert "<filter" not in h                                                   # 그림자는 그라데이션만 (다시 그리기 비용)
+
+
+# ── 3D+ AI 오피스 (2027-01-01 사용자 지시): 2D·3D 는 그대로 두고 고르는 보기 하나 추가 · 캐릭터는 기록된 상태만 ──
+def _plus(wc, tmp_path, t, **cfg):
+    return _run_page(wc, tmp_path, [{"t": t}], store={"twMode": "3d+"}, **cfg)[0]["html"]
+
+
+def _who(html):
+    return re.findall(r'data-role="(\w+)" data-pose="(\w+)"', html)
+
+
+def _zone(html, nid):
+    """구역 하나 전체 — 캐릭터 묶음이 안에 있어 첫 </g> 에서 끊지 않는다."""
+    return next(p for p in html.split('<g class="tw-n')[1:] if 'data-id="%s"' % nid in p[:200])
+
+
+def _seats(*names):
+    return {"state": f"실행 {len(names)}개", "count": len(names), "seats": [{"name": n, "on": True} for n in names]}
+
+
+@needs_node
+def test_plus_is_opt_in_and_remembered(wc, tmp_path):
+    o = _run_page(wc, tmp_path, [{"t": _topo()}, {"click": "tw3p"}, {"click": "tw3b"}, {"click": "tw3p"}, {"click": "tw2b"}])
+    assert ['class="wh ' in x["html"] for x in o] == [False, True, False, True, False]
+    assert [x["store"].get("twMode") for x in o] == [None, "3d+", "3d", "3d+", "2d"]
+    assert o[2]["html"] == o[0]["html"]                                         # 다녀와도 3D 화면은 그대로
+
+
+@needs_node
+@pytest.mark.parametrize("bad", ["", "3D+", "4d", "<img>", "null"])
+def test_unknown_saved_view_starts_in_3d(wc, tmp_path, bad):
+    h = _run_page(wc, tmp_path, [{"t": _topo()}], store={"twMode": bad})[0]["html"]
+    assert 'class="tw3"' in h and 'class="wh ' not in h
+
+
+@needs_node
+def test_plus_keeps_every_zone_and_record(wc, tmp_path):
+    h = _plus(wc, tmp_path, _topo())
+    assert "NaN" not in h and "undefined" not in h and "<image" not in h
+    for i in NODE_IDS | {"peer0"}:
+        assert _group(h, i).count('class="hit"') == 1, i
+    assert len(_tags(h)) == 9 and "휴게실" in h
+    used = set(re.findall(r"url\(#(\w+)\)", h))
+    assert used <= set(re.findall(r'id="(\w+)"', h))
+
+
+@needs_node
+def test_plus_draws_codex_only_when_recorded(wc, tmp_path):
+    assert "codex" not in [r for r, _ in _who(_plus(wc, tmp_path, _topo(agents=_seats("general-purpose"))))]
+    h = _plus(wc, tmp_path, _topo(agents=_seats("general-purpose", "codex-auto", "code-reviewer", "qa")))
+    assert _who(_zone(h, "agents")) == [("worker", "type"), ("codex", "type"), ("worker", "review"), ("worker", "test")]
+    assert _who(_zone(_plus(wc, tmp_path, _topo(agents=_seats())), "agents")) == []
+
+
+@needs_node
+@pytest.mark.parametrize("state,pose", [("pending", "type"), ("completed", "cheer"), ("BLOCKED", "alert"), ("approval_required", "alert"), ("대기", "rest"), ("처음 보는 값", "idle")])
+def test_plus_orchestrator_pose_follows_record(wc, tmp_path, state, pose):
+    h = _plus(wc, tmp_path, _topo(orch={"state": state}))
+    assert [p for r, p in _who(h) if r == "orch"] == [pose]
+    assert ("orch" in [r for r, _ in _who(_zone(h, "orch"))]) is (pose != "rest")   # 대기 = 자리를 비우고 휴게실
+
+
+@needs_node
+@pytest.mark.parametrize("edge,pose", [("active", "type"), ("idle", "rest"), ("unknown", "unk"), (None, "unk")])
+def test_plus_claude_works_only_with_open_request(wc, tmp_path, edge, pose):
+    t = _topo(orch={"state": "진행 중"})
+    if edge:
+        t["edges"].append({"from": "pc", "to": "orch", "label": "실행", "state": edge})
+    assert [p for r, p in _who(_plus(wc, tmp_path, t)) if r == "claude"] == [pose]
+
+
+@needs_node
+def test_plus_unknown_is_neither_resting_nor_working(wc, tmp_path):
+    h = _plus(wc, tmp_path, _topo(**{i: {"state": "UNKNOWN", "observed": False, "count": 0, "done": 0} for i in NODE_IDS}))
+    assert {p for _, p in _who(h)} == {"unk"} and "명 대기" not in h and 'class="wz"' not in h
+
+
+# 서버가 실제로 보내는 게이트 글자 (_gate_kind) → 동작
+KINDS = {"진행 중": "test", "정상": "cheer", "실패(신규 회귀)": "alert", "실패(문법)": "alert", "실패(성능)": "alert", "timeout": "alert", "자원부족": "alert",
+         "보류(비밀값 검사가 막음)": "alert", "기존 실패만": "idle", "건너뜀": "idle", "미측정": None}
+
+
+def test_gate_words_in_this_file_are_the_real_ones(wc):
+    assert set(wc._KIND.values()) - set(KINDS) == {"보류(동반 파일 누락)"} and wc.RUN in KINDS and wc.UNK in KINDS
+
+
+@needs_node
+def test_plus_gate_worker_follows_result(wc, tmp_path):
+    got = {s: _who(_zone(_plus(wc, tmp_path, _topo(gate={"state": s})), "gate")) for s in KINDS}
+    assert got == {k: [("worker", v)] if v else [] for k, v in KINDS.items()}
+
+
+@needs_node
+def test_plus_same_state_is_not_redrawn(wc, tmp_path):
+    o = _run_page(wc, tmp_path, [{"t": _topo()}, {"t": _topo()}, {"t": _topo(gate={"state": "실패"})}], store={"twMode": "3d+"})
+    assert o[1]["writes"] == 0 and o[2]["writes"] > 0
+
+
+@needs_node
+def test_plus_measured_number_change_keeps_the_drawing(wc, tmp_path):
+    """설명 속 숫자(CPU %)만 바뀌면 그림은 그대로 두고 글만 바꾼다 (동일 상태 재렌더 금지 — 움직임이 처음으로 돌아가지 않게)."""
+    a, b, c = (_topo(pc={"detail": f"CPU {v}%"}) for v in (87, 86, 87))
+    o = _run_page(wc, tmp_path, [{"t": a}, {"key": "Enter", "on": "pc"}, {"t": b}, {"t": c}], store={"twMode": "3d+"})
+    assert [x["html"] == o[1]["html"] for x in o[2:]] == [True, True]
+    assert ["CPU 86%" in o[2]["detail"], "CPU 87%" in o[3]["detail"]] == [True, True]
+    assert [o[2]["titles"]["pc"], o[3]["titles"]["pc"]] == ["CPU 86%", "CPU 87%"] and o[3]["focus"] == "pc"
+
+
+@needs_node
+@pytest.mark.parametrize("peers", [1, 2, 4, 9])
+def test_plus_lounge_takes_a_free_cell(wc, tmp_path, peers):
+    h = _plus(wc, tmp_path, _with_peers(peers))
+    floor = re.compile(r'class="rg" points="([^"]+)"')
+    spots = floor.findall(h)
+    assert len(spots) == len(set(spots)) == 9 + peers                          # 구역 8 + 다른 PC + 휴게실, 겹치는 자리 없음
+
+
+@needs_node
+@pytest.mark.parametrize("key", ["Enter", " "])
+def test_plus_keyboard_detail_names_the_character(wc, tmp_path, key):
+    o = _run_page(wc, tmp_path, [{"t": _topo()}, {"key": key, "on": "gate"}], store={"twMode": "3d+"})[1]
+    assert o["stopped"] and o["focus"] == "gate" and "<b>gate</b>" in o["detail"] and "Worker 완료" in o["detail"] and 'id="twd" aria-live="polite"' in wc.PAGE
+
+
+@needs_node
+def test_plus_escapes_record_text(wc, tmp_path):
+    h = _plus(wc, tmp_path, _topo(agents=_seats("<img src=x>codex")))
+    assert "<img" not in h and ("codex", "type") in _who(h)
+
+
+def _real(wc, tmp_path, status, age=0, raw=None, **req):
+    """실제 원장 → topology() → 화면까지."""
+    now = time.time()
+    (wc.STATE / "request-ledger.json").write_text(raw if raw is not None else json.dumps({"requests": [
+        {"id": "R9", "desc": "x", "classification": "execute", "status": status, "event_id": "e", "ts": "t", "ts_epoch": now - age, **req}]}), encoding="utf-8")
+    wc._device_type = lambda: {"type": "노트북", "evidence": "시험"}
+    return dict(_who(_plus(wc, tmp_path, wc.snapshot(git=_git("abc"), now=now)["topology"])))
+
+
+@needs_node
+@pytest.mark.parametrize("status,claude,orch", [
+    ("pending", "type", "type"), ("verified", "type", "type"), ("completed", "rest", "idle"), ("deferred", "rest", "rest"), ("blocked", "rest", "alert"),
+    ("approval_required", "rest", "alert"), ("out_of_scope", "rest", "idle"), ("invalid_registration", "rest", "idle")])
+def test_plus_claude_types_only_while_work_is_running(wc, tmp_path, status, claude, orch):
+    got = _real(wc, tmp_path, status)
+    assert (got["claude"], got["orch"]) == (claude, orch)
+
+
+@needs_node
+def test_plus_stale_request_is_not_shown_as_working(wc, tmp_path):
+    got = _real(wc, tmp_path, "pending", age=wc.STALE_S + 60)
+    assert (got["claude"], got["orch"]) == ("old", "old")                       # 모르는 것을 «대기» 로 쉬게 하지 않는다
+
+
+@needs_node
+@pytest.mark.parametrize("ver,claude,orch", [("PASS", "type", "type"), ("PARTIAL", "type", "type"), ("FAIL", "rest", "alert"), ("BLOCKED", "rest", "alert")])
+def test_plus_failed_check_is_not_shown_as_working(wc, tmp_path, ver, claude, orch):
+    got = _real(wc, tmp_path, "verified", verification=ver)
+    assert (got["claude"], got["orch"]) == (claude, orch)
+
+
+@needs_node
+@pytest.mark.parametrize("age,pose", [(10, "cheer"), (30 * 86400, "idle")])
+def test_plus_old_pass_is_not_celebrated(wc, tmp_path, age, pose):
+    (wc.STATE / "regression-gate.json").write_text(json.dumps({"status": "pass", "tree": "b", "at": time.time() - age}), encoding="utf-8")
+    assert _real(wc, tmp_path, "pending")["worker"] == pose
+
+
+@needs_node
+@pytest.mark.parametrize("ago,pose", [(5, "cheer"), (3600, "idle")])
+def test_plus_gate_cheer_follows_finish_time(wc, tmp_path, ago, pose):
+    """게이트가 남기는 at·tested_at 은 시작 시각 (실측 63~89분 소요) — 방금 끝난 통과는 끝난 시각으로 판단한다."""
+    from datetime import datetime, timezone
+    end = time.time() - ago
+    (wc.STATE / "regression-gate.json").write_text(json.dumps({
+        "status": "pass", "tree": "b", "at": int(end - 4300), "tested_at": int(end - 4300),
+        "gate_timing": {"finished_at": datetime.fromtimestamp(end, timezone.utc).isoformat()}}), encoding="utf-8")
+    assert _real(wc, tmp_path, "pending")["worker"] == pose
+
+
+@needs_node
+@pytest.mark.parametrize("age,pose", [(10, "cheer"), (30 * 86400, "idle")])
+def test_plus_old_completion_is_not_celebrated(wc, tmp_path, age, pose):
+    from datetime import datetime
+    got = _real(wc, tmp_path, "completed", age=age, completed_at=datetime.fromtimestamp(time.time() - age).isoformat(timespec="seconds"))
+    assert got["orch"] == pose
+
+
+@needs_node
+@pytest.mark.parametrize("raw,bad", [('{"requests": [', True), ('{"requests": []}', False)])
+def test_unreadable_ledger_is_not_called_empty(wc, raw, bad):
+    (wc.STATE / "request-ledger.json").write_text(raw, encoding="utf-8")
+    s = wc.snapshot(git=_git("abc"))
+    assert ("읽지 못함" in s["note"]) is bad and ("읽지 못함" in _nodes(s["topology"])["orch"]["detail"]) is bad
+
+
+@needs_node
+@pytest.mark.parametrize("roles,want", [(["qa"] * 6 + ["codex:codex-rescue"], "codex"), (["codex"] * 6 + ["qa"], "worker")])
+def test_plus_every_recorded_role_gets_a_seat(wc, tmp_path, roles, want):
+    h = _zone(_plus(wc, tmp_path, _topo(agents={"state": "실행 7개", "count": 7, "seats": [{"name": r, "on": True} for r in roles[:6]], "roles": roles})), "agents")
+    assert [r for r, _ in _who(h)].count(want) == 1 and len(_who(h)) == 6
+    names = re.findall(r'class="nm ag"[^>]*>([^<]*)<', h)
+    assert len(names) == 6 and names[5][:2] == roles[6][:2]                     # 이름표도 앉은 사람 것
+
+
+@needs_node
+@pytest.mark.parametrize("mode", ["2d", "3d", "3d+"])
+def test_detail_is_not_rewritten_when_text_is_same(wc, tmp_path, mode):
+    """aria-live 칸 — 다른 구역만 바뀌었는데 다시 쓰면 같은 글을 또 읽는다."""
+    o = _run_page(wc, tmp_path, [{"t": _topo()}, {"t": _topo(github={"state": "kit bbb"})}, {"t": _topo(github={"state": "kit ccc"})}], store={"twMode": mode})
+    assert [x["said"] for x in o] == [o[0]["said"]] * 3
+    o = _run_page(wc, tmp_path, [{"t": _topo()}, {"key": "Enter", "on": "gate"}, {"t": _topo(github={"state": "kit bbb"})}, {"t": _topo(github={"state": "kit ccc"})}], store={"twMode": mode})
+    assert [x["said"] - o[0]["said"] for x in o] == [0, 1, 1, 1]               # 고른 구역이 있어도 글이 같으면 다시 쓰지 않음
+
+
+@pytest.mark.parametrize("raw,word", [('{"requests": [', "읽지 못함"), ("{}", "읽지 못함"), (None, "없음"), ('{"requests": []}', "있음")])
+def test_ledger_zone_tells_unreadable_from_missing(wc, raw, word):
+    if raw is not None:
+        (wc.STATE / "request-ledger.json").write_text(raw, encoding="utf-8")
+    (wc.ROOT / ".ai-collab").mkdir()
+    (wc.ROOT / ".ai-collab" / "state.json").write_text("{}", encoding="utf-8")
+    wc._device_type = lambda: {"type": "노트북", "evidence": "시험"}
+    n = _nodes(wc.snapshot(git=_git("abc"))["topology"])["ledger"]
+    assert f"요청 원장 {word}" in n["detail"] and ("UNKNOWN" in n["state"]) is (word != "있음")     # 없어도 0건이라 단정하지 않음 (현재 요청 칸의 «미측정» 과 같은 기준)
+
+
+def test_missing_records_are_not_described_as_none(wc):
+    """기록 파일이 없으면 «요청 없음»·«Agent 없음» 이라 단정하지 않는다 — 읽은 뒤 비어 있을 때만 그렇게 쓴다."""
+    s = wc.snapshot(git=_git("abc"))
+    n = _nodes(s["topology"])
+    assert [s["note"], n["orch"]["detail"]] == ["이 PC 요청 원장이 없음"] * 2
+    assert [n["collab"]["detail"], n["agents"]["detail"]] == ["협업 원장이 없거나 읽지 못함", "Agent 기록 없음"]
+    (wc.STATE / "request-ledger.json").write_text('{"requests": []}', encoding="utf-8")
+    (wc.ROOT / ".ai-collab").mkdir()
+    (wc.ROOT / ".ai-collab" / "state.json").write_text('{"requests": {}}', encoding="utf-8")
+    s = wc.snapshot(git=_git("abc"))
+    assert [s["note"], _nodes(s["topology"])["collab"]["detail"]] == ["이 PC 원장에 실행 요청 없음", "보고한 협업 요청 없음"]
+
+
+@pytest.mark.parametrize("raw", ["[1]", '"x"', "3"])
+def test_wrong_shaped_collab_file_is_unknown_not_a_crash(wc, raw):
+    (wc.ROOT / ".ai-collab").mkdir()
+    (wc.ROOT / ".ai-collab" / "state.json").write_text(raw, encoding="utf-8")
+    (wc.STATE / "request-ledger.json").write_text(json.dumps({"requests": [{"id": "R9", "desc": "x", "classification": "execute", "status": "pending"}]}), encoding="utf-8")
+    wc._device_type = lambda: {"type": "노트북", "evidence": "시험"}
+    assert _nodes(wc.snapshot(git=_git("abc"))["topology"])["collab"]["observed"] is False
+
+
+@needs_node
+def test_plus_broken_ledger_is_unknown_not_resting(wc, tmp_path):
+    (wc.ROOT / ".ai-collab").mkdir()
+    (wc.ROOT / ".ai-collab" / "state.json").write_text('{"requests": {', encoding="utf-8")
+    got = _real(wc, tmp_path, "", raw='{"requests": [')
+    assert got["orch"] == got["claude"] == got["chatgpt"] == "unk"
+
+
+@needs_node
+def test_plus_legend_tells_each_state_in_words(wc, tmp_path):
+    steps = [{"t": _topo(agents={"state": "실행 7개", "count": 7, "seats": [{"name": "a", "on": True}] * 6, "roles": ["a"] * 6 + ["codex-auto"]})},
+             {"t": _topo(**{i: {"state": "UNKNOWN", "observed": False, "count": 0} for i in NODE_IDS})}, {"t": {"nodes": [], "edges": []}}]
+    o = [re.sub("<[^>]+>", "|", x["legend"]) for x in _run_page(wc, tmp_path, steps, store={"twMode": "3d+"})]
+    assert "Codex · 작업 중" in o[0] and "Orchestrator · 완료" in o[0]           # 7번째 Agent 도 센다
+    assert "Codex · 실행 기록 없음" in re.sub("<[^>]+>", "|", _run_page(wc, tmp_path, [{"t": _topo(agents=_seats())}], store={"twMode": "3d+"})[0]["legend"])
+    assert "Claude · UNKNOWN" in o[1] and "Codex · UNKNOWN" in o[1] and "Worker · UNKNOWN" in o[1] and o[2] == ""

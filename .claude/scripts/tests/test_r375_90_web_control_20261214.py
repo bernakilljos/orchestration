@@ -341,6 +341,22 @@ def test_unlinked_request_is_not_treated_as_review_not_needed(wc, desc, extra, s
     assert s["close_allowed"] is closable
 
 
+@pytest.mark.parametrize("raw,state,closable", [
+    ('{"requests": {"R8": {"status": "REV', "미측정", False),       # 쓰다 잘린 원장
+    ("[1]", "미측정", False),
+    (None, "해당 없음", True),                                      # 협업을 쓰지 않는 저장소 (종전 그대로)
+])
+def test_unreadable_collab_ledger_blocks_close(wc, raw, state, closable):
+    """읽지 못한 협업 원장을 «원장 없음» 으로 보아 검토 대기 중인 요청이 완료되던 것."""
+    if raw is not None:
+        (wc.ROOT / ".ai-collab" / "state.json").write_text(raw, encoding="utf-8")
+    _ledger(wc, [_req(status="done", verification="PASS", desc="R8 처리")])
+    _runs(wc, [{"target": "A", "head": "aaaa1111", "status": "ok"}])
+    s = wc.snapshot(git=_git(head="aaaa1111"))
+    assert {x["name"]: x["state"] for x in s["stages"]}["독립 검토"] == state
+    assert s["close_allowed"] is closable
+
+
 def test_shared_legacy_key_does_not_close_a_new_item(wc):
     """옛 절단 키를 두 항목이 함께 쓰면 옛 완료 기록으로 새 지시를 완료로 보지 않음 (판정 8f06b91e M02-04 종류)."""
     a, b = "a" * 16, "b" * 16

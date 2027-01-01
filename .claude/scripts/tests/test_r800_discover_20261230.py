@@ -792,6 +792,44 @@ def test_rounds_written_at_the_same_time_all_remain(tmp_path, dg, monkeypatch):
     assert m.compare_captures("p", sid)["rounds"] == 6
 
 
+def test_slow_text_reading_does_not_hold_the_record_lock(tmp_path, dg, monkeypatch):
+    """01-02 게이트 실측: 동시 기록 6건 중 1건이 종료 코드 3 — 글자 인식(최대 60초)을 잠금 안에서 돌려 5초만 기다리는 쪽이 포기했다."""
+    from concurrent.futures import ThreadPoolExecutor
+    _policy(tmp_path, monkeypatch)
+    m, png = dg
+    sid = m.add_screen("p", "route", "/home", file="a.html")["id"]
+    m.record_capture("p", sid, str(png), "abc1234", env=ENV)
+    monkeypatch.setattr(m, "_personal_in_image", lambda p: time.sleep(3) or "none")
+    with ThreadPoolExecutor(4) as ex:
+        done = list(ex.map(lambda n: m.record_capture("p", sid, _shot(tmp_path, n), "abc1234", env=ENV, round=n), range(1, 5)))
+    assert all(r["recorded"] for r in done)
+    assert sorted(r.get("round") or 0 for r in _captures(tmp_path)) == [0, 1, 2, 3, 4]
+
+
+def test_picture_changed_while_it_was_being_read_is_not_recorded(tmp_path, dg, monkeypatch):
+    import shutil
+    _policy(tmp_path, monkeypatch)
+    m, png = dg
+    sid = m.add_screen("p", "route", "/home", file="a.html")["id"]
+    monkeypatch.setattr(m, "_personal_in_image", lambda p: shutil.copyfile(_shot(tmp_path, 9), p) and "none")
+    with pytest.raises(ValueError, match="바뀜"):
+        m.record_capture("p", sid, str(png), "abc1234", env=ENV)
+    assert _captures(tmp_path) == []
+
+
+def test_unmeasured_blank_check_does_not_skip_the_personal_check(tmp_path, dg, monkeypatch):
+    """01-02: Pillow 가 없어 빈 그림인지 모를 때 글자를 읽지도 않고 personal_check=none 으로 적던 것."""
+    _policy(tmp_path, monkeypatch)
+    m, png = dg
+    sid = m.add_screen("p", "route", "/home", file="a.html")["id"]
+    monkeypatch.setattr(m, "_is_blank", lambda p: "UNMEASURED")
+    monkeypatch.setattr(m, "_personal_in_image", lambda p: "found")
+    with pytest.raises(ValueError, match="전화"):
+        m.record_capture("p", sid, str(png), "abc1234", env=ENV)
+    monkeypatch.setattr(m, "_personal_in_image", lambda p: "unknown")
+    assert m.record_capture("p", sid, str(png), "abc1234", env=ENV)["record"]["personal_check"] == "unknown"
+
+
 def test_compare_command_exit_codes_and_key_value_environment(tmp_path, dg, monkeypatch):
     _policy(tmp_path, monkeypatch)
     m, png = dg

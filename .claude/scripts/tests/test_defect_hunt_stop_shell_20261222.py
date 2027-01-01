@@ -72,3 +72,36 @@ def test_rpa_flag_detection(tmp_path, has_flag, expect):
     script = f'ROOT="{tmp_path.as_posix()}"; RPA_EVIDENCE=0\n{_rpa_line()}\n  RPA_EVIDENCE=1\nfi\necho $RPA_EVIDENCE\n'
     out = subprocess.run([BASH, "-c", script], capture_output=True, text=True, timeout=30).stdout.strip()
     assert out == expect
+
+
+def _run_supervisor(tmp_path, body, limit="2"):
+    root = tmp_path / "proj"
+    (root / "plugins").mkdir(parents=True)
+    (root / ".claude" / "logs").mkdir(parents=True)
+    lib = root / ".claude" / "scripts" / "lib"
+    lib.mkdir(parents=True)
+    (lib / "supervisor.py").write_text(body, encoding="utf-8")
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(root), SIX_GUARDS_SUPERVISOR_TIMEOUT_S=limit)
+    p = subprocess.run([BASH, str(HOOKS / "stop-six-guards.sh"), "--supervisor"], stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, timeout=20)
+    log = root / ".claude" / "logs" / "six-guards.log"
+    return p.returncode, log.read_text(encoding="utf-8") if log.exists() else ""
+
+
+def test_supervisor_branch_ends_when_child_hangs(tmp_path):
+    """01-02 실측: 12-30 12:33 에 뜬 백그라운드 advance-all 이 멈춰 훅 bash 2개가 이틀 반 넘게 남아 있었다 (시간 상한 없음)."""
+    rc, log = _run_supervisor(tmp_path, "import time\ntime.sleep(40)\n")
+    assert rc == 0 and log == ""
+
+
+def test_supervisor_branch_still_logs_transition(tmp_path):
+    rc, log = _run_supervisor(tmp_path, "print('{\"RUNNING\": 1}')\n", limit="30")
+    assert rc == 0 and '"RUNNING": 1' in log
+
+
+def test_supervisor_limit_does_not_cut_normal_work(tmp_path):
+    """기본 상한은 작업 1개의 정상 최대(실행 180초 + 검증 120초)보다 길다 · 잘못된 값이면 기본값으로 실행한다."""
+    src = (HOOKS / "stop-six-guards.sh").read_text(encoding="utf-8")
+    assert int(re.search(r"SIX_GUARDS_SUPERVISOR_TIMEOUT_S:-(\d+)", src).group(1)) >= 10 * (180 + 120)
+    rc, log = _run_supervisor(tmp_path, "print('{\"RUNNING\": 1}')\n", limit="abc")
+    assert rc == 0 and '"RUNNING": 1' in log

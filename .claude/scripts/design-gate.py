@@ -654,7 +654,6 @@ def _personal_in_image(png: str) -> str:
     return "found" if _mask_personal(text) != text else "none"
 
 
-@_locked
 def record_capture(product: str, sid: str, png: str, sha: str, viewport: str | None = None, state: str = "default", masked: bool = False,
                    discover: dict | None = None, env: dict | None = None, round: int | None = None, restart: str | None = None, resource_short: bool = False) -> dict:
     """캡처 1건 기록 → {"recorded": bool, "record": …} · 그 화면·viewport·state·커밋의 **가장 최근** 기록과 같은 지문이면 재기록 생략 (비용 제어 ·
@@ -665,7 +664,17 @@ def record_capture(product: str, sid: str, png: str, sha: str, viewport: str | N
     그 크기·상태에 재캡처가 이미 있으면 round 없는 기록은 거부한다 — 횟수와 보완 대기가 말없이 0 으로 돌아가던 것 · restart(이유)를 준 때만 새 반복.
     viewport 를 주지 않으면 이미지의 실제 크기 (1440x900 으로 적어 크기가 다른 그림이 «같은 조건» 이 되던 것).
     수정 반복 중인 화면에 크기를 밝히지 않은 다른 크기의 그림을 round 없이 기록하면 거부한다 — 그림 높이만 바뀌어도 횟수가 0 부터 다시 세어지던 것.
-    resource_short = 자원이 모자라 이 회차에서 멈춤 (round 와 함께만 · 기록에 남아 compare·score 가 보완 대기로 본다)."""
+    resource_short = 자원이 모자라 이 회차에서 멈춤 (round 와 함께만 · 기록에 남아 compare·score 가 보완 대기로 본다).
+    01-02: 그림 속 글자 인식(최대 60초)은 잠금 밖에서 한다 — 잠근 채 돌려 5초만 기다리는 동시 기록이 거부되던 것. 잠근 뒤 조건과 그림 지문을 다시 본다."""
+    args = (product, sid, png, sha, viewport, state, masked, discover, env, round, restart, resource_short)
+    out = _record_capture(None, *args)
+    return _record_capture((out["unread"], _personal_in_image(png)), *args) if "unread" in out else out
+
+
+@_locked
+def _record_capture(read: tuple | None, product: str, sid: str, png: str, sha: str, viewport: str | None, state: str, masked: bool,
+                    discover: dict | None, env: dict | None, round: int | None, restart: str | None, resource_short: bool) -> dict:
+    """record_capture 의 잠금 안 부분 · read = (글자를 읽은 그림의 지문, 결과) — 아직 안 읽었으면 기록하지 않고 {"unread": 지문}."""
     if sid not in load_screens(product):
         raise ValueError(f"화면 목록에 없는 ID {sid!r} — screens-add 먼저")
     guessed = viewport is None
@@ -698,7 +707,11 @@ def record_capture(product: str, sid: str, png: str, sha: str, viewport: str | N
         raise ValueError(f"{sid} 는 다른 크기로 수정 반복 중 — 고친 뒤의 그림이면 --round N, 다른 크기를 새로 찍은 것이면 --viewport {viewport} 로 밝힌다")
     elif restart is None and any(r.get("screen_id") == sid and _view(r) == (viewport, state) and "round" in r for r in recs[_last_before(recs, sid, (viewport, state)):]):
         raise ValueError(f"{sid} ({viewport}·{state}) 는 수정 반복 중 — 재캡처면 --round N, 새 반복이면 --restart <이유>")
-    personal = "none" if blank else _personal_in_image(png)
+    if blank is not True and read is None:        # 빈 그림인지 모르면(UNMEASURED) 읽는다 — 안 읽고 «없음» 으로 적던 것
+        return {"unread": digest}
+    if blank is not True and read[0] != digest:
+        raise ValueError(f"{sid} 그림이 확인하는 사이에 바뀜 — 기록하지 않음 · 다시 실행")
+    personal = "none" if blank is True else read[1]
     if personal == "found":          # R800: 표시(--masked)가 아니라 그림을 보고 막는다 · 읽은 값은 알리지 않는다
         raise ValueError(f"{sid} 그림에 전화·주민·카드번호로 보이는 글이 있어 저장하지 않음 — 시험 데이터로 바꾸거나 가린 뒤 다시 찍는다")
     dst_dir = _png_root() / _safe(product) / _safe(sha)

@@ -255,3 +255,19 @@ def test_discover_keeps_leading_dot_of_hidden_folders(tmp_path):
     assert r.returncode == 0, r.stderr
     rep = json.loads((proj / ".claude" / "state" / "retention-report.json").read_text(encoding="utf-8"))
     assert sorted(f["path"] for f in rep["large_unruled"]) == [".claude/state/old_backup", "work/old_backup"]
+
+
+def test_claim_test_folders_left_by_killed_runs(tmp_path):
+    """2027-01-02 영역0: conftest 가 만든 orch-test-claims-* 는 시험이 강제 종료되면 남는데 정리 규칙이 없었다."""
+    proj, tmp = tmp_path / "proj", tmp_path / "temp"
+    (proj / ".claude" / "config").mkdir(parents=True)
+    (proj / ".claude" / "state").mkdir()
+    rules = json.loads((ROOT / ".claude" / "config" / "retention.json").read_text(encoding="utf-8"))
+    rules["rules"] = [r for r in rules["rules"] if "orch-test-claims" in r.get("glob", "")]
+    (proj / ".claude" / "config" / "retention.json").write_text(json.dumps(rules, ensure_ascii=False), encoding="utf-8")
+    for name, days in (("orch-test-claims-zx39i4ij", 4), ("orch-test-claims-5pnzm9bo", 2), ("orch-test-claims-my-own-notes", 4)):
+        (tmp / name).mkdir(parents=True)
+        at = time.time() - days * 86400
+        os.utime(tmp / name, (at, at))
+    r = _run(proj, tmp)
+    assert (r.returncode, sorted(p.name for p in tmp.iterdir())) == (0, ["orch-test-claims-5pnzm9bo", "orch-test-claims-my-own-notes"]), r.stdout + r.stderr

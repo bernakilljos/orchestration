@@ -39,7 +39,11 @@ golden_refresh() {
   fi
 }
 if [ "${1:-}" = "--supervisor" ]; then
-  SUP_ADV=$("$PY" -X utf8 "$ROOT/.claude/scripts/lib/supervisor.py" advance-all 2>/dev/null | grep -oE '"(PENDING|PLANNING|RUNNING)":[[:space:]]*[1-9][0-9]*' | head -1 || true)
+  # 01-02: 12-30 에 뜬 이 백그라운드가 멈춰 이틀 반 넘게 남아 있었다 → 시간 상한. 작업 1개가 실행 180초 + 검증 120초까지 정상이라 여러 건이 이어져도 닿지 않게 6시간 (작업 중에 끊기면 실행 기록이 닫히지 않은 채 남는다 · 멈춤은 며칠 단위였다)
+  #   (Windows 의 timeout.exe 는 다른 명령이라 --version 으로 가린다 · 없으면 종전대로 상한 없이)
+  SUP_LIM="${SIX_GUARDS_SUPERVISOR_TIMEOUT_S:-21600}"; case "$SUP_LIM" in ""|*[!0-9]*) SUP_LIM=21600 ;; esac
+  SUP_TO=""; timeout --version </dev/null >/dev/null 2>&1 && SUP_TO="timeout -k 5 $SUP_LIM"
+  SUP_ADV=$($SUP_TO "$PY" -X utf8 "$ROOT/.claude/scripts/lib/supervisor.py" advance-all 2>/dev/null | grep -oE '"(PENDING|PLANNING|RUNNING)":[[:space:]]*[1-9][0-9]*' | head -1 || true)
   [ -n "$SUP_ADV" ] && echo "[$(date '+%F %T')] Supervisor 자동 전환 $SUP_ADV" >> "$ROOT/.claude/logs/six-guards.log" 2>/dev/null
   exit 0
 fi
