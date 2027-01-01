@@ -459,6 +459,7 @@ def _propagation(kit_head: str | None, git=_git) -> dict:
             if d.get("status") == "ok":
                 applied[norm(d["target"])] = d.get("head")
     targets = []
+    old = "구버전 적용" if kit_head else UNK            # 이 PC 의 HEAD 를 모르면 구버전인지도 모른다
     reg = _registered_targets()
     if reg is not None:                      # 등록에서 뺀 대상의 옛 기록은 보이지 않는다 (등록 목록이 없거나 못 읽으면 기록 그대로)
         latest = {t: d for t, d in latest.items() if t in {norm(x) for x in reg}}
@@ -469,17 +470,17 @@ def _propagation(kit_head: str | None, git=_git) -> dict:
         newer = bool(kit_head and d.get("head")) and not same and git("merge-base", kit_head, str(d["head"])) == kit_head
         same = same or newer
         if d.get("status") == "ok":
-            state = DONE if same else "구버전 적용"
+            state = DONE if same else old
         elif d.get("status") in ("failed", "rolled_back"):
             state = FAIL
         elif d.get("held") and d.get("head") and applied.get(key) == d["head"]:      # 그 커밋은 이미 적용돼 있어 미룬 것이 없다
-            state = DONE if same else "구버전 적용"
+            state = DONE if same else old
         elif d.get("status") == "skipped" and d.get("reason") == "경로 없음":      # 종료 코드는 0 이지만 적용된 것이 아니다
             state = FAIL
         elif d.get("held") or (d.get("status") == "skipped" and d.get("rc")):      # 디스크 여유·자원 부족 등으로 이번 회차를 미룸 — 사유를 함께 보인다
             state = HELD
         elif d.get("status") == "skipped" and d.get("rc") == 0:      # 같은 커밋이 이미 적용돼 건너뜀
-            state = DONE if same else "구버전 적용"
+            state = DONE if same else old
         else:
             state = str(d.get("status") or UNK)
         targets.append({"target": Path(t).name or t, "state": state, "head": str(d.get("head", ""))[:8],
@@ -855,9 +856,10 @@ def topology(s: dict, now: float | None = None, git=_git, device=None) -> dict:
     for k, p in enumerate(peers):
         node(f"peer{k}", p.get("name") or "다른 PC", NORECV, "상태를 보내는 기록 경로 없음 — 정상도 실패도 아님", observed=False)
     poll = nxt.get("last_poll")
-    node("collab", "ChatGPT 협업", ("새 지시" if any(str(c.get("ack", "")).startswith("새 지시") for c in collab) else "최신 보고") if collab else WAIT,
+    fresh = any(str(c.get("ack", "")).startswith("새 지시") for c in collab)
+    node("collab", "ChatGPT 협업", ("새 지시" if fresh else "최신 보고") if collab else WAIT,
          (f"최근 poll {poll} · " if poll else "") + (f"요청 {len(collab)}건 · 최근 {collab[0]['id']} {collab[0]['received']}" if collab else "보고한 협업 요청 없음" if collab_file else "협업 원장이 없거나 읽지 못함"),
-         observed=collab_file)
+         observed=collab_file and (fresh or all(c.get("ack") != UNK for c in collab)))      # 지시 판을 확인 못 했으면 최신이라고 하지 않는다
     node("orch", "Orchestration 세션", (req or {}).get("status") or WAIT,
          (f"{req['id']} {req['desc']}" + (" · STALE" if req.get("stale") else "")) if req else (s.get("note") or "실행 요청 없음"),
          observed=led_file, stale=bool((req or {}).get("stale")), failed=(req or {}).get("verification") in ("FAIL", "BLOCKED"),
@@ -876,8 +878,9 @@ def topology(s: dict, now: float | None = None, git=_git, device=None) -> dict:
          (f"원격 {web[len('https://github.com/'):]}" if web else "원격 GitHub 주소 미확인") + (f" · HEAD {s.get('kit_head')}" if s.get("kit_head") else ""),
          observed=bool(s.get("kit_head")))
     tg = prop.get("targets") or []
-    node("prop", "전파 대상", f"{sum(t['state'] == DONE for t in tg)}/{len(tg)} 현재 HEAD" if tg else UNK,
-         " · ".join(f"{t['target']} {t['state']}" for t in tg[:4]) or "전파 기록 없음 (kit 복사 기록만 표시)", observed=bool(tg),
+    lost, bad = sum(t["state"] == UNK for t in tg), sum(t["state"] == FAIL for t in tg)
+    node("prop", "전파 대상", UNK if not tg else f"실패 {bad}개 · 미측정 {lost}개" if lost else f"{sum(t['state'] == DONE for t in tg)}/{len(tg)} 현재 HEAD",
+         " · ".join(f"{t['target']} {t['state']}" for t in tg[:4]) or "전파 기록 없음 (kit 복사 기록만 표시)", observed=bool(tg) and (not lost or bool(bad)),      # 기록된 실패는 다른 대상을 확인 못 해도 보인다
          count=len(tg), done=sum(t["state"] == DONE for t in tg),
          seats=[{"name": _short(t["target"]), "on": t["state"] == DONE} for t in tg[:6]])
 
@@ -958,6 +961,8 @@ def _snapshot(rid: str | None = None, now: float | None = None, git=_git) -> dic
     if dirty:
         p = WAIT
         pd = "커밋 전 변경 있음 (커밋된 판만 전파)"
+    elif (dirty is None or not kit_head) and not any(t["state"] == FAIL for t in prop["targets"]):      # git 조회 실패·시간 초과 = 변경이 없다고도, 구버전이라고도 볼 수 없음 (기록된 실패는 그대로 보인다)
+        p, pd = UNK, "이 PC 의 커밋 상태 확인 실패"
     elif not prop["known"]:
         p, pd = UNK, "전파 기록 없음"
     elif all(t["state"] == DONE for t in prop["targets"]):
@@ -993,7 +998,7 @@ def _snapshot(rid: str | None = None, now: float | None = None, git=_git) -> dic
 def text_view(s: dict) -> str:
     out = []
     r = s.get("request")
-    out.append(f"[웹 관제] kit {s.get('kit_head')} · {time.strftime('%H:%M:%S', time.localtime(s['at']))}")
+    out.append(f"[웹 관제] kit {s.get('kit_head') or UNK} · {time.strftime('%H:%M:%S', time.localtime(s['at']))}")
     if not r:
         out.append("  " + s.get("note", ""))
     else:
@@ -1147,7 +1152,7 @@ function twBtn(){$('tw3b').ariaPressed=String(twMode==='3d');$('tw2b').ariaPress
 $('tw3b').onclick=()=>twSet('3d');$('tw2b').onclick=()=>twSet('2d');$('tw3p').onclick=()=>twSet('3d+');twBtn();
 function twPos(id,i){if(TWP[id])return TWP[id];return [140,250+90*(+String(id).replace('peer','')||0)]}
 // 상태 색 = 범례와 같게, 2D·3D 공용
-function twTone(n){const v=TONE[ko(n.state)];return !n.observed?'unk':v==='완료'?'ok':v==='진행'||(n.id==='agents'&&n.count)?'run':v==='실패'?'bad':''}
+function twTone(n){const k=ko(n.state),v=k.startsWith('실패(')?'실패':TONE[k];return !n.observed?'unk':v==='완료'?'ok':v==='진행'||(n.id==='agents'&&n.count)?'run':v==='실패'?'bad':''}
 let twSaid='구역을 누르면 근거가 여기 표시됩니다';
 function twDetail(){const n=twLast&&twLast.nodes.filter(x=>x.id===twSel)[0];
  const h=n?'<b>'+esc(n.label)+'</b> · '+esc(ko(n.state))+' · '+esc(n.detail)+(twMode==='3d+'?twCast(n,twLast).map(c=>' · '+TWC[c[0]][0]+' '+TWQ[c[1]]).join(''):''):'구역을 누르면 근거가 여기 표시됩니다';
@@ -1294,7 +1299,7 @@ async function tick(){twHold();if(document.hidden||busy)return;busy=true;let got
   failHead();
   $('req').textContent=r.status===503?((m||'상태 계산 실패')+' — 서버는 살아 있음 · 작업은 계속됨'):('관제 서버 응답 이상 (HTTP '+r.status+') — 화면 다시 열기 필요 · 작업은 계속됨');return;}
  const s=await r.json();if(!s||typeof s!=='object'||Array.isArray(s)||!('kit_head' in s))throw new Error('상태 응답 모양 이상');got=2;twFail=false;twHold();   // 30차 D6
- $('head').textContent='kit '+s.kit_head+' · '+tm(s.at)+' 갱신';shown=1;
+ $('head').textContent='kit '+(s.kit_head||'미측정')+' · '+tm(s.at)+' 갱신';shown=1;
  const q=s.request;$('req').textContent=q?(q.id+'  '+q.desc+(q.stale?' (오래 갱신 없음)':'')):(s.note||'');
  $('flow').innerHTML=s.stages.length?s.stages.map(x=>{const c=cls(ko(x.state));const k=c==='진행'?'cur':c==='실패'?'fail':'';
   const d=x.name==='요청'?iso(x.detail):ko(x.detail);

@@ -661,3 +661,34 @@ def test_plus_legend_tells_each_state_in_words(wc, tmp_path):
     assert "Codex · 작업 중" in o[0] and "Orchestrator · 완료" in o[0]           # 7번째 Agent 도 센다
     assert "Codex · 실행 기록 없음" in re.sub("<[^>]+>", "|", _run_page(wc, tmp_path, [{"t": _topo(agents=_seats())}], store={"twMode": "3d+"})[0]["legend"])
     assert "Claude · UNKNOWN" in o[1] and "Codex · UNKNOWN" in o[1] and "Worker · UNKNOWN" in o[1] and o[2] == ""
+
+
+@pytest.mark.parametrize("head,collab,prop", [("aaaa1111", "최신 보고", "1/1 현재 HEAD"), (None, "UNKNOWN", "UNKNOWN")])
+def test_failed_git_lookup_leaves_zones_unknown(wc, head, collab, prop):
+    """git 조회가 실패하면 협업은 «최신 보고», 전파는 «0/1 현재 HEAD» 로 확인한 것처럼 보였다."""
+    (wc.ROOT / ".ai-collab").mkdir()
+    (wc.ROOT / ".ai-collab" / "state.json").write_text(json.dumps({"requests": {"R9": {"status": "PARTIAL", "answered": {".ai-collab/reviews/R9.md": "b1"}}}}), encoding="utf-8")
+    (wc.ROOT / ".claude" / "logs" / "merge-to-target-runs.jsonl").write_text(json.dumps({"target": "A", "head": "aaaa1111", "status": "ok"}), encoding="utf-8")
+    git = lambda *a: None if not head else head if a == ("rev-parse", "HEAD") else "b1" if a[:1] == ("rev-parse",) else "" if a[0] == "status" else None
+    n = _nodes(wc.snapshot(git=git)["topology"])
+    assert (n["collab"]["state"], n["prop"]["state"]) == (collab, prop)
+
+
+def test_recorded_failure_keeps_the_zone_when_head_is_unknown(wc):
+    """성공 기록이 있는 다른 대상을 확인 못 한다고 기록된 실패까지 UNKNOWN 으로 가리지 않는다."""
+    (wc.ROOT / ".claude" / "logs" / "merge-to-target-runs.jsonl").write_text(
+        "\n".join(json.dumps({"target": t, "head": "aaaa1111", "status": st}) for t, st in (("A", "failed"), ("B", "ok"))), encoding="utf-8")
+    n = _nodes(wc.snapshot(git=_git(None))["topology"])["prop"]
+    assert (n["observed"], n["state"]) == (True, "실패 1개 · 미측정 1개")
+
+
+def test_header_says_unmeasured_when_head_is_unknown(wc):
+    assert "kit 미측정 ·" in wc.text_view(wc.snapshot(git=_git(None)))
+
+
+@needs_node
+@pytest.mark.parametrize("mode", ["2d", "3d", "3d+"])
+def test_failed_gate_zone_has_the_failure_color(wc, tmp_path, mode):
+    got = {s: re.match(r'<g class="tw-n ?([a-z]*)', _group(_run_page(wc, tmp_path, [{"t": _topo(gate={"state": s})}], store={"twMode": mode})[0]["html"], "gate")).group(1)
+           for s in wc._KIND.values() if s.startswith("실패") or s == "기존 실패만"}
+    assert got == {"실패(신규 회귀)": "bad", "실패(문법)": "bad", "실패(성능)": "bad", "기존 실패만": ""}

@@ -88,6 +88,24 @@ def test_all_done_and_propagated_enables_close(wc):
     assert s["complete"] is True and s["close_allowed"] is True
 
 
+@pytest.mark.parametrize("head,dirty,want", [("aaaa1111", None, "완료"), (None, "", "미측정")])
+def test_failed_git_lookup_is_not_measured(wc, head, dirty, want):
+    """git status 실패는 «변경 없음» 으로 보여 닫기가 켜졌고, HEAD 조회 실패는 대상이 «구버전 적용» 으로 보였다."""
+    _ledger(wc, [_req(status="done", verification="PASS")])
+    _runs(wc, [{"target": "A", "head": "aaaa1111", "status": "ok"}])
+    s = wc.snapshot(git=_git(head=head, dirty=dirty))
+    assert ([x["state"] for x in s["stages"] if x["name"] == "전파"], s["propagation"]["targets"][0]["state"], s["close_allowed"]) == ([wc.UNK], want, False)
+
+
+@pytest.mark.parametrize("head,dirty", [("aaaa1111", None), (None, "")])
+def test_recorded_failure_stays_visible_when_git_lookup_fails(wc, head, dirty):
+    """기록으로 확인된 전파 실패는 git 조회가 실패해도 미측정으로 덮지 않는다."""
+    _ledger(wc, [_req(status="done", verification="PASS")])
+    _runs(wc, [{"target": "A", "head": "aaaa1111", "status": "failed"}])
+    s = wc.snapshot(git=_git(head=head, dirty=dirty))
+    assert ([x["state"] for x in s["stages"] if x["name"] == "전파"], s["close_allowed"]) == ([wc.FAIL], False)
+
+
 @pytest.mark.parametrize("rows,dirty,verif", [
     ([{"target": "A", "head": "aaaa1111", "status": "failed"}], "", "PASS"),        # 전파 실패
     ([{"target": "A", "head": "old00000", "status": "ok"}], "", "PASS"),             # 구버전 적용
