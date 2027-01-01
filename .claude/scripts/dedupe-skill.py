@@ -13,7 +13,7 @@ ownership plugin 지정 (어느 plugin 이 소유):
 - 그 외 → 가장 많이 쓰는 plugin (혹은 명시 매핑)
 
 사용:
-  python dedupe-skill.py --scan              # 중복 리포트만
+  python dedupe-skill.py                     # 중복 리포트만 (기본)
   python dedupe-skill.py --apply             # 실제 REMOVE (.bak 폴더로 이동)
   python dedupe-skill.py --apply --unsafe    # 해시 다름도 REMOVE (경고 — 사용자 명시)
 

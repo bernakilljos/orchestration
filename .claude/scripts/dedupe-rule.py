@@ -5,7 +5,7 @@ dedupe-rule.py — 룰 중복 섹션 자동 축약 (SoT 참조로 교체).
 Operating Principles § 역할 분리 "1 규칙 = 1 SoT · 다른 파일은 [[참조]]" 적용.
 
 사용:
-  python dedupe-rule.py --dry           # 미리보기
+  python dedupe-rule.py                 # 미리보기 (기본)
   python dedupe-rule.py --apply         # 실제 적용 (.bak 백업)
   python dedupe-rule.py --pattern <k>   # 특정 패턴만
 
@@ -16,7 +16,7 @@ Operating Principles § 역할 분리 "1 규칙 = 1 SoT · 다른 파일은 [[�
 안전:
 - 섹션 헤더 (## 또는 ###) 매치 → body 끝 (다음 ## 또는 EOF) 까지
 - 50 chars 미만 body = skip (이미 참조로 축약된 것)
-- SoT 자체 파일은 skip
+- SoT 자체 파일과 상세본(*-kit.md)은 skip
 - 각 파일 .bak 자동 백업
 - 사용자 명시 "엔트로피 쫌 낮추자" 2026-10-16
 """
@@ -57,7 +57,7 @@ PATTERNS = {
         "sot_file": "best-practices.md",
         "sot_slug": "best-practices",
         "section_regex": r"^(#{2,3})\s+(멈춤\s*방지|사용자\s*액션\s*요구\s*금지|자동\s*우회\s*매트릭스)[^\n]*$",
-        "sot_desc": "§ 멈춤 방지 — 외부 의존 fail 시 자동 우회 (폴링·backoff·대안 도구)",
+        "sot_desc": "§ 멈춤 방지 (전문 `.claude/rules-ref/best-practices.md`) — 외부 의존 fail 시 자동 우회 (폴링·backoff·대안 도구)",
         "principle_ref": "Operating Principles § 2 '범위 lock' · § 3 '최소 변경'",
     },
 }
@@ -76,21 +76,34 @@ SKIP_FILES = {
 def _extract_section(text: str, section_regex: re.Pattern) -> list[tuple[int, int, str]]:
     """Return list of (start_line, end_line, section_title) tuples."""
     lines = text.split("\n")
+    # 코드 블록 안의 «# 주석» 은 제목이 아니다 — 빈 줄로 보고 제목을 찾는다 (줄 번호는 그대로)
+    heads, fence = [], ""
+    for ln in lines:
+        m = re.match(r"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})(.*)$", ln)
+        if fence:
+            heads.append("")
+            if m and m.group(1).startswith(fence) and not m.group(2).strip():
+                fence = ""
+        else:
+            heads.append("" if m else ln)
+            fence = m.group(1) if m else ""
+    def _end(rows: list[str], start: int, level: int) -> int:
+        """같거나 높은 수준의 다음 제목 줄, 없으면 파일 끝."""
+        return next((j for j in range(start + 1, len(rows)) if re.match(r"^#{1,%d}\s" % level, rows[j])), len(rows))
+
     results = []
     i = 0
     while i < len(lines):
-        m = section_regex.match(lines[i])
+        m = section_regex.match(heads[i])
         if m:
             start = i
             level = len(m.group(1))  # ## = 2, ### = 3
             title = m.group(0)
-            # find next ## or ### of same or higher level, or EOF
-            j = i + 1
-            while j < len(lines):
-                lm = re.match(r"^(#{1,%d})\s" % level, lines[j])
-                if lm and len(lm.group(1)) <= level:
-                    break
-                j += 1
+            j = _end(heads, start, level)
+            # 코드 블록을 빼고 본 끝과 그대로 본 끝이 다르면 어디까지가 절인지 확실하지 않다 → 건드리지 않는다
+            if j != _end(lines, start, level):
+                i += 1
+                continue
             # body = lines[start+1:j]
             body_text = "\n".join(lines[start + 1:j]).strip()
             if len(body_text) >= MIN_BODY_LEN:
@@ -111,11 +124,12 @@ def _build_replacement(title_line: str, pat_cfg: dict) -> str:
     )
 
 
-def process_file(path: Path, pat_key: str, pat_cfg: dict, apply: bool) -> tuple[int, list[str]]:
-    """Return (num_sections_rewritten, log_lines)."""
+def process_file(path: Path, pat_key: str, pat_cfg: dict, apply: bool, backed_up: set) -> tuple[int, list[str]]:
+    """Return (num_sections_rewritten, log_lines). backed_up = 이번 실행에서 이미 백업한 파일."""
     if path.name == pat_cfg["sot_file"]:
         return 0, []
-    if path.name in SKIP_FILES:
+    # *-kit.md = 공통 핵심본이 가리키는 상세본 — 줄이면 그 내용이 어디에도 남지 않는다
+    if path.name in SKIP_FILES or path.name.endswith("-kit.md"):
         return 0, []
     try:
         text = path.read_text(encoding="utf-8")
@@ -142,8 +156,10 @@ def process_file(path: Path, pat_key: str, pat_cfg: dict, apply: bool) -> tuple[
             lines[start:end] = replacement.rstrip("\n").split("\n")
 
     if apply:
-        bak = path.with_suffix(path.suffix + ".bak")
-        shutil.copy2(path, bak)
+        # 한 파일이 두 패턴에 걸려도 백업은 고치기 전 원본이어야 한다
+        if path not in backed_up:
+            shutil.copy2(path, path.with_suffix(path.suffix + ".bak"))
+            backed_up.add(path)
         path.write_text("\n".join(lines), encoding="utf-8")
         log.append(f"    → applied · .bak backup")
     else:
@@ -161,12 +177,12 @@ def main() -> int:
     patterns = PATTERNS if args.pattern == "all" else {args.pattern: PATTERNS[args.pattern]}
     total_files = 0
     total_sections = 0
-    all_logs = []
+    backed_up: set = set()
 
     for pat_key, pat_cfg in patterns.items():
         print(f"\n=== 패턴: {pat_key} (SoT: {pat_cfg['sot_file']}) ===")
         for p in sorted(RULES.glob("*.md")):
-            n, log = process_file(p, pat_key, pat_cfg, args.apply)
+            n, log = process_file(p, pat_key, pat_cfg, args.apply, backed_up)
             if n > 0:
                 total_files += 1
                 total_sections += n

@@ -473,13 +473,15 @@ def _png_size(png: str) -> tuple:
     w, h = struct.unpack(">II", head[16:24])
     if not w or not h:
         raise ValueError(f"크기가 0 인 PNG: {png}")
-    at, kind, data = 8, b"", b""
+    at, kind, data = 8, b"", bytearray()
     while kind != b"IEND":           # 조각마다 길이와 검사값을 맞춰 끝까지 온전한지 본다
         size = int.from_bytes(raw[at:at + 4], "big")
         kind, end = raw[at + 4:at + 8], at + 12 + size
         if len(raw) < end or zlib.crc32(raw[at + 4:end - 4]) != int.from_bytes(raw[end - 4:end], "big"):
             raise ValueError(f"쓰다 끊기거나 깨진 PNG: {png}")
-        at, data = end, data + (raw[at + 8:end - 4] if kind == b"IDAT" else b"")
+        if kind == b"IDAT":          # 이어 붙일 때마다 새로 복사하지 않는다 — 조각이 많은 큰 그림 1장에 4초가 걸리던 것
+            data += raw[at + 8:end - 4]
+        at = end
     try:
         pixels = zlib.decompress(data)
     except zlib.error:
@@ -665,21 +667,33 @@ def record_capture(product: str, sid: str, png: str, sha: str, viewport: str | N
     viewport 를 주지 않으면 이미지의 실제 크기 (1440x900 으로 적어 크기가 다른 그림이 «같은 조건» 이 되던 것).
     수정 반복 중인 화면에 크기를 밝히지 않은 다른 크기의 그림을 round 없이 기록하면 거부한다 — 그림 높이만 바뀌어도 횟수가 0 부터 다시 세어지던 것.
     resource_short = 자원이 모자라 이 회차에서 멈춤 (round 와 함께만 · 기록에 남아 compare·score 가 보완 대기로 본다).
-    01-02: 그림 속 글자 인식(최대 60초)은 잠금 밖에서 한다 — 잠근 채 돌려 5초만 기다리는 동시 기록이 거부되던 것. 잠근 뒤 조건과 그림 지문을 다시 본다."""
-    args = (product, sid, png, sha, viewport, state, masked, discover, env, round, restart, resource_short)
+    01-02: 그림이 온전한지·빈 그림인지 보는 것과 글자 인식(최대 60초)은 잠금 밖에서 한다 — 잠근 채 돌려 5초만 기다리는 동시 기록이 거부되던 것. 잠근 뒤 조건과 그림 지문을 다시 본다."""
+    _need_screen(product, sid)
+    digest, size = _sha256_file(png), "%dx%d" % _png_size(png)[:2]
+    args = (digest, size, product, sid, png, sha, viewport, state, masked, discover, env, round, restart, resource_short)
     out = _record_capture(None, *args)
-    return _record_capture((out["unread"], _personal_in_image(png)), *args) if "unread" in out else out
+    if out is not None:
+        return out
+    blank = _is_blank(png)           # 빈 그림인지 모르면(UNMEASURED) 글자를 읽는다 — 안 읽고 «없음» 으로 적던 것
+    return _record_capture((blank, "none" if blank is True else _personal_in_image(png)), *args)
 
 
 @_locked
-def _record_capture(read: tuple | None, product: str, sid: str, png: str, sha: str, viewport: str | None, state: str, masked: bool,
-                    discover: dict | None, env: dict | None, round: int | None, restart: str | None, resource_short: bool) -> dict:
-    """record_capture 의 잠금 안 부분 · read = (글자를 읽은 그림의 지문, 결과) — 아직 안 읽었으면 기록하지 않고 {"unread": 지문}."""
+def _need_screen(product: str, sid: str) -> None:
+    """잠금이 막혔는지와 등록된 화면인지를 그림보다 먼저 본다 (그림을 읽는 일은 잠금 밖 · record_capture)."""
+    if sid not in load_screens(product):
+        raise ValueError(f"화면 목록에 없는 ID {sid!r} — screens-add 먼저")
+
+
+@_locked
+def _record_capture(read: tuple | None, digest: str, size: str, product: str, sid: str, png: str, sha: str, viewport: str | None, state: str, masked: bool,
+                    discover: dict | None, env: dict | None, round: int | None, restart: str | None, resource_short: bool) -> dict | None:
+    """record_capture 의 잠금 안 부분 · digest·size = 잠그기 전에 본 그림의 지문과 크기 · read = (빈 그림 여부, 개인정보 확인 결과) — 아직 확인 전이면 기록하지 않고 None."""
     if sid not in load_screens(product):
         raise ValueError(f"화면 목록에 없는 ID {sid!r} — screens-add 먼저")
     guessed = viewport is None
     if guessed:
-        viewport = "%dx%d" % _png_size(png)[:2]
+        viewport = size
     if not re.fullmatch(r"\d{2,5}x\d{2,5}", viewport or ""):
         raise ValueError(f"viewport 는 <폭>x<높이> (got {viewport!r})")
     env = _render_env(env)
@@ -691,9 +705,6 @@ def _record_capture(read: tuple | None, product: str, sid: str, png: str, sha: s
         raise ValueError("--restart 는 이유를 적고 --round 없이 쓴다")
     if resource_short and round is None:
         raise ValueError("--resource-short 는 --round 와 함께 쓴다")
-    _png_size(png)
-    blank = _is_blank(png)           # 복사 전에 본다 — 읽지 못하는 그림이 기록 없이 PNG 폴더에 남던 것
-    digest = _sha256_file(png)
     cap = _pdir(product) / "captures.jsonl"
     recs = _jsonl(cap)
     same = [r for r in recs if (r.get("screen_id"), r.get("viewport"), r.get("state"), r.get("commit_sha")) == (sid, viewport, state, sha)]
@@ -707,11 +718,11 @@ def _record_capture(read: tuple | None, product: str, sid: str, png: str, sha: s
         raise ValueError(f"{sid} 는 다른 크기로 수정 반복 중 — 고친 뒤의 그림이면 --round N, 다른 크기를 새로 찍은 것이면 --viewport {viewport} 로 밝힌다")
     elif restart is None and any(r.get("screen_id") == sid and _view(r) == (viewport, state) and "round" in r for r in recs[_last_before(recs, sid, (viewport, state)):]):
         raise ValueError(f"{sid} ({viewport}·{state}) 는 수정 반복 중 — 재캡처면 --round N, 새 반복이면 --restart <이유>")
-    if blank is not True and read is None:        # 빈 그림인지 모르면(UNMEASURED) 읽는다 — 안 읽고 «없음» 으로 적던 것
-        return {"unread": digest}
-    if blank is not True and read[0] != digest:
+    if read is None:                 # 복사 전에 확인한다 — 읽지 못하는 그림이 기록 없이 PNG 폴더에 남던 것
+        return None
+    if _sha256_file(png) != digest:
         raise ValueError(f"{sid} 그림이 확인하는 사이에 바뀜 — 기록하지 않음 · 다시 실행")
-    personal = "none" if blank is True else read[1]
+    blank, personal = read
     if personal == "found":          # R800: 표시(--masked)가 아니라 그림을 보고 막는다 · 읽은 값은 알리지 않는다
         raise ValueError(f"{sid} 그림에 전화·주민·카드번호로 보이는 글이 있어 저장하지 않음 — 시험 데이터로 바꾸거나 가린 뒤 다시 찍는다")
     dst_dir = _png_root() / _safe(product) / _safe(sha)

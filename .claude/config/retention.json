@@ -48,6 +48,8 @@
      "_why": "12-26 20시 영역0: tests/conftest.py 가 만들고 pytest_sessionfinish 에서만 지움 · 강제 종료분 89개 · 게이트 상한 3시간이라 3일은 쓰는 중과 겹치지 않음"},
     {"name": "강제 종료된 시험의 작업본 목록 폴더", "type": "max_age_days", "base": "TEMP", "glob": "orch-test-claims-[a-z0-9_][a-z0-9_][a-z0-9_][a-z0-9_][a-z0-9_][a-z0-9_][a-z0-9_][a-z0-9_]", "days": 3,
      "_why": "2027-01-02 영역0: tests/conftest.py 가 만들고 atexit 에서만 지움 · 강제 종료분 빈 폴더 10개 · 게이트 상한 3시간이라 3일은 쓰는 중과 겹치지 않음"},
+    {"name": "옛 화면 목록 잠금 파일", "type": "max_age_days", "base": "TEMP", "glob": "orch-screens-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].lock", "days": 3,
+     "_why": "2027-01-02 영역0: 12-30 에 design-gate.py 가 잠금을 TEMP 에 두던 판이 남긴 빈 파일 2,609개 · 지금은 기록 폴더의 .screens.lock 하나라 새로 생기지 않음"},
     {"name": "재현 실행 잠금 (끝난 것)", "type": "max_age_days", "base": "PROJECT", "glob": ".claude/state/repro-locks/*.lock", "days": 3,
      "_why": "12-26 20:46 영역4 #7: real_repair_chain.py 가 재현마다 빈 잠금 파일을 만들고 정리 규칙이 없어 26개 누적(3일+ 4개) · 재현 1회는 분 단위라 3일은 쓰는 중과 겹치지 않음 · merge-locks 와 같은 종류"},
     {"name": "원자 쓰기 중 강제 종료 임시 파일 (state)", "type": "max_age_days", "base": "PROJECT", "glob": ".claude/state/*.tmp.[0-9][0-9][0-9]*", "days": 3,

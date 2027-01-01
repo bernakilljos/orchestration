@@ -271,3 +271,20 @@ def test_claim_test_folders_left_by_killed_runs(tmp_path):
         os.utime(tmp / name, (at, at))
     r = _run(proj, tmp)
     assert (r.returncode, sorted(p.name for p in tmp.iterdir())) == (0, ["orch-test-claims-5pnzm9bo", "orch-test-claims-my-own-notes"]), r.stdout + r.stderr
+
+
+def test_old_screen_lock_files_are_collected_after_3_days(tmp_path):
+    """2027-01-02 영역0: 잠금을 TEMP 에 두던 옛 design-gate.py 가 남긴 orch-screens-*.lock 2,609개에 정리 규칙이 없었다."""
+    proj, tmp = tmp_path / "proj", tmp_path / "temp"
+    (proj / ".claude" / "config").mkdir(parents=True)
+    (proj / ".claude" / "state").mkdir()
+    tmp.mkdir()
+    rules = json.loads((ROOT / ".claude" / "config" / "retention.json").read_text(encoding="utf-8"))
+    rules["rules"] = [r for r in rules["rules"] if "orch-screens" in r.get("glob", "")]
+    (proj / ".claude" / "config" / "retention.json").write_text(json.dumps(rules, ensure_ascii=False), encoding="utf-8")
+    for name, days in (("orch-screens-0123456789ab.lock", 4), ("orch-screens-ba9876543210.lock", 2), ("orch-screens-my-notes.lock", 4)):
+        (tmp / name).touch()
+        at = time.time() - days * 86400
+        os.utime(tmp / name, (at, at))
+    r = _run(proj, tmp)
+    assert (r.returncode, sorted(p.name for p in tmp.iterdir())) == (0, ["orch-screens-ba9876543210.lock", "orch-screens-my-notes.lock"]), r.stdout + r.stderr

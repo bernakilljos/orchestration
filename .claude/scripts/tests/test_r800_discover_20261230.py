@@ -806,6 +806,22 @@ def test_slow_text_reading_does_not_hold_the_record_lock(tmp_path, dg, monkeypat
     assert sorted(r.get("round") or 0 for r in _captures(tmp_path)) == [0, 1, 2, 3, 4]
 
 
+@pytest.mark.parametrize("slow", ["_is_blank", "_png_size"])
+def test_slow_picture_check_does_not_hold_the_record_lock(tmp_path, dg, monkeypatch, slow):
+    """01-02: 큰 그림을 살펴보는 일(온전한지·빈 그림인지)이 잠금 안에서 두 번 돌아 동시 기록이 더 많이 거부됐다."""
+    from concurrent.futures import ThreadPoolExecutor
+    _policy(tmp_path, monkeypatch)
+    m, png = dg
+    sid = m.add_screen("p", "route", "/home", file="a.html")["id"]
+    m.record_capture("p", sid, str(png), "abc1234", env=ENV)
+    real = getattr(m, slow)
+    monkeypatch.setattr(m, slow, lambda p: time.sleep(3) or real(p))
+    monkeypatch.setattr(m, "_personal_in_image", lambda p: "none")
+    with ThreadPoolExecutor(4) as ex:
+        done = list(ex.map(lambda n: m.record_capture("p", sid, _shot(tmp_path, n), "abc1234", env=ENV, round=n), range(1, 5)))
+    assert all(r["recorded"] for r in done)
+
+
 def test_picture_changed_while_it_was_being_read_is_not_recorded(tmp_path, dg, monkeypatch):
     import shutil
     _policy(tmp_path, monkeypatch)

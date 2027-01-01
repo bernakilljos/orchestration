@@ -3,6 +3,7 @@
 격리: kit·대상 모두 tmp_path (비Git 배포 = KIT_MERGE_WORKTREE). 역검증: PROP_MERGE_PATH 로 옛 판을 불러 같은 시험을 돌린다."""
 import importlib.util
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -290,3 +291,55 @@ def test_target_modified_kit_only_copy_handed_to_target(env):
     run("--apply")
     man = json.loads((tgt / ".claude/state/kit-merge-manifest.json").read_text(encoding="utf-8"))
     assert ".claude/rules/later-kit.md" not in man
+
+
+_DEDUPE = Path(os.environ.get("DEDUPE_RULE_PATH") or _S / "dedupe-rule.py")
+
+
+def _dedupe_apply(tmp_path, files):
+    rules = tmp_path / ".claude" / "rules"
+    rules.mkdir(parents=True)
+    for name, txt in files.items():
+        (rules / name).write_text(txt, encoding="utf-8", newline="\n")
+    r = subprocess.run([sys.executable, "-X", "utf8", str(_DEDUPE), "--apply"], capture_output=True, timeout=60,
+                       env=dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path)))
+    assert r.returncode == 0, r.stderr.decode("utf-8", "replace")
+    return rules
+
+
+def test_dedupe_rule_backup_keeps_original_when_two_patterns_hit(tmp_path):
+    """한 파일이 두 패턴에 걸리면 두 번째 백업이 이미 고친 내용으로 첫 백업을 덮어, 첫 절이 어디에도 안 남았다."""
+    src = "# r\n\n## 검증 의무\n" + "ORIG-A " * 20 + "\n\n## 공통화 우선\n" + "ORIG-B " * 20 + "\n"
+    rules = _dedupe_apply(tmp_path, {"two.md": src})
+    assert "ORIG-" not in (rules / "two.md").read_text(encoding="utf-8")
+    assert (rules / "two.md.bak").read_text(encoding="utf-8") == src
+
+
+def test_dedupe_rule_leaves_kit_detail_document(tmp_path):
+    """상세본(*-kit.md)의 절은 핵심본에 없다 — 핵심본 참조로 바꾸면 내용이 사라진다."""
+    src = "# d\n\n## 거짓 보고 안티 패턴\n" + "DETAIL " * 20 + "\n"
+    rules = _dedupe_apply(tmp_path, {"no-false-report-kit.md": src, "other.md": src})
+    assert "DETAIL" not in (rules / "other.md").read_text(encoding="utf-8")
+    assert (rules / "no-false-report-kit.md").read_text(encoding="utf-8") == src
+
+
+def test_dedupe_rule_does_not_cut_inside_code_block(tmp_path):
+    """코드 블록 안의 «# 주석» 을 다음 제목으로 보고 절을 중간에서 잘라 여는 울타리만 지웠다 — 끝이 확실하지 않으면 그대로 둔다."""
+    src = "# r\n\n## 검증 의무\n" + "BODY " * 20 + "\n````bash\n```\n# comment\n## 공통화 우선\n" + "echo " * 20 + "\n````\n\n## 다음 절\nKEEP\n"
+    assert (_dedupe_apply(tmp_path, {"code.md": src}) / "code.md").read_text(encoding="utf-8") == src
+
+
+@pytest.mark.parametrize("line,cut", [("``` echo ``` 형태로 쓴다", True), ("    ```", True), ("```", False)])
+def test_dedupe_rule_keeps_following_section(tmp_path, line, cut):
+    """울타리가 아닌 줄(인라인 코드·4칸 들여쓰기)을 여는 울타리로 보거나 블록이 안 닫혀도 다음 절은 지우지 않는다."""
+    src = "# r\n\n## 검증 의무\n" + "BODY " * 20 + "\n" + line + "\n\n## 다음 절\nKEEP\n"
+    out = (_dedupe_apply(tmp_path, {"f.md": src}) / "f.md").read_text(encoding="utf-8")
+    assert out.endswith("## 다음 절\nKEEP\n") and ("BODY" not in out) is cut
+
+
+@pytest.mark.parametrize("block,mark", [("- ```bash\n  ls\n  ```", "```"), ("1. ~~~\n   ls\n   ~~~", "~~~"), ("<!--\n```\n-->", "```")])
+def test_dedupe_rule_misread_fence_never_removes_next_section(tmp_path, block, mark):
+    """목록 줄에서 여는 블록은 닫는 줄이 여는 줄로 읽혀 다음 제목이 가려졌고, 다음 절까지 지웠다."""
+    src = "# r\n\n## 검증 의무\n" + "BODY " * 20 + "\n" + block + "\n\n## 다음 절\nKEEP\n\n" + mark + "bash\nx\n" + mark + "\n\n## 끝\nEND\n"
+    out = (_dedupe_apply(tmp_path, {"f.md": src}) / "f.md").read_text(encoding="utf-8")
+    assert "## 다음 절\nKEEP\n" in out and out.endswith("## 끝\nEND\n")
