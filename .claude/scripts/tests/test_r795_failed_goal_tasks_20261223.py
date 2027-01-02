@@ -139,3 +139,92 @@ def test_cleanup_error_rolls_back_whole_transition(tmp_path, monkeypatch, why):
         assert c.execute("SELECT status FROM goals WHERE goal_id=?", (g,)).fetchone()[0] == "PENDING"
         assert c.execute("SELECT COUNT(*) FROM goal_transitions WHERE goal_id=? AND to_status='FAILED'", (g,)).fetchone()[0] == 0
     assert set(_status(sup).values()) == {"pending"}
+
+
+def _goal_status(sup):
+    with sqlite3.connect(str(sup.DB)) as c:
+        return dict(c.execute("SELECT goal_id, status FROM goals"))
+
+
+def _first_goal_cannot_fail(tmp_path, monkeypatch):
+    """첫 goal 은 시간 초과인데 딸린 작업 정리가 거부되고(그 goal 만의 오류), 둘째는 독립 goal 인 임시 DB."""
+    sup = _sup(tmp_path, monkeypatch)
+    bad = sup.create_goal("정리가 실패할 goal")
+    good = sup.create_goal("독립 goal")
+    _task(sup, bad, "bad-t", "pending")
+    with sqlite3.connect(str(sup.DB)) as c:
+        c.execute("UPDATE goals SET created_at=created_at-200000 WHERE goal_id=?", (bad,))
+        c.execute("CREATE TRIGGER deny BEFORE UPDATE ON tasks WHEN OLD.task_id='bad-t' BEGIN SELECT RAISE(ABORT, 'denied'); END")
+    return sup, bad, good
+
+
+def test_one_goal_db_error_does_not_stop_independent_goal(tmp_path, monkeypatch):
+    """2027-01-02 R795 검토(961a1ddb): 한 goal 의 전환이 DB 오류로 실패하면 전체 루프가 끝나 뒤의 독립 goal 이 멈췄다."""
+    sup, bad, good = _first_goal_cannot_fail(tmp_path, monkeypatch)
+    res = sup.advance_all_pending()
+    assert (_goal_status(sup), _status(sup)["bad-t"], res["advanced"]["FAILED"], [e["goal_id"] for e in res["errors"]]) == (
+        {bad: "PENDING", good: "PLANNING"}, "pending", 0, [bad])
+
+
+def test_cli_reports_goal_error_with_exit_1(tmp_path, monkeypatch, capsys):
+    """일부만 실패해도 성공(0)으로 끝나지 않고, 표준 오류의 마지막 줄에 실패한 goal 과 원문이 남는다 (훅·10분 루프가 그 줄을 기록)."""
+    sup, bad, _good = _first_goal_cannot_fail(tmp_path, monkeypatch)
+    rc = sup.main(["supervisor.py", "advance-all"])
+    last = capsys.readouterr().err.strip().splitlines()[-1:]
+    assert (rc, [f"#{bad}" in x and "denied" in x for x in last]) == (1, [True])
+
+
+def test_dry_run_changes_nothing_and_has_no_error(tmp_path, monkeypatch):
+    sup, bad, good = _first_goal_cannot_fail(tmp_path, monkeypatch)
+    res = sup.advance_all_pending(dry_run=True)
+    assert (_goal_status(sup), res["errors"]) == ({bad: "PENDING", good: "PENDING"}, [])
+
+
+@pytest.mark.parametrize("fault", ["full", "readonly", "locked"])
+def test_shared_db_fault_stops_the_run(tmp_path, monkeypatch, fault):
+    """디스크 가득·읽기 전용·잠금은 모든 goal 에 걸리는 장애 — 다음 goal 로 넘어가며 반복하지 않고 종전처럼 오류로 끝난다."""
+    sup = _sup(tmp_path, monkeypatch)
+    for i in range(3):
+        sup.create_goal(f"goal {i}")
+    calls = []
+
+    def fail(goal_id, *a, **k):
+        calls.append(goal_id)
+        e = sqlite3.OperationalError(fault)
+        e.sqlite_errorcode = {"full": sqlite3.SQLITE_FULL, "readonly": sqlite3.SQLITE_READONLY, "locked": sqlite3.SQLITE_BUSY}[fault]
+        raise e
+    monkeypatch.setattr(sup, "advance", fail)
+    with pytest.raises(sqlite3.OperationalError):
+        sup.advance_all_pending()
+    assert len(calls) == 1
+
+
+def _two_running(tmp_path, monkeypatch):
+    sup = _sup(tmp_path, monkeypatch)
+    ids = [sup.create_goal(f"실행 중 {i}") for i in range(2)]
+    for g in ids:
+        assert sup.advance(g, "PLANNING") and sup.advance(g, "RUNNING")
+        assert sup._release_claim(g, sup._try_claim_goal(g))      # claim 칸을 미리 만들고 비워 둔다
+    return sup, ids
+
+
+def test_claim_db_fault_is_not_reported_as_success(tmp_path, monkeypatch):
+    """설계 134회차: 선점(claim)의 DB 장애를 «다른 실행자가 처리 중» 으로 삼켜 오류 없이 종료 코드 0 으로 끝났다 (실제 읽기 전용 파일)."""
+    sup, _ids = _two_running(tmp_path, monkeypatch)
+    sup.DB.chmod(0o444)
+    try:
+        with pytest.raises(sqlite3.OperationalError, match="readonly"):
+            sup.advance_all_pending()
+    finally:
+        sup.DB.chmod(0o644)
+
+
+def test_claim_error_of_one_goal_is_recorded_and_next_runs(tmp_path, monkeypatch):
+    sup, (bad, good) = _two_running(tmp_path, monkeypatch)
+    with sqlite3.connect(str(sup.DB)) as c:
+        c.execute("CREATE TRIGGER deny BEFORE UPDATE OF executor_claim_by ON goals WHEN OLD.goal_id=%d "
+                  "BEGIN SELECT RAISE(ABORT, 'denied'); END" % bad)
+    ran = []
+    monkeypatch.setattr(sup, "execute_goal", lambda gid, owner_token=None: ran.append(gid) or {})
+    res = sup.advance_all_pending()
+    assert ([e["goal_id"] for e in res["errors"]], ran) == ([bad], [good])

@@ -99,6 +99,12 @@ def test_supervisor_branch_still_logs_transition(tmp_path):
     assert rc == 0 and '"RUNNING": 1' in log
 
 
+def test_supervisor_branch_logs_failure(tmp_path):
+    """2027-01-02 R795(961a1ddb): 일부 goal 이 실패해 종료 코드가 1 이면 그 원인과, 그래도 진행한 goal 의 전환을 둘 다 남긴다."""
+    rc, log = _run_supervisor(tmp_path, "import sys\nprint('{\"PENDING\": 1}', flush=True)\nprint('goal #7 denied', file=sys.stderr)\nsys.exit(1)\n", limit="30")
+    assert (rc, "rc=1 · goal #7 denied" in log, '"PENDING": 1' in log) == (0, True, True)
+
+
 def test_supervisor_limit_does_not_cut_normal_work(tmp_path):
     """기본 상한은 작업 1개의 정상 최대(실행 180초 + 검증 120초)보다 길다 · 잘못된 값이면 기본값으로 실행한다."""
     src = (HOOKS / "stop-six-guards.sh").read_text(encoding="utf-8")

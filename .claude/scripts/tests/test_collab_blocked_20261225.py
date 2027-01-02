@@ -5,6 +5,7 @@
 import importlib.util
 import json
 import os
+import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -228,13 +229,43 @@ def test_running_dispatch_is_not_offered_again(rl, tmp_path, monkeypatch, new_re
     monkeypatch.setattr(rl, "_dev_backlog", lambda *a, **k: [])
     monkeypatch.setattr(rl, "_memory_state", lambda: "normal")
     monkeypatch.setattr(rl, "_usage_state", lambda: "normal")
-    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s1")      # 없으면 배정을 거부한다 (GitHub CI 에는 이 값이 없다)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s2")      # Stop 세션(s1)과 다른 세션의 배정도 뺀다 · 없으면 배정을 거부한다 (GitHub CI)
     assert rl.cmd_dispatch("start", "R798#collab", agent="subagent:aaaa", lane="read") == 0
     if new_review:
         _doc(rl, "reviews", "R798", -1)
     stop = {"session_id": "s1", "hook_event_name": "Stop", "background_tasks": [{"id": "g", "type": "shell", "status": "running", "command": "python gate-isolated.py"}]}
     said = rl.independent_next(stop, {"requests": []})
     assert (LINES[0] in said, LINES[2] in said) == (offered, True)
+
+
+@pytest.mark.parametrize("remote_age_min, excluded", [(60, True), (-1, False)])
+def test_remote_only_review_reopens_running_blocked_and_held(rl, tmp_path, monkeypatch, remote_age_min, excluded):
+    """01-02 설계 점검 132회차: 게이트 중에는 리뷰 병합을 미루므로 새 판정이 원격(origin/main)에만 있다 — 로컬 문서 수정 시각만 보면 «그대로» 로 읽혀 안내에서 빠졌다."""
+    def git(*a, **env):
+        return subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=", *a],
+                              check=True, capture_output=True, text=True, env={**os.environ, **env}).stdout.strip()
+    git("init", "-q")
+    _doc(rl, "reviews", "R798", 600)
+    git("add", ".ai-collab/reviews/R798.md")
+    git("commit", "-q", "-m", "old")
+    old = git("rev-parse", "HEAD")
+    doc = tmp_path / ".ai-collab" / "reviews" / "R798.md"
+    before = doc.read_bytes()
+    doc.write_bytes(before + b"new verdict\n")
+    at = (datetime.now(timezone.utc) - timedelta(minutes=remote_age_min)).isoformat()
+    git("commit", "-q", "-am", "new", GIT_COMMITTER_DATE=at, GIT_AUTHOR_DATE=at)
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    git("update-ref", "HEAD", old)
+    doc.write_bytes(before)
+    _doc(rl, "reviews", "R798", 600)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s1")
+    assert rl.cmd_dispatch("start", "R798#collab", agent="a", lane="read") == 0
+    running = "R798#collab" in rl._collab_running()
+    rl.DISPATCH_LOG.unlink()
+    _end(rl, "R798#collab", HARD)
+    blocked = "R798#collab" in rl.dispatch_recent_blocked()
+    held = "R798#collab" in rl._held_now({"held": {"R798#collab": {"reason": HARD, "at": datetime.now(timezone.utc).timestamp() - 1}}}, view=False)
+    assert (running, blocked, held) == (excluded,) * 3
 
 
 @pytest.mark.parametrize("path, old_kept", [("invalid", True), ("release", False)])

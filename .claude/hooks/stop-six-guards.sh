@@ -43,7 +43,10 @@ if [ "${1:-}" = "--supervisor" ]; then
   #   (Windows 의 timeout.exe 는 다른 명령이라 --version 으로 가린다 · 없으면 종전대로 상한 없이)
   SUP_LIM="${SIX_GUARDS_SUPERVISOR_TIMEOUT_S:-21600}"; case "$SUP_LIM" in ""|*[!0-9]*) SUP_LIM=21600 ;; esac
   SUP_TO=""; timeout --version </dev/null >/dev/null 2>&1 && SUP_TO="timeout -k 5 $SUP_LIM"
-  SUP_ADV=$($SUP_TO "$PY" -X utf8 "$ROOT/.claude/scripts/lib/supervisor.py" advance-all 2>/dev/null | grep -oE '"(PENDING|PLANNING|RUNNING)":[[:space:]]*[1-9][0-9]*' | head -1 || true)
+  SUP_RC=0; SUP_OUT=$($SUP_TO "$PY" -X utf8 "$ROOT/.claude/scripts/lib/supervisor.py" advance-all 2>&1) || SUP_RC=$?
+  # R795 (01-02): 종전엔 표준 오류를 버리고 파이프라인 실패를 무시해 실패가 어디에도 안 남았다 → 마지막 줄만 기록 (차단은 하지 않음 · 124·137 = 위 시간 상한)
+  case "$SUP_RC" in 0|124|137) ;; *) echo "[$(date '+%F %T')] Supervisor 실패 rc=$SUP_RC · $(printf '%s\n' "$SUP_OUT" | tail -1 | cut -c1-600)" >> "$ROOT/.claude/logs/six-guards.log" 2>/dev/null || true ;; esac
+  SUP_ADV=$(printf '%s\n' "$SUP_OUT" | grep -oE '"(PENDING|PLANNING|RUNNING)":[[:space:]]*[1-9][0-9]*' | head -1 || true)
   [ -n "$SUP_ADV" ] && echo "[$(date '+%F %T')] Supervisor 자동 전환 $SUP_ADV" >> "$ROOT/.claude/logs/six-guards.log" 2>/dev/null
   exit 0
 fi

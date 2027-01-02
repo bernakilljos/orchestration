@@ -428,7 +428,7 @@ def main():
                     log_msg(f"supervisor advance-all: OK · {result.stdout[:200]}")
                 else:
                     step_failures.append(f"supervisor advance-all rc={result.returncode}")
-                    log_msg(f"supervisor advance-all FAIL rc={result.returncode}: {(result.stderr or result.stdout)[:200]}", "WARN")
+                    log_msg(f"supervisor advance-all FAIL rc={result.returncode}: {(result.stderr or result.stdout).strip()[-400:]}", "WARN")   # 원인은 끝줄에 있다 (앞부분은 Traceback 머리말)
         except Exception as e:
             log_msg(f"supervisor advance-all exception: {e}", "WARN")
 

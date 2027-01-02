@@ -28,6 +28,7 @@ CLI:
 """
 from __future__ import annotations
 import argparse
+import functools
 import json
 import os
 import re
@@ -3669,9 +3670,32 @@ def _collab_docs_same(rid: str, at: float) -> bool:
     return 0 < _collab_docs_mtime(rid) <= at
 
 
+@functools.lru_cache(maxsize=1)
+def _collab_remote_times(root: str, _bucket: int) -> dict:
+    """받아 둔 origin/main 에만 있는 지시·리뷰 커밋의 요청별 가장 늦은 시각 {"R798": epoch} (네트워크 접속 없음).
+    원격 추적 브랜치가 없거나 git 실패 = {} (로컬 문서 시각만으로 판정 · 종전 동작). 한 번의 Stop 에서 항목마다 부르므로 10초만 재사용."""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "--no-optional-locks", "-C", root, "log", "--format=@%ct", "--name-only", "HEAD..refs/remotes/origin/main",
+                            "--", ".ai-collab/requests", ".ai-collab/reviews"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    out, at = {}, 0.0
+    for ln in r.stdout.splitlines() if r.returncode == 0 else ():
+        if re.fullmatch(r"@\d+", ln):
+            at = float(ln[1:])
+        elif ln.endswith(".md"):
+            rid = ln.rsplit("/", 1)[-1][:-3]
+            out[rid] = max(out.get(rid, 0.0), at)
+    return out
+
+
 def _collab_docs_mtime(rid: str) -> float:
-    """그 지시·리뷰 문서의 가장 늦은 수정 시각 · 문서가 하나도 없음 = 0 · 조회 실패 = inf (바뀐 것으로 봄 · 숨기지 않는 쪽)."""
-    last = 0.0
+    """그 지시·리뷰 문서의 가장 늦은 수정 시각 · 문서가 하나도 없음 = 0 · 조회 실패 = inf (바뀐 것으로 봄 · 숨기지 않는 쪽).
+    아직 병합하지 않은 원격 판정은 로컬 파일에 없으므로 그 커밋 시각도 함께 본다 (01-02 설계 점검 132회차 · 게이트 중에는 병합을 미룬다)."""
+    import time
+    last = _collab_remote_times(str(ROOT), int(time.monotonic() // 10)).get(rid, 0.0)
     for kind in ("requests", "reviews"):
         try:
             last = max(last, (ROOT / ".ai-collab" / kind / f"{rid}.md").stat().st_mtime)

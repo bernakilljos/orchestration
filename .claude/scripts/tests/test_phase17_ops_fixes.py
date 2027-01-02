@@ -115,7 +115,7 @@ def test_loop_substep_nonzero_rc_not_masked(tmp_path, monkeypatch):
     m = _load_loop(tmp_path, monkeypatch)
     monkeypatch.setattr(m, "reap_stuck_orphans", lambda: 0)
     monkeypatch.setattr(m.subprocess, "run",
-                        lambda argv, **k: subprocess.CompletedProcess(argv, 3 if "advance-all" in argv else 0, "", "에러 원문"))
+                        lambda argv, **k: subprocess.CompletedProcess(argv, 3 if "advance-all" in argv else 0, "", "Traceback 머리말\n" * 40 + "에러 원문"))
     assert m.main() == 2
     log = (tmp_path / "loop.log").read_text(encoding="utf-8")
     assert "advance-all FAIL rc=3" in log and "에러 원문" in log

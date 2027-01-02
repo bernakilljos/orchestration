@@ -225,6 +225,13 @@ def advance(goal_id: int, to_status: str, reason: str = "", actor: str = "superv
     return True
 
 
+def _one_goal_db_error(e: sqlite3.Error) -> bool:
+    """그 goal 만의 DB 오류인가 (제약 위반·SQL 오류). 디스크 가득·잠금·읽기 전용·입출력·손상, 그리고 번호를 모르는 오류는
+    모든 goal 에 걸릴 수 있는 장애로 보고 False (2027-01-02 R795 961a1ddb)."""
+    code = getattr(e, "sqlite_errorcode", None)
+    return code is not None and (code & 0xFF) in (1, 19)          # SQLITE_ERROR · SQLITE_CONSTRAINT
+
+
 def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
                         trigger_source: str = "") -> dict:
     """모든 미완료 goal 을 다음 상태로 자동 진행 + 실제 실행 (2026-10-27 사용자 지시 "무인 자율").
@@ -237,10 +244,12 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
     - GENERAL workflow + source_ref=verify: → 자동 verify
     - GENERAL workflow + goal_tasks (decompose 완료): auto_execute 시 execute_goal 호출
     - 중복 실행 방지: 원자적 claim (DB UPDATE WHERE rowcount)
+    - 한 goal 만의 DB 오류는 errors 에 남기고 다음 goal 을 계속한다 · DB 전체 장애는 그대로 올려 이번 실행을 끝낸다
     """
     ensure_schema()
     advanced = {"PENDING": 0, "PLANNING": 0, "RUNNING": 0, "REPAIRING": 0, "FAILED": 0, "BLOCKED": 0}
     details = []
+    errors = []          # 이번 실행에서 DB 오류로 진행하지 못한 goal (실패한 거래만 되돌려짐 · 앞서 커밋된 전환은 남음 · 다음 주기에 다시 시도)
     executed_goals = []  # auto_execute 실행 goal_id 목록
     skipped_scheduler_only = 0  # scheduler_only goal 가 trigger != scheduler 로 skip 된 수
     with sqlite3.connect(str(DB)) as c:
@@ -276,24 +285,40 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
             continue
         details.append({"goal_id": row[0], "action": "queue", "score": score, "why": why})
         rows.append(row)
+
+    def _each(step, items) -> None:
+        for item in items:
+            try:
+                step(*item)
+            except sqlite3.Error as e:
+                if not _one_goal_db_error(e):
+                    if errors and hasattr(e, "add_note"):
+                        e.add_note(f"DB 전체 장애로 중단: {e} · 앞서 실패한 goal: " + ", ".join(f"#{x['goal_id']} {x['error']}" for x in errors))
+                    raise
+                errors.append({"goal_id": item[0], "error": f"{type(e).__name__}: {e}"[:200]})
+                details.append({"goal_id": item[0], "action": f"error({errors[-1]['error']})"})
+
     # R317: 해결 시험이 통과된 재발 REPAIR 는 대기(BLOCKED)에서 재개해 같은 주기에 VERIFIED (대기 중 12h 시간 초과로 버리지 않음)
-    for goal_id, source_ref in blocked_repair:
+    def _resume_repair(goal_id, source_ref) -> None:
         imp = _repair_rule_verdict(source_ref[len("rule:"):], goal_id)
         if imp and not dry_run and advance(goal_id, "RUNNING", f"개선 #{imp} 해결 시험 통과 → 재개", "supervisor:auto"):
             advance(goal_id, "VERIFIED", f"개선 #{imp} 해결 시험 통과 기록(VERIFIED) 확인", "supervisor:auto")
             details.append({"goal_id": goal_id, "from": "BLOCKED", "to": "VERIFIED", "improvement": imp})
-    for goal_id, status, wtype, source_ref, timeout_h, created_at, priority in rows:
+    _each(_resume_repair, blocked_repair)
+
+    def _advance_one(goal_id, status, wtype, source_ref, timeout_h, created_at, priority) -> None:
+        nonlocal skipped_scheduler_only
         # 2026-10-27 trigger_source 격리 (사용자 지시 "실행 주체 식별 격리")
         if source_ref and source_ref.startswith("scheduler_only:"):
             if trigger_source != "scheduler":
                 skipped_scheduler_only += 1
-                continue
+                return
         if timeout_h and (now - created_at) > timeout_h * 3600:
             if not dry_run:
                 advance(goal_id, "FAILED", f"timeout {timeout_h}h 초과", "supervisor:auto")
             advanced["FAILED"] += 1
             details.append({"goal_id": goal_id, "action": "FAILED(timeout)"})
-            continue
+            return
         # 긴급 goal 은 이 주기 안에 RUNNING 까지 진행 → 아래 실행 분기로 (whitelist·승인 게이트·claim 은 execute_goal 그대로)
         while priority and not dry_run and status in ("PENDING", "PLANNING"):
             next_status = _next_status_hook(status, wtype, source_ref, goal_id, dry_run)
@@ -304,7 +329,7 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
         # 2026-10-30 Phase 12: self-heal 이벤트 진행 중인 REPAIRING goal 은 단순 재시도 X (heal-tick 이 처리)
         if status == "REPAIRING" and _heal_active(goal_id):
             details.append({"goal_id": goal_id, "action": "skip(self_heal_event_active)"})
-            continue
+            return
         next_status = _next_status_hook(status, wtype, source_ref, goal_id, dry_run)
         if next_status:
             if not dry_run:
@@ -312,7 +337,7 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
                         _HOOK_REASON.pop(goal_id, "") or f"auto advance from {status}", "supervisor:auto")
             advanced[status] = advanced.get(status, 0) + 1
             details.append({"goal_id": goal_id, "from": status, "to": next_status})
-            continue
+            return
         # 2026-10-27 사용자 지시 "RUNNING 상태에서 execute 자동 호출"
         # GENERAL workflow + RUNNING + goal_tasks 있음 + auto_execute → execute_goal
         if status == "RUNNING" and wtype == "GENERAL" and auto_execute and not dry_run:
@@ -323,7 +348,7 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
                     exec_result = execute_goal(goal_id, owner_token=tok)   # 61차: task 마다 소유 확인 (상실 시 남은 task 중단)
                 if _lk.lost or not _claim_owned(goal_id, tok):
                     details.append({"goal_id": goal_id, "action": "skip(claim 소유 상실 — 다른 실행자 소유 · 결과 상태 기록 안 함)"})
-                    continue
+                    return
                 executed_goals.append({"goal_id": goal_id, "executed": exec_result.get("executed", 0),
                                        "verified": exec_result.get("verified", 0),
                                        "failed": exec_result.get("failed", 0)})
@@ -361,7 +386,9 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
                 advance(goal_id, "FAILED", f"auto repair exhausted {retry}/{max_r}", "supervisor:auto")
                 details.append({"goal_id": goal_id, "from": "REPAIRING", "to": "FAILED",
                                 "reason": "repair_exhausted"})
-    return {"advanced": advanced, "details": details, "executed_goals": executed_goals,
+
+    _each(_advance_one, rows)
+    return {"advanced": advanced, "details": details, "errors": errors, "executed_goals": executed_goals,
             "skipped_scheduler_only": skipped_scheduler_only,
             "trigger_source": trigger_source or "unspecified",
             "timestamp": now}
@@ -493,31 +520,29 @@ def _try_claim_goal(goal_id: int, worker_id: str = "supervisor:auto", lease_s: i
     """원자적 claim (2026-10-27 사용자 지시 "원자적 claim · lease · 만료 복구").
     goals 테이블에 executor_claim_by / executor_claim_at 추가 · UPDATE WHERE rowcount 로 race 방지.
     lease_s 초과 claim 은 stale 로 간주 · 다른 워커가 take-over 가능 (만료 복구).
-    반환: True = claim 성공 · False = 이미 다른 워커가 처리 중."""
+    반환: 토큰(참) = claim 성공 · "" = 이미 다른 워커가 처리 중. DB 오류는 올린다 — "" 로 삼키면 잠금·읽기 전용 장애가
+    «다른 워커가 처리 중» 으로 보여 advance-all 이 오류 없이 끝났다 (2027-01-02 R795 961a1ddb)."""
     import sqlite3 as _s
     import uuid as _uuid
     now = int(time.time())
     stale_cutoff = now - lease_s
     # 54차 검토: 소유 토큰 — 같은 worker_id 를 여러 프로세스가 써도 claim 마다 고유 (해제는 자기 토큰일 때만)
     token = "%s#%d-%s" % (worker_id, os.getpid(), _uuid.uuid4().hex[:10])
-    try:
-        with _s.connect(str(DB), timeout=10, isolation_level="IMMEDIATE") as c:
-            # 컬럼 lazy add (idempotent)
-            cols = [r[1] for r in c.execute("PRAGMA table_info(goals)").fetchall()]
-            if "executor_claim_by" not in cols:
-                c.execute("ALTER TABLE goals ADD COLUMN executor_claim_by TEXT")
-            if "executor_claim_at" not in cols:
-                c.execute("ALTER TABLE goals ADD COLUMN executor_claim_at INTEGER DEFAULT 0")
-            # UPDATE WHERE claim 없음 또는 stale · rowcount 로 결과 확인
-            cur = c.execute(
-                "UPDATE goals SET executor_claim_by=?, executor_claim_at=? "
-                "WHERE goal_id=? AND (executor_claim_by IS NULL OR executor_claim_by='' "
-                "OR executor_claim_at < ?)",
-                (token, now, goal_id, stale_cutoff)
-            )
-            return token if cur.rowcount == 1 else ""   # 55차: 토큰 자체를 반환 (참/거짓 의미는 종전과 같음 · 전역 보관 X)
-    except Exception:
-        return ""
+    with _s.connect(str(DB), timeout=10, isolation_level="IMMEDIATE") as c:
+        # 컬럼 lazy add (idempotent)
+        cols = [r[1] for r in c.execute("PRAGMA table_info(goals)").fetchall()]
+        if "executor_claim_by" not in cols:
+            c.execute("ALTER TABLE goals ADD COLUMN executor_claim_by TEXT")
+        if "executor_claim_at" not in cols:
+            c.execute("ALTER TABLE goals ADD COLUMN executor_claim_at INTEGER DEFAULT 0")
+        # UPDATE WHERE claim 없음 또는 stale · rowcount 로 결과 확인
+        cur = c.execute(
+            "UPDATE goals SET executor_claim_by=?, executor_claim_at=? "
+            "WHERE goal_id=? AND (executor_claim_by IS NULL OR executor_claim_by='' "
+            "OR executor_claim_at < ?)",
+            (token, now, goal_id, stale_cutoff)
+        )
+        return token if cur.rowcount == 1 else ""   # 55차: 토큰 자체를 반환 (참/거짓 의미는 종전과 같음 · 전역 보관 X)
 
 
 def _release_claim(goal_id: int, token=None) -> bool:
@@ -1556,8 +1581,12 @@ def main(argv):
             if i + 1 < len(argv):
                 trigger = argv[i + 1]
         result = advance_all_pending(dry_run=dry, trigger_source=trigger)
-        print(json.dumps(result, ensure_ascii=False, indent=2))
-        return 0
+        print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)
+        failed = result.get("errors") or []
+        if failed:            # 일부 실패 = 성공(0) 아님 · 부르는 쪽(Stop 훅·10분 루프)이 표준 오류의 마지막 줄을 기록한다
+            print(f"[supervisor] goal {len(failed)}건 진행 실패 (나머지는 처리함): "
+                  + " | ".join(f"#{x['goal_id']} {x['error']}" for x in failed[:3]), file=sys.stderr)
+        return 1 if failed else 0
     if cmd == "summary":
         print(json.dumps(status_summary(), ensure_ascii=False, indent=2))
         return 0
