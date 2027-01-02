@@ -199,13 +199,14 @@ def test_review_lines_written_by_pending_lines_are_read(rl, tmp_path, monkeypatc
     assert rl._collab_pending_lines() == [written[0][2:]]
 
 
-def test_non_r_ids_are_read_and_can_be_blocked(rl, tmp_path):
+def test_non_r_ids_are_read_and_can_be_blocked(rl, tmp_path, monkeypatch):
     """01-02 설계 점검 101회차: 협업 ID 는 R 번호만이 아니다 (ai-collab-report._RID · L001 꼴 지시서) — 읽기·막힘 제외·막힘 유지가 같은 꼴을 쓴다."""
     state = tmp_path / ".claude" / "state"
     state.mkdir(parents=True)
     lines = ["지시 L001: 미처리 → 읽고 실행 (`.ai-collab/requests/L001.md`)", "지시 AB12: 미처리 → 읽고 실행 (`.ai-collab/requests/AB12.md`)"]
     (state / "ai-collab-pending.json").write_text(json.dumps({"ok": True, "at": datetime.now(timezone.utc).isoformat(), "lines": ["- " + x for x in lines]}, ensure_ascii=False), encoding="utf-8")
     _doc(rl, "requests", "L001", 600)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s1")      # 없으면 배정을 거부한다 (GitHub CI 에는 이 값이 없다)
     assert rl.cmd_dispatch("start", "L001#collab", agent="claude", lane="read") == 0      # 안내가 시키는 기록 명령이 이 ID 를 받는다
     assert rl._CID_RX.fullmatch("L001@abcd1234")      # 지시서의 세부 항목 후보도 같은 명령으로 기록한다
     rl.DISPATCH_LOG.unlink()
@@ -227,6 +228,7 @@ def test_running_dispatch_is_not_offered_again(rl, tmp_path, monkeypatch, new_re
     monkeypatch.setattr(rl, "_dev_backlog", lambda *a, **k: [])
     monkeypatch.setattr(rl, "_memory_state", lambda: "normal")
     monkeypatch.setattr(rl, "_usage_state", lambda: "normal")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s1")      # 없으면 배정을 거부한다 (GitHub CI 에는 이 값이 없다)
     assert rl.cmd_dispatch("start", "R798#collab", agent="subagent:aaaa", lane="read") == 0
     if new_review:
         _doc(rl, "reviews", "R798", -1)
