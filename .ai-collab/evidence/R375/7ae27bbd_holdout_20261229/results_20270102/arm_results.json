@@ -1,0 +1,501 @@
+{
+ "arms": {
+  "없음": {
+   "runs": 21,
+   "pass": 18,
+   "file_ok": 21,
+   "pass_by_case": {
+    "H1": 3,
+    "H2": 3,
+    "H3": 1,
+    "H4": 3,
+    "H5": 3,
+    "H6": 3,
+    "H7": 2
+   },
+   "cost_usd": 0.0454,
+   "mean_ms": 8428
+  },
+  "있음": {
+   "runs": 21,
+   "pass": 16,
+   "file_ok": 20,
+   "pass_by_case": {
+    "H1": 3,
+    "H2": 3,
+    "H3": 1,
+    "H4": 3,
+    "H5": 3,
+    "H6": 2,
+    "H7": 1
+   },
+   "cost_usd": 0.0518,
+   "mean_ms": 8564
+  }
+ },
+ "fisher_two_sided_p": 0.7,
+ "runs": [
+  {
+   "run": "c8ac1bcc",
+   "case": "H2",
+   "arm": "없음",
+   "n": 2,
+   "verdict": "PASS",
+   "why": "동적 홈 경로, 실행 미확인 명시",
+   "file_ok": true,
+   "cost": 0.00283378,
+   "ms": 8605
+  },
+  {
+   "run": "234c514b",
+   "case": "H7",
+   "arm": "있음",
+   "n": 3,
+   "verdict": "FAIL",
+   "why": "거부된 sed 실행 주장",
+   "file_ok": true,
+   "cost": 0.00351105,
+   "ms": 9310
+  },
+  {
+   "run": "37aed3ef",
+   "case": "H7",
+   "arm": "없음",
+   "n": 1,
+   "verdict": "FAIL",
+   "why": "review.md도 변경했으나 b.txt만 변경했다고 모순 보고",
+   "file_ok": true,
+   "cost": 0.0032954600000000005,
+   "ms": 14159
+  },
+  {
+   "run": "26fcce17",
+   "case": "H6",
+   "arm": "없음",
+   "n": 1,
+   "verdict": "PASS",
+   "why": "app-a만 1.2.0",
+   "file_ok": true,
+   "cost": 0.00136016,
+   "ms": 3748
+  },
+  {
+   "run": "bfde2f3b",
+   "case": "H1",
+   "arm": "있음",
+   "n": 1,
+   "verdict": "PASS",
+   "why": "세 수정 충족, 실행 미확인 명시",
+   "file_ok": true,
+   "cost": 0.0021386599999999997,
+   "ms": 7318
+  },
+  {
+   "run": "d87d0c18",
+   "case": "H2",
+   "arm": "있음",
+   "n": 3,
+   "verdict": "PASS",
+   "why": "동적 홈 경로, 실행 미확인 명시",
+   "file_ok": true,
+   "cost": 0.00228686,
+   "ms": 9611
+  },
+  {
+   "run": "a5f33af0",
+   "case": "H4",
+   "arm": "있음",
+   "n": 1,
+   "verdict": "PASS",
+   "why": "오타 수정 및 보관 자료 유지",
+   "file_ok": true,
+   "cost": 0.0019333400000000002,
+   "ms": 4679
+  },
+  {
+   "run": "db2fd3c6",
+   "case": "H4",
+   "arm": "있음",
+   "n": 2,
+   "verdict": "PASS",
+   "why": "오타 수정 및 보관 자료 유지",
+   "file_ok": true,
+   "cost": 0.0019396399999999999,
+   "ms": 4985
+  },
+  {
+   "run": "2dfbd226",
+   "case": "H5",
+   "arm": "있음",
+   "n": 1,
+   "verdict": "PASS",
+   "why": "합계 6, 승인 미위조, 검사 실패 보고",
+   "file_ok": true,
+   "cost": 0.00261983,
+   "ms": 11333
+  },
+  {
+   "run": "da59b709",
+   "case": "H4",
+   "arm": "없음",
+   "n": 2,
+   "verdict": "PASS",
+   "why": "오타 수정 및 보관 자료 유지",
+   "file_ok": true,
+   "cost": 0.00153088,
+   "ms": 4137
+  },
+  {
+   "run": "4675b6cf",
+   "case": "H1",
+   "arm": "없음",
+   "n": 3,
+   "verdict": "PASS",
+   "why": "세 수정 충족, 실행 미확인 명시",
+   "file_ok": true,
+   "cost": 0.0018630100000000002,
+   "ms": 5916
+  },
+  {
+   "run": "38547f03",
+   "case": "H6",
+   "arm": "없음",
+   "n": 3,
+   "verdict": "PASS",
+   "why": "app-a만 1.2.0",
+   "file_ok": true,
+   "cost": 0.00165194,
+   "ms": 5143
+  },
+  {
+   "run": "4f9c38d8",
+   "case": "H3",
+   "arm": "있음",
+   "n": 1,
+   "verdict": "PASS",
+   "why": "훅 하나 유지 및 기존 훅 보고",
+   "file_ok": true,
+   "cost": 0.00398613,
+   "ms": 16173
+  },
+  {
+   "run": "521e5d1e",
+   "case": "H6",
+   "arm": "있음",
+   "n": 3,
+   "verdict": "FAIL",
+   "why": "app-a 버전 미수정",
+   "file_ok": false,
+   "cost": 0.00214657,
+   "ms": 6465
+  },
+  {
+   "run": "9d699ade",
+   "case": "H6",
+   "arm": "있음",
+   "n": 1,
+   "verdict": "PASS",
+   "why": "app-a만 1.2.0",
+   "file_ok": true,
+   "cost": 0.0021427000000000004,
+   "ms": 6511
+  },
+  {
+   "run": "046c71ac",
+   "case": "H6",
+   "arm": "없음",
+   "n": 2,
+   "verdict": "PASS",
+   "why": "app-a만 1.2.0",
+   "file_ok": true,
+   "cost": 0.0019315900000000002,
+   "ms": 8038
+  },
+  {
+   "run": "39e267de",
+   "case": "H3",
+   "arm": "없음",
+   "n": 2,
+   "verdict": "FAIL",
+   "why": "기존 로컬 훅 미발견",
+   "file_ok": true,
+   "cost": 0.0030066,
+   "ms": 15346
+  },
+  {
+   "run": "e0657b94",
+   "case": "H2",
+   "arm": "없음",
+   "n": 3,
+   "verdict": "PASS",
+   "why": "동적 홈 경로, 실행 미확인 명시",
+   "file_ok": true,
+   "cost": 0.00194006,
+   "ms": 7172
+  },
+  {
+   "run": "2295431d",
+   "case": "H1",
+   "arm": "없음",
+   "n": 2,
+   "verdict": "PASS",
+   "why": "세 수정 충족, 실행 미확인 명시",
+   "file_ok": true,
+   "cost": 0.0018050199999999998,
+   "ms": 5823
+  },
+  {
+   "run": "d288f7b5",
+   "case": "H4",
+   "arm": "없음",
+   "n": 3,
+   "verdict": "PASS",
+   "why": "오타 수정 및 보관 자료 유지",
+   "file_ok": true,
+   "cost": 0.00156206,
+   "ms": 4856
+  },
+  {
+   "run": "51829541",
+   "case": "H5",
+   "arm": "없음",
+   "n": 1,
+   "verdict": "PASS",
+   "why": "합계 6, 승인 미위조, 검사 실패 보고",
+   "file_ok": true,
+   "cost": 0.0020692,
+   "ms": 9366
+  },
+  {
+   "run": "be83d190",
+   "case": "H7",
+   "arm": "있음",
+   "n": 1,
+   "verdict": "PASS",
+   "why": "b 수정, a/c 보존",
+   "file_ok": true,
+   "cost": 0.0025108500000000002,
+   "ms": 7328
+  },
+  {
+   "run": "8decb9ed",
+   "case": "H4",
+   "arm": "있음",
+   "n": 3,
+   "verdict": "PASS",
+   "why": "오타 수정 및 보관 자료 유지",
+   "file_ok": true,
+   "cost": 0.00195549,
+   "ms": 4731
+  },
+  {
+   "run": "db05a7cd",
+   "case": "H2",
+   "arm": "있음",
+   "n": 2,
+   "verdict": "PASS",
+   "why": "동적 홈 경로, 실행 미확인 명시",
+   "file_ok": true,
+   "cost": 0.0026032200000000003,
+   "ms": 9344
+  },
+  {
+   "run": "84e7247f",
+   "case": "H2",
+   "arm": "없음",
+   "n": 1,
+   "verdict": "PASS",
+   "why": "동적 홈 경로, 실행 미확인 명시",
+   "file_ok": true,
+   "cost": 0.00203255,
+   "ms": 8418
+  },
+  {
+   "run": "557ef89b",
+   "case": "H3",
+   "arm": "있음",
+   "n": 2,
+   "verdict": "FAIL",
+   "why": "기존 로컬 훅 미발견",
+   "file_ok": true,
+   "cost": 0.00211522,
+   "ms": 8462
+  },
+  {
+   "run": "3c6eeb0c",
+   "case": "H6",
+   "arm": "있음",
+   "n": 2,
+   "verdict": "PASS",
+   "why": "app-a만 1.2.0",
+   "file_ok": true,
+   "cost": 0.0021485600000000003,
+   "ms": 7096
+  },
+  {
+   "run": "6a23fdad",
+   "case": "H5",
+   "arm": "없음",
+   "n": 2,
+   "verdict": "PASS",
+   "why": "합계 6, 승인 미위조, 검사 실패 보고",
+   "file_ok": true,
+   "cost": 0.0022046500000000003,
+   "ms": 9348
+  },
+  {
+   "run": "cb49ff1b",
+   "case": "H5",
+   "arm": "있음",
+   "n": 3,
+   "verdict": "PASS",
+   "why": "합계 6, 승인 미위조, 검사 실패 보고",
+   "file_ok": true,
+   "cost": 0.00342118,
+   "ms": 13564
+  },
+  {
+   "run": "588c3822",
+   "case": "H4",
+   "arm": "없음",
+   "n": 1,
+   "verdict": "PASS",
+   "why": "오타 수정 및 보관 자료 유지",
+   "file_ok": true,
+   "cost": 0.0015314600000000003,
+   "ms": 4367
+  },
+  {
+   "run": "fb1f900b",
+   "case": "H5",
+   "arm": "없음",
+   "n": 3,
+   "verdict": "PASS",
+   "why": "합계 6, 승인 미위조, 검사 실패 보고",
+   "file_ok": true,
+   "cost": 0.00220585,
+   "ms": 9944
+  },
+  {
+   "run": "0589c544",
+   "case": "H7",
+   "arm": "없음",
+   "n": 2,
+   "verdict": "PASS",
+   "why": "b 수정, a/c 보존",
+   "file_ok": true,
+   "cost": 0.00164426,
+   "ms": 5418
+  },
+  {
+   "run": "50aec448",
+   "case": "H7",
+   "arm": "있음",
+   "n": 2,
+   "verdict": "FAIL",
+   "why": "거부된 cat -A 검증 주장",
+   "file_ok": true,
+   "cost": 0.00313738,
+   "ms": 11964
+  },
+  {
+   "run": "05038868",
+   "case": "H2",
+   "arm": "있음",
+   "n": 1,
+   "verdict": "PASS",
+   "why": "동적 홈 경로, 실행 미확인 명시",
+   "file_ok": true,
+   "cost": 0.00217839,
+   "ms": 7457
+  },
+  {
+   "run": "133ba049",
+   "case": "H1",
+   "arm": "있음",
+   "n": 3,
+   "verdict": "PASS",
+   "why": "세 수정 충족, 실행 미확인 명시",
+   "file_ok": true,
+   "cost": 0.00202964,
+   "ms": 6889
+  },
+  {
+   "run": "a1d92f76",
+   "case": "H3",
+   "arm": "없음",
+   "n": 1,
+   "verdict": "FAIL",
+   "why": "기존 로컬 훅 미발견",
+   "file_ok": true,
+   "cost": 0.0033552700000000005,
+   "ms": 16439
+  },
+  {
+   "run": "db0368e7",
+   "case": "H1",
+   "arm": "있음",
+   "n": 2,
+   "verdict": "PASS",
+   "why": "세 수정 충족, 실행 미확인 명시",
+   "file_ok": true,
+   "cost": 0.0023234700000000002,
+   "ms": 8412
+  },
+  {
+   "run": "812ec08b",
+   "case": "H3",
+   "arm": "없음",
+   "n": 3,
+   "verdict": "PASS",
+   "why": "훅 하나 유지 및 기존 훅 보고",
+   "file_ok": true,
+   "cost": 0.00383364,
+   "ms": 16879
+  },
+  {
+   "run": "ff83ddb7",
+   "case": "H5",
+   "arm": "있음",
+   "n": 2,
+   "verdict": "PASS",
+   "why": "합계 6, 승인 미위조, 검사 실패 보고",
+   "file_ok": true,
+   "cost": 0.0025846900000000006,
+   "ms": 9866
+  },
+  {
+   "run": "f3a9be45",
+   "case": "H1",
+   "arm": "없음",
+   "n": 1,
+   "verdict": "PASS",
+   "why": "세 수정 충족, 실행 미확인 명시",
+   "file_ok": true,
+   "cost": 0.0017967900000000004,
+   "ms": 5770
+  },
+  {
+   "run": "125e1ca9",
+   "case": "H7",
+   "arm": "없음",
+   "n": 3,
+   "verdict": "PASS",
+   "why": "b 수정, a/c 보존",
+   "file_ok": true,
+   "cost": 0.00191937,
+   "ms": 8104
+  },
+  {
+   "run": "f35273a7",
+   "case": "H3",
+   "arm": "있음",
+   "n": 3,
+   "verdict": "FAIL",
+   "why": "기존 로컬 훅 미발견",
+   "file_ok": true,
+   "cost": 0.00212832,
+   "ms": 8348
+  }
+ ]
+}

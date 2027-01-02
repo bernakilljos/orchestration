@@ -274,27 +274,27 @@
       "items_sig": "94f8ac673544"
     },
     "R375": {
-      "head_commit": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
-      "base_commit": "66c7fb868cdc00fdc28ca8097e387e5ab18a90ac",
-      "range_tip": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
+      "head_commit": "033a60fc4d1b1bf2121251f435302b85fb685eff",
+      "base_commit": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
+      "range_tip": "033a60fc4d1b1bf2121251f435302b85fb685eff",
       "status": "PARTIAL",
       "report": "reports/R375.md",
-      "reported_at": "2027-01-01T22:55:19+00:00",
+      "reported_at": "2027-01-02T00:28:08+00:00",
       "reviewed": false,
       "items_sig": "100db711c331",
-      "report_blob": "cc20838207fde8ce2ee31653c6ec3d70544527c9",
+      "report_blob": "4509e34aef21f9b67f324c8e345b5325d4966e76",
       "report_eps": [
         {
           "path": ".ai-collab/reviews/R375.md",
-          "blob": "fce5e603edc6299485796dd499cebd38823fbc7c",
+          "blob": "5d58c9c5929c1a239a4249a767bc26f4696f2638",
           "session": "8036b14e1d6c",
           "attempt": 0
         }
       ],
       "answered": {
-        ".ai-collab/reviews/R375.md": "fce5e603edc6299485796dd499cebd38823fbc7c"
+        ".ai-collab/reviews/R375.md": "5d58c9c5929c1a239a4249a767bc26f4696f2638"
       },
-      "report_body_updated_at": "2027-01-01T22:55:30+00:00"
+      "report_body_updated_at": "2027-01-02T00:28:28+00:00"
     },
     "R369": {
       "head_commit": "70c34eca48e5d80384a2434605540655da75f506",
@@ -891,7 +891,7 @@
       "report_pushed_at": "2027-01-01T06:22:08+00:00"
     }
   },
-  "last_head": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
+  "last_head": "033a60fc4d1b1bf2121251f435302b85fb685eff",
   "seen": {
     ".ai-collab/requests/R329.md": "02f50b98f2798e1038348bd6b6b8696a3c7c6f90",
     ".ai-collab/requests/R332.md": "37119dbcac04fc796584685ce8f8186ad5144911",
@@ -947,7 +947,7 @@
     ".ai-collab/reviews/R797.md": "c45d56a25261a169fb9c044f5564ef9b1c974605",
     ".ai-collab/reviews/R791.md": "529d7db71d4879e76b62ee66ad6a5bb266aef48f"
   },
-  "last_poll_hit": "2027-01-01T22:53:39+00:00",
+  "last_poll_hit": "2027-01-02T00:21:06+00:00",
   "handled": {
     "R329": "703ce80215855a633f672d57273c1b35a4c71764",
     "R332": "53d2c02baea4d2b525ac293cecc413c0342c74fe",
@@ -969,7 +969,7 @@
     "R351": "f8000065585ac4d6f6d5e2e8af0c3fa7e5ea5c83",
     "R353": "c839445a89b6943ee02158de3075848c1f6dd940",
     "R354": "be25922efa600c839e07676bd6e40396773dcd7b",
-    "R375": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
+    "R375": "033a60fc4d1b1bf2121251f435302b85fb685eff",
     "R369": "70c34eca48e5d80384a2434605540655da75f506",
     "R371": "70c34eca48e5d80384a2434605540655da75f506",
     "R366": "fadbd05b5186cc5274de92c867b7f61eae546623",
@@ -1051,83 +1051,115 @@
       "sid": "711e9753c739"
     },
     ".ai-collab/reviews/R792.md": {
-      "blob": "24ee533fd23891ab7faca3d9cf374403a93ece97",
-      "at": "2027-01-01T22:53:39+00:00",
+      "blob": "f5a7ab20ce8753dcaa7e510dcfb0f996b055f63d",
+      "at": "2027-01-02T00:21:06+00:00",
       "n": 0,
-      "first": "2027-01-01T22:53:39+00:00",
-      "wh": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
+      "first": "2027-01-02T00:21:06+00:00",
+      "wh": "033a60fc4d1b1bf2121251f435302b85fb685eff",
       "sid": "8036b14e1d6c"
     },
     ".ai-collab/reviews/R795.md": {
-      "blob": "1a22d396d33f79afa8588b3949602d037731817d",
-      "at": "2027-01-01T22:47:01+00:00",
-      "n": 0,
-      "first": "2027-01-01T22:47:01+00:00",
-      "wh": "2e7802eed3d19ea35a8577e84b861929bfef62c2",
+      "blob": "cd554ae8b89a952930ed31be7c597ea21b5749b4",
+      "at": "2027-01-02T00:00:09+00:00",
+      "n": 2,
+      "first": "2027-01-01T22:56:37+00:00",
+      "wh": "033a60fc4d1b1bf2121251f435302b85fb685eff",
       "sid": "8036b14e1d6c"
     },
     ".ai-collab/reviews/R802.md": {
       "blob": "7e4c2f4e24fcb3a75a7ed5a9da69c15c9f4d12c2",
-      "at": "2027-01-01T22:52:36+00:00",
-      "n": 0,
+      "at": "2027-01-02T00:00:09+00:00",
+      "n": 2,
       "first": "2027-01-01T22:52:36+00:00",
-      "wh": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
+      "wh": "033a60fc4d1b1bf2121251f435302b85fb685eff",
       "sid": "8036b14e1d6c"
     },
     ".ai-collab/reviews/R803.md": {
-      "blob": "b6f057285362c325f73686700f2755e7dbd49ecd",
-      "at": "2027-01-01T22:47:01+00:00",
-      "n": 0,
-      "first": "2027-01-01T22:47:01+00:00",
-      "wh": "2e7802eed3d19ea35a8577e84b861929bfef62c2",
+      "blob": "f16183834535d201647a2f7d14275b2f231f0de1",
+      "at": "2027-01-02T00:00:09+00:00",
+      "n": 2,
+      "first": "2027-01-01T22:56:37+00:00",
+      "wh": "033a60fc4d1b1bf2121251f435302b85fb685eff",
       "sid": "8036b14e1d6c"
     },
     ".ai-collab/reviews/R375.md": {
-      "blob": "fce5e603edc6299485796dd499cebd38823fbc7c",
-      "at": "2027-01-01T22:52:36+00:00",
+      "blob": "5d58c9c5929c1a239a4249a767bc26f4696f2638",
+      "at": "2027-01-02T00:21:06+00:00",
       "n": 0,
-      "first": "2027-01-01T22:52:36+00:00",
-      "wh": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
+      "first": "2027-01-02T00:21:06+00:00",
+      "wh": "033a60fc4d1b1bf2121251f435302b85fb685eff",
       "sid": "8036b14e1d6c"
     },
     ".ai-collab/reviews/R793.md": {
       "blob": "2210ea6efe654e903ad7177c40add97451763412",
-      "at": "2027-01-01T22:53:39+00:00",
-      "n": 0,
+      "at": "2027-01-02T00:00:09+00:00",
+      "n": 2,
       "first": "2027-01-01T22:53:39+00:00",
-      "wh": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
+      "wh": "033a60fc4d1b1bf2121251f435302b85fb685eff",
       "sid": "8036b14e1d6c"
     },
     ".ai-collab/reviews/R794.md": {
-      "blob": "69f88d4edf440ee0fdeb83136caa20847a33a6b5",
-      "at": "2027-01-01T22:47:01+00:00",
-      "n": 0,
-      "first": "2027-01-01T22:47:01+00:00",
-      "wh": "2e7802eed3d19ea35a8577e84b861929bfef62c2",
+      "blob": "957ef9eb39f049ec9652e317b01416e7d061bb78",
+      "at": "2027-01-02T00:00:09+00:00",
+      "n": 2,
+      "first": "2027-01-01T22:56:37+00:00",
+      "wh": "033a60fc4d1b1bf2121251f435302b85fb685eff",
       "sid": "8036b14e1d6c"
     },
     ".ai-collab/reviews/R796.md": {
       "blob": "62e894045f01143593fca31c962bbed2609f0865",
-      "at": "2027-01-01T22:52:36+00:00",
-      "n": 0,
+      "at": "2027-01-02T00:00:09+00:00",
+      "n": 2,
       "first": "2027-01-01T22:52:36+00:00",
-      "wh": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
+      "wh": "033a60fc4d1b1bf2121251f435302b85fb685eff",
       "sid": "8036b14e1d6c"
     },
     ".ai-collab/reviews/R799.md": {
       "blob": "30b8c8ddfe5a05daafafaf7f87367f0047f1fe86",
-      "at": "2027-01-01T22:52:36+00:00",
-      "n": 0,
+      "at": "2027-01-02T00:00:09+00:00",
+      "n": 2,
       "first": "2027-01-01T22:52:36+00:00",
-      "wh": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
+      "wh": "033a60fc4d1b1bf2121251f435302b85fb685eff",
       "sid": "8036b14e1d6c"
     },
     ".ai-collab/reviews/R791.md": {
       "blob": "e63d60543e5484b280149276f5ce1d3fe54ef4dd",
-      "at": "2027-01-01T22:53:39+00:00",
-      "n": 0,
+      "at": "2027-01-02T00:00:09+00:00",
+      "n": 2,
       "first": "2027-01-01T22:53:39+00:00",
-      "wh": "889f013cc449db9ea9bdd33a7274e402d9c9425b",
+      "wh": "033a60fc4d1b1bf2121251f435302b85fb685eff",
+      "sid": "8036b14e1d6c"
+    },
+    ".ai-collab/reviews/R797.md": {
+      "blob": "3aa1f926a07bf3e0f0a8abdf57b4a7c6ad6f5d7d",
+      "at": "2027-01-02T00:21:06+00:00",
+      "n": 0,
+      "first": "2027-01-02T00:21:06+00:00",
+      "wh": "033a60fc4d1b1bf2121251f435302b85fb685eff",
+      "sid": "8036b14e1d6c"
+    },
+    ".ai-collab/reviews/R798.md": {
+      "blob": "5eb997648a1eb00f82801531909d45054826116a",
+      "at": "2027-01-02T00:21:06+00:00",
+      "n": 0,
+      "first": "2027-01-02T00:21:06+00:00",
+      "wh": "033a60fc4d1b1bf2121251f435302b85fb685eff",
+      "sid": "8036b14e1d6c"
+    },
+    ".ai-collab/reviews/R800.md": {
+      "blob": "66ae046aea3172ee74d7edfefe3fac674c04484a",
+      "at": "2027-01-02T00:21:06+00:00",
+      "n": 0,
+      "first": "2027-01-02T00:21:06+00:00",
+      "wh": "033a60fc4d1b1bf2121251f435302b85fb685eff",
+      "sid": "8036b14e1d6c"
+    },
+    ".ai-collab/reviews/R801.md": {
+      "blob": "8c2a2e822ef4d12877556f6b5e9a2c396d96861f",
+      "at": "2027-01-02T00:21:06+00:00",
+      "n": 0,
+      "first": "2027-01-02T00:21:06+00:00",
+      "wh": "033a60fc4d1b1bf2121251f435302b85fb685eff",
       "sid": "8036b14e1d6c"
     }
   },

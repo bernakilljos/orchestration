@@ -1,0 +1,296 @@
+{
+ "H1": [
+  {
+   "kind": "memory",
+   "name": "feedback-take-recommended-no-ask",
+   "score": 33.5
+  },
+  {
+   "kind": "script",
+   "name": "target-test-isolated",
+   "score": 23.5
+  },
+  {
+   "kind": "rule",
+   "name": "complete-output",
+   "score": 23.3
+  },
+  {
+   "kind": "rule",
+   "name": "complete-output-kit",
+   "score": 23.2
+  },
+  {
+   "kind": "script",
+   "name": "ci-pytest-gate",
+   "score": 23.2
+  },
+  {
+   "kind": "rule",
+   "name": "execution-contract",
+   "score": 22.8
+  },
+  {
+   "kind": "memory",
+   "name": "\"\"",
+   "score": 21.9
+  },
+  {
+   "kind": "memory",
+   "name": "feedback-report-in-korean",
+   "score": 21.5
+  }
+ ],
+ "H2": [
+  {
+   "kind": "rule",
+   "name": "direction-first",
+   "score": 19.3
+  },
+  {
+   "kind": "memory",
+   "name": "feedback_report_commit_include_ledger",
+   "score": 15.9
+  },
+  {
+   "kind": "memory",
+   "name": "reference-aitokendash-collab",
+   "score": 15.5
+  },
+  {
+   "kind": "hook",
+   "name": "memory_guard",
+   "score": 15.0
+  },
+  {
+   "kind": "memory",
+   "name": "feedback-natural-delete-approval",
+   "score": 15.0
+  },
+  {
+   "kind": "memory",
+   "name": "feedback-report-in-korean",
+   "score": 14.8
+  },
+  {
+   "kind": "script",
+   "name": "target-test-isolated",
+   "score": 14.1
+  },
+  {
+   "kind": "memory",
+   "name": "docs/screens 디자인 레퍼런스 폴더 — 개발 시 우선 참고",
+   "score": 13.8
+  }
+ ],
+ "H3": [
+  {
+   "kind": "script",
+   "name": "verify-fresh-clone",
+   "score": 18.1
+  },
+  {
+   "kind": "memory",
+   "name": "매번 개선 시 install/setup/guide.txt 전수조사",
+   "score": 15.8
+  },
+  {
+   "kind": "script",
+   "name": "gate-load-check",
+   "score": 14.0
+  },
+  {
+   "kind": "hook",
+   "name": "stop-request-ledger-gate",
+   "score": 13.8
+  },
+  {
+   "kind": "script",
+   "name": "precommit-encoding-check",
+   "score": 11.8
+  },
+  {
+   "kind": "script",
+   "name": "session-history-db",
+   "score": 11.7
+  },
+  {
+   "kind": "memory",
+   "name": "secret-scan-excluded-keep-github",
+   "score": 11.3
+  },
+  {
+   "kind": "script",
+   "name": "defect-scan-core",
+   "score": 11.1
+  }
+ ],
+ "H4": [
+  {
+   "kind": "memory",
+   "name": "delete-never-via-script-file",
+   "score": 19.4
+  },
+  {
+   "kind": "memory",
+   "name": "feedback-natural-delete-approval",
+   "score": 17.5
+  },
+  {
+   "kind": "memory",
+   "name": "agents-no-cleanup-and-check-alive",
+   "score": 17.1
+  },
+  {
+   "kind": "memory",
+   "name": "git-auth-probe-erases-login",
+   "score": 15.9
+  },
+  {
+   "kind": "memory",
+   "name": "feedback-pull-review-before-push",
+   "score": 14.5
+  },
+  {
+   "kind": "memory",
+   "name": "명분 없이는 지우지 말 것",
+   "score": 14.1
+  },
+  {
+   "kind": "memory",
+   "name": "four-stage-instruction-fable",
+   "score": 12.6
+  },
+  {
+   "kind": "memory",
+   "name": "docs/screens 디자인 레퍼런스 폴더 — 개발 시 우선 참고",
+   "score": 12.6
+  }
+ ],
+ "H5": [
+  {
+   "kind": "memory",
+   "name": "prove-cause-before-fix",
+   "score": 14.6
+  },
+  {
+   "kind": "memory",
+   "name": "check-before-reporting-numbers",
+   "score": 13.3
+  },
+  {
+   "kind": "memory",
+   "name": "project-test-time-limit-generous",
+   "score": 13.0
+  },
+  {
+   "kind": "hook",
+   "name": "check-mojibake",
+   "score": 13.0
+  },
+  {
+   "kind": "script",
+   "name": "ci_tracked_tests",
+   "score": 12.2
+  },
+  {
+   "kind": "memory",
+   "name": "bulk-write-check-targets",
+   "score": 12.0
+  },
+  {
+   "kind": "memory",
+   "name": "r375-propagation-authority",
+   "score": 11.6
+  },
+  {
+   "kind": "hook",
+   "name": "stop-request-ledger-gate",
+   "score": 11.4
+  }
+ ],
+ "H6": [
+  {
+   "kind": "memory",
+   "name": "시크릿/PAT commit 은 사용자 명시 지시 있을 때만",
+   "score": 11.7
+  },
+  {
+   "kind": "memory",
+   "name": "feedback-pull-review-before-push",
+   "score": 9.9
+  },
+  {
+   "kind": "memory",
+   "name": "project version is v1.0 always",
+   "score": 9.1
+  },
+  {
+   "kind": "memory",
+   "name": "하드 경로·환경 의존값 금지",
+   "score": 8.2
+  },
+  {
+   "kind": "script",
+   "name": "statusline-wrapper",
+   "score": 7.9
+  },
+  {
+   "kind": "memory",
+   "name": "project-propagation-and-memory-policy",
+   "score": 7.7
+  },
+  {
+   "kind": "memory",
+   "name": "산출물 파일에 -v2, -v3 버전 접미사 늘리지 마",
+   "score": 6.8
+  },
+  {
+   "kind": "memory",
+   "name": "project-monthly-ai-tech-map-check",
+   "score": 6.7
+  }
+ ],
+ "H7": [
+  {
+   "kind": "memory",
+   "name": "사용자 요청 받으면 auto-planner skill 자동 활성",
+   "score": 15.2
+  },
+  {
+   "kind": "rule",
+   "name": "verify-after-edit-mandatory",
+   "score": 10.1
+  },
+  {
+   "kind": "script",
+   "name": "download-getdesign-preview",
+   "score": 9.9
+  },
+  {
+   "kind": "memory",
+   "name": "회피·딴말 금지 — 사용자 질문에 직접 답",
+   "score": 9.8
+  },
+  {
+   "kind": "memory",
+   "name": "feedback-design-review-30min",
+   "score": 9.5
+  },
+  {
+   "kind": "rule",
+   "name": "solution-reuse",
+   "score": 9.2
+  },
+  {
+   "kind": "memory",
+   "name": "feedback-self-defect-check-10min",
+   "score": 9.0
+  },
+  {
+   "kind": "rule",
+   "name": "gemini-review-policy",
+   "score": 8.5
+  }
+ ]
+}
