@@ -18,6 +18,7 @@ best-effort: git worktree 미지원·실패 시 fallback (현재 branch 그대�
 from __future__ import annotations
 import os
 import sys
+import contextlib
 import json
 import time
 import subprocess
@@ -141,6 +142,38 @@ def _save_state(state: dict) -> None:
             if not left:
                 raise
             time.sleep(0.02)
+
+
+@contextlib.contextmanager
+def _state_lock():
+    """상태 파일을 읽고 고쳐 쓰는 동안만 잡는 프로세스 간 잠금 (proc_lock 정본 · 주인이 죽으면 OS 가 푼다). git·시험은 잠금 밖에서 한다."""
+    import proc_lock
+    deadline = time.time() + 30
+    while True:
+        got, fd = proc_lock.lock_state(f"{STATE_FILE}.lock")
+        if got == proc_lock.ACQUIRED:
+            break
+        if time.time() > deadline:
+            raise TimeoutError(f"sandbox 상태 잠금 실패({got}): {STATE_FILE}.lock")
+        time.sleep(0.02)
+    try:
+        yield
+    finally:
+        proc_lock.release(fd)
+
+
+def _update_entry(goal_id: str, values: dict, base: Optional[dict] = None) -> Optional[dict]:
+    """최신 기록을 다시 읽어 이 goal 의 values 만 바꾼다. 기록이 없으면 base 에서 시작 · base 도 없으면 None (쓰지 않음).
+    01-02 설계 174회차: 시험(최대 10분)·git 작업 전에 읽은 전체 기록을 그대로 저장해, 그사이 다른 goal 이 적은 기록이 사라졌다."""
+    with _state_lock():
+        state = _load_state()
+        entry = state.get(str(goal_id)) or base
+        if entry is None:
+            return None
+        entry.update(values)
+        state[str(goal_id)] = entry
+        _save_state(state)
+        return entry
 
 
 def _policy_fingerprint() -> str:
@@ -1809,7 +1842,13 @@ def create(goal_id: str, base_ref: str = "HEAD") -> dict:
                     "estimate_gb": gb(est), "reason": f"활성 sandbox 총량 상한 {gb(cap)}GB 초과 · 생성 대기"}
         res[str(goal_id)] = {"bytes": est, "pid": os.getpid(), "ts": int(time.time())}
         _save_reservations(res)
+    probe = _git("rev-parse", "--verify", "-q", f"refs/heads/{branch}", timeout=30)
+    had_branch = probe.returncode != 1 or bool(probe.stderr.strip())    # «없음» = rc 1·출력 없음 · 확인 실패는 «있음» 으로 봐 지우지 않는다 (186회차)
     try:
+        try:
+            sandbox_path.mkdir(parents=True)                   # 빈 폴더를 먼저 만든다: 만든 쪽이 하나로 정해져, 아래 실패는 모두 내 것만 되돌린다 (187회차)
+        except FileExistsError:
+            return {"ok": False, "reason": f"sandbox 이미 존재: {sandbox_path}", "path": str(sandbox_path)}
         # core.longpaths: 테스트 root(TEMP) 는 경로가 길어 kit 의 259자 파일이 MAX_PATH 초과 → 이 명령에만 적용
         if sparse:
             r = _git("-c", "core.longpaths=true", "worktree", "add", "--no-checkout", "-b", branch,
@@ -1827,6 +1866,14 @@ def create(goal_id: str, base_ref: str = "HEAD") -> dict:
             res.pop(str(goal_id), None)
             _save_reservations(res)
 
+    def undo():
+        """이번에 만든(아직 쓰지 않은) 것만 되돌린다. 남기면 다음 실행부터 계속 «이미 존재» 로 건너뛴다 (01-03 설계 184·185회차)."""
+        _git("worktree", "remove", "--force", "--force", str(sandbox_path), timeout=120)   # 두 번 = 만들다 끊겨 잠긴 것도
+        with contextlib.suppress(OSError):
+            sandbox_path.rmdir()                   # git 이 만들기를 거부해 비어 있는 폴더 (내용이 있으면 지우지 않는다)
+        if not had_branch:
+            _git("branch", "-D", branch)           # 다른 worktree 가 쓰는 branch 는 git 이 거부한다
+
     # 2026-10-26 fallback v2: 외부 AI 지적 수용 — .git 존재만 X · git 등록 상태까지 검증
     worktree_exists = False
     if sandbox_path.exists() and (sandbox_path / ".git").exists():
@@ -1837,28 +1884,36 @@ def create(goal_id: str, base_ref: str = "HEAD") -> dict:
             rp = _git("rev-parse", "--is-inside-work-tree", cwd=sandbox_path, timeout=30)
             if rp.returncode == 0 and "true" in rp.stdout.strip():
                 worktree_exists = True
+    if r.returncode != 0 and worktree_exists:      # 파일을 다 꺼내지 못한 폴더에서 커밋하면 없는 파일이 삭제로 들어간다 (185회차)
+        st = _git("status", "--porcelain", "--no-renames", "-uno", cwd=sandbox_path, timeout=60)
+        worktree_exists = st.returncode == 0 and not any("D" in ln[:2] for ln in st.stdout.splitlines())
     if r.returncode != 0 and not worktree_exists:
+        undo()
         return {"ok": False, "reason": f"worktree add 실패: {r.stderr.strip()[:200]}", "stderr": r.stderr}
 
-    state = _load_state()
-    state[str(goal_id)] = {
-        "path": str(sandbox_path),
-        "branch": branch,
-        "created_at": int(time.time()),
-        "status": "active",
-        "subprocess_rc": r.returncode,  # 디버깅 참조
-        "est_bytes": est,
-        "sparse_exclude": sparse,
-    }
-    _save_state(state)
+    try:
+        with _state_lock():
+            state = _load_state()
+            state[str(goal_id)] = {
+                "path": str(sandbox_path),
+                "branch": branch,
+                "created_at": int(time.time()),
+                "status": "active",
+                "subprocess_rc": r.returncode,  # 디버깅 참조
+                "est_bytes": est,
+                "sparse_exclude": sparse,
+            }
+            _save_state(state)
+    except BaseException:
+        undo()
+        raise
     note = "" if r.returncode == 0 else " (subprocess timeout · worktree 실제 생성 확인됨)"
     return {"ok": True, "path": str(sandbox_path), "branch": branch, "goal_id": goal_id, "note": note}
 
 
 def test(goal_id: str, test_cmd: str = "") -> dict:
     """격리 환경에서 테스트 실행. test_cmd 없으면 project default 자동 감지."""
-    state = _load_state()
-    entry = state.get(str(goal_id))
+    entry = _load_state().get(str(goal_id))
     if not entry:
         return {"ok": False, "reason": f"sandbox 없음: goal {goal_id}"}
     sandbox_path = Path(entry["path"])
@@ -1886,15 +1941,13 @@ def test(goal_id: str, test_cmd: str = "") -> dict:
     except subprocess.TimeoutExpired:
         return {"ok": False, "reason": "test timeout (>600s)", "test_cmd": test_cmd}
 
-    entry["last_test"] = {
+    _update_entry(goal_id, {"last_test": {
         "cmd": test_cmd,
         "exit_code": r.returncode,
         "ts": int(time.time()),
         "stdout_tail": r.stdout[-500:] if r.stdout else "",
         "stderr_tail": r.stderr[-500:] if r.stderr else "",
-    }
-    state[str(goal_id)] = entry
-    _save_state(state)
+    }}, base=entry)
 
     return {
         "ok": r.returncode == 0,
@@ -1936,8 +1989,7 @@ def apply_merge(goal_id: str, target_branch: str = "main") -> dict:
     target_branch="main" (기본) 은 기존 동작 그대로.
     그 외 target 은 checkout 없이 ff 여부 확인 후 update-ref 로만 이동 (작업 트리 무변경).
     """
-    state = _load_state()
-    entry = state.get(str(goal_id))
+    entry = _load_state().get(str(goal_id))
     if not entry:
         return {"ok": False, "reason": f"sandbox 없음: goal {goal_id}"}
 
@@ -1959,11 +2011,7 @@ def apply_merge(goal_id: str, target_branch: str = "main") -> dict:
         r = _git("update-ref", f"refs/heads/{target_branch}", new_sha, old_sha)
         if r.returncode != 0:
             return {"ok": False, "reason": f"update-ref 실패: {r.stderr.strip()[:200]}"}
-        entry["status"] = "applied"
-        entry["applied_at"] = int(time.time())
-        entry["applied_to"] = target_branch
-        state[str(goal_id)] = entry
-        _save_state(state)
+        _update_entry(goal_id, {"status": "applied", "applied_at": int(time.time()), "applied_to": target_branch}, base=entry)
         return {"ok": True, "branch": branch, "merged_to": target_branch,
                 "from_sha": old_sha, "to_sha": new_sha}
     # 현재 branch 저장
@@ -1985,10 +2033,7 @@ def apply_merge(goal_id: str, target_branch: str = "main") -> dict:
             if (Path(ROOT) / ".git" / "MERGE_HEAD").exists():
                 _git("merge", "--abort", check=False)
             return {"ok": False, "reason": f"fast-forward 불가 — 병합하지 않음 (시험한 커밋만 반영 · 원본 보호): {r.stderr.strip()[:200]}"}
-        entry["status"] = "applied"
-        entry["applied_at"] = int(time.time())
-        state[str(goal_id)] = entry
-        _save_state(state)
+        _update_entry(goal_id, {"status": "applied", "applied_at": int(time.time())}, base=entry)
         return {"ok": True, "branch": branch, "merged_to": "main"}
     finally:
         if original_branch and original_branch != "main":
@@ -1999,20 +2044,14 @@ def apply_merge(goal_id: str, target_branch: str = "main") -> dict:
 
 def preserve(goal_id: str, keep: bool = True) -> dict:
     """보존 표시 — cleanup_orphans·discard 가 건드리지 않는다 (force 제외)."""
-    state = _load_state()
-    entry = state.get(str(goal_id))
-    if not entry:
+    if _update_entry(goal_id, {"preserve": bool(keep)}) is None:
         return {"ok": False, "reason": f"sandbox 없음: goal {goal_id}"}
-    entry["preserve"] = bool(keep)
-    state[str(goal_id)] = entry
-    _save_state(state)
     return {"ok": True, "goal_id": goal_id, "preserve": bool(keep)}
 
 
 def discard(goal_id: str, force: bool = False) -> dict:
     """sandbox 폐기 — worktree remove + branch 삭제. 원본 보호."""
-    state = _load_state()
-    entry = state.get(str(goal_id))
+    entry = _load_state().get(str(goal_id))
     if not entry:
         return {"ok": False, "reason": f"sandbox 없음: goal {goal_id}"}
     if entry.get("preserve") and not force:
@@ -2034,10 +2073,7 @@ def discard(goal_id: str, force: bool = False) -> dict:
     # branch 삭제
     _git("branch", "-D", branch, check=False)
 
-    entry["status"] = "discarded"
-    entry["discarded_at"] = int(time.time())
-    state[str(goal_id)] = entry
-    _save_state(state)
+    _update_entry(goal_id, {"status": "discarded", "discarded_at": int(time.time())}, base=entry)
     return {"ok": True, "goal_id": goal_id, "status": "discarded"}
 
 
@@ -2083,24 +2119,18 @@ def lifecycle(entry: dict, retention_sec: int = 86400, now: Optional[int] = None
 
 def mark(goal_id: str, status: str) -> dict:
     """외부 흐름(self-healing 실패 등)이 sandbox 결과 상태를 기록 → 보존 기간 후 정리 대상."""
-    state = _load_state()
-    entry = state.get(str(goal_id))
-    if not entry:
+    if _update_entry(goal_id, {"status": status, f"{status}_at": int(time.time())}) is None:
         return {"ok": False, "reason": "sandbox 없음"}
-    entry["status"] = status
-    entry[f"{status}_at"] = int(time.time())
-    state[str(goal_id)] = entry
-    _save_state(state)
     return {"ok": True}
 
 
 def cleanup_orphans(max_age_sec: int = 86400) -> dict:
     """고아 sandbox 정리 (2026-10-29 Phase 2-B 완결).
     - state 에 등록됐지만 worktree 디렉토리 없음 → 상태만 삭제
-    - state 에 없지만 .repair-sandbox/ 안 디렉토리 있음 → worktree remove 시도
-    - active 상태로 N 시간+ 방치 → discard 호출 (안전 default)
+    - state 에 없지만 .repair-sandbox/ 안 디렉토리 있음 → 운영 root 는 보고만 (orphan_dirs_reported) · 시험 root 는 worktree remove
+    - 끝난 뒤 보존 기간이 지난 것 → checkout 만 제거 (branch 유지)
+    - active 상태로 N 시간+ 방치 → 보고만 (stale_active_retained)
     """
-    state = _load_state()
     removed_entries = []
     removed_dirs = []
     stale_discarded = []
@@ -2108,12 +2138,20 @@ def cleanup_orphans(max_age_sec: int = 86400) -> dict:
 
     # 1. state 안 등록돼 있지만 디렉토리 없음 → state 삭제
     stale_active = []
-    for gid, entry in list(state.items()):
+    for gid in _load_state():
+        entry = _load_state().get(gid)    # 앞 항목을 지우는 사이 보존 표시했거나 다시 만든 기록을 옛 값으로 판단하지 않게 매번 읽는다
+        if entry is None:
+            continue
         path = Path(entry.get("path", ""))
         if str(entry.get("status", "")).endswith("_checkout_removed"):
             continue                      # checkout 만 제거된 기록은 branch 추적용으로 유지
         if path and not path.exists():
-            del state[gid]
+            with _state_lock():
+                cur = _load_state()
+                if cur.get(gid) != entry:         # 그사이 다시 만들어졌거나 바뀐 기록은 다음 정리 때 본다
+                    continue
+                del cur[gid]
+                _save_state(cur)
             removed_entries.append({"goal_id": gid, "reason": "path_missing"})
             continue
         if not _inside_root(path):
@@ -2126,12 +2164,11 @@ def cleanup_orphans(max_age_sec: int = 86400) -> dict:
         elif stage == "CLEANUP_ELIGIBLE":
             r = _git("worktree", "remove", "--force", str(path), timeout=120)
             if r.returncode == 0:
-                entry["status"] = f"{entry.get('status')}_checkout_removed"
-                entry["checkout_removed_at"] = now
+                _update_entry(gid, {"status": f"{entry.get('status')}_checkout_removed", "checkout_removed_at": now}, base=entry)
                 stale_discarded.append({"goal_id": gid, "checkout_removed": True,
                                         "age_sec": now - _settled_at(entry, now)})
 
-    _save_state(state)
+    state = _load_state()                 # 정리하는 사이 등록된 sandbox 를 미등록 폴더로 보지 않게 다시 읽는다
 
     # 3. root 안 디렉토리인데 state 에 없음 → 운영 root 는 보고만 (출처 불명 자산 보호) · 테스트 root 는 제거
     orphan_report = []

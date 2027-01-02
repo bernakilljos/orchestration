@@ -180,6 +180,133 @@ def test_applied_task_is_not_run_twice_after_stop_before_record(tmp_path, how):
     assert _run_child(tmp_path, CRASH_CHILD, how) == [True, ["t1", "t2", "t3"], 3, ["completed"]]
 
 
+CREATE_CHILD = textwrap.dedent(r'''
+    import contextlib, json, sys
+    sys.path.insert(0, sys.argv[1])
+    import repair_sandbox as sb
+    sb.admission_now = lambda *a, **k: {"max_parallel": 4, "level": "normal"}
+    sb.memory_gate = lambda *a, **k: None
+    name = {"save": "_save_state", "lock": "_state_lock"}[sys.argv[3]]
+    real = getattr(sb, name)
+    def fail(*a, **k):
+        raise OSError(28, "no space")
+    setattr(sb, name, fail)
+    first = ""
+    try:
+        sb.create("g7-safe")
+    except OSError as e:
+        first = type(e).__name__
+    setattr(sb, name, real)
+    print("RESULT " + json.dumps([first, sb.create("g7-safe").get("ok"), list(sb._load_state())]))
+''')
+
+
+@pytest.mark.parametrize("step", ["save", "lock"])
+def test_create_can_retry_after_state_record_failure(tmp_path, step):
+    """01-03 설계 184회차: worktree 를 만든 뒤 상태 기록에 실패하면 기록 없는 폴더가 남아, 그 목표가 실행마다 «이미 존재» 로 건너뛰어졌다."""
+    assert _run_child(tmp_path, CREATE_CHILD, step) == ["OSError", True, ["g7-safe"]]
+
+
+HALF_CHILD = textwrap.dedent(r'''
+    import json, subprocess, sys
+    from pathlib import Path
+    repo, how = Path(sys.argv[2]), sys.argv[3]
+    sys.path.insert(0, sys.argv[1])
+    import repair_sandbox as sb
+    sb.admission_now = lambda *a, **k: {"max_parallel": 4, "level": "normal"}
+    sb.memory_gate = lambda *a, **k: None
+    sb._policy = lambda: {"sparse_exclude": ["docs/"] if how == "sparse" else []}
+    git = lambda *a: subprocess.run(["git", *a], cwd=str(repo), capture_output=True, text=True)
+    (repo / "z.bin").write_text("z", encoding="utf-8")
+    (repo / ".gitattributes").write_text("*.bin filter=broken", encoding="utf-8")
+    git("add", "-A")
+    git("-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "filter")
+    git("config", "filter.broken.smudge", "false")
+    git("config", "filter.broken.required", "true")
+    first = sb.create("g7-safe").get("ok")
+    left = [git("branch", "--list", "repair/g7-safe").stdout.strip(), (repo / ".repair-sandbox" / "g7-safe").exists()]
+    git("config", "filter.broken.smudge", "cat")
+    again = sb.create("g7-safe")
+    print("RESULT " + json.dumps([first, left, again.get("ok"), again.get("ok") and Path(again["path"], "z.bin").exists()]))
+''')
+
+
+@pytest.mark.parametrize("how", ["sparse", "full"])
+def test_half_checked_out_sandbox_is_not_success(tmp_path, how):
+    """01-03 설계 185회차: 파일을 다 꺼내지 못했는데 sandbox 생성 성공으로 돌려줘, 그 뒤 커밋에 없는 파일이 삭제로 들어갔다."""
+    assert _run_child(tmp_path, HALF_CHILD, how) == [False, ["", False], True, True]
+
+
+RACE_CHILD = textwrap.dedent(r'''
+    import json, subprocess, sys
+    from pathlib import Path
+    sys.path.insert(0, sys.argv[1])
+    import repair_sandbox as sb
+    sb.admission_now = lambda *a, **k: {"max_parallel": 4, "level": "normal"}
+    sb.memory_gate = lambda *a, **k: None
+    real, other = sb._git, Path(sys.argv[2], ".repair-sandbox", "g7-safe")
+    def raced(*a, **k):
+        if not other.exists():      # 존재 확인과 생성 사이에 다른 쪽이 먼저 만들고 쓰는 중
+            real("worktree", "add", "-b", "repair/g7-safe", str(other))
+            (other / "work.txt").write_text("x", encoding="utf-8")
+        return real(*a, **k)
+    sb._git = raced
+    ok = sb.create("g7-safe").get("ok")
+    print("RESULT " + json.dumps([ok, (other / "work.txt").exists(), bool(real("branch", "--list", "repair/g7-safe").stdout.strip())]))
+''')
+
+
+def test_create_does_not_remove_sandbox_made_by_other(tmp_path):
+    assert _run_child(tmp_path, RACE_CHILD) == [False, True, True]
+
+
+HOOK_CHILD = textwrap.dedent(r'''
+    import json, sys
+    from pathlib import Path
+    repo, how, hook = Path(sys.argv[2]), sys.argv[3], sys.argv[4]
+    sys.path.insert(0, sys.argv[1])
+    import repair_sandbox as sb
+    sb.admission_now = lambda *a, **k: {"max_parallel": 4, "level": "normal"}
+    sb.memory_gate = lambda *a, **k: None
+    sb._policy = lambda: {"sparse_exclude": ["docs/"] if how == "sparse" else []}
+    (repo / ".git" / "hooks").mkdir(exist_ok=True)
+    (repo / ".git" / "hooks" / "post-checkout").write_bytes(("#!/bin/sh\n" + hook + "\nexit 1\n").encode())
+    ok = sb.create("g7-safe").get("ok")
+    print("RESULT " + json.dumps([ok, list(sb._load_state()), (repo / ".repair-sandbox" / "g7-safe").exists()]))
+''')
+
+
+@pytest.mark.parametrize("how", ["sparse", "full"])
+@pytest.mark.parametrize("hook, made", [("echo gen > generated.txt", True), ("echo more >> a.txt", True), ("rm a.txt", False),
+                                        ("exit 128", True), ("exit 255", True)])
+def test_failing_checkout_hook_never_leaves_unrecorded_sandbox(tmp_path, how, hook, made):
+    """01-03 설계 186회차: 파일은 다 꺼냈는데 훅만 실패한 sandbox 를 실패로 보고, 기록 없는 폴더를 남겨 계속 «이미 존재» 가 됐다."""
+    assert _run_child(tmp_path, HOOK_CHILD, how, hook) == [made, ["g7-safe"] if made else [], made]
+
+
+PROBE_CHILD = textwrap.dedent(r'''
+    import json, subprocess, sys
+    sys.path.insert(0, sys.argv[1])
+    import repair_sandbox as sb
+    sb.admission_now = lambda *a, **k: {"max_parallel": 4, "level": "normal"}
+    sb.memory_gate = lambda *a, **k: None
+    real = sb._git
+    real("branch", "repair/g7-safe")
+    def probe_fails(*a, **k):
+        if a[:2] == ("rev-parse", "--verify") and "refs/heads/repair/g7-safe" in a:
+            return subprocess.CompletedProcess(a, 1, "", "[_git subprocess failure] TimeoutExpired: x")
+        return real(*a, **k)
+    sb._git = probe_fails
+    ok = sb.create("g7-safe").get("ok")
+    print("RESULT " + json.dumps([ok, bool(real("branch", "--list", "repair/g7-safe").stdout.strip()), (sb.SANDBOX_ROOT / "g7-safe").exists()]))
+''')
+
+
+def test_existing_branch_survives_failed_branch_probe(tmp_path):
+    """01-03 설계 186회차: branch 확인 명령이 시간 초과하면 «없음» 으로 보고 사용자의 기존 branch 를 지웠다."""
+    assert _run_child(tmp_path, PROBE_CHILD) == [False, True, False]
+
+
 def test_state_read_during_replace_is_not_empty(tmp_path, monkeypatch):
     """01-02 설계 166회차: 다른 프로세스가 상태 파일을 교체하는 순간의 읽기 거부를 «기록 없음» 으로 보면 다음 저장이 전체를 지운다."""
     monkeypatch.syspath_prepend(str(LIB))
@@ -196,6 +323,83 @@ def test_state_read_during_replace_is_not_empty(tmp_path, monkeypatch):
         return real(self, *a, **k)
     monkeypatch.setattr(Path, "read_text", busy)
     assert sb._load_state() == {"g1": {"status": "active"}}
+
+
+@pytest.mark.parametrize("step", ["test", "discard", "cleanup"])
+def test_other_goal_record_survives_long_sandbox_step(tmp_path, monkeypatch, step):
+    """01-02 설계 174회차: 시험·git 작업 전에 읽은 전체 기록을 그대로 저장해, 그사이 다른 goal 이 적은 기록이 사라졌다."""
+    monkeypatch.syspath_prepend(str(LIB))
+    import repair_sandbox as sb
+    box = tmp_path / "root" / "g1"
+    box.mkdir(parents=True)
+    state = tmp_path / "s.json"
+    monkeypatch.setattr(sb, "STATE_FILE", state)
+    monkeypatch.setattr(sb, "SANDBOX_ROOT", box.parent)
+    monkeypatch.setattr(sb, "IS_OPERATIONAL_ROOT", True)      # 미등록 폴더는 보고만 (지우지 않음)
+    status = "applied" if step == "cleanup" else "active"
+    sb._save_state({"g1": {"status": status, "path": str(box), "branch": "b", "created_at": 1}})
+
+    done = []
+
+    def other_goal(*a, **k):                                  # 오래 걸리는 작업 도중 다른 goal 이 자기 기록을 적음
+        rec = json.loads(state.read_text(encoding="utf-8"))
+        if not done:
+            done.append(1)
+            rec["g2"] = {"status": "active", "path": str(tmp_path)}
+            state.write_text(json.dumps(rec), encoding="utf-8")
+        return subprocess.CompletedProcess(a, 0, "", "")
+    if step == "test":
+        monkeypatch.setattr(sb.subprocess, "run", other_goal)
+        sb.test("g1", "x")
+    else:
+        monkeypatch.setattr(sb, "_git", other_goal)
+        sb.discard("g1") if step == "discard" else sb.cleanup_orphans()
+    assert sorted(sb._load_state()) == ["g1", "g2"]
+
+
+@pytest.mark.parametrize("change", [{"preserve": True}, {"status": "active"}])
+def test_cleanup_rechecks_record_before_removing_checkout(tmp_path, monkeypatch, change):
+    """01-02 설계 175회차: 앞 항목을 지우는 사이 보존 표시했거나 다시 만든 sandbox 를 처음 읽은 옛 기록으로 판단해 지웠다."""
+    monkeypatch.syspath_prepend(str(LIB))
+    import repair_sandbox as sb
+    monkeypatch.setattr(sb, "STATE_FILE", tmp_path / "s.json")
+    monkeypatch.setattr(sb, "SANDBOX_ROOT", tmp_path)
+    monkeypatch.setattr(sb, "IS_OPERATIONAL_ROOT", True)
+    for g in ("g1", "g2"):
+        (tmp_path / g).mkdir()
+    sb._save_state({g: {"status": "applied", "path": str(tmp_path / g), "created_at": 1} for g in ("g1", "g2")})
+    removed = []
+
+    def git(*a, **k):
+        if a[:2] == ("worktree", "remove"):
+            removed.append(Path(a[-1]).name)
+            sb._save_state({**sb._load_state(), "g2": {**sb._load_state()["g2"], **change}})
+        return subprocess.CompletedProcess(a, 0, "", "")
+    monkeypatch.setattr(sb, "_git", git)
+    sb.cleanup_orphans()
+    assert removed == ["g1"]
+
+
+def test_parallel_processes_keep_each_others_records(tmp_path):
+    """01-02 설계 174회차: 세 프로세스가 자기 goal 만 고쳐도 서로의 기록을 옛 값으로 되돌렸다."""
+    state = tmp_path / "s.json"
+    state.write_text(json.dumps({f"g{i}": {"status": "active"} for i in range(3)}), encoding="utf-8")
+    code = ("import sys, time; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import repair_sandbox as sb\n"
+            "sb.STATE_FILE, g, lost = Path(sys.argv[2]), sys.argv[3], 0\n"
+            "print('ready', flush=True); sys.stdin.readline()\n"
+            "for i in range(60):\n"
+            "    sb.preserve(g, i % 2 == 0)\n"
+            "    time.sleep(0.002)\n"
+            "    lost += sb._load_state().get(g, {}).get('preserve') != (i % 2 == 0)\n"
+            "print(lost)\n")
+    ps = [subprocess.Popen([sys.executable, "-X", "utf8", "-c", code, str(LIB), str(state), f"g{i}"], text=True,
+                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) for i in range(3)]
+    for p in ps:
+        assert p.stdout.readline().strip() == "ready"
+    for p in ps:
+        p.stdin.write("go\n")
+        p.stdin.flush()
+    assert [p.communicate(timeout=120) for p in ps] == [("0\n", "")] * 3
 
 
 def test_sandbox_reuse_and_commit_before_merge(tmp_path):

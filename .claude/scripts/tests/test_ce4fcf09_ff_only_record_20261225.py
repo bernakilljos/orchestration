@@ -146,6 +146,8 @@ RECORD_CHILD = r'''
             return self.state
         def _save_state(self, st):
             self.state = st
+        def _update_entry(self, key, values, base=None):
+            self.state.setdefault(key, base).update(values)
         def apply_merge(self, key, target_branch="main"):
             lt = self.state.get(key, {}).get("last_test") or {}
             if lt.get("exit_code") != 0:

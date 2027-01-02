@@ -434,3 +434,48 @@ def test_sandboxed_task_is_completed_only_after_apply(tmp_path, monkeypatch):
     sup.advance_all_pending()
     assert (seen, _status(sup), list(_goal_status(sup).values())) == (
         [{"t1": "completed", "t2": "pending"}], {"t1": "completed", "t2": "completed"}, ["VERIFIED"])
+
+
+def _sandbox_refused(*a, **k):
+    return {"ok": False, "reason": "메모리 부족", "retryable": True}
+
+
+def _sandbox_raises(*a, **k):
+    raise RuntimeError("메모리 부족")
+
+
+@pytest.mark.parametrize("acquire", [_sandbox_refused, _sandbox_raises])
+def test_sandbox_unavailable_reason_is_in_run_result(tmp_path, monkeypatch, acquire):
+    """설계 180회차: sandbox 를 못 만들면 작업은 대기로 남는데 사유가 실행 결과에 없어, 목표가 왜 안 나아가는지 알 수 없었다."""
+    sup, _log = _lock_between_tasks(tmp_path, monkeypatch, '{"cmd": "echo x", "safe_mode": true}')
+    monkeypatch.setattr(sup, "_claim_owned", lambda *a, **k: True)
+    monkeypatch.setattr(sup, "_acquire_goal_sandbox", acquire)
+    res = sup.advance_all_pending()
+    why = [e["error"] for d in res["details"] for e in d.get("sandbox_errors", [])]
+    assert (why, _status(sup), list(_goal_status(sup).values())) == (
+        ["메모리 부족"] * 2, {"t1": "pending", "t2": "pending"}, ["RUNNING"])
+
+
+def test_apply_stage_error_is_not_reported_as_skipped_work(tmp_path, monkeypatch, capsys):
+    """설계 182회차: 작업은 실행·검증됐고 반영 뒤 폐기에서 예외가 났는데, «작업을 건너뜀 (대기로 둠)» 으로 기록했다."""
+    sup, log = _lock_between_tasks(tmp_path, monkeypatch, '{"cmd": "echo x", "verify": "echo ok", "safe_mode": true}')
+    monkeypatch.setattr(sup, "_claim_owned", lambda *a, **k: True)
+    (log.parent / "runner.py").write_text(
+        "def run(cmd, **k):\n    return {'exit_code': 0, 'stdout': '1 passed', 'stderr': ''}\n"
+        "def mark_verified(*a):\n    pass\n", encoding="utf-8")
+    box = log.parent / "repair_sandbox.py"
+    box.write_text(box.read_text(encoding="utf-8") + "def discard(key):\n    raise OSError('폐기 실패')\n", encoding="utf-8")
+    monkeypatch.setattr(sup, "_apply_goal_sandbox", _apply_fails)
+    rc = sup.main(["supervisor.py", "advance-all"])
+    out = capsys.readouterr()
+    assert (rc, "건너뜀" in out.err, "sandbox 사용 불가" in out.out, list(_goal_status(sup).values())) == (0, False, False, ["REPAIRING"])
+
+
+def test_cli_prints_sandbox_skip_line_without_failing(tmp_path, monkeypatch, capsys):
+    """설계 181회차: 훅과 10분 루프는 JSON 전체를 적지 않아, 건너뛴 사유가 로그에 남지 않았다. 일시 건너뜀이라 종료 코드는 0 그대로다."""
+    sup, _log = _lock_between_tasks(tmp_path, monkeypatch, '{"cmd": "echo x", "safe_mode": true}')
+    monkeypatch.setattr(sup, "_claim_owned", lambda *a, **k: True)
+    monkeypatch.setattr(sup, "_acquire_goal_sandbox", lambda *a, **k: {"ok": False, "reason": "메모리 부족\n두 번째 줄"})
+    rc = sup.main(["supervisor.py", "advance-all"])
+    assert (rc, capsys.readouterr().err.splitlines()) == (
+        0, ["[supervisor] sandbox 사용 불가로 작업을 건너뜀 (대기로 둠): #1 메모리 부족 두 번째 줄"])

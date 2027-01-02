@@ -25,6 +25,9 @@ _RE_START_CMDLINE = re.compile(r"(^|[ \t\n\r\f\v&|('\"`])start" + _S, _I)
 # `npm run start`·`next start`·`yarn start` 는 cmd 의 start 가 아니라 하위 명령이다
 #   (2026-10-17: start-3000.bat:63 의 Hidden 줄을 이것 때문에 막아 3000 재기동이 막혔다)
 _RE_SUBCMD_START = re.compile(r"\b(run|next|npm|yarn|pnpm)" + _S + r"+start\b", _I)
+# 01-02 결함 점검 영역 2 (실기록 1회): `… | Sort-Object Start | Format-Table` 의 Start 는 속성 이름 → 이 명령들의 인자 안에서만 뺀다
+_RE_PS_PROPS = re.compile(r"(?<!\|)\|\s*(?:(?:Sort|Select|Group|Measure)-Object|Format-(?:Table|List|Wide))\b[^|;&(){}\r\n\"'`]*", _I)
+_RE_PS_START_PROP = re.compile(r"\bstart(?![\w-])", _I)
 _RE_HIDDEN_START = re.compile(_S + r"//?(b|min)(" + _S + r"|\Z)", _I)   # 11-29: Git Bash 의 //b(MSYS 가 /b 로 되돌림) 도 창 없음
 _RE_PROG = re.compile(r'(cmd|powershell|pwsh|python|py' + _S + r'|\.exe|\.bat|\.cmd|%PY%|"%)', _I)
 # 19차 #4: `cmd /d /k`·`cmd /q /k` 처럼 /k 앞에 다른 스위치가 와도 창이 뜬다
@@ -255,7 +258,7 @@ def _opens_window(line: str, in_bash: bool = False) -> bool:
     """in_bash=True 는 Bash 도구 명령줄(Git Bash 가 실행) · False 는 .bat/.ps1 파일 안의 줄."""
     if _RE_COMMENT.search(line):
         return False
-    bare = _RE_SUBCMD_START.sub(" ", line)
+    bare = _RE_PS_PROPS.sub(lambda m: _RE_PS_START_PROP.sub(" ", m.group(0)), _RE_SUBCMD_START.sub(" ", line))
     # 12-25 (실기록 2회 오탐 + 놓침): Bash 명령줄의 따옴표 문자열은 인자 하나 → 지우고 본다 ("… the start command …" 오탐) ·
     #   해석기(bash/sh -c · cmd /c · powershell -Command · eval)에 넘기는 따옴표 문자열은 따옴표만 벗겨 내용을 본다
     #   (종전엔 따옴표 바로 뒤 start 가 낱말 경계로 안 잡혀 bash -c "start x.exe" 를 놓침) · 파일 안 줄(in_bash=False)은 그대로

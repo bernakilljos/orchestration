@@ -20,6 +20,9 @@ W = "st" + "art"
 @pytest.mark.parametrize("line", [
     'python -X utf8 x.py add "the ' + W + ' command uses schtasks"',
     "python x.py note '" + W + " python later'",
+    # 01-02 결함 점검 영역 2 (실기록 1회): PowerShell 정렬·출력 명령의 속성 이름
+    'powershell.exe -NoProfile -Command "Get-Process | Sort-Object Start | Format-Table Id, Start -AutoSize"',
+    'powershell -Command "Get-Process | Select-Object Id, Start , Path"',
 ])
 def test_quoted_word_is_not_a_command(line):
     assert bvw._opens_window(line, in_bash=True) is False
@@ -32,6 +35,11 @@ def test_quoted_word_is_not_a_command(line):
     'eval "' + W + ' notepad.exe"',
     W + " notepad.exe",
     W + ' "" python run.py',
+    'powershell -Command "Get-Process | Sort-Object Start; ' + W + ' notepad.exe"',
+    'powershell -Command "Get-Process | Sort-Object Start | ForEach-Object { ' + W + ' notepad.exe }"',
+    'powershell -Command "Get-Process | Sort-Object Start" && ' + W + " notepad.exe",
+    "if exist Format-List " + W + " notepad.exe",      # 설계 176회차: 파이프 뒤 명령이 아니면 속성 이름으로 보지 않는다
+    'powershell -Command "Get-Process | Sort-Object Id\r' + W + ' notepad.exe"',
 ])
 def test_interpreted_or_bare_still_blocked(line):
     assert bvw._opens_window(line, in_bash=True) is True

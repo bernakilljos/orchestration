@@ -121,6 +121,26 @@ def test_loop_substep_nonzero_rc_not_masked(tmp_path, monkeypatch):
     assert all("에러 원문" in log.split(f"{s} FAIL rc=3", 1)[1][:600] for s in ("to-goals", "advance-all"))
 
 
+def test_loop_logs_sandbox_skip_reason(tmp_path, monkeypatch):
+    """01-03 설계 181회차: 성공(0)일 때 출력 앞 200자만 적어, 건너뛴 작업의 사유가 로그에 없었다."""
+    m = _load_loop(tmp_path, monkeypatch)
+    monkeypatch.setattr(m, "reap_stuck_orphans", lambda: 0)
+    monkeypatch.setattr(m.subprocess, "run", lambda argv, **k: subprocess.CompletedProcess(
+        argv, 0, "x" * 500, "[supervisor] #7 메모리 부족" if "advance-all" in argv else ""))
+    assert (m.main(), "#7 메모리 부족" in (tmp_path / "loop.log").read_text(encoding="utf-8")) == (0, True)
+
+
+def test_loop_keeps_longest_sandbox_skip_line(tmp_path, monkeypatch):
+    """설계 182회차: 목표 3개의 사유가 길면 끝 400자만 적어 첫 목표의 번호가 잘렸다 (사유 상한 160자)."""
+    m = _load_loop(tmp_path, monkeypatch)
+    monkeypatch.setattr(m, "reap_stuck_orphans", lambda: 0)
+    line = "[supervisor] sandbox 사용 불가로 작업을 건너뜀 (대기로 둠): " + " | ".join(f"#{100000 + i} " + "가" * 160 for i in range(3))
+    monkeypatch.setattr(m.subprocess, "run", lambda argv, **k: subprocess.CompletedProcess(
+        argv, 0, "", line if "advance-all" in argv else ""))
+    m.main()
+    assert line in (tmp_path / "loop.log").read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize("step", ["to-goals", "advance-all", "heal-tick"])
 def test_loop_substep_timeout_is_counted_as_failure(tmp_path, monkeypatch, step):
     """01-02 설계 점검 136회차: 단계가 시간 초과로 끊기면 경고 한 줄만 남고 단계 실패로 세지 않아 종료 코드 0 이었다."""

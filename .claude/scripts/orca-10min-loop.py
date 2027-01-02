@@ -427,6 +427,8 @@ def main():
                 )
                 if result.returncode == 0:
                     log_msg(f"supervisor advance-all: OK · {result.stdout[:200]}")
+                    if (result.stderr or "").strip():      # 건너뛴 작업의 사유 (종료 코드는 0 · 목표 3개 x 사유 160자까지라 800자면 안 잘린다)
+                        log_msg(f"supervisor advance-all: {result.stderr.strip()[-800:]}", "WARN")
                 else:
                     step_failures.append(f"supervisor advance-all rc={result.returncode}")
                     log_msg(f"supervisor advance-all FAIL rc={result.returncode}: {(result.stderr or result.stdout).strip()[-400:]}", "WARN")   # 원인은 끝줄에 있다 (앞부분은 Traceback 머리말)

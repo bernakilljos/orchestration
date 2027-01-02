@@ -353,6 +353,10 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
                 executed_goals.append({"goal_id": goal_id, "executed": exec_result.get("executed", 0),
                                        "verified": exec_result.get("verified", 0),
                                        "failed": exec_result.get("failed", 0)})
+                unavailable = [e for e in exec_result.get("sandbox_errors", []) if "task_id" in e]   # 반영 단계 오류(phase)는 작업을 건너뛴 것이 아니다 (182회차)
+                if unavailable:      # sandbox 를 못 만들어 건너뛴 작업은 대기로 남는다 — 사유도 남겨야 왜 안 나아가는지 보인다 (01-03 180회차)
+                    details.append({"goal_id": goal_id, "action": "skip(sandbox 사용 불가)",
+                                    "sandbox_errors": unavailable})
                 # 전체 task 중 모두 verified → Goal VERIFIED · 일부 실패 → REPAIRING
                 total_tasks = _count_goal_tasks(goal_id)
                 all_verified = _all_tasks_verified(goal_id)
@@ -1236,11 +1240,7 @@ def _apply_goal_sandbox(sb_mod, key: str, note: str, results=None, tasks=()) -> 
         return {"ok": False, "reason": f"commit 실패: {cm.get('reason', '')}"[:200]}
     if not cm.get("committed"):
         return {"ok": True, "noop": True}
-    state = sb_mod._load_state()
-    entry = state.get(key) or {}
-    entry["last_test"] = _verified_last_test(note, results)
-    state[key] = entry
-    sb_mod._save_state(state)
+    sb_mod._update_entry(key, {"last_test": _verified_last_test(note, results)}, base={})
     # review1052 S2 (12-23): main 직접 병합 금지 — apply_merge(main) 은 사용자 작업 폴더에서 checkout main·merge --no-ff 를
     #   게이트·승인 없이 실행한다 (execution-contract § 3 «Git 병합 = 승인 유지»). 검증 완료 브랜치로만 올리고
     #   (checkout 없는 update-ref 경로) main 반영은 승인 대기로 남긴다.
@@ -1674,6 +1674,10 @@ def main(argv):
                 trigger = argv[i + 1]
         result = advance_all_pending(dry_run=dry, trigger_source=trigger)
         print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)
+        skipped = [(d["goal_id"], d["sandbox_errors"][0]["error"]) for d in result.get("details") or [] if d.get("sandbox_errors")]
+        if skipped:           # 훅·10분 루프는 JSON 전체를 적지 않는다 → 사유를 한 줄로 · 일시 건너뜀이라 종료 코드는 그대로 (01-03 181회차)
+            print("[supervisor] sandbox 사용 불가로 작업을 건너뜀 (대기로 둠): "
+                  + " | ".join(f"#{g} {' '.join(str(why).split())}" for g, why in skipped[:3]), file=sys.stderr)
         failed = result.get("errors") or []
         if failed:            # 일부 실패 = 성공(0) 아님 · 부르는 쪽(Stop 훅·10분 루프)이 표준 오류의 마지막 줄을 기록한다
             print(f"[supervisor] goal {len(failed)}건 진행 실패 (나머지는 처리함): "

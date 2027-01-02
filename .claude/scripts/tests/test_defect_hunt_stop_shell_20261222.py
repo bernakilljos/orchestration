@@ -105,6 +105,22 @@ def test_supervisor_branch_logs_failure(tmp_path):
     assert (rc, "rc=1 · goal #7 denied" in log, '"PENDING": 1' in log) == (0, True, True)
 
 
+def test_supervisor_branch_logs_sandbox_skip(tmp_path):
+    """설계 181회차: sandbox 를 못 만들어 건너뛴 목표는 종료 코드 0 이고 상태 전환도 없어 로그에 아무것도 남지 않았다."""
+    rc, log = _run_supervisor(tmp_path, "import sys\nsys.stdout.reconfigure(encoding='utf-8')\nsys.stderr.reconfigure(encoding='utf-8')\n"
+                              "print('{}', flush=True)\nprint('[supervisor] sandbox 사용 불가로 작업을 건너뜀 (대기로 둠): #7 메모리 부족', file=sys.stderr)\n", limit="30")
+    assert (rc, "#7 메모리 부족" in log) == (0, True)
+
+
+@pytest.mark.parametrize("pad", [0, 1, 2])
+@pytest.mark.parametrize("head,code", [("[supervisor] sandbox 사용 불가: ", 0), ("[supervisor] goal 1건 진행 실패: ", 1)])
+def test_supervisor_branch_cuts_long_korean_by_character(tmp_path, head, code, pad):
+    """설계 182회차: 긴 사유를 바이트로 잘라 한글이 깨진 채 로그에 적혔다."""
+    text = head + "x" * pad + "가" * 700
+    _rc, log = _run_supervisor(tmp_path, f"import sys\nsys.stderr.reconfigure(encoding='utf-8')\nprint({text!r}, file=sys.stderr)\nsys.exit({code})\n", limit="30")
+    assert log.rstrip("\n").endswith(text[:600])
+
+
 def test_supervisor_limit_does_not_cut_normal_work(tmp_path):
     """기본 상한은 작업 1개의 정상 최대(실행 180초 + 검증 120초)보다 길다 · 잘못된 값이면 기본값으로 실행한다."""
     src = (HOOKS / "stop-six-guards.sh").read_text(encoding="utf-8")
