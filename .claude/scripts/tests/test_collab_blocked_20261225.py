@@ -238,9 +238,10 @@ def test_running_dispatch_is_not_offered_again(rl, tmp_path, monkeypatch, new_re
     assert (LINES[0] in said, LINES[2] in said) == (offered, True)
 
 
-@pytest.mark.parametrize("remote_age_min, excluded", [(60, True), (-1, False)])
-def test_remote_only_review_reopens_running_blocked_and_held(rl, tmp_path, monkeypatch, remote_age_min, excluded):
-    """01-02 설계 점검 132회차: 게이트 중에는 리뷰 병합을 미루므로 새 판정이 원격(origin/main)에만 있다 — 로컬 문서 수정 시각만 보면 «그대로» 로 읽혀 안내에서 빠졌다."""
+@pytest.mark.parametrize("remote_age_min, excluded, branch", [(60, True, "main"), (-1, False, "main"), (-1, False, "master"), (-1, False, "설정")])
+def test_remote_only_review_reopens_running_blocked_and_held(rl, tmp_path, monkeypatch, remote_age_min, excluded, branch):
+    """01-02 설계 점검 132회차: 게이트 중에는 리뷰 병합을 미루므로 새 판정이 원격(origin/main)에만 있다 — 로컬 문서 수정 시각만 보면 «그대로» 로 읽혀 안내에서 빠졌다.
+    136회차: 기본 브랜치가 main 이 아닌 저장소(origin/HEAD · 명시 설정)도 같다."""
     def git(*a, **env):
         return subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=", *a],
                               check=True, capture_output=True, text=True, env={**os.environ, **env}).stdout.strip()
@@ -254,7 +255,10 @@ def test_remote_only_review_reopens_running_blocked_and_held(rl, tmp_path, monke
     doc.write_bytes(before + b"new verdict\n")
     at = (datetime.now(timezone.utc) - timedelta(minutes=remote_age_min)).isoformat()
     git("commit", "-q", "-am", "new", GIT_COMMITTER_DATE=at, GIT_AUTHOR_DATE=at)
-    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    git("update-ref", f"refs/remotes/origin/{branch}", "HEAD")
+    if branch == "master":
+        git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master")
+    monkeypatch.setenv("AI_COLLAB_BRANCH", branch if branch == "설정" else "")
     git("update-ref", "HEAD", old)
     doc.write_bytes(before)
     _doc(rl, "reviews", "R798", 600)
@@ -266,6 +270,22 @@ def test_remote_only_review_reopens_running_blocked_and_held(rl, tmp_path, monke
     blocked = "R798#collab" in rl.dispatch_recent_blocked()
     held = "R798#collab" in rl._held_now({"held": {"R798#collab": {"reason": HARD, "at": datetime.now(timezone.utc).timestamp() - 1}}}, view=False)
     assert (running, blocked, held) == (excluded,) * 3
+
+
+def test_remote_review_changed_only_in_merge_commit_is_seen(rl, tmp_path):
+    """01-02 설계 점검 147회차: git log --name-only 는 병합 커밋의 파일을 적지 않아, 병합하면서 처음 들어온 판정을 못 봤다."""
+    def git(*a):
+        return subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=", *a],
+                              check=True, capture_output=True, text=True).stdout.strip()
+    git("init", "-q")
+    git("commit", "-q", "--allow-empty", "-m", "base")
+    base = git("rev-parse", "HEAD")
+    side = git("commit-tree", "HEAD^{tree}", "-p", base, "-m", "side")
+    _doc(rl, "reviews", "R798", 600)
+    git("add", ".ai-collab/reviews/R798.md")
+    merge = git("commit-tree", git("write-tree"), "-p", base, "-p", side, "-m", "merge")
+    git("update-ref", "refs/remotes/origin/main", merge)
+    assert list(rl._collab_remote_times(str(tmp_path), 0)) == ["R798"]
 
 
 @pytest.mark.parametrize("path, old_kept", [("invalid", True), ("release", False)])

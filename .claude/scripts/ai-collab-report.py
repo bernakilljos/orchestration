@@ -193,18 +193,20 @@ def _is_ancestor(a: str, b: str) -> bool:
     if key in g["anc"]:
         return bool(g["anc"][key])
     v = _git_ok("merge-base", "--is-ancestor", a, b)
-    if _SHA40.fullmatch(a or "") and _SHA40.fullmatch(b or ""):
+    if v is not None and _SHA40.fullmatch(a or "") and _SHA40.fullmatch(b or ""):   # 시간 초과·git 오류는 답이 아니므로 저장 X (01-02)
         g["anc"][key] = v
         g["dirty"] = True
-    return v
+    return bool(v)
 
 
-def _git_ok(*args: str) -> bool:
-    """반환 코드만 보는 git (merge-base --is-ancestor 처럼 출력 없이 참/거짓을 코드로 내는 명령) · 실행 실패 = False."""
+def _git_ok(*args: str) -> bool | None:
+    """반환 코드만 보는 git (merge-base --is-ancestor 처럼 출력 없이 참/거짓을 코드로 내는 명령) · 0 = True · 1 = False ·
+    실행 실패·시간 초과·그 밖의 코드(없는 커밋 128 등) = None (모름 · 참이 아닌 것으로 쓰되 저장하지 않는다)."""
     try:
-        return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, timeout=30, **_cf()).returncode == 0
+        rc = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, timeout=30, **_cf()).returncode
     except (subprocess.SubprocessError, OSError):
-        return False
+        return None
+    return {0: True, 1: False}.get(rc)
 
 
 _REMOTE: dict = {}   # 한 실행 안에서 한 번만 조회
@@ -673,12 +675,15 @@ def cmd_report(rid: str, base: str = "", status: str = "", head_override: str = 
         commits = [f"연결 커밋 없음 · 변경 내역 검증 불가 — {base[:8]}..{tip[:8]} 안에 제목에 {rid} 를 적은 작업 커밋이 없음 "
                    "(다른 작업과 섞이지 않게 범위 전체를 추측해 적지 않음)"]
         files = ["(검증 불가 — 위 참고)"]
+    gate_tree = str(gate.get("tree") or "")
+    gate_note = ("head_commit 과 같은 트리의 시험" if gate_tree and gate_tree == _git("rev-parse", f"{head}^{{tree}}")
+                 else "이 요청 구현 SHA 의 시험 아님")   # 01-02: 비교 없이 늘 «아님» 으로 적어 본문의 게이트 증거와 어긋나던 것
     desc = " ".join(re.sub(r"<[^>]+>", " ", req.get("desc") or "").split())   # 붙여 넣은 원문 줄바꿈 → 한 줄 요약
     lines = ["---"] + [f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in meta.items()] + ["---", "",
              f"# {rid} 작업 보고", "", f"- 요청 요약: {desc[:240]}", f"- 상태: {status}",
              f"- 근거(원장): {(req.get('evidence') or '기록 없음')[:600]}", "",
              "## 커밋", *[f"- {c}" for c in commits], "", "## 변경 파일", *[f"- `{f}`" for f in files], "",
-             "## 시험", f"- 회귀 게이트(등록 시점 최근 실행 · 트리 {str(gate.get('tree') or '?')[:8]} — 이 요청 구현 SHA 의 시험 아님): "
+             "## 시험", f"- 회귀 게이트(등록 시점 최근 실행 · 트리 {gate_tree[:8] or '?'} — {gate_note}): "
                         f"{gate.get('status', '미실행')} · {str(gate.get('summary') or '').strip('= ')[:120]}",
              f"- 새 실패: {len(gate.get('new_failures') or [])}건", ""]
     # (남은 문제 절 뒤에 _GEN_END 표식 — 다음 등록 때 표식 뒤는 한 글자도 바꾸지 않고 그대로 보존)

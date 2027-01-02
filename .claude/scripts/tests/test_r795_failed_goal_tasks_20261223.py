@@ -199,9 +199,9 @@ def test_shared_db_fault_stops_the_run(tmp_path, monkeypatch, fault):
     assert len(calls) == 1
 
 
-def _two_running(tmp_path, monkeypatch):
+def _two_running(tmp_path, monkeypatch, n=2):
     sup = _sup(tmp_path, monkeypatch)
-    ids = [sup.create_goal(f"실행 중 {i}") for i in range(2)]
+    ids = [sup.create_goal(f"실행 중 {i}") for i in range(n)]
     for g in ids:
         assert sup.advance(g, "PLANNING") and sup.advance(g, "RUNNING")
         assert sup._release_claim(g, sup._try_claim_goal(g))      # claim 칸을 미리 만들고 비워 둔다
@@ -228,3 +228,96 @@ def test_claim_error_of_one_goal_is_recorded_and_next_runs(tmp_path, monkeypatch
     monkeypatch.setattr(sup, "execute_goal", lambda gid, owner_token=None: ran.append(gid) or {})
     res = sup.advance_all_pending()
     assert ([e["goal_id"] for e in res["errors"]], ran) == ([bad], [good])
+
+
+def test_db_lock_after_execution_is_not_reported_as_success(tmp_path, monkeypatch):
+    """결함 점검 영역 6: 실행 뒤 소유 확인의 DB 잠금을 «다른 실행자 소유» 로 삼켜 오류 없이 종료 코드 0 으로 끝났다 (실제 쓰기 잠금)."""
+    sup, _ids = _two_running(tmp_path, monkeypatch, n=1)   # 둘째 목표가 있으면 그 선점 단계가 대신 오류를 낸다
+    real, held = sqlite3.connect, []
+    monkeypatch.setattr(sqlite3, "connect", lambda *a, **k: real(*a, **{**k, "timeout": 0}))
+
+    def execute(_gid, owner_token=None):
+        held.append(real(str(sup.DB)))
+        held[0].execute("BEGIN EXCLUSIVE")
+        return {"executed": 1, "verified": 1, "failed": 0}
+    monkeypatch.setattr(sup, "execute_goal", execute)
+    try:
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            sup.advance_all_pending()
+    finally:
+        held[0].close()
+
+
+def test_db_lock_during_lease_renewal_is_not_claim_loss(tmp_path, monkeypatch):
+    """설계 140회차: 실행 중 lease 갱신이 DB 잠금에 걸리면 «소유 상실» 로 굳어, 잠금이 풀린 뒤에도 결과를 버리고 성공으로 끝났다."""
+    import threading
+    sup, ids = _two_running(tmp_path, monkeypatch, n=1)
+    real, renew, tried = sqlite3.connect, sup._renew_claim, threading.Event()
+    monkeypatch.setenv("SUPERVISOR_LEASE_RENEW_SEC", "0.01")
+    monkeypatch.setattr(sqlite3, "connect", lambda *a, **k: real(*a, **{**k, "timeout": 0}))
+
+    def renew_once(*a):
+        r = renew(*a)
+        tried.set()
+        return r
+
+    def execute(_gid, owner_token=None):
+        lock = real(str(sup.DB))
+        lock.execute("BEGIN EXCLUSIVE")
+        try:
+            assert tried.wait(10)
+        finally:
+            lock.close()
+        return {"executed": 1, "verified": 1, "failed": 0}
+    monkeypatch.setattr(sup, "_renew_claim", renew_once)
+    monkeypatch.setattr(sup, "execute_goal", execute)
+    assert [g["goal_id"] for g in sup.advance_all_pending()["executed_goals"]] == ids
+
+
+def _lock_between_tasks(tmp_path, monkeypatch, spec):
+    sup, (gid,) = _two_running(tmp_path, monkeypatch, n=1)
+    lib = tmp_path / "root" / ".claude" / "scripts" / "lib"
+    lib.mkdir(parents=True)
+    (lib / "runner.py").write_text("def run(cmd, **k):\n    return {'exit_code': 1}\n", encoding="utf-8")
+    (lib / "repair_sandbox.py").write_text(
+        "import types\nfrom pathlib import Path\nLOG = Path(__file__).with_name('log.txt')\n"
+        "def _git(*a, **k):\n    return types.SimpleNamespace(returncode=1, stdout='')\n"
+        "def create(key, base_ref='HEAD'):\n    return {'ok': True, 'path': str(LOG.parent), 'branch': 'b'}\n"
+        "def discard(key):\n    LOG.write_text('discard')\n    return {'ok': True}\n", encoding="utf-8")
+    monkeypatch.setattr(sup, "ROOT", tmp_path / "root")
+    monkeypatch.setattr(sup, "_is_allowed_cmd", lambda c: True)
+    monkeypatch.setattr(sup, "_check_approval_gate", lambda c: {})
+    for i in (1, 2):
+        _task(sup, gid, f"t{i}", "pending")
+    with sqlite3.connect(str(sup.DB)) as c:
+        c.execute("UPDATE tasks SET task_file=? WHERE task_id IN ('t1', 't2')", (spec,))
+    real, owned, calls = sqlite3.connect, sup._claim_owned, []
+    monkeypatch.setattr(sqlite3, "connect", lambda *a, **k: real(*a, **{**k, "timeout": 0}))
+
+    def locked_second(*a, **k):
+        calls.append(1)
+        if len(calls) != 2:
+            return owned(*a, **k)
+        lock = real(str(sup.DB))
+        lock.execute("BEGIN EXCLUSIVE")
+        try:
+            return owned(*a, **k)
+        finally:
+            lock.close()
+    monkeypatch.setattr(sup, "_claim_owned", locked_second)
+    return sup, lib / "log.txt"
+
+
+def test_db_lock_between_tasks_does_not_cancel_the_rest(tmp_path, monkeypatch):
+    """설계 142회차: 작업 사이 소유 확인의 DB 잠금을 소유 상실로 삼켜, 재시도 한도의 목표가 남은 작업을 실행하지 않고 오류 없이 FAILED 로 끝났다."""
+    sup, _log = _lock_between_tasks(tmp_path, monkeypatch, '{"cmd": "echo x"}')
+    with pytest.raises(sqlite3.OperationalError, match="locked"):
+        sup.advance_all_pending()
+
+
+def test_db_lock_between_tasks_still_closes_sandbox(tmp_path, monkeypatch):
+    """설계 143회차: 작업 사이에서 바로 예외를 올리면 sandbox 가 남아, 다음 실행이 «이미 존재» 로 계속 건너뛴다."""
+    sup, log = _lock_between_tasks(tmp_path, monkeypatch, '{"cmd": "echo x", "safe_mode": true}')
+    with pytest.raises(sqlite3.OperationalError):
+        sup.advance_all_pending()
+    assert log.exists()

@@ -346,7 +346,8 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
                 # 55차 검토: 실행 단위 토큰 명시 전달 · 실행 중 lease 갱신(죽으면 만료로 회수) · 끝난 뒤 소유 확인 후에만 상태 기록
                 with _LeaseKeeper(goal_id, tok) as _lk:
                     exec_result = execute_goal(goal_id, owner_token=tok)   # 61차: task 마다 소유 확인 (상실 시 남은 task 중단)
-                if _lk.lost or not _claim_owned(goal_id, tok):
+                owned = _claim_owned(goal_id, tok, raise_db=True)   # DB 장애를 «소유 상실» 로 삼키지 않는다 (01-02)
+                if _lk.lost or not owned:
                     details.append({"goal_id": goal_id, "action": "skip(claim 소유 상실 — 다른 실행자 소유 · 결과 상태 기록 안 함)"})
                     return
                 executed_goals.append({"goal_id": goal_id, "executed": exec_result.get("executed", 0),
@@ -561,9 +562,9 @@ def _release_claim(goal_id: int, token=None) -> bool:
         return False
 
 
-def _claim_owned(goal_id: int, token) -> bool:
+def _claim_owned(goal_id: int, token, raise_db: bool = False) -> bool:
     """이 실행 토큰이 아직 claim 을 소유하나 (결과 상태 기록 직전 확인). 문자열 토큰이 아니면(시험 대역 True) 소유로 본다 ·
-    조회 실패 = 소유 아님 (결과를 기록하지 않음 = 안전 쪽)."""
+    조회 실패 = 소유 아님 (결과를 기록하지 않음 = 안전 쪽) · raise_db = DB 오류를 올려 호출자가 장애로 처리."""
     import sqlite3 as _s
     if not isinstance(token, str):
         return bool(token)
@@ -572,11 +573,13 @@ def _claim_owned(goal_id: int, token) -> bool:
             r = c.execute("SELECT executor_claim_by FROM goals WHERE goal_id=?", (goal_id,)).fetchone()
             return bool(r) and r[0] == token
     except Exception:
+        if raise_db:
+            raise
         return False
 
 
-def _renew_claim(goal_id: int, token) -> bool:
-    """lease 갱신 — 자기 토큰일 때만 executor_claim_at 을 지금으로."""
+def _renew_claim(goal_id: int, token) -> bool | None:
+    """lease 갱신 — 자기 토큰일 때만 executor_claim_at 을 지금으로. False = 소유 상실 · None = DB 오류(모름)."""
     import sqlite3 as _s
     if not isinstance(token, str) or not token:
         return False
@@ -586,7 +589,7 @@ def _renew_claim(goal_id: int, token) -> bool:
                             (int(time.time()), goal_id, token))
             return cur.rowcount == 1
     except Exception:
-        return False
+        return None
 
 
 class _LeaseKeeper:
@@ -602,9 +605,10 @@ class _LeaseKeeper:
 
     def _run(self):
         while not self._stop.wait(self.every):
-            if _renew_claim(self.goal_id, self.token):
+            ok = _renew_claim(self.goal_id, self.token)
+            if ok:
                 self.renewed += 1
-            else:
+            elif ok is not None:                # DB 오류는 상실이 아님 — 다음 주기에 다시 갱신, 실제 소유는 실행 뒤 확인이 판정 (01-02)
                 self.lost = True
                 return
 
@@ -1142,6 +1146,29 @@ def _verify_output_passed(stdout: str, stderr: str, exit_code: int,
     return True
 
 
+def _resume_from_verified(sb_mod, goal_id, key: str) -> str:
+    """01-02 R795: 앞 실행이 일부 작업만 검증 브랜치에 올리고 멈춘 목표를 이어 갈 기준 브랜치 ("" = 없음).
+    종전: 반영된 sandbox 폴더가 남아 create 가 거부 → 남은 작업이 계속 건너뜀. HEAD 에서 새로 만들면 앞 작업의 변경이 빠지고
+    fast-forward 도 안 된다. 폴더·브랜치는 내용이 검증 브랜치에 모두 있고 미커밋 변경이 없을 때만 정리한다."""
+    review = f"repair/verified/{key}"
+    tip = sb_mod._git("log", "-1", "--format=%H %ct", f"refs/heads/{review}", "--")
+    if tip.returncode != 0 or not tip.stdout.strip():
+        return ""
+    sha, at = tip.stdout.split()
+    with sqlite3.connect(str(DB)) as c:
+        row = c.execute("SELECT created_at FROM goals WHERE goal_id=?", (goal_id,)).fetchone()
+    if not row or int(at) < int(row[0] or 0):
+        return ""                                    # 번호만 같은 옛 목표의 브랜치
+    entry = sb_mod._load_state().get(key) or {}
+    if str(entry.get("status") or "").startswith("applied") and entry.get("applied_to") == review:
+        own = sb_mod._git("rev-parse", "--verify", "-q", f"refs/heads/{entry.get('branch')}")
+        path = Path(str(entry.get("path") or ""))
+        left = sb_mod._git("status", "--porcelain", cwd=path) if path.is_dir() else None
+        if own.stdout.strip() == sha and (left is None or (left.returncode == 0 and not left.stdout.strip())):
+            sb_mod.discard(key)
+    return review
+
+
 def _acquire_goal_sandbox(sb_mod, goal_id, base_ref: str, held: dict) -> dict:
     """한 execute_goal 안에서 goal 당 sandbox 1개 — 첫 task 가 만들고 뒤 task 는 같은 sandbox 재사용 (12-23 Fable 검증 결함 2).
     종전: task 마다 create 를 다시 불러 두 번째부터 «이미 존재» 로 건너뜀. 이번 호출 전부터 있던 sandbox 는 재사용하지 않는다
@@ -1149,7 +1176,7 @@ def _acquire_goal_sandbox(sb_mod, goal_id, base_ref: str, held: dict) -> dict:
     key = f"g{goal_id}-safe"
     if key in held:
         return {"ok": True, "path": held[key]["path"], "branch": held[key].get("branch"), "reused": True}
-    r = sb_mod.create(key, base_ref=base_ref)
+    r = sb_mod.create(key, base_ref=_resume_from_verified(sb_mod, goal_id, key) or base_ref)
     if r.get("ok"):
         held[key] = {"path": r["path"], "branch": r.get("branch")}
     return r
@@ -1229,8 +1256,15 @@ def execute_goal(goal_id: int, owner_token=None) -> dict:
             (goal_id,)
         ).fetchall()
     _held_sandboxes: dict = {}   # 12-23: 이번 호출에서 만든 goal sandbox (뒤 task 재사용 · 호출 전부터 있던 것은 재사용 X)
+    db_error = None
     for task_id, task_file, status in rows:
-        if isinstance(owner_token, str) and owner_token and not _claim_owned(goal_id, owner_token):
+        try:
+            owned = (not isinstance(owner_token, str) or not owner_token
+                     or _claim_owned(goal_id, owner_token, raise_db=True))
+        except sqlite3.Error as e:   # 01-02: 남은 작업은 멈추되 아래 sandbox 처리를 마친 뒤 올린다 (먼저 올리면 sandbox 가 남아 다음 실행을 막음)
+            db_error = e
+            break
+        if not owned:
             results["stopped_claim_lost"] = True           # 61차 P1: lease 상실 = 남은 task 부작용 실행 X (다른 실행자 소유)
             results["details"].append({"task_id": task_id, "status": "stopped_claim_lost"})
             break
@@ -1444,6 +1478,8 @@ def execute_goal(goal_id: int, owner_token=None) -> dict:
             results.setdefault("sandbox_errors", []).append({
                 "phase": "apply_discard", "error": f"{type(_sbe2).__name__}: {str(_sbe2)[:120]}"
             })
+    if db_error is not None:
+        raise db_error
     return results
 
 

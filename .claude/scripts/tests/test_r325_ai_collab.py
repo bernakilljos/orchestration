@@ -1953,6 +1953,18 @@ def test_r375_report_blob_object_persisted_before_commit(tmp_path):
     assert got.returncode == 0                                              # 커밋 전에도 객체 존재
 
 
+@pytest.mark.parametrize("same", [True, False])
+def test_report_gate_note_compares_tree_with_head(tmp_path, same):
+    """01-02 R795: 게이트 트리가 head 커밋의 트리와 같아도 늘 «이 요청 구현 SHA 의 시험 아님» 으로 적었다."""
+    r = _repo(tmp_path)
+    ref = "HEAD" if same else "HEAD~1"
+    tree = subprocess.run(["git", "-C", str(r), "rev-parse", ref + "^{tree}"], capture_output=True, text=True, check=True).stdout.strip()
+    (r / ".claude" / "state" / "regression-gate.json").write_text(json.dumps({"tree": tree, "status": "pass"}), encoding="utf-8")
+    assert _run(r, "report", "R1").returncode == 0
+    line = next(x for x in (r / ".ai-collab" / "reports" / "R1.md").read_text(encoding="utf-8").splitlines() if "회귀 게이트(" in x)
+    assert ("head_commit 과 같은 트리의 시험" in line, "이 요청 구현 SHA 의 시험 아님" in line) == (same, not same), line
+
+
 def test_c0f9_preamble_preserved_once_and_ambiguous_link_refused(tmp_path):
     """c0f93818 검토: 첫 «## » 앞 사람이 쓴 본문 보존(재실행해도 1번) · 시험 줄 = 등록 시점 트리 표기 · 명시 연결 중복 = 거부."""
     r = _repo(tmp_path)

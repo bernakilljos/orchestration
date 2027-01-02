@@ -409,8 +409,9 @@ def main():
                         log_msg(f"ledger to-goals: {out[:600]}", "WARN" if " WARN " in out else "INFO")
                 else:
                     step_failures.append(f"ledger to-goals rc={lresult.returncode}")
-                    log_msg(f"ledger to-goals FAIL rc={lresult.returncode}: {(lresult.stderr or lresult.stdout)[:200]}", "WARN")
+                    log_msg(f"ledger to-goals FAIL rc={lresult.returncode}: {(lresult.stderr or lresult.stdout).strip()[-400:]}", "WARN")
         except Exception as e:
+            step_failures.append(f"ledger to-goals {type(e).__name__}")   # 시간 초과 등 — 경고만 남기면 종료 코드 0 이었다 (01-02)
             log_msg(f"ledger to-goals exception: {e}", "WARN")
 
         # 3d. Supervisor 자동 진행 (2026-10-27 · P0-2 fix) — goals DB PENDING/PLANNING/RUNNING 상태 자동 전환
@@ -430,6 +431,7 @@ def main():
                     step_failures.append(f"supervisor advance-all rc={result.returncode}")
                     log_msg(f"supervisor advance-all FAIL rc={result.returncode}: {(result.stderr or result.stdout).strip()[-400:]}", "WARN")   # 원인은 끝줄에 있다 (앞부분은 Traceback 머리말)
         except Exception as e:
+            step_failures.append(f"supervisor advance-all {type(e).__name__}")
             log_msg(f"supervisor advance-all exception: {e}", "WARN")
 
         # 3e. Self-Healing 이벤트 처리 (2026-10-30 Phase 12) — advance-all 이 영속화한 실패 이벤트를
@@ -448,6 +450,7 @@ def main():
                 log_msg(f"self-heal tick rc={hres.returncode}: {(hres.stdout or hres.stderr)[:300]}",
                         "INFO" if hres.returncode == 0 else "WARN")
         except Exception as e:
+            step_failures.append(f"self-heal tick {type(e).__name__}")
             log_msg(f"self-heal tick exception: {e}", "WARN")
 
         # 3f. 개선 계측 자동 수집 (12-21 R375 9bd3cc21 판정 2번 · 기존 ingest-hooks 재사용 · L4 B안 수동 → 이 주기 실행)
@@ -473,6 +476,7 @@ def main():
                     step_failures.append("improvement ingest-hooks timeout")
                     log_msg("improvement ingest-hooks timeout 120s (다음 주기에 체크포인트부터 재개)", "WARN")
                 except Exception as e:
+                    step_failures.append(f"improvement ingest-hooks {type(e).__name__}")
                     log_msg(f"improvement ingest-hooks exception: {e}", "WARN")
 
         # 3d. Idle session info (list only)

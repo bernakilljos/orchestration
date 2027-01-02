@@ -1061,3 +1061,31 @@ def _short_signal(tmp_path, monkeypatch, text, state="pending", title="e94a 검�
           "review_items_criteria": {k: {n: {"state": state if n == "출처검증" else "verified"} for n in names}} if names else {}}
     r, = [x for x in m._approval_signals("R1", st) if x["key"] == k]
     return {**r, "looked": looked}
+
+
+@pytest.mark.parametrize("fault", ["timeout", "rc128"])
+def test_git_failure_is_not_cached_as_not_ancestor(tmp_path, monkeypatch, fault):
+    """조상 확인이 시간 초과·git 오류(없는 커밋 등)로 끝나면 «조상 아님» 으로 저장하지 않고 다음에 다시 묻는다 (01-02 결함 점검 영역 3)."""
+    m = _acr("acr_anc")
+    monkeypatch.setattr(m, "GIT_CACHE", tmp_path / "gitcache.json")
+    a, b = "a" * 40, "b" * 40
+    answers = [fault, 0]
+
+    def fake_run(cmd, **_k):
+        ans = answers.pop(0)
+        if ans == "timeout":
+            raise subprocess.TimeoutExpired(cmd, 30)
+        return subprocess.CompletedProcess(cmd, 128 if ans == "rc128" else ans, b"", b"")
+
+    monkeypatch.setattr(m.subprocess, "run", fake_run)
+    assert m._is_ancestor(a, b) is False
+    assert m._is_ancestor(a, b) is True
+
+
+def test_definite_not_ancestor_is_still_cached(tmp_path, monkeypatch):
+    m = _acr("acr_anc")
+    monkeypatch.setattr(m, "GIT_CACHE", tmp_path / "gitcache.json")
+    calls = []
+    monkeypatch.setattr(m.subprocess, "run", lambda cmd, **_k: calls.append(1) or subprocess.CompletedProcess(cmd, 1, b"", b""))
+    assert [m._is_ancestor("a" * 40, "b" * 40) for _ in range(2)] == [False, False]
+    assert len(calls) == 1

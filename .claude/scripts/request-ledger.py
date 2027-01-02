@@ -3672,17 +3672,30 @@ def _collab_docs_same(rid: str, at: float) -> bool:
 
 @functools.lru_cache(maxsize=1)
 def _collab_remote_times(root: str, _bucket: int) -> dict:
-    """받아 둔 origin/main 에만 있는 지시·리뷰 커밋의 요청별 가장 늦은 시각 {"R798": epoch} (네트워크 접속 없음).
-    원격 추적 브랜치가 없거나 git 실패 = {} (로컬 문서 시각만으로 판정 · 종전 동작). 한 번의 Stop 에서 항목마다 부르므로 10초만 재사용."""
+    """받아 둔 원격 기본 브랜치에만 있는 지시·리뷰 커밋의 요청별 가장 늦은 시각 {"R798": epoch} (네트워크 접속 없음).
+    브랜치 = origin/HEAD → 명시 설정(ai-collab-report._remote_ref 와 같은 순서) → origin/main · 원격 추적 브랜치가 없거나 git 실패 = {} (로컬 문서 시각만으로 판정 · 종전 동작). 한 번의 Stop 에서 항목마다 부르므로 10초만 재사용."""
     import subprocess
-    try:
-        r = subprocess.run(["git", "--no-optional-locks", "-C", root, "log", "--format=@%ct", "--name-only", "HEAD..refs/remotes/origin/main",
-                            "--", ".ai-collab/requests", ".ai-collab/reviews"],
-                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)
-    except (OSError, subprocess.SubprocessError):
-        return {}
+    explicit = os.environ.get("AI_COLLAB_BRANCH") or ""
+    if not explicit:
+        try:
+            explicit = str(json.loads((Path(root) / ".ai-collab" / "state.json").read_text(encoding="utf-8")).get("branch") or "")
+        except (OSError, ValueError, AttributeError):
+            pass
+    text = ""
+    for branch in dict.fromkeys(("HEAD", explicit.strip().removeprefix("origin/"), "main")):
+        if not branch:
+            continue
+        try:
+            r = subprocess.run(["git", "--no-optional-locks", "-C", root, "log", "-c", "--format=@%ct", "--name-only", f"HEAD..refs/remotes/origin/{branch}",
+                                "--", ".ai-collab/requests", ".ai-collab/reviews"],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            return {}
+        if r.returncode == 0:
+            text = r.stdout
+            break
     out, at = {}, 0.0
-    for ln in r.stdout.splitlines() if r.returncode == 0 else ():
+    for ln in text.splitlines():
         if re.fullmatch(r"@\d+", ln):
             at = float(ln[1:])
         elif ln.endswith(".md"):

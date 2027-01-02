@@ -115,10 +115,24 @@ def test_loop_substep_nonzero_rc_not_masked(tmp_path, monkeypatch):
     m = _load_loop(tmp_path, monkeypatch)
     monkeypatch.setattr(m, "reap_stuck_orphans", lambda: 0)
     monkeypatch.setattr(m.subprocess, "run",
-                        lambda argv, **k: subprocess.CompletedProcess(argv, 3 if "advance-all" in argv else 0, "", "Traceback 머리말\n" * 40 + "에러 원문"))
+                        lambda argv, **k: subprocess.CompletedProcess(argv, 3 if {"advance-all", "to-goals"} & set(argv) else 0, "", "Traceback 머리말\n" * 40 + "에러 원문"))
     assert m.main() == 2
     log = (tmp_path / "loop.log").read_text(encoding="utf-8")
-    assert "advance-all FAIL rc=3" in log and "에러 원문" in log
+    assert all("에러 원문" in log.split(f"{s} FAIL rc=3", 1)[1][:600] for s in ("to-goals", "advance-all"))
+
+
+@pytest.mark.parametrize("step", ["to-goals", "advance-all", "heal-tick"])
+def test_loop_substep_timeout_is_counted_as_failure(tmp_path, monkeypatch, step):
+    """01-02 설계 점검 136회차: 단계가 시간 초과로 끊기면 경고 한 줄만 남고 단계 실패로 세지 않아 종료 코드 0 이었다."""
+    m = _load_loop(tmp_path, monkeypatch)
+    monkeypatch.setattr(m, "reap_stuck_orphans", lambda: 0)
+
+    def run(argv, **k):
+        if step in argv:
+            raise m.subprocess.TimeoutExpired(argv, 1)
+        return subprocess.CompletedProcess(argv, 0, "", "")
+    monkeypatch.setattr(m.subprocess, "run", run)
+    assert m.main() == 2
 
 
 def test_loop_low_commit_alert(tmp_path, monkeypatch):

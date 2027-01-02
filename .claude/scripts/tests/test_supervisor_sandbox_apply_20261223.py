@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[3]
 LIB = ROOT / ".claude" / "scripts" / "lib"
 
 CHILD = textwrap.dedent(r'''
-    import json, os, subprocess, sys
+    import json, os, sqlite3, subprocess, sys
     from pathlib import Path
     repo = Path(sys.argv[2])
     sys.path.insert(0, sys.argv[1])
@@ -30,6 +30,10 @@ CHILD = textwrap.dedent(r'''
     sb.admission_now = lambda *a, **k: {"max_parallel": 4, "level": "normal"}
     sb.memory_gate = lambda *a, **k: None
     import supervisor as sv
+    sv.DB = repo.parent / "goals.db"
+    sv.ensure_schema()
+    with sqlite3.connect(str(sv.DB)) as c0:
+        c0.executemany("INSERT INTO goals (goal_id, description, created_at, updated_at) VALUES (?, 'g', 1, 1)", [(7,), (8,)])
     out = {}
     held = {}
     a = sv._acquire_goal_sandbox(sb, 7, "HEAD", held)
@@ -48,7 +52,29 @@ CHILD = textwrap.dedent(r'''
     c = sv._acquire_goal_sandbox(sb, 8, "HEAD", held2)
     ap2 = sv._apply_goal_sandbox(sb, "g8-safe", "verified=1/1")
     out["noop"] = {k: ap2.get(k) for k in ("ok", "noop")}
-    sb.discard("g7-safe"); sb.discard("g8-safe")
+    sb.discard("g8-safe")
+    # 01-02 R795: 일부만 반영하고 멈춘 목표를 다음 실행이 이어 감 (앞 변경 유지)
+    d = sv._acquire_goal_sandbox(sb, 7, "HEAD", {})
+    out["resume"] = [d.get("ok"), d.get("ok") and Path(d["path"], "fixed.txt").exists()]
+    if d.get("ok"):
+        Path(d["path"], "second.txt").write_text("2", encoding="utf-8")
+        ap3 = sv._apply_goal_sandbox(sb, "g7-safe", "verified=1/1")
+        lv = subprocess.run(["git", "ls-tree", "--name-only", "repair/verified/g7-safe"], cwd=str(repo), capture_output=True, text=True).stdout.split()
+        out["resume"] += [ap3.get("ok"), {"fixed.txt", "second.txt"} <= set(lv)]
+        # 미커밋 변경이 남은 폴더는 정리하지 않는다
+        Path(d["path"], "dirty.txt").write_text("x", encoding="utf-8")
+        e = sv._acquire_goal_sandbox(sb, 7, "HEAD", {})
+        out["dirty_kept"] = [bool(e.get("ok")), Path(d["path"], "dirty.txt").exists()]
+    sb.discard("g7-safe")
+    # 폐기 뒤에도 검증 브랜치에서 이어 가고, 번호만 같은 옛 목표의 브랜치는 쓰지 않는다
+    kept = []
+    for shift in (0, 10 ** 11):
+        with sqlite3.connect(str(sv.DB)) as c2:
+            c2.execute("UPDATE goals SET created_at=created_at+? WHERE goal_id=7", (shift,))
+        g = sv._acquire_goal_sandbox(sb, 7, "HEAD", {})
+        kept.append([g.get("ok"), g.get("ok") and Path(g["path"], "fixed.txt").exists()])
+        sb.discard("g7-safe")
+    out["after_discard"] = kept
     print("RESULT " + json.dumps(out))
 ''')
 
@@ -81,6 +107,9 @@ def test_sandbox_reuse_and_commit_before_merge(tmp_path):
     assert out["apply"]["ok"] and not out["apply"]["noop"] and out["apply"]["merged_to"] == "repair/verified/g7-safe", out
     assert out["verified_has_fix"] and not out["main_has_fix"] and out["needs_approval"], out
     assert out["noop"] == {"ok": True, "noop": True}, out
+    assert out["resume"] == [True, True, True, True], out
+    assert out["dirty_kept"] == [False, True], out
+    assert out["after_discard"] == [[True, True], [True, False]], out
 
 
 _ENC_CODE = {   # 부모를 UTF-8 모드 없이 띄워 실제 함수를 부른다 (Windows 기본 cp949 재현)
