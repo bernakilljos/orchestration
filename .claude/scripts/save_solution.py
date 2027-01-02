@@ -306,10 +306,12 @@ def save(data: dict, verified: int = 0, reusable_score: int = 5) -> int | None:
     같은 문제(problem_hash) 재저장:
       · 해결책 판(solution·files·commands 지문)이 같음 = 같은 내용 → 기록 정보(세션·키워드·접근)만 갱신 · 검증·적용·조회·유형 이력 보존 ·
         verified·score 는 낮추지 않음
+        오래돼 붙은 재검증 표시(STALE)는 verified=1 로 다시 저장할 때만 지움 (검색에 다시 나옴)
       · 빈 해결책(근거 없는 자동 재저장) → 기존 해결책·근거 그대로 (빈 값으로 덮지 않음)
       · 다른 내용 + 기존 행에 이력(verified · apply_count · 결과 기록 · 승격)이 있음 → 기존 행은 그대로 두고 **판 행**으로 새로 저장
         (problem_hash = 원 해시 + '~' + 판 지문 · 검증·적용·결과 0 에서 시작) — 87차: 다른 해결책이 과거 검증을 물려받던 결함
-      · 다른 내용 + 기존 행에 이력 없음 → 해결책·파일·명령을 **한 출처로 통째** 교체 (빈 칸을 옛 값과 섞지 않음)
+      · 다른 내용 + 기존 행에 이력 없음 → 해결책·파일·명령을 **한 출처로 통째** 교체 (빈 칸을 옛 값과 섞지 않음 ·
+        옛 내용에 붙은 STALE·ARCHIVED 표시를 지우고 나이 기준도 지금으로)
     운영 스키마 변경 없음 (기존 열만 사용)."""
     if not data or not data.get("problem"):
         return None
@@ -322,6 +324,7 @@ def save(data: dict, verified: int = 0, reusable_score: int = 5) -> int | None:
               "verified,reusable_score,problem_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
     with sqlite3.connect(str(DB)) as c:
         try:
+            c.execute("BEGIN IMMEDIATE")     # 읽은 뒤 만료 처리(expire-stale)가 끼어들면 옛 표시로 판단해 ARCHIVED 가 남는다 → 읽기부터 잠금 안에서
             have = {r[1] for r in c.execute("PRAGMA table_info(problem_solutions)")}
             ac = "COALESCE(apply_count,0)" if "apply_count" in have else "0"
             et = "experience_type" if "experience_type" in have else "NULL"
@@ -334,25 +337,29 @@ def save(data: dict, verified: int = 0, reusable_score: int = 5) -> int | None:
             rid, osol, ofiles, ocmds, over, oapply, otype = row
             same = cm.content_fingerprint(osol, ofiles, ocmds) == fp
             empty_new = not (sol or "").strip()
-            if same or empty_new:
+            # 저장 시각(ts)도 지금으로 — 그대로 두면 다음 expire-stale 이 바로 표시한다 (last_hit_ts 는 조회 통계라 안 건드림)
+            age = ", ts=CURRENT_TIMESTAMP" if "ts" in have else ""
+
+            def resave(i, mark, reverified):
                 c.execute("UPDATE problem_solutions SET session_id=?, category=?, keywords=?, approach=?, "
-                          "verified=MAX(verified, ?), reusable_score=MAX(reusable_score, ?) WHERE id=?",
-                          (*meta, verified, reusable_score, rid))
+                          "verified=MAX(verified, ?), reusable_score=MAX(reusable_score, ?)"
+                          + (age if reverified else "") + (", experience_type=NULL" if reverified and mark == "STALE" else "") + " WHERE id=?",
+                          (*meta, verified, reusable_score, i))
                 c.commit()
-                return rid
+                return i
+            if same or empty_new:
+                return resave(rid, otype, same and verified)
             history = bool(over) or int(oapply or 0) > 0 or (otype or "") in ("PROMOTED", "CORE") or bool(cm.experience_outcomes(rid))
             if history:
                 vh = f"{ph}~{fp}"
-                vrow = c.execute("SELECT id FROM problem_solutions WHERE problem_hash=?", (vh,)).fetchone()
-                if vrow:
-                    c.execute("UPDATE problem_solutions SET session_id=?, category=?, keywords=?, approach=? WHERE id=?", (*meta, vrow[0]))
-                    c.commit()
-                    return vrow[0]
+                vrow = c.execute(f"SELECT id, {et} FROM problem_solutions WHERE problem_hash=?", (vh,)).fetchone()
+                if vrow:                             # 판 행도 같은 내용 재저장 — 검증·표시를 기본 행과 같게 다룬다
+                    return resave(*vrow, verified)
                 c.execute(insert, (meta[0], data["problem"], *meta[1:], sol, files, cmds, verified, reusable_score, vh))
                 c.commit()
                 return c.execute("SELECT id FROM problem_solutions WHERE problem_hash=?", (vh,)).fetchone()[0]
             c.execute("UPDATE problem_solutions SET session_id=?, category=?, keywords=?, approach=?, solution=?, files_modified=?, "
-                      "commands_run=?, verified=?, reusable_score=? WHERE id=?",
+                      "commands_run=?, verified=?, reusable_score=?" + age + (", experience_type=NULL" if otype in ("STALE", "ARCHIVED") else "") + " WHERE id=?",
                       (*meta, sol, files, cmds, verified, reusable_score, rid))
             c.commit()
             return rid

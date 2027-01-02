@@ -7,6 +7,7 @@
 - hit_count >= 3 → reusable_score 상향 (8) · verified 는 건드리지 않음 (조회 ≠ 검증 · 2026-11-04 감사)
 - hit_count >= 5 → reusable_score 9
 - hit_count >= 10 → reusable_score 10
+- 그 아래는 최소 점수만 맞춤: 조회 0회 5 · 1~2회 6 (보관된 행(ARCHIVED)은 제외 · 3회 이상 조회돼야 다시 올림)
 - 점수를 내리지 않음 (오래 안 쓴 해결책 보관은 expire-stale.py) · 자동 호출 없음 = 손으로 실행할 때만
 """
 from __future__ import annotations
@@ -110,14 +111,17 @@ def main():
     hits_by_id, cursor = scan_hits(c)
     # 명시 등재된 solution (사용자가 save_solution.py manual · verified 지정) 은 유지
     updated = 0
+    kind = "experience_type" if any(r[1] == "experience_type" for r in c.execute("PRAGMA table_info(problem_solutions)")) else "NULL"
     for row in c.execute(
-        "SELECT id, problem_hash, hit_count, reusable_score FROM problem_solutions"
+        f"SELECT id, problem_hash, hit_count, reusable_score, {kind} FROM problem_solutions"
     ).fetchall():
-        sid, ph, cur_hit, cur_score = row
+        sid, ph, cur_hit, cur_score, exp_type = row
         # log 안 hit 카운트
         h = hits_by_id.get(str(sid), 0) + hits_by_id.get(ph or "", 0)
         new_hit = (cur_hit or 0) + h
         new_score = max(cur_score, score_from_hits(new_hit))
+        if exp_type == "ARCHIVED" and new_hit < 3:    # expire-stale 이 0 으로 내려 보관한 행을 조회 없이 5 로 되살리지 않는다
+            new_score = cur_score
         if new_score != cur_score or new_hit != (cur_hit or 0):
             c.execute(
                 "UPDATE problem_solutions SET hit_count=?, reusable_score=? WHERE id=?",

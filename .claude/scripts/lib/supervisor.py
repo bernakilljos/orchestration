@@ -1163,7 +1163,9 @@ def _resume_from_verified(sb_mod, goal_id, key: str) -> str:
     if not row or int(at) < int(row[0] or 0):
         return ""                                    # 번호만 같은 옛 목표의 브랜치
     entry = sb_mod._load_state().get(key) or {}
-    if str(entry.get("status") or "").startswith("applied") and entry.get("applied_to") == review:
+    applied = str(entry.get("status") or "").startswith("applied") and entry.get("applied_to") == review
+    # 01-02 164회차: 브랜치를 옮긴 뒤 상태를 적기 전에 끊기면 active 로 남는다 · last_test 는 반영 직전에만 적으므로 실행 중인 새 sandbox 는 해당 없음
+    if applied or (entry.get("status") == "active" and entry.get("last_test")):
         own = sb_mod._git("rev-parse", "--verify", "-q", f"refs/heads/{entry.get('branch')}")
         path = Path(str(entry.get("path") or ""))
         left = sb_mod._git("status", "--porcelain", cwd=path) if path.is_dir() else None

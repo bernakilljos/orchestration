@@ -121,7 +121,22 @@ CRASH_CHILD = textwrap.dedent(r'''
         "def mark_verified(*a): pass\n", encoding="utf-8")
     (kit / "repair_sandbox.py").write_text(
         (lib / "repair_sandbox.py").read_text(encoding="utf-8")
-        + "\nadmission_now = lambda *a, **k: {'max_parallel': 4, 'level': 'normal'}\nmemory_gate = lambda *a, **k: None\n", encoding="utf-8")
+        + "\nadmission_now = lambda *a, **k: {'max_parallel': 4, 'level': 'normal'}\nmemory_gate = lambda *a, **k: None\n"
+        + "_real_save = _save_state\n"
+          "def _save_state(s):\n"
+          "    stop = Path(__file__).with_name('stop')\n"
+          "    if stop.exists() and any(str(e.get('status')).startswith('applied') for e in s.values()):\n"
+          "        half = stop.read_text() == 'half'\n"
+          "        stop.unlink()\n"
+          "        if half:\n"                                  # 상태 파일을 쓰는 도중에 끊김
+          "            def cut(self, text, **k):\n"
+          "                with open(self, 'w') as f: f.write(text[:20])\n"
+          "                raise KeyboardInterrupt\n"
+          "            keep, Path.write_text = Path.write_text, cut\n"
+          "            try: _real_save(s)\n"
+          "            finally: Path.write_text = keep\n"
+          "        raise KeyboardInterrupt\n"
+          "    _real_save(s)\n", encoding="utf-8")
     sv.ROOT, sv.DB = repo.parent / "kit", repo.parent / "goals.db"
     sv._is_allowed_cmd, sv._check_approval_gate = (lambda c: True), (lambda c: {})
     sv.ensure_schema()
@@ -141,6 +156,8 @@ CRASH_CHILD = textwrap.dedent(r'''
         raise KeyboardInterrupt
     if how == "kill":
         sv._apply_goal_sandbox = killed
+    elif how in ("state", "half"):                # 브랜치를 옮긴 뒤 sandbox 상태를 적기 전
+        (kit / "stop").write_text(how, encoding="utf-8")
     else:
         sql("CREATE TRIGGER no_done BEFORE UPDATE ON tasks WHEN NEW.status='completed' BEGIN SELECT RAISE(ABORT, 'full'); END")
     stopped = ""
@@ -157,10 +174,28 @@ CRASH_CHILD = textwrap.dedent(r'''
 ''')
 
 
-@pytest.mark.parametrize("how", ["kill", "db"])
+@pytest.mark.parametrize("how", ["kill", "db", "state", "half"])
 def test_applied_task_is_not_run_twice_after_stop_before_record(tmp_path, how):
     """01-02 설계 162회차: 반영과 completed 기록 사이에 끊기면 다음 실행이 같은 작업을 검증 브랜치에 두 번 반영했다."""
     assert _run_child(tmp_path, CRASH_CHILD, how) == [True, ["t1", "t2", "t3"], 3, ["completed"]]
+
+
+def test_state_read_during_replace_is_not_empty(tmp_path, monkeypatch):
+    """01-02 설계 166회차: 다른 프로세스가 상태 파일을 교체하는 순간의 읽기 거부를 «기록 없음» 으로 보면 다음 저장이 전체를 지운다."""
+    monkeypatch.syspath_prepend(str(LIB))
+    import repair_sandbox as sb
+    state = tmp_path / "s.json"
+    state.write_text('{"g1": {"status": "active"}}', encoding="utf-8")
+    monkeypatch.setattr(sb, "STATE_FILE", state)
+    real, calls = Path.read_text, []
+
+    def busy(self, *a, **k):
+        calls.append(1)
+        if len(calls) == 1:
+            raise PermissionError(13, "사용 중")
+        return real(self, *a, **k)
+    monkeypatch.setattr(Path, "read_text", busy)
+    assert sb._load_state() == {"g1": {"status": "active"}}
 
 
 def test_sandbox_reuse_and_commit_before_merge(tmp_path):

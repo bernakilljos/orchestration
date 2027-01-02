@@ -148,6 +148,19 @@ def test_promote_is_idempotent_and_never_sets_verified(tmp_path, monkeypatch):
     assert rows[2] == (0, 1)                                   # 수동 검증 행은 그대로
 
 
+def test_promote_keeps_archived_score_until_hit_again(tmp_path, monkeypatch):
+    """expire-stale 이 0 으로 내려 보관한 해결책을 조회 0회인데 5 로 되살리던 결함 · 3회 이상 조회되면 정한 점수로 올린다."""
+    m = _promote(tmp_path, monkeypatch)
+    with sqlite3.connect(str(tmp_path / "orca.db")) as c:
+        c.execute("CREATE TABLE problem_solutions (id INTEGER PRIMARY KEY, problem_hash TEXT, hit_count INT,"
+                  " reusable_score INT, verified INT, experience_type TEXT)")
+        c.executemany("INSERT INTO problem_solutions VALUES (?, ?, ?, 0, 0, ?)",
+                      [(1, "aaaa1111", 0, "ARCHIVED"), (2, "bbbb2222", 3, "ARCHIVED"), (3, "cccc3333", 0, None)])
+    m.main()
+    with sqlite3.connect(str(tmp_path / "orca.db")) as c:
+        assert c.execute("SELECT reusable_score FROM problem_solutions ORDER BY id").fetchall() == [(0,), (8,), (5,)]
+
+
 def test_promote_short_log_appends_counted_once_each(tmp_path, monkeypatch):
     """감사 재현: 짧은 로그에 1줄씩 붙이면 1·3·6 으로 집계되던 것 → 1·2·3 · 쓰는 중인 줄은 다음 실행에 · 교체된 로그는 처음부터."""
     m = _promote(tmp_path, monkeypatch)

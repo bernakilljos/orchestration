@@ -103,6 +103,108 @@ def test_same_content_resave_keeps_history_and_no_mixing_without_history(iso):
 
 
 # ---- P0 등급: apply_count·수동 verified·같은 세션 성공은 검증완료 아님 ----
+@pytest.mark.parametrize("mark, change, verified, found", [
+    ("STALE", {}, 1, True),                                  # 다시 검증해 저장
+    ("STALE", {}, 0, False),                                 # 검증 없는 재저장은 표시 유지
+    ("STALE", {"solution": "새 해결"}, 0, True),             # 이력 없는 행을 새 내용으로 교체
+    ("ARCHIVED", {"solution": "새 해결"}, 0, True),
+    ("ARCHIVED", {"solution": ""}, 0, False),                # 빈 재저장은 옛 내용 그대로
+])
+def test_expired_mark_is_cleared_only_by_reverify_or_new_content(iso, mark, change, verified, found):
+    """설계 169회차: 오래돼 붙은 STALE·ARCHIVED 표시를 지우는 곳이 없어, 다시 검증하거나 새 내용으로 바꿔도 검색에서 계속 빠지던 결함."""
+    _, db, ss = iso
+    base = {"session_id": "s-1", "problem": "쿼츠파서 오류", "keywords": "쿼츠파서", "solution": "핸들 닫기", "files_modified": "a.py",
+            "commands_run": "pytest a"}
+    rid = ss.save(base)
+    with sqlite3.connect(db) as c:
+        c.execute("UPDATE problem_solutions SET experience_type=?, ts='2020-01-01 00:00:00' WHERE id=?", (mark, rid))
+    assert ss.save(dict(base, **change), verified=verified) == rid
+    with sqlite3.connect(db) as c:
+        kept, saved, hit = c.execute("SELECT experience_type, ts, last_hit_ts FROM problem_solutions WHERE id=?", (rid,)).fetchone()
+    assert (bool(ss.search("쿼츠파서")), kept, saved > "2021", hit) == (found, None if found else mark, found, None)   # 저장은 조회로 세지 않는다
+
+
+def test_version_row_reverify_and_replaced_content_age(iso):
+    """설계 170회차: 판 행(원 해시~지문)은 검증해 다시 저장해도 STALE·verified 가 그대로였고, 표시 전의 오래된 행은 새 내용으로 바꿔도
+    옛 나이로 남아 다음 만료 처리에서 바로 보관되던 결함."""
+    _, db, ss = iso
+    base = {"session_id": "s-1", "problem": "쿼츠파서 오류", "keywords": "쿼츠파서", "solution": "A", "files_modified": "a.py", "commands_run": "pytest a"}
+    ss.save(base, verified=1)
+    other = dict(base, solution="B")
+    vid = ss.save(other)
+    plain = ss.save(dict(base, problem="표시 전 행"))
+    with sqlite3.connect(db) as c:
+        c.execute("UPDATE problem_solutions SET experience_type='STALE' WHERE id=?", (vid,))
+        c.execute("UPDATE problem_solutions SET ts='2020-01-01 00:00:00', last_hit_ts='2020-01-01 00:00:00' WHERE id=?", (plain,))
+    assert ss.save(other, verified=1) == vid
+    assert ss.save(dict(base, problem="표시 전 행", solution="새 해결")) == plain
+    with sqlite3.connect(db) as c:
+        mark, ver = c.execute("SELECT experience_type, verified FROM problem_solutions WHERE id=?", (vid,)).fetchone()
+        age = c.execute("SELECT ts FROM problem_solutions WHERE id=?", (plain,)).fetchone()[0]
+    assert (mark, ver, age > "2021") == (None, 1, True)
+
+
+@pytest.mark.parametrize("race", [False, True])
+def test_reverified_old_row_survives_expiry(iso, monkeypatch, race):
+    """설계 171회차: 표시 전의 오래된 행은 검증해 다시 저장해도 다음 만료 처리에서 STALE 이 됐고, 후보를 고른 뒤 표시하기 전에
+    검증 저장이 끼어들면 verified=1 인 행이 0점으로 보관됐다."""
+    _, db, ss = iso
+    ex = _load("ex87", ".claude/scripts/expire-stale.py")
+    monkeypatch.setattr(ex, "DB", str(db))
+    base = {"session_id": "s-1", "problem": "쿼츠파서 오류", "keywords": "쿼츠파서", "solution": "A", "files_modified": "a.py", "commands_run": "pytest a"}
+    rid = ss.save(base)
+    with sqlite3.connect(db) as c:
+        c.execute("UPDATE problem_solutions SET ts='2020-01-01 00:00:00', last_hit_ts='2020-01-02 00:00:00' WHERE id=?", (rid,))
+    if race:
+        real, connect = ex._candidates, sqlite3.connect
+        monkeypatch.setattr(ss.sqlite3, "connect", lambda p, **k: connect(p, timeout=0.2))   # 잠금이면 기다리지 않고 저장 실패로
+
+        def picked(*a):
+            found = real(*a)
+            picked.saved = ss.save(base, verified=1)
+            return found
+        monkeypatch.setattr(ex, "_candidates", picked)
+        ex.cmd_apply(["--confirm"])
+        with sqlite3.connect(db) as c:
+            row = c.execute("SELECT verified, reusable_score, experience_type FROM problem_solutions").fetchone()
+        assert (picked.saved, row) == (None, (0, 0, "ARCHIVED"))      # 저장은 잠금 오류로 알려지고, 검증된 행이 보관되지는 않는다
+        return
+    assert ss.save(base, verified=1) == rid
+    ex.cmd_apply(["--confirm"])
+    with sqlite3.connect(db) as c:
+        assert c.execute("SELECT experience_type, last_hit_ts FROM problem_solutions").fetchone() == (None, "2020-01-02 00:00:00")
+
+
+def test_expiry_cannot_slip_into_reverify(iso, monkeypatch):
+    """설계 172회차: 저장이 행을 읽은 뒤 갱신하기 전에 만료 처리가 끼어들면, 검증해 저장한 행이 ARCHIVED 로 남아 검색에서 빠졌다."""
+    _, db, ss = iso
+    ex = _load("ex87b", ".claude/scripts/expire-stale.py")
+    monkeypatch.setattr(ex, "DB", str(db))
+    base = {"session_id": "s-1", "problem": "쿼츠파서 오류", "keywords": "쿼츠파서", "solution": "A", "files_modified": "a.py", "commands_run": "pytest a"}
+    ss.save(base)
+    with sqlite3.connect(db) as c:
+        c.execute("UPDATE problem_solutions SET ts='2020-01-01 00:00:00'")
+    cm, connect, blocked = ss._common_mod(), sqlite3.connect, []
+    real = cm.content_fingerprint
+
+    def compare(*a):
+        if a[0] == "A" and compare.calls == 1:           # 두 번째 호출 = 기존 행을 읽은 직후
+            with monkeypatch.context() as m:
+                m.setattr(sqlite3, "connect", lambda p, **k: connect(p, timeout=0.2))
+                try:
+                    ex.cmd_apply(["--confirm"])
+                except sqlite3.OperationalError as e:
+                    blocked.append(str(e))
+        compare.calls += 1
+        return real(*a)
+    compare.calls = 0
+    monkeypatch.setattr(cm, "content_fingerprint", compare)
+    ss.save(base, verified=1)
+    with sqlite3.connect(db) as c:
+        row = c.execute("SELECT verified, experience_type FROM problem_solutions").fetchone()
+    assert (row, blocked) == ((1, None), ["database is locked"])
+
+
 def test_tier_requires_independent_success_with_evidence():
     t = _common.experience_tier
     fp = _common.content_fingerprint("해결", "a.py", "")

@@ -26,7 +26,7 @@ paths:
 | 인덱스 추가 | `SELECT name FROM sqlite_master WHERE type='index' AND name='<i>'` | 1건 |
 | 마이그레이션 | schema diff (PRAGMA table_info) before/after | 컬럼 변경 확인 |
 
-## 검증 흐름 (PostToolUse 자동)
+## 검증 흐름 (pre·post 직접 실행 · 자동 훅 아님)
 
 1. **Pre-snapshot**: codex 호출 직전 검증 metric 측정 (`pre.json` 저장)
 2. **Codex 실행**: `codex exec "..."` 또는 task-instruction.md dispatch

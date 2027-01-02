@@ -117,15 +117,30 @@ def _git(*args: str, cwd: Path = None, check: bool = False, timeout: int = 300) 
 def _load_state() -> dict:
     if not STATE_FILE.exists():
         return {}
-    try:
-        return json.loads(STATE_FILE.read_text(encoding="utf-8"))
-    except Exception:
-        return {}
+    for left in range(24, -1, -1):
+        try:
+            return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        except PermissionError:          # Windows: 다른 프로세스가 교체하는 순간 — «기록 없음» 으로 보면 다음 저장이 전체를 지운다
+            if left:
+                time.sleep(0.02)
+        except Exception:
+            return {}
+    return {}
 
 
 def _save_state(state: dict) -> None:
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    # 01-02 165회차: 바로 덮어쓰면 쓰는 도중 끊겼을 때 파일이 깨지고, 읽기는 {} 로 넘겨 모든 sandbox 기록이 사라진다
+    tmp = STATE_FILE.with_name(f"{STATE_FILE.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    for left in range(24, -1, -1):
+        try:
+            os.replace(tmp, STATE_FILE)
+            return
+        except PermissionError:          # Windows: 다른 프로세스가 읽는 순간에는 바꿀 수 없다
+            if not left:
+                raise
+            time.sleep(0.02)
 
 
 def _policy_fingerprint() -> str:
