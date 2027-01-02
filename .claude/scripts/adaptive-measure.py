@@ -165,7 +165,7 @@ def _measure():
     try:
         sr_file = os.path.join(ROOT, ".claude", "state", "standing-requirements.json")
         if os.path.exists(sr_file):
-            with open(sr_file, "r", encoding="utf-8") as f:
+            with open(sr_file, "r", encoding="utf-8-sig") as f:     # BOM 을 붙여 저장한 파일도 읽는다
                 sr = json.load(f)
             reqs = list(sr.values()) if isinstance(sr, dict) else sr     # 저장 꼴은 {기준 번호: 기준} — «requirements» 키를 찾아 늘 0건으로 셌다 (2027-01-02)
             active = sum(1 for q in reqs if q.get("status") == "ACTIVE")

@@ -6,6 +6,8 @@ import sqlite3
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS / "lib"))
 import orch_names as _orch_names  # noqa: E402  (12-23 3490ba71: DB 파일 이름은 명칭 변환기 정본 · 물리 전환 뒤에도 같은 경로)
@@ -107,3 +109,33 @@ def test_shared_task_of_live_goal_not_cancelled(tmp_path, monkeypatch):
     st = _status(sup)
     assert st["shared-live"] == "pending"      # 수정 전: cancelled (진행 중 goal 의 작업까지 취소)
     assert st["shared-dead"] == "cancelled"
+
+
+@pytest.mark.parametrize("why", ["full", "column"])
+def test_cleanup_error_rolls_back_whole_transition(tmp_path, monkeypatch, why):
+    """2027-01-02 R795 검토 반례: tasks 표가 있는데 정리 SQL 이 실패하면 전환 전체가 없던 일이어야 한다
+    (수정 전: 디스크 가득 = goal PENDING 인데 True 반환 + FAILED 전환 기록 · 칸 없음 = goal FAILED 인데 작업 pending)."""
+    sup = _sup(tmp_path, monkeypatch)
+    g = sup.create_goal("정리 실패")
+    with sqlite3.connect(str(sup.DB)) as c:
+        ids = [f"t{i}" for i in range(4000 if why == "full" else 1)]
+        c.executemany("INSERT INTO tasks (task_id, status) VALUES (?, 'pending')", [(i,) for i in ids])
+        c.executemany("INSERT INTO goal_tasks (goal_id, task_id, sequence) VALUES (?, ?, 0)", [(g, i) for i in ids])
+        if why == "column":
+            c.execute("ALTER TABLE tasks DROP COLUMN completed_at")
+    real = sqlite3.connect
+
+    def capped(*a, **k):                                 # 더 늘릴 수 없는 DB = 디스크 가득과 같은 SQLITE_FULL
+        c = real(*a, **k)
+        c.execute("PRAGMA max_page_count=%d" % c.execute("PRAGMA page_count").fetchone()[0])
+        return c
+
+    with monkeypatch.context() as m:
+        if why == "full":
+            m.setattr(sup.sqlite3, "connect", capped)
+        with pytest.raises(sqlite3.OperationalError):
+            sup.advance(g, "FAILED", "x")
+    with real(str(sup.DB)) as c:
+        assert c.execute("SELECT status FROM goals WHERE goal_id=?", (g,)).fetchone()[0] == "PENDING"
+        assert c.execute("SELECT COUNT(*) FROM goal_transitions WHERE goal_id=? AND to_status='FAILED'", (g,)).fetchone()[0] == 0
+    assert set(_status(sup).values()) == {"pending"}

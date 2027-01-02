@@ -42,6 +42,7 @@ try:  # 한글 콘솔(cp949) 에서 비 cp949 문자 출력 시 UnicodeEncodeErr
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 except (AttributeError, ValueError):
     pass
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -64,8 +65,8 @@ def _read_store() -> dict:
     _UNREAD = False
     for i in range(5):
         try:
-            d = json.loads(STORE.read_text(encoding="utf-8"))
-            if isinstance(d, dict):
+            d = json.loads(STORE.read_text(encoding="utf-8-sig"))     # BOM 을 붙여 저장한 파일도 읽는다
+            if isinstance(d, dict) and all(isinstance(r, dict) for r in d.values()):
                 return d
         except FileNotFoundError:
             return {}
@@ -82,6 +83,10 @@ def _unread() -> bool:
     if _UNREAD:
         print(f"[req] {STORE.name} 을 읽지 못했습니다 — 파일 내용을 확인하세요", file=sys.stderr)
     return _UNREAD
+
+
+def _rule(r: dict) -> str:
+    return str(r.get("rule") or "(기준 글 없음)")     # 한 항목의 빈 칸 때문에 나머지 기준까지 빠지지 않게
 
 
 def _load() -> dict:
@@ -102,20 +107,52 @@ def _load() -> dict:
     return data
 
 
-def _save(data: dict) -> bool:
-    """임시 파일에 쓴 뒤 바꿔 끼운다 (읽는 쪽이 반쪽 파일을 보지 않게). 저장하지 못하면 False."""
-    if _UNREAD:
-        print(f"[req] 저장 안 함 — {STORE.name} 을 읽지 못했습니다 (기존 기준 보호 · 파일 내용을 확인하세요)", file=sys.stderr)
-        return False
-    STORE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = STORE.with_name(f"{STORE.name}.{os.getpid()}.tmp")
+LOCK_WAIT_S = 3.0
+
+
+@contextmanager
+def _locked(path: Path):
+    """읽기부터 저장까지 한 프로세스만 (정본 lib/proc_lock · 주인이 죽으면 OS 가 해제) — 잠금 없이 쓰면 그사이 다른 세션이 쓴 기록이 사라진다
+    (2027-01-02 재현: 동시 add 6건이 모두 성공으로 끝나고 1~4건만 남음). 기다려도 못 잡으면 False · 정본이 없는 단독 사본은 종전대로 잠금 없이."""
+    name = "_kit_proc_lock"
+    pl = sys.modules.get(name)
+    if pl is None:
+        import importlib.util
+        try:
+            spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parent / "lib" / "proc_lock.py")
+            pl = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(pl)
+            sys.modules[name] = pl
+        except Exception:  # noqa: BLE001
+            pl = None
+    if pl is None:
+        yield True
+        return
+    end = time.monotonic() + LOCK_WAIT_S
+    while (fd := pl.try_lock(path.with_name(path.name + ".lock"))) is None and time.monotonic() < end:
+        time.sleep(0.02)
+    try:
+        yield fd is not None
+    finally:
+        pl.release(fd)
+
+
+def _busy() -> int:
+    print(f"[req] 저장 안 함 — 다른 세션이 {STORE.name} 을 쓰는 중입니다. 잠시 뒤 다시 실행하세요", file=sys.stderr)
+    return 1
+
+
+def _replace(path: Path, text: str) -> "Exception | None":
+    """임시 파일에 쓴 뒤 바꿔 끼운다 (읽는 쪽이 반쪽 파일을 보지 않게). 실패하면 그 오류."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     err = None
     try:
-        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.write_text(text, encoding="utf-8")
         for _ in range(5):
             try:
-                os.replace(tmp, STORE)
-                return True
+                os.replace(tmp, path)
+                return None
             except PermissionError as e:    # Windows: 다른 세션이 읽는 중
                 err = e
                 time.sleep(0.03)
@@ -125,24 +162,38 @@ def _save(data: dict) -> bool:
         tmp.unlink()
     except OSError:
         pass
+    return err
+
+
+def _save(data: dict) -> bool:
+    """등록부 저장 (_locked 안에서 부른다). 저장하지 못하면 False."""
+    if _UNREAD:
+        print(f"[req] 저장 안 함 — {STORE.name} 을 읽지 못했습니다 (기존 기준 보호 · 파일 내용을 확인하세요)", file=sys.stderr)
+        return False
+    err = _replace(STORE, json.dumps(data, ensure_ascii=False, indent=2))
+    if err is None:
+        return True
     print(f"[req] 저장 실패 — {STORE.name}: {type(err).__name__}", file=sys.stderr)
     return False
 
 
 def cmd_add(rid: str, rtype: str, rule: str, verify_pattern: str = "", verify_target: str = "") -> int:
-    data = _load()
-    data[rid] = {
-        "type": rtype,
-        "status": "ACTIVE",
-        "source": "USER_EXPLICIT",
-        "rule": rule,
-        "verify_pattern": verify_pattern,
-        "verify_target": verify_target,
-        "created_at": datetime.now().isoformat(timespec="seconds"),
-        "last_verified_at": None,
-    }
-    if not _save(data):
-        return 1
+    with _locked(STORE) as ok:
+        if not ok:
+            return _busy()
+        data = _load()
+        data[rid] = {
+            "type": rtype,
+            "status": "ACTIVE",
+            "source": "USER_EXPLICIT",
+            "rule": rule,
+            "verify_pattern": verify_pattern,
+            "verify_target": verify_target,
+            "created_at": datetime.now().isoformat(timespec="seconds"),
+            "last_verified_at": None,
+        }
+        if not _save(data):
+            return 1
     print(f"[req] + {rid} [{rtype}] ACTIVE: {rule[:80]}")
     return 0
 
@@ -157,7 +208,7 @@ def cmd_list(active_only: bool = False) -> int:
     for rid, r in data.items():
         if active_only and r.get("status") != "ACTIVE":
             continue
-        print(f"  [{r['status']}] {rid} ({r['type']}): {r['rule'][:100]}")
+        print(f"  [{r.get('status', '?')}] {rid} ({r.get('type', '?')}): {_rule(r)[:100]}")
     return 0
 
 
@@ -274,11 +325,21 @@ def _uncertain(res: dict) -> bool:
 
 
 def _effective_setting_ok(r: dict) -> str:
+    if not isinstance(r.get("setting_key", ""), str):
+        return "UNKNOWN"                               # 설정 파일이 없는 PC 에서도 같은 판정 (있으면 오류, 없으면 FAIL 로 갈렸다)
     res = resolve_setting(r.get("setting_key", ""))
     if _uncertain(res):
         return "UNKNOWN"                               # 합의 18: 출처보다 위 설정 손상 = 실제 적용값 확정 불가 (PASS 로 세지 않음)
     want = str(r.get("expect", ""))
     return "PASS" if res["value"] is not None and str(res["value"]).strip().lower() == want.strip().lower() else "FAIL"
+
+
+def _verdict(r: dict) -> str:
+    """한 기준의 검사 값이 틀려도(손으로 고친 등록부) 그 기준만 UNKNOWN — 나머지 기준의 검사는 멈추지 않는다."""
+    try:
+        return _verify(r)
+    except Exception:  # noqa: BLE001
+        return "UNKNOWN"
 
 
 def _verify(r: dict) -> "str":
@@ -320,14 +381,16 @@ def cmd_replay() -> int:
     """SessionStart hook 용. ACTIVE requirements 를 systemMessage JSON 으로 출력."""
     data = _load()
     active = [(rid, r) for rid, r in data.items() if r.get("status") == "ACTIVE"]
-    if not active:
+    if not active and not _UNREAD:
         return 0
     lines = ["# ACTIVE Standing Requirements (매 세션 재주입 · 작업 전 대조)"]
     lines.append("")
+    if _UNREAD:     # 훅이 오류 출력을 버리므로 주입 글에 적는다
+        lines.append(f"- **주의**: {STORE.name} 을 읽지 못했습니다 — 사용자 기준이 빠져 있습니다 (아래는 기본 기준만 · 파일 내용을 확인하세요)")
     for rid, r in active:
-        tag = " · ".join(x for x in (r.get("grade"), ("v" + r["version"]) if r.get("version") else "",
+        tag = " · ".join(str(x) for x in (r.get("grade"), f"v{r['version']}" if r.get("version") else "",
                                      r.get("confirmed"), "사람 판단" if r.get("judge") == "human" else "") if x)
-        lines.append(f"- **{rid}** ({r['type']}{' · ' + tag if tag else ''}): {r['rule']}")
+        lines.append(f"- **{rid}** ({r.get('type', '?')}{' · ' + tag if tag else ''}): {_rule(r)}")
     lines.append("")
     lines.append("**금지**: 이 중 하나라도 생략한 채 작업 완료 보고 X. Stop gate 가 재검사.")
     msg = "\n".join(lines)
@@ -363,7 +426,7 @@ def cmd_gate() -> int:
     unknown = []
     passed = {}
     for rid, r in active:
-        result = _verify(r)
+        result = _verdict(r)
         if result == "PASS":
             passed[rid] = datetime.now().isoformat(timespec="seconds")
         elif result == "FAIL":
@@ -373,11 +436,13 @@ def cmd_gate() -> int:
         else:  # UNKNOWN — verify_pattern 미제공 (P0a-C fix: 자동 True X)
             unknown.append((rid, r))
     # 검사하는 동안 다른 세션이 등록·해제한 기준을 앞서 읽은 내용으로 덮지 않게, 저장 직전에 다시 읽어 확인 시각만 더한다 (2027-01-02 재현)
-    fresh = _load()
-    for rid, at in passed.items():
-        if rid in fresh:
-            fresh[rid]["last_verified_at"] = at
-    _save(fresh)
+    with _locked(STORE) as ok:
+        if ok:      # 못 잡으면 확인 시각만 이번에 남기지 않는다 (판정은 그대로)
+            fresh = _load()
+            for rid, at in passed.items():
+                if rid in fresh:
+                    fresh[rid]["last_verified_at"] = at
+            _save(fresh)
     if not failed and not unknown:
         return 0
     msg = f"[standing-req] {len(active)-len(failed)-len(unknown)}/{len(active)} 유지"
@@ -387,9 +452,9 @@ def cmd_gate() -> int:
         msg += f" · 미검증 {len(unknown)}건 (verify_pattern 미제공 · 수동 확인 요구)"
     msg += ":\n"
     for rid, r in failed[:5]:
-        msg += f"  ✗ {rid}: {r['rule'][:80]}\n"
+        msg += f"  ✗ {rid}: {_rule(r)[:80]}\n"
     for rid, r in unknown[:3]:
-        msg += f"  ⏳ {rid} (UNKNOWN · verify_pattern 추가 필요): {r['rule'][:70]}\n"
+        msg += f"  ⏳ {rid} (UNKNOWN · verify_pattern 추가 필요): {_rule(r)[:70]}\n"
     # 2026-11-05 재진입: 공식 문서 — stop_hook_active 를 확인해 풀리지 않는 조건으로 계속 막지 말 것.
     # 한 번은 막아 알리고, 이어서 또 멈출 때는 미해결인 채 종료를 허용한다 (요구사항 상태는 그대로).
     if _stop_hook_active():
@@ -401,33 +466,32 @@ def cmd_gate() -> int:
     return 2
 
 
+def _set_status(rid: str, status: str, **extra) -> int:
+    with _locked(STORE) as ok:
+        if not ok:
+            return _busy()
+        data = _load()
+        if _unread():
+            return 1
+        if rid not in data:
+            print(f"[req] {rid} not found", file=sys.stderr)
+            return 2
+        data[rid].update(status=status, **extra)
+        return 0 if _save(data) else 1
+
+
 def cmd_resolve(rid: str) -> int:
-    data = _load()
-    if _unread():
-        return 1
-    if rid not in data:
-        print(f"[req] {rid} not found", file=sys.stderr)
-        return 2
-    data[rid]["status"] = "RESOLVED"
-    data[rid]["resolved_at"] = datetime.now().isoformat(timespec="seconds")
-    if not _save(data):
-        return 1
-    print(f"[req] ✓ {rid} RESOLVED")
-    return 0
+    rc = _set_status(rid, "RESOLVED", resolved_at=datetime.now().isoformat(timespec="seconds"))
+    if rc == 0:
+        print(f"[req] ✓ {rid} RESOLVED")
+    return rc
 
 
 def cmd_disable(rid: str) -> int:
-    data = _load()
-    if _unread():
-        return 1
-    if rid not in data:
-        print(f"[req] {rid} not found", file=sys.stderr)
-        return 2
-    data[rid]["status"] = "DISABLED"
-    if not _save(data):
-        return 1
-    print(f"[req] - {rid} DISABLED")
-    return 0
+    rc = _set_status(rid, "DISABLED")
+    if rc == 0:
+        print(f"[req] - {rid} DISABLED")
+    return rc
 
 
 def cmd_stats() -> dict:
@@ -436,7 +500,7 @@ def cmd_stats() -> dict:
     ok = 자동 검증 PASS 만 · human = 사람 판단 기준(자동 PASS 아님) · unknown = 검증 패턴 없음."""
     data = _load()
     total = len(data)
-    res = [_verify(r) for r in data.values() if r.get("status") == "ACTIVE"]
+    res = [_verdict(r) for r in data.values() if r.get("status") == "ACTIVE"]
     return {"total": total, "active": len(res), "ok": res.count("PASS"), "failed": res.count("FAIL"),
             "unknown": res.count("UNKNOWN"), "human": res.count("HUMAN")}
 
@@ -542,6 +606,19 @@ def _lang_trace(status: str, error: str = "", evidence: str = "", detail=None) -
         return "none"
 
 
+def _lang_state() -> "dict | None":
+    """세션별 검사 기록. 없거나 깨졌으면 {} · 다른 세션이 바꾸는 순간이라 끝내 못 읽으면 None."""
+    for _ in range(5):
+        try:
+            d = json.loads(LANG_STATE.read_text(encoding="utf-8"))
+            return d if isinstance(d, dict) else {}
+        except (FileNotFoundError, ValueError):
+            return {}
+        except OSError:
+            time.sleep(0.03)
+    return None
+
+
 def cmd_lang_check() -> int:
     """§81·§82 Stop 훅: 사용자에게 보인 보고 중 «아직 검사하지 않은 것»(증분)만 검사.
     영어가 있으면 1회 차단(한국어로 다시 보고) · stop_hook_active 면 기록만 · 이미 검사한 보고는 다시 세지 않음 ·
@@ -551,11 +628,7 @@ def cmd_lang_check() -> int:
     except Exception:
         payload = {}
     sid = str(payload.get("session_id") or "nosession")
-    try:
-        state = json.loads(LANG_STATE.read_text(encoding="utf-8"))
-    except Exception:
-        state = {}
-    mine = state.get(sid) or {}
+    mine = (_lang_state() or {}).get(sid) or {}
     items = _turn_assistant_texts(payload.get("transcript_path") or "")
     seen = mine.get("last_uuid")
     if seen:
@@ -575,10 +648,12 @@ def cmd_lang_check() -> int:
     if items:                                          # 새 보고가 없으면 미정정 상태를 그대로 둔다
         mine["pending"] = bool(bad)
     mine["checked_at"] = datetime.now().isoformat(timespec="seconds")
-    state[sid] = mine
     try:
-        LANG_STATE.parent.mkdir(parents=True, exist_ok=True)
-        LANG_STATE.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+        with _locked(LANG_STATE) as ok:                # 저장 직전에 다시 읽어 내 세션 칸만 바꾼다 (다른 세션 기록 보존)
+            state = _lang_state() if ok else None
+            if state is not None:
+                state[sid] = mine
+                _replace(LANG_STATE, json.dumps(state, ensure_ascii=False))
     except Exception:
         pass
     if not bad:

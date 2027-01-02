@@ -142,7 +142,7 @@ def check_request_ledger() -> dict:
 
 
 def check_standing() -> dict:
-    """standing-requirements gate exit code."""
+    """상시 요구 집계(standing-requirements stats)로 판정."""
     rc, out = _run_py("standing-requirements.py", ["stats"])
     if rc != 0 or not out:
         return {"ok": False, "value": "미측정", "detail": f"상시 요구 점검을 실행하지 못함 (종료 코드 {rc})"}

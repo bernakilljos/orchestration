@@ -4,6 +4,7 @@ paths:
   - "**/*.cmd"
   - "**/*.ps1"
   - ".claude/hooks/block-visible-windows*"
+  - ".claude/hooks/tool/block_visible_windows.py"
 scope: kit
 ---
 

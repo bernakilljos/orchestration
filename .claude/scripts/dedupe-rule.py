@@ -12,10 +12,12 @@ Operating Principles § 역할 분리 "1 규칙 = 1 SoT · 다른 파일은 [[�
 패턴 등록:
   verify_after_edit — "검증 후 보고" / "자동 검증" / "검증 의무" → verify-after-edit-mandatory
   common_component  — "공통 컴포넌트 먼저" / "기존 재사용" → operating-principles § 1·4
+  false_report      — "거짓 보고" / "이중 검증 의무" → no-false-report
+  stop_prevention   — "멈춤 방지" / "사용자 액션 요구 금지" → best-practices
 
 안전:
 - 섹션 헤더 (## 또는 ###) 매치 → body 끝 (다음 ## 또는 EOF) 까지
-- 50 chars 미만 body = skip (이미 참조로 축약된 것)
+- 80자(MIN_BODY_LEN) 미만 body = skip (이미 참조로 축약된 것)
 - SoT 자체 파일과 상세본(*-kit.md)은 skip
 - 각 파일 .bak 자동 백업
 - 사용자 명시 "엔트로피 쫌 낮추자" 2026-10-16

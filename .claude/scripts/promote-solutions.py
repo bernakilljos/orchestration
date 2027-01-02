@@ -7,7 +7,7 @@
 - hit_count >= 3 → reusable_score 상향 (8) · verified 는 건드리지 않음 (조회 ≠ 검증 · 2026-11-04 감사)
 - hit_count >= 5 → reusable_score 9
 - hit_count >= 10 → reusable_score 10
-- 미hit 30일+ → score -= 1 (감가상각)
+- 점수를 내리지 않음 (오래 안 쓴 해결책 보관은 expire-stale.py) · 자동 호출 없음 = 손으로 실행할 때만
 """
 from __future__ import annotations
 import hashlib

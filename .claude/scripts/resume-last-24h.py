@@ -22,6 +22,11 @@ import os
 _COLLAB_MAX_AGE_S = 900.0
 
 
+def _pending_text(lines: list, cap: int = 20) -> str:
+    """앞 cap 줄 + 잘린 건수 (01-02: 잘린 사실을 알리지 않으면 남은 리뷰가 없는 것처럼 보인다)."""
+    return "\n".join(lines[:cap]) + (f"\n- 외 {len(lines) - cap}건" if len(lines) > cap else "")
+
+
 def _collab_cached(ac, spawn=None) -> list:
     """마지막 확인 결과의 미처리 줄 + 확인 시점·실패 표시 (네트워크·git 호출 0)."""
     from datetime import datetime as _dt, timezone as _tz
@@ -496,7 +501,7 @@ def main():
         _sp2.loader.exec_module(_ac)
         _pend = _collab_cached(_ac)
         if _pend:
-            top += "\n## ★ 협업 폴더 미처리 (ChatGPT 지시·리뷰) — 먼저 읽고 실행\n" + "\n".join(_pend[:20]) + "\n"
+            top += "\n## ★ 협업 폴더 미처리 (ChatGPT 지시·리뷰) — 먼저 읽고 실행\n" + _pending_text(_pend) + "\n"
         # R375 후속 (2026-11-24 사용자 "loop 로 읽게 하지 않았어?"): 대기 루프(wait)는 Bash 백그라운드라 세션이 바뀌면 꺼진다 —
         #   이 문구가 붙는 시점(새 세션·compact 복구)마다 다시 켜도록 지시 (새 리뷰가 오면 셸이 Claude 를 한 번 깨움 · 대기 중 모델 호출 0)
         # 2026-11-28 21:52: 루프 회차(claude -p · LOTTO_LOOP_HEADLESS=1)는 매번 poll 하고 끝나야 한다 —

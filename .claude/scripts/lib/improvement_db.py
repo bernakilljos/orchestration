@@ -913,7 +913,8 @@ def import_artifacts(c: sqlite3.Connection, incoming: Path, rejected_dir: Option
             c.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('recheck_cursor', ?)", (last_rel if out["more"] else "",))
             out["recheck_cursor"] = last_rel if out["more"] else ""
         except sqlite3.Error:
-            pass
+            if not c.in_transaction:                       # 디스크 가득 등은 SQLite 가 앞의 수신 기록까지 되돌림 → 받았다고 보고하지 않음
+                raise
     c.commit()
     return out
 

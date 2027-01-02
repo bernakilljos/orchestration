@@ -210,3 +210,12 @@ def test_cli_output_contract_and_truncation_notice(tmp_path):
     assert "execution-contract" not in run(QUERY, "--top", "3")                   # 기본: 뒤쪽 조항은 못 찾음 (종전)
     deep = run(QUERY, "--top", "3", "--clauses")
     assert deep.splitlines()[0].startswith("[QUERY] ") and "execution-contract" in deep and "[조항] 2. 보고 시점" in deep
+
+
+def test_log_search_keeps_two_lines_for_multiline_query(tmp_path, monkeypatch):
+    """2027-01-02: 검색어의 줄바꿈을 그대로 적어 기록 1건이 여러 줄이 됐다 (마지막 1000줄만 세는 적중률이 100.2% 로 나옴)."""
+    lr = _load("lr_log_search")                                                   # lr 도우미는 기록 함수를 꺼 둔다
+    monkeypatch.setattr(lr, "PROJECT_ROOT", tmp_path)
+    lr._log_search("첫 줄\n둘째 줄\r\n셋째", 1, 3)
+    lines = (tmp_path / ".claude" / "logs" / "lookup-rule.log").read_text(encoding="utf-8").splitlines()
+    assert [ln.split(" | ")[1:3] for ln in lines] == [[t, "query='첫 줄 둘째 줄 셋째'"] for t in ("[search]", "[hit]")]

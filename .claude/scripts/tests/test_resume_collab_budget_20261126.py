@@ -67,3 +67,9 @@ def test_failed_remote_check_is_unknown(tmp_path, monkeypatch):
     r, ac, calls = _setup(tmp_path, monkeypatch, {"at": _at(60), "ok": False, "lines": []})
     out = r._collab_cached(ac)
     assert any("UNKNOWN" in x for x in out)
+
+
+def test_session_start_text_tells_how_many_lines_were_cut():
+    r = _load("resume24_cut", ".claude/scripts/resume-last-24h.py")
+    lines = [f"- 리뷰 R{i}: 미처리" for i in range(22)]
+    assert (r._pending_text(lines).splitlines()[-1], r._pending_text(lines[:20]).splitlines()[-1]) == ("- 외 2건", lines[19])

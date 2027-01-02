@@ -1755,7 +1755,7 @@ def _poll_apply() -> int:
                 _timeline_ep("report-pushed", _e, report_blob=_ent["report_blob"][:12], basis="원격 관측 시각(실제 push 시각 아님)")
     _gc_save()
     _write_pending_cache([f"- {'리뷰' if '/reviews/' in p else '지시'} {Path(p).stem}: 미처리 (`{p}`)"
-                          for p in [x["path"] for x in new] + busy], ok=True)
+                          for p in sorted([x["path"] for x in new] + busy)], ok=True)   # pending_lines 와 같은 경로 순서
     if new:
         st["last_poll_hit"] = now.isoformat(timespec="seconds")
     if changed:
@@ -3795,7 +3795,7 @@ def prompt_notice(max_age: float = 600.0, spawn=None) -> str:
         when += " · 원격 확인 실패 = 최신 여부 UNKNOWN"
     if not lines:
         return f"[대기 루프 꺼짐 ({w.get('why')}) · 협업 미처리 없음 ({when})]\n→ {_RESTART}"
-    return f"[협업 폴더 미처리 · 대기 루프 꺼짐 · {when}]\n" + "\n".join(lines[:8]) + f"\n→ 처리 후 {_RESTART}"
+    return f"[협업 폴더 미처리 · 대기 루프 꺼짐 · {when}]\n" + "\n".join(lines[:8]) + (f"\n- 외 {len(lines) - 8}건" if len(lines) > 8 else "") + f"\n→ 처리 후 {_RESTART}"
 
 
 def _child_creationflags(depth: int = 1) -> int:

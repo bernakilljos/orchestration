@@ -212,8 +212,11 @@ def advance(goal_id: int, to_status: str, reason: str = "", actor: str = "superv
                     "AND task_id IN (SELECT task_id FROM goal_tasks WHERE goal_id=?) "
                     "AND task_id NOT IN (SELECT gt.task_id FROM goal_tasks gt JOIN goals g ON g.goal_id=gt.goal_id "
                     "WHERE gt.goal_id<>? AND g.status NOT IN ('VERIFIED','FAILED'))", (now, goal_id, goal_id))
-            except sqlite3.OperationalError:
-                pass
+            except sqlite3.OperationalError as e:
+                # 2027-01-02 R795 검토: 모든 오류를 넘기면 디스크 가득(SQLite 가 거래를 스스로 되돌림) 때 goal 은 그대로인데
+                #   전환 기록만 남고 성공을 돌려줬다 → 표가 없을 때만 넘기고 나머지는 올려 전환 전체를 되돌린다
+                if "no such table: tasks" not in str(e):
+                    raise
         c.execute(
             "INSERT INTO goal_transitions (goal_id, from_status, to_status, reason, actor, ts) "
             "VALUES (?, ?, ?, ?, ?, ?)",

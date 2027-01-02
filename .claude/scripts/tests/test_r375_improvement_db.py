@@ -1167,3 +1167,79 @@ def test_l4_compare_versions_same_env_only_and_unmeasured_when_short(tmp_path, m
     assert (x["kind"], x["env"], x["previous_version"], x["version_sha"], x["ratio"]) == ("slow", "e1", "v1", "v2", 3.0)
     assert "확정 아님" in x["status"] and [u["group"]["kind"] for u in r["unmeasured"]] == ["few"]
     c.close()
+
+
+def test_recheck_import_does_not_report_rows_rolled_back_by_full_disk(tmp_path):
+    """커서 저장에서 디스크 가득이 나면 SQLite 가 앞의 수신 기록까지 되돌리는데 «candidate 1건» 으로 보고하던 결함 (설계 117회차)."""
+    m = _m()
+    _exp(m, tmp_path, "pcA", "디스크 가득 시험 지식", "verified")
+    dst = m.connect(tmp_path / "dst" / "improvement.db")
+
+    class FullOnCursor:                                                # 커서 저장 순간에만 쪽 상한을 걸어 실제 SQLITE_FULL 을 낸다
+        def execute(self, q, *a):
+            if q.startswith("INSERT") and "recheck_cursor" in q:
+                dst.execute("PRAGMA max_page_count=1")
+                a = (("x" * 200_000,),)
+            return dst.execute(q, *a)
+
+        def __getattr__(self, name):
+            return getattr(dst, name)
+
+    try:
+        out = m.import_artifacts(FullOnCursor(), tmp_path / "in", rejected_dir=tmp_path / "rej", allowed_targets=["pcA"], recheck_known=True)
+        reported = out["candidate"]
+    except sqlite3.OperationalError as e:
+        assert "full" in str(e)
+        reported = 0
+    assert reported == dst.execute("SELECT COUNT(*) FROM improvements").fetchone()[0]
+    dst.close()
+
+
+def test_expire_stale_archives_untyped_rows_and_reports_changed_rows(tmp_path):
+    """종류가 NULL 인 행은 보관되지 않는데 «Archive 1건» 으로 출력하던 결함 (설계 117회차) — 보고 건수 = 실제로 바뀐 행 수.
+    118회차: 다시 실행하면 이미 처리한 행을 또 세지 않는다 · verified=1 은 보관하지 않는다(폐기 정책).
+    119회차: 조회 기록이 없는 새 지식은 저장 시각으로 나이를 잰다 · 이미 표시한 행이 100건 상한을 차지하지 않는다."""
+    import subprocess
+    db = tmp_path / ".claude" / "state" / _m_state_name()
+    db.parent.mkdir(parents=True)
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE problem_solutions(id INTEGER PRIMARY KEY, problem TEXT, reusable_score INTEGER, hit_count INTEGER DEFAULT 0, "
+              "last_hit_ts TEXT, verified INTEGER DEFAULT 0, experience_type TEXT, ts TEXT DEFAULT '2020-01-01 00:00:00')")
+    c.execute("INSERT INTO problem_solutions(id, problem, reusable_score, ts) VALUES (900, '오늘 저장', 5, datetime('now'))")
+    c.executemany("INSERT INTO problem_solutions(id, problem, reusable_score, verified) VALUES (?, '오래된 지식', 9, 1)", [(i,) for i in range(1000, 1100)])
+    c.executemany("INSERT INTO problem_solutions(id, problem, reusable_score, experience_type, verified) VALUES (?,?,?,?,?)",
+                  [(1, "종류 없음", 3, None, 0), (2, "승격됨", 3, "PROMOTED", 0), (3, "검증됨", 3, None, 1), (4, "재검증 대상", 9, None, 0)])
+    c.commit()
+    first, again = (subprocess.run([sys.executable, "-X", "utf8", str(LIB.parent / "expire-stale.py"), "apply", "--confirm"], capture_output=True,
+                       text=True, encoding="utf-8", timeout=60, env=dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path))).stdout.strip() for _ in range(2))
+    rows = c.execute("SELECT experience_type, reusable_score FROM problem_solutions WHERE id < 1000 ORDER BY id").fetchall()
+    left = c.execute("SELECT COUNT(*) FROM problem_solutions WHERE id >= 1000 AND experience_type IS NULL").fetchone()[0]
+    c.close()
+    assert (rows, left, first, again) == ([("ARCHIVED", 0), ("PROMOTED", 3), (None, 3), ("STALE", 9), (None, 5)], 0,
+                                          "[OK] 재검증 마크 100건 · Archive 1건", "[OK] 재검증 마크 1건 · Archive 0건")
+
+
+def test_expire_stale_works_on_fresh_database_without_type_column(tmp_path):
+    """state_db 가 새로 만든 DB 에는 experience_type 열이 없어 scan·apply 가 오류로 끝나던 것 (설계 120회차)."""
+    import subprocess
+    db = tmp_path / ".claude" / "state" / _m_state_name()
+    db.parent.mkdir(parents=True)
+    spec = importlib.util.spec_from_file_location("state_db_t", LIB / "state_db.py")
+    sdb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sdb)
+    c = sqlite3.connect(db)
+    sdb.ensure_history_tables(c)
+    c.execute("INSERT INTO problem_solutions(problem, reusable_score, ts) VALUES ('오래된 지식', 3, '2020-01-01 00:00:00')")
+    c.commit()
+    scan, apply = (subprocess.run([sys.executable, "-X", "utf8", str(LIB.parent / "expire-stale.py"), *a], capture_output=True, text=True,
+                                  encoding="utf-8", timeout=60, env=dict(os.environ, CLAUDE_PROJECT_DIR=str(tmp_path))) for a in (["scan"], ["apply", "--confirm"]))
+    row = c.execute("SELECT * FROM problem_solutions").fetchone()
+    c.close()
+    assert (scan.returncode, apply.stdout.strip(), row[-1]) == (0, "[OK] 재검증 마크 0건 · Archive 1건", "ARCHIVED"), scan.stderr + apply.stderr
+
+
+def _m_state_name():
+    spec = importlib.util.spec_from_file_location("orch_names_t", LIB / "orch_names.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m.state_db_filename()

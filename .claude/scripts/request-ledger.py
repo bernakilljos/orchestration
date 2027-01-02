@@ -2073,10 +2073,12 @@ def _auto_read(sid: str) -> dict:
         return {}
 
 
-def _auto_write(sid: str, data: dict) -> None:
+def _auto_write(sid: str, data: dict, drop: "dict | None" = None, patch: bool = False) -> None:
     """auto-continue 파일 쓰기 — 잠금 안에서 현재 파일을 다시 읽어 held·hold_count 를 합친 뒤 쓴다.
     12-22 R999: Stop 판정(읽기→수 초 계산→쓰기)과 hold-next 가 같은 파일을 잠금 없이 덮어써 방금 넣은 보류가 사라졌다
-    (실측: 3c2cf9b1 등 4건 보류 직후 Stop 이 같은 후보를 다시 배정). 같은 key 는 더 최근(at) 기록 · 횟수는 큰 값."""
+    (실측: 3c2cf9b1 등 4건 보류 직후 Stop 이 같은 후보를 다시 배정). 같은 key 는 더 최근(at) 기록 · 횟수는 큰 값.
+    drop = 해제할 보류 {key: 그 기록의 at} — 병합으로 되살아나지 않게 빼되, 그사이 새로 넣은 보류(at 다름)는 남긴다 (01-02).
+    patch = 넘긴 것만 바꾸고 나머지 칸은 파일의 지금 값을 둔다 (hold-next 용 · Stop 은 대기 표식을 지우므로 통째로 쓴다)."""
     with _DispatchLock():
         cur = _auto_read(sid)
         held = dict(cur.get("held") or {})
@@ -2084,18 +2086,17 @@ def _auto_write(sid: str, data: dict) -> None:
             o = held.get(k)
             if not isinstance(o, dict) or not isinstance(v, dict) or int(v.get("at") or 0) >= int(o.get("at") or 0):
                 held[k] = v
+        held = {k: v for k, v in held.items() if not (drop and k in drop and isinstance(v, dict) and v.get("at") == drop[k])}
         hc = dict(cur.get("hold_count") or {})
         for k, v in (data.get("hold_count") or {}).items():
             try:
                 hc[k] = max(int(v), int(hc.get(k) or 0))
             except (TypeError, ValueError):
                 hc[k] = v
-        out = {**data, "held": held, **({"hold_count": hc} if hc else {})}
+        out = {**(cur if patch else {}), **data, "held": held, **({"hold_count": hc} if hc else {})}
         # 85차 #12: 바로 덮어쓰면 정전·강제 종료 때 반쪽 JSON → _auto_read {} → 보류·횟수 리셋(상한 우회) → 임시 파일 뒤 교체
-        _af = _auto_file(sid)
-        _tmp = _af.with_name(_af.name + f".{os.getpid()}.tmp")
-        _tmp.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
-        os.replace(_tmp, _af)
+        #   (01-02: 다른 프로세스가 읽는 순간 교체가 거부돼 보류가 실패하던 것 → 원장과 같은 재시도 저장)
+        _atomic_write(_auto_file(sid), json.dumps(out, ensure_ascii=False).encode("utf-8"))
 
 
 HOLD_FACTS_TTL_SEC = 60   # 보류 재검증 측정 캐시 수명 (Stop 평가마다 CPU 를 다시 재지 않게 · 세션 상태 파일에 함께 저장)
@@ -2111,8 +2112,9 @@ def _held_now(seen: dict, view: bool = True, dropped: "dict | None" = None, veri
     for k, v in (seen.get("held") or {}).items():
         if not (isinstance(v, dict) and v.get("reason")):
             continue
-        age = now - float(v.get("at") or 0)
-        if age < 0:
+        at = float(v.get("at") or 0)
+        age = now - at
+        if age < 0 or _collab_reopened(k, at):
             continue
         fp = v.get("review_fp")
         if fp and age <= JUDGE_HOLD_MAX_H * 3600:
@@ -3192,7 +3194,8 @@ def _log_hold_reject(cid: str, reason: str, blocked: bool, kind: str) -> None:
 
 
 # 12-30: Stop 안내는 사용자 요청을 번호만(R1166)으로 후보에 올리는데 보류·착수가 그 형식을 거부해 «미착수 종료» 만 4회 남았다
-_CID_RX = re.compile(r"R\d+(?:[@#]\w+)?")
+# 01-02: 협업 항목(«<ID>#collab» · «<ID>@<key>»)은 L001 꼴 지시서 ID 도 받는다 (ai-collab-report._RID)
+_CID_RX = re.compile(r"R\d+(?:[@#]\w+)?|[A-Z]{1,2}\d{1,6}[@#]\w+")
 
 
 def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
@@ -3280,15 +3283,15 @@ def cmd_hold_next(cid: str, reason: str, blocked: bool = False) -> int:
                   f"{res['text'][:160]} — 이 잔여부터 개발 (끝냈으면 사유에 «잔여 처리: <커밋·증거>»)", file=sys.stderr)
             if not re.search(r"잔여\s*처리\s*:", reason):
                 return 4
-    held = _held_now(seen, view=False)
     fp = _review_fp(cid) if (_JUDGE_WAIT_RX.search(reason) or _judge_only) else None
-    held[cid] = {"reason": reason.strip()[:300], "at": int(_t.time()), **({"blocked": True} if blocked else {}),
-                 **({"review_fp": fp} if fp else {})}
+    # 새 보류만 넘긴다 — 앞서 읽은 나머지를 함께 쓰면 그사이 Stop 이 해제한 보류가 되살아났다 (01-02 · 기존 보류는 _auto_write 가 파일에서 합침)
+    held = {cid: {"reason": reason.strip()[:300], "at": _t.time(), **({"blocked": True} if blocked else {}),
+                  **({"review_fp": fp} if fp else {})}}
     hist[cid] = n + 1
     _guard_operational(_auto_file(sid))   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
     # 12-22 (Stop 경로 검토 1): 종전엔 여기서 반복 횟수 count 를 0 으로 되돌려 «보류만 하는 턴» 이 진척으로 세졌다 → 그대로 둔다
     #   (진척 = 요청·판정 상태 변화(mark) 또는 새 턴 · 보류는 후보를 건너뛸 뿐 개발 진척이 아님)
-    _auto_write(sid, {**seen, "held": held, "hold_count": hist})
+    _auto_write(sid, {"held": held, "hold_count": hist}, patch=True)   # 앞서 읽은 나머지 칸을 쓰면 그사이 Stop 의 횟수·게이트 대기 표식을 되돌렸다 (01-02 110회차)
     claims = _hold_claim_facts(reason)
     _dispatch_append({"event": "blocked" if blocked else "hold", "cid": cid, "reason": reason.strip()[:300], "n": n + 1,
                       **({"claims": claims} if claims else {}),
@@ -3655,20 +3658,33 @@ COLLAB_BLOCK_HINT = ("선행 승인·의존으로 지금 못 하면 `request-led
 def _collab_block_holds(cid: str, hard, at: float, now: float) -> bool:
     """12-28 결함 점검 D1: «R<n>#collab» 막힘은 일반 후보의 90분 대신 그 지시·리뷰 문서가 기록 뒤 바뀔 때까지 유지 (최대 하루).
     승인·외부 결정 범주만 (자원 주장은 종전 만료) · 문서가 하나도 없거나 조회 실패 = 유지하지 않음 (숨기지 않는 쪽)."""
-    m = re.fullmatch(r"(R\d+)#collab", str(cid))
+    m = re.fullmatch(r"([A-Z]{1,2}\d{1,6})#collab", str(cid))
     if not m or now - at > _COLLAB_BLOCK_MAX_SEC or not isinstance(hard, list) or all(str(c).startswith("자원") for c in hard):
         return False
-    seen = False
+    return _collab_docs_same(m.group(1), at)
+
+
+def _collab_docs_same(rid: str, at: float) -> bool:
+    """그 지시·리뷰 문서가 at 뒤로 그대로인가 · 문서가 하나도 없거나 조회 실패 = False (숨기지 않는 쪽)."""
+    return 0 < _collab_docs_mtime(rid) <= at
+
+
+def _collab_docs_mtime(rid: str) -> float:
+    """그 지시·리뷰 문서의 가장 늦은 수정 시각 · 문서가 하나도 없음 = 0 · 조회 실패 = inf (바뀐 것으로 봄 · 숨기지 않는 쪽)."""
+    last = 0.0
     for kind in ("requests", "reviews"):
         try:
-            if (ROOT / ".ai-collab" / kind / f"{m.group(1)}.md").stat().st_mtime > at:
-                return False
-            seen = True
+            last = max(last, (ROOT / ".ai-collab" / kind / f"{rid}.md").stat().st_mtime)
         except FileNotFoundError:
             continue
         except OSError:
-            return False
-    return seen
+            return float("inf")
+    return last
+
+
+def _collab_reopened(cid: str, at: float) -> bool:
+    """협업 항목(«R<n>#collab»)의 막힘·보류 기록(at) 뒤에 지시·리뷰 문서가 바뀌었는가 — 바뀌었으면 기록 수명 안이라도 다시 안내 (01-02)."""
+    return cid.endswith("#collab") and _collab_docs_mtime(cid.split("#")[0]) > at
 
 
 def dispatch_recent_blocked(events: list | None = None, now: float | None = None) -> set:
@@ -3691,7 +3707,7 @@ def dispatch_recent_blocked(events: list | None = None, now: float | None = None
             at = datetime.fromisoformat(str(e["at"]).replace("Z", "+00:00")).timestamp()
         except (ValueError, TypeError, KeyError):
             continue
-        if now - at > ttl and not _collab_block_holds(cid, e.get("hard"), at, now):
+        if _collab_reopened(cid, at) or (now - at > ttl and not _collab_block_holds(cid, e.get("hard"), at, now)):
             continue
         inf = e.get("interferer")
         if isinstance(inf, dict):          # 측정 간섭: 매 Stop 다시 확인 (hard 칸에 넣지 않음 · pid 끝나면 바로 재후보)
@@ -4067,7 +4083,8 @@ def _collab_pending_lines(max_age_h: float = 6.0) -> list:
         at = datetime.fromisoformat(str(d.get("at")))
         if not d.get("ok") or (datetime.now(timezone.utc) - at).total_seconds() > max_age_h * 3600:
             return []
-        return [str(x).lstrip("- ").strip() for x in (d.get("lines") or []) if "미처리" in str(x)]
+        # 줄 머리로 고른다 — pending_lines 가 쓴 리뷰 줄에는 «미처리» 낱말이 없어 안내에서 통째로 빠졌다 (01-02 설계 점검 100회차)
+        return [str(x).lstrip("- ").strip() for x in (d.get("lines") or []) if re.match(r"(?:- )?(?:리뷰|지시) [A-Z]{1,2}\d{1,6}\b", str(x))]
     except (OSError, ValueError, TypeError):
         return []
 
@@ -4084,9 +4101,22 @@ def _collab_unblocked(lines: list, held=()) -> list:
         return list(lines)
     out = []
     for x in lines:
-        m = re.search(r"\b(R\d+)\b", x)
+        m = re.search(r"\b([A-Z]{1,2}\d{1,6})\b", x)          # ai-collab-report._RID 와 같은 꼴 (L001 같은 지시서 ID 포함)
         if not (m and m.group(1) in blocked):
             out.append(x)
+    return out
+
+
+def _collab_running() -> list:
+    """실행 중인 협업 배정 가운데 배정을 시작한 뒤 지시·리뷰 문서가 그대로인 것 (바뀌었으면 새 판정일 수 있어 다시 안내)."""
+    started = {e.get("cid"): str(e.get("at")) for e in _dispatch_events() if e.get("event") == "start"}
+    out = []
+    for cid in dispatch_running():
+        try:
+            if cid.endswith("#collab") and _collab_docs_same(cid.split("#")[0], datetime.fromisoformat(started[cid]).timestamp()):
+                out.append(cid)
+        except (KeyError, ValueError):       # 시작 기록이 없거나 시각이 깨짐 = 빼지 않음
+            continue
     return out
 
 
@@ -4483,7 +4513,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
             _guard_operational(f)
             for cid in _new_inv:
                 seen["held"][cid]["invalid"] = _inv[cid]
-            f.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
+            _auto_write(sid, seen)           # 잠금·병합 — 바로 덮어쓰면 그사이 hold-next 가 넣은 보류가 사라졌다 (01-02 설계 점검 108회차)
             for cid in _new_inv:             # 원장에 표시를 남긴 뒤에만 dispatch-log (쓰기 실패 시 같은 줄이 반복해 쌓이지 않게)
                 _dispatch_append({"event": "hold_invalid", "cid": cid, "hold_at": seen["held"][cid].get("at"), "why": _inv[cid]})
         except (OSError, LedgerError):   # 쓰기 실패 = 표시만 못 함 (후보 복귀는 그대로 · 다음 평가에서 다시 표시)
@@ -4492,12 +4522,14 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     if _rel:                       # 7d710b12: 조건이 풀린 보류만 해제 · 해제 기록 1회 (보류 항목을 지우므로 같은 해제가 반복되지 않음)
         try:
             _guard_operational(f)
+            _gone = {}
             for cid in _rel:
                 v = (seen.get("held") or {}).pop(cid, None) or {}
                 held.pop(cid, None)
+                _gone[cid] = v.get("at")
                 _dispatch_append({"event": "reeligible", "cid": cid, "hold_at": v.get("at"),
                                   "why": "게이트 없음·게이트 예약 0·메모리 normal (보류 사유 = 게이트·유휴)"})
-            f.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
+            _auto_write(sid, seen, drop=_gone)
         except (OSError, LedgerError):   # 쓰기 실패 = 해제하지 않음 (보류 유지 · 다음 평가에서 다시)
             held = _held_now(_auto_read(sid))
     busy = set(dispatch_running()) | dispatch_review_wait()   # 실행 중 + 끝나서 판정 대기 = 다시 안내 X
@@ -4560,9 +4592,10 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
     #   Stop 은 «정상 대기» 로 통과(이 경로가 미처리 리뷰를 보지 않음)
     if not run and (gate_bg or mine):
         _pl = _collab_pending_lines()
-        _pl = _collab_unblocked(_pl, held)    # 12-25: «R<n>#collab» BLOCKED 기록·유효한 보류 = 안내에서 뺌
+        _pl = _collab_unblocked(_pl, (*held, *_collab_running()))    # 12-25: «R<n>#collab» BLOCKED 기록·유효한 보류·실행 중인 배정(01-02) = 안내에서 뺌
         if _pl:
             run = [{"id": "collab-pending", "text": "협업 미처리 " + " | ".join(_pl[:4])
+                    + (f" | 외 {len(_pl) - 4}건" if len(_pl) > 4 else "")
                     + " — 원격 리뷰 전문을 읽고 판정 반영·보완 개발·보고 (리뷰 반영 병합은 게이트 뒤 · 읽기·대조·보고 초안은 지금) · "
                     + COLLAB_BLOCK_HINT}]
             mark = _hl.sha256((mark + json.dumps(_pl, ensure_ascii=False)).encode("utf-8")).hexdigest()[:16]
@@ -4594,7 +4627,7 @@ def independent_next(payload: dict, data: dict | None = None) -> str:
         # 사용자 실측(12-14): 종전 3키만 다시 써 hold_count(보류 상한 근거)가 사라짐 → 보류 상한 우회 · 다른 키 보존
         _guard_operational(f)   # 6874944c: 시험의 운영 상태 쓰기 = 실패로 드러냄
         _auto_write(sid, {**seen, "mark": mark, "count": n + 1, "held": _held_now(seen, view=False)})
-    except OSError:
+    except (OSError, LedgerError):
         return gate_note   # 횟수를 못 남기면 무한 반복 위험 → 막지 않음
     why = "회귀 시험이 도는 중" if gate_bg else "기다리는 일이 있지만"
     if not run:

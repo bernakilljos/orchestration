@@ -4,6 +4,8 @@ paths:
   - ".claude/scripts/save_solution.py"
   - ".claude/hooks/save-*"
   - ".claude/hooks/lookup-history.sh"
+  - ".claude/hooks/prompt/save_user_prompt.py"
+  - ".claude/hooks/prompt/lookup_history.py"
 ---
 # 해결책 재사용 룰 (Solution Reuse · 양방향 초최고)
 

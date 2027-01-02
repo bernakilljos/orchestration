@@ -5,6 +5,7 @@ import os
 import sqlite3
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -366,13 +367,13 @@ def test_standing_gate_does_not_pass_when_store_is_unreadable(tmp_path, body):
     assert store.read_text(encoding="utf-8") == body
 
 
-def _adaptive(tmp_path, rows=(), log=None, standing=None, db=True, rules=None):
+def _adaptive(tmp_path, rows=(), log=None, standing=None, db=True, rules=None, enc="utf-8"):
     """임시 저장소에서 adaptive-measure.py 를 돌린 JSON 과 보고서 글."""
     st = tmp_path / ".claude" / "state"
     st.mkdir(parents=True)
     (tmp_path / ".claude" / "logs").mkdir()
     if standing is not None:
-        (st / "standing-requirements.json").write_text(json.dumps(standing), encoding="utf-8")
+        (st / "standing-requirements.json").write_text(json.dumps(standing), encoding=enc)
     if log is not None:
         (tmp_path / ".claude" / "logs" / "lookup-rule.log").write_text(log, encoding="utf-8")
     if db:
@@ -391,10 +392,11 @@ def _adaptive(tmp_path, rows=(), log=None, standing=None, db=True, rules=None):
     return json.loads(out[0]), out[1]
 
 
-def test_adaptive_measure_counts_standing_requirements(tmp_path):
+@pytest.mark.parametrize("enc", ["utf-8", "utf-8-sig"])
+def test_adaptive_measure_counts_standing_requirements(tmp_path, enc):
     """2027-01-02: 등록부({번호: 기준})에서 «requirements» 키를 찾아 기준이 몇 건이든 0건으로 셌다."""
     got, _ = _adaptive(tmp_path, standing={
-        "U1": {"status": "ACTIVE", "verify_pattern": "x"}, "U2": {"status": "ACTIVE"}, "U3": {"status": "DISABLED"}})
+        "U1": {"status": "ACTIVE", "verify_pattern": "x"}, "U2": {"status": "ACTIVE"}, "U3": {"status": "DISABLED"}}, enc=enc)
     assert got["standing"] == {"total": 3, "active": 2, "verify_pattern_set": 1}
 
 
@@ -454,3 +456,126 @@ def test_adaptive_measure_missing_events_table_keeps_the_rules_result(tmp_path):
     got, md = _adaptive(tmp_path, rules=["원인을 스무 글자보다 길게 적은 재발 규칙 설명입니다"])
     assert got["root_cause"]["rules_rich_rate_pct"] == 100.0 and got["root_cause"]["events_total"] is None
     assert "recurrence_events: 측정 불가" in md and "✅ root_cause 저장률 100.0%" in md
+
+
+@pytest.mark.parametrize("db", [False, None, True])
+def test_learning_report_says_unmeasured_instead_of_zero_percent(tmp_path, db):
+    """2027-01-02: DB·표·행·검색 기록이 없어 못 잰 것을 학습 보고서가 «재사용 0% · root_cause 0% · 적중률 0%» 로 적었다."""
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True)
+    (tmp_path / ".claude" / "logs").mkdir()
+    (tmp_path / ".claude" / "logs" / "lookup-rule.log").write_text("", encoding="utf-8")
+    if db is not False:                                                      # None = 표가 없는 DB · True = 행이 0건인 표
+        c = sqlite3.connect(st / "orca.db")
+        if db:
+            c.execute("CREATE TABLE problem_solutions (problem TEXT, hit_count INTEGER, reusable_score REAL, verified INTEGER)")
+            c.execute("CREATE TABLE recurrence_events (root_cause TEXT)")
+            c.execute("CREATE TABLE recurrence_rules (rule_id TEXT, category TEXT, total_occurrences INTEGER, promoted_level TEXT, archived INTEGER)")
+        c.commit()
+        c.close()
+    script = Path(os.environ.get("LR_SRC") or Path(__file__).resolve().parents[1] / "learning-report.py")
+    md, short = (subprocess.run([sys.executable, "-X", "utf8", str(script), cmd], env={**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path)},
+                                capture_output=True, text=True, encoding="utf-8", timeout=60).stdout for cmd in ("md", "short"))
+    assert "적중률 **미측정**" in md and short.startswith("재사용 미측정 · root_cause 미측정") and "0%" not in md + short
+    assert md.count("측정 불가 (") == (1 if db else 3) and "`problem_solutions`: -1" not in md
+
+
+def test_learning_report_tells_why_recurrence_is_missing(tmp_path):
+    """2027-01-02 설계 점검 112회차: 재발률 집계가 실패해 사유만 남은 기록이면 «E. 재발률 추세» 가 아무 말 없이 빈칸이었다."""
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True)
+    (st / "rule-adherence.json").write_text(json.dumps({"recurrence_error": "집계 실패 사유"}), encoding="utf-8")
+    script = Path(os.environ.get("LR_SRC") or Path(__file__).resolve().parents[1] / "learning-report.py")
+    md = subprocess.run([sys.executable, "-X", "utf8", str(script), "md"], env={**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path)},
+                        capture_output=True, text=True, encoding="utf-8", timeout=60).stdout
+    assert md.split("## E. 재발률 추세")[1].split("## F.")[0].strip() == "- 미측정 (집계 실패 사유)"
+
+
+def test_learning_report_counts_only_the_tag_column(tmp_path):
+    """2027-01-02: 검색어에 «[hit]» 가 들어 있으면 못 찾은 검색도 적중으로 셌다."""
+    (tmp_path / ".claude" / "logs").mkdir(parents=True)
+    (tmp_path / ".claude" / "logs" / "lookup-rule.log").write_text(
+        "t | [search] | query='[hit] q'\nt | [miss] | query='[hit] q'\n", encoding="utf-8")
+    script = Path(os.environ.get("LR_SRC") or Path(__file__).resolve().parents[1] / "learning-report.py")
+    out = subprocess.run([sys.executable, "-X", "utf8", str(script), "json"], env={**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path)},
+                         capture_output=True, text=True, encoding="utf-8", timeout=60).stdout
+    got = json.loads(out)["search_metrics"]
+    assert (got["searches"], got["hits"], got["misses"], got["hit_rate_pct"]) == (1, 0, 1, 0.0)
+
+
+@pytest.mark.parametrize("seed", [True, False])
+def test_standing_replay_says_when_user_rules_could_not_be_read(tmp_path, monkeypatch, capsys, seed):
+    """2027-01-02: 등록부가 깨져도 세션 시작 때 기본 기준만 «전체» 처럼 넣고 사용자 기준이 빠졌다는 말이 없었다."""
+    spec = importlib.util.spec_from_file_location("_sr_replay", SCRIPTS / "standing-requirements.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    store, kit = tmp_path / "standing-requirements.json", tmp_path / "seed.json"
+    rule = {"type": "STANDING_REQUIREMENT", "status": "ACTIVE", "rule": "기준"}
+    if seed:
+        kit.write_text(json.dumps({"requirements": {"K1": rule}}), encoding="utf-8")
+    monkeypatch.setattr(m, "STORE", store)
+    monkeypatch.setattr(m, "SEED", kit)
+
+    def replay(body):
+        store.write_text(body, encoding="utf-8")
+        assert m.cmd_replay() == 0
+        out = capsys.readouterr().out
+        return json.loads(out)["hookSpecificOutput"]["additionalContext"] if out else ""
+    broken, good = replay('{"U1": {"status": "ACT'), replay(json.dumps({"U1": rule}))
+    assert "읽지 못했습니다" in broken and ("**K1**" in broken) is seed
+    assert "**U1**" in good and "읽지 못했습니다" not in good
+
+
+@pytest.mark.parametrize("body, unread", [
+    ('{"U1": null}', True), ('{"U1": {"status": "ACTIVE"}}', False),
+    ('{"U1": {"status": "ACTIVE", "version": 2, "grade": 1, "confirmed": 20270102}}', False),
+    ('\ufeff{"U1": {"status": "ACTIVE", "type": "T", "rule": "기준"}}', False)])
+def test_standing_store_with_bad_entries_or_bom(tmp_path, body, unread):
+    """2027-01-02: 항목 모양이 틀리면 재주입이 통째로 빠지고 검사는 통과(0)했다 · BOM 이 붙은 정상 파일은 못 읽었다."""
+    store = tmp_path / ".claude" / "state" / "standing-requirements.json"
+    store.parent.mkdir(parents=True)
+    store.write_text(body, encoding="utf-8")
+    replay, gate = (subprocess.run([sys.executable, "-X", "utf8", str(SCRIPTS / "standing-requirements.py"), cmd], input="", capture_output=True,
+                                   text=True, encoding="utf-8", env={**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path)}, timeout=30)
+                    for cmd in ("replay", "gate"))
+    assert ("읽지 못했습니다" in replay.stdout, "**U1**" in replay.stdout) == (unread, not unread), replay.stderr
+    assert gate.returncode == 2 and ("읽지 못해" in gate.stderr, "U1" in gate.stderr) == (unread, not unread), gate.stderr       # BOM 파일은 읽고 나서 «검증 정보 없음» 으로 막는다 · 빈 칸이 있는 항목도 남긴다
+
+
+@pytest.mark.parametrize("bad", [{"verify_target": 5, "verify_pattern": "x"}, {"verify_target": "a.txt", "verify_pattern": ["x"]},
+                                 {"verify_target": "a\x00b", "verify_pattern": "x"}, {"verify_kind": "effective_setting", "setting_key": ["language"]}])
+def test_standing_gate_survives_one_malformed_check(tmp_path, bad):
+    """2027-01-02: 한 기준의 검사 값 꼴이 틀리면 검사 전체가 오류로 끝나, 입력 없이 부른 점검은 다른 기준의 누락까지 통과(0)로 봤다."""
+    store = tmp_path / ".claude" / "state" / "standing-requirements.json"
+    store.parent.mkdir(parents=True)
+    (tmp_path / "a.txt").write_text("x", encoding="utf-8")
+    store.write_text(json.dumps({"U1": {"status": "ACTIVE", "rule": "기준", "verify_target": "no-such.txt", "verify_pattern": "x"},
+                                 "U2": {"status": "ACTIVE", "rule": "기준", **bad}}), encoding="utf-8")
+    r = subprocess.run([sys.executable, "-X", "utf8", str(SCRIPTS / "standing-requirements.py"), "gate"], input="", capture_output=True,
+                       text=True, encoding="utf-8", timeout=30,
+                       env={**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path), "HOME": str(tmp_path), "USERPROFILE": str(tmp_path)})     # 사용자 설정이 없는 CI 와 같게
+    assert r.returncode == 2 and "✗ U1" in r.stderr and "U2 (UNKNOWN" in r.stderr, r.stderr
+
+
+@pytest.mark.parametrize("op", ["add", "lang-check"])
+def test_parallel_sessions_keep_each_others_standing_records(tmp_path, op):
+    """2027-01-02 재현: 여러 세션이 동시에 등록·검사하면 모두 성공으로 끝나는데 기록은 일부만 남았다."""
+    st = tmp_path / ".claude" / "state"
+    st.mkdir(parents=True)
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path), "ORCH_RUN_CONTEXT": "test"}
+    cmd = [sys.executable, "-X", "utf8", "-c",
+           "import runpy,sys,time\nwhile time.time()<float(sys.argv[1]): time.sleep(.001)\n"
+           "sys.argv=sys.argv[2:]\nrunpy.run_path(sys.argv[0], run_name='__main__')",
+           str(time.time() + 3), str(SCRIPTS / "standing-requirements.py"), op]
+    ps = []
+    for i in range(6):
+        p = subprocess.Popen(cmd + ([f"k{i}", "PREFERENCE", "rule"] if op == "add" else []), env=env, cwd=tmp_path, text=True, encoding="utf-8",
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        p.stdin.write(json.dumps({"session_id": f"k{i}", "last_assistant_message": "한국어 보고"}))
+        p.stdin.close()
+        p.stdin = None
+        ps.append(p)
+    err = [p.communicate(timeout=60)[1] for p in ps]
+    assert [p.returncode for p in ps] == [0] * 6, err
+    got = json.loads((st / ("standing-requirements.json" if op == "add" else "lang-check.json")).read_text(encoding="utf-8"))
+    assert {f"k{i}" for i in range(6)} <= set(got)

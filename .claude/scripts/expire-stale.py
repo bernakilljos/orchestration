@@ -42,26 +42,34 @@ STALE_DAYS = 90
 ARCHIVE_DAYS = 180
 
 
+def _has_type(c):
+    return any(r[1] == "experience_type" for r in c.execute("PRAGMA table_info(problem_solutions)"))
+
+
 def _candidates():
     now = datetime.now()
     stale_cut = (now - timedelta(days=STALE_DAYS)).isoformat()
     archive_cut = (now - timedelta(days=ARCHIVE_DAYS)).isoformat()
     with sqlite3.connect(DB) as c:
+        # 새로 만든 DB 에는 experience_type 열이 없다 (state_db 기본 표) → 표시 없음으로 읽는다
+        kind = "COALESCE(experience_type, '')" if _has_type(c) else "''"
+        # 한 번도 조회되지 않은 행은 저장 시각(ts)으로 나이를 잰다 · 이미 처리한 행은 뺀다 (LIMIT 자리를 계속 차지하지 않게)
         # 재검증 후보 (90일+)
         to_reverify = c.execute(
             "SELECT id, problem, reusable_score, hit_count, last_hit_ts, verified "
             "FROM problem_solutions "
-            "WHERE (last_hit_ts IS NULL OR last_hit_ts < ?) "
-            "AND reusable_score >= 5"
-            " ORDER BY last_hit_ts ASC NULLS FIRST LIMIT 100",
+            "WHERE COALESCE(last_hit_ts, ts) < ? AND reusable_score >= 5 "
+            f"AND {kind} NOT IN ('PROMOTED','ARCHIVED','STALE') "
+            "ORDER BY COALESCE(last_hit_ts, ts) ASC LIMIT 100",
             (stale_cut,)
         ).fetchall()
         # archive 후보 (180일+ · low hit)
         to_archive = c.execute(
             "SELECT id, problem, reusable_score, hit_count, last_hit_ts "
             "FROM problem_solutions "
-            "WHERE (last_hit_ts IS NULL OR last_hit_ts < ?) "
-            "AND hit_count < 2 AND reusable_score < 8",
+            "WHERE COALESCE(last_hit_ts, ts) < ? AND hit_count < 2 AND reusable_score < 8 "
+            f"AND {kind} NOT IN ('PROMOTED','ARCHIVED') "
+            "AND COALESCE(verified, 0) = 0",   # verified=1 은 재검증 표시만 (위 폐기 정책)
             (archive_cut,)
         ).fetchall()
     return to_reverify, to_archive
@@ -88,23 +96,25 @@ def cmd_apply(args):
         print("[GUARD] --confirm 필요 (사용자 승인 명시)")
         sys.exit(1)
     reverify, archive = _candidates()
-    now = datetime.now().isoformat(timespec="seconds")
+    marked = archived = 0   # 후보 수가 아니라 실제로 바뀐 행 수를 보고
     with sqlite3.connect(DB) as c:
+        if (reverify or archive) and not _has_type(c):
+            c.execute("ALTER TABLE problem_solutions ADD COLUMN experience_type TEXT")   # 표시를 남길 열 (adaptive-schema-migrate 와 같은 형)
         # 재검증: experience_type = 'STALE' 마크
         for r in reverify:
-            c.execute(
+            marked += c.execute(
                 "UPDATE problem_solutions SET experience_type='STALE' WHERE id=? "
-                "AND (experience_type IS NULL OR experience_type NOT IN ('PROMOTED','ARCHIVED'))",
+                "AND (experience_type IS NULL OR experience_type NOT IN ('PROMOTED','ARCHIVED','STALE'))",
                 (r[0],)
-            )
+            ).rowcount
         # archive: experience_type='ARCHIVED' · reusable_score=0
         for r in archive:
-            c.execute(
+            archived += c.execute(
                 "UPDATE problem_solutions SET experience_type='ARCHIVED', reusable_score=0 "
-                "WHERE id=? AND experience_type != 'PROMOTED'",
+                "WHERE id=? AND (experience_type IS NULL OR experience_type NOT IN ('PROMOTED','ARCHIVED'))",
                 (r[0],)
-            )
-    print(f"[OK] 재검증 마크 {len(reverify)}건 · Archive {len(archive)}건")
+            ).rowcount
+    print(f"[OK] 재검증 마크 {marked}건 · Archive {archived}건")
 
 
 def main():

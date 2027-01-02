@@ -349,6 +349,29 @@ def test_r375f_prompt_notice_no_network_and_single_refresh(monkeypatch, tmp_path
     assert "리뷰 R9" in t and "대기 루프 꺼짐" in t and len(spawned) == 1
 
 
+def test_poll_saves_pending_in_path_order(monkeypatch):
+    """01-02 실측: 대기 루프만 «이번 전달 + 처리 중» 순서로 저장해 처리 중인 R2 가 새로 온 R8 뒤로 밀렸다 (pending_lines 는 경로 순서)."""
+    import json as _j
+    r2, r8 = ".ai-collab/reviews/R2.md", ".ai-collab/reviews/R8.md"
+    now = m.datetime.now(m.timezone.utc).isoformat()
+    st = {"seen": {}, "handled": {}, "requests": {}, "inflight": {r2: {"blob": "b2", "at": now, "first": now, "n": 0}}}
+    _FakeRepo({r2: "300", r8: "300"}).install(monkeypatch, {r2: "b2", r8: "b8"}, state=st)
+    monkeypatch.setattr(m, "_save_state", lambda s: None)
+    monkeypatch.setattr(m, "cmd_queue", lambda quiet=True: 0)
+    monkeypatch.setattr(m, "_verdict_of", lambda blob: "changes_requested")
+    assert m.cmd_poll() == 0
+    lines = _j.loads(m.PENDING_CACHE.read_text(encoding="utf-8"))["lines"]
+    assert [x.split(":")[0] for x in lines] == ["- 리뷰 R2", "- 리뷰 R8"]
+
+
+def test_prompt_notice_counts_lines_beyond_eight():
+    import json as _j
+    _put_hb(_hb(beat=m.datetime.now(m.timezone.utc) - _td(hours=2)))
+    m.PENDING_CACHE.write_text(_j.dumps({"at": m.datetime.now(m.timezone.utc).isoformat(), "ok": True,
+                                         "lines": [f"- 리뷰 R{i}: 미처리" for i in range(1, 11)]}), encoding="utf-8")
+    assert "- 외 2건\n" in m.prompt_notice(spawn=lambda *a: None)
+
+
 def test_r375f_dead_pid_heartbeat_is_not_alive(monkeypatch):
     _put_hb(_hb(pid=2 ** 22 + 7, pstart=""))
     w = m.wait_alive()

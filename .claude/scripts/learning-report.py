@@ -76,7 +76,7 @@ def _collect():
                     r["B_reuse"] = {
                         "total": total,
                         "ever_hit": hit,
-                        "hit_rate_pct": round(hit / total * 100, 1) if total else 0,
+                        "hit_rate_pct": round(hit / total * 100, 1) if total else None,
                         "avg_hits_when_hit": round(avg_hits, 2),
                         "top_reused": [
                             {"problem": row[0][:60], "hits": row[1], "score": row[2], "verified": bool(row[3])}
@@ -99,7 +99,7 @@ def _collect():
                     r["C_root_cause"] = {
                         "events_total": evt_total,
                         "events_with_root_cause": evt_with_cause,
-                        "root_cause_rate_pct": round(evt_with_cause / evt_total * 100, 1) if evt_total else 0,
+                        "root_cause_rate_pct": round(evt_with_cause / evt_total * 100, 1) if evt_total else None,
                         "rules": [
                             {"id": row[0], "cat": row[1], "occur": row[2], "promo": row[3], "archived": bool(row[4])}
                             for row in rules
@@ -163,7 +163,7 @@ def _collect():
                 cat: {"rate_pct": v.get("recur_rate_pct", 0), "trend": v.get("trend", "→"),
                       "status": v.get("status", "normal")}
                 for cat, v in rec.items()
-            }
+            } or {"error": f"미측정 ({ra.get('recurrence_error') or '재발 통계가 비어 있음'})"}   # 집계 실패를 빈칸으로 두지 않는다 (01-02)
         else:
             r["E_recurrence_trend"] = {"error": "rule-adherence.json 없음"}
     except Exception as e:
@@ -196,14 +196,13 @@ def _collect():
         if os.path.exists(log):
             with open(log, "r", encoding="utf-8", errors="replace") as f:
                 lines = f.readlines()[-500:]
-            search_cnt = sum(1 for ln in lines if "[search]" in ln)
-            hit_cnt = sum(1 for ln in lines if "[hit]" in ln)
-            miss_cnt = sum(1 for ln in lines if "[miss]" in ln)
+            tags = [ln.split(" | ")[1:2] for ln in lines]     # 둘째 칸만 본다 (검색어 속 글자는 세지 않음 · adaptive-measure.py 와 같은 방식)
+            search_cnt, hit_cnt, miss_cnt = (tags.count([t]) for t in ("[search]", "[hit]", "[miss]"))
             r["search_metrics"] = {
                 "searches": search_cnt,
                 "hits": hit_cnt,
                 "misses": miss_cnt,
-                "hit_rate_pct": round(hit_cnt / search_cnt * 100, 1) if search_cnt else 0,
+                "hit_rate_pct": round(hit_cnt / search_cnt * 100, 1) if search_cnt else None,
             }
         else:
             r["search_metrics"] = {"note": "lookup-rule.log 없음 (아직 호출 X)"}
@@ -213,18 +212,29 @@ def _collect():
     return r
 
 
+def _pct(v, spec=""):
+    return "미측정" if v is None else f"{v:{spec}}%"     # 잰 것이 없으면 0% 로 적지 않는다 (실패로 읽힘)
+
+
+def _unmeasured(part):
+    return f"- 측정 불가 ({part.get('error') or '통합 DB 기록 없음'})"
+
+
 def _md(data):
     L = [f"# Learning Effectiveness Report — {datetime.now().strftime('%Y-%m-%d %H:%M')}", ""]
 
     L.append("## A. 저장")
     for k, v in data.get("A_storage", {}).items():
-        L.append(f"- `{k}`: {v}")
+        L.append(f"- `{k}`: {'측정 불가' if v == -1 else v}")
     L.append("")
 
     L.append("## B. 재사용 효과")
     b = data.get("B_reuse", {})
-    L.append(f"- 총 solution: **{b.get('total', 0)}** · 재사용 (hit > 0): **{b.get('ever_hit', 0)} ({b.get('hit_rate_pct', 0)}%)**")
-    L.append(f"- 평균 hits (hit 있을 때): {b.get('avg_hits_when_hit', 0)}")
+    if "total" in b:
+        L.append(f"- 총 solution: **{b['total']}** · 재사용 (hit > 0): **{b.get('ever_hit', 0)} ({_pct(b.get('hit_rate_pct'))})**")
+        L.append(f"- 평균 hits (hit 있을 때): {b.get('avg_hits_when_hit', 0)}")
+    else:
+        L.append(_unmeasured(b))
     L.append("- Top 5 재사용:")
     for t in b.get("top_reused", []):
         vcheck = "✅" if t.get("verified") else "⚠"
@@ -233,9 +243,12 @@ def _md(data):
 
     L.append("## C. 원인 분석 (root_cause)")
     c = data.get("C_root_cause", {})
-    rate = c.get("root_cause_rate_pct", 0)
-    status = "✅" if rate >= 70 else ("⚠" if rate >= 30 else "❌")
-    L.append(f"- events {c.get('events_total', 0)}건 · root_cause 저장: **{c.get('events_with_root_cause', 0)} ({rate}%)** {status}")
+    rate = c.get("root_cause_rate_pct")
+    status = "" if rate is None else "✅" if rate >= 70 else ("⚠" if rate >= 30 else "❌")
+    if "events_total" in c:
+        L.append(f"- events {c['events_total']}건 · root_cause 저장: **{c.get('events_with_root_cause', 0)} ({_pct(rate)})** {status}".rstrip())
+    else:
+        L.append(_unmeasured(c))
     L.append("- 등록된 rules:")
     for rule in c.get("rules", []):
         L.append(f"  - `{rule.get('id', '?')}` [{rule.get('cat', '?')}] occur={rule.get('occur')} promoted={rule.get('promo')}")
@@ -243,7 +256,7 @@ def _md(data):
 
     L.append("## D. 개선 검증 (recurrence_improvements)")
     d = data.get("D_improvement", {})
-    L.append(f"- 총 {d.get('total', 0)}건 · verified **{d.get('verified', 0)}건**")
+    L.append(f"- 총 {d['total']}건 · verified **{d.get('verified', 0)}건**" if "total" in d else _unmeasured(d))
     L.append(f"- status 분포: {d.get('by_status', {})}")
     L.append("- 최근 5건:")
     for imp in d.get("recent", []):
@@ -288,7 +301,7 @@ def _md(data):
     elif "error" in s:
         L.append(f"- {s['error']}")
     else:
-        L.append(f"- 검색 {s.get('searches', 0)} · hit {s.get('hits', 0)} · miss {s.get('misses', 0)} · 적중률 **{s.get('hit_rate_pct', 0)}%**")
+        L.append(f"- 검색 {s.get('searches', 0)} · hit {s.get('hits', 0)} · miss {s.get('misses', 0)} · 적중률 **{_pct(s.get('hit_rate_pct'))}**")
 
     return "\n".join(L)
 
@@ -300,11 +313,11 @@ def _short(data):
     d = data.get("D_improvement", {})
     g = data.get("G_improvement_db", {})
     s = data.get("search_metrics", {})
-    reuse = f"{b.get('hit_rate_pct', 0):.0f}%"
-    rc = f"{c.get('root_cause_rate_pct', 0):.0f}%"
-    imp_v = d.get("verified", 0)
+    reuse = _pct(b.get("hit_rate_pct"), ".0f")
+    rc = _pct(c.get("root_cause_rate_pct"), ".0f")
+    imp_v = d.get("verified", "?")
     imp_g = g.get("verified_count", 0) if "verified_count" in g else "?"
-    hr = s.get("hit_rate_pct", 0) if "hit_rate_pct" in s else "⏳"
+    hr = "⏳" if s.get("hit_rate_pct") is None else s["hit_rate_pct"]
     return f"재사용 {reuse} · root_cause {rc} · 검증개선 {imp_v}+{imp_g} · 검색적중 {hr}"
 
 

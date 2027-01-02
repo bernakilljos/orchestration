@@ -4,6 +4,7 @@ paths:
   - ".claude/scripts/lib/conversation_logger.py"
   - ".claude/hooks/save-*"
   - ".claude/hooks/load-recent-conversations.sh"
+  - ".claude/hooks/prompt/save_user_prompt.py"
 ---
 # 세션 대화 히스토리 DB 룰
 

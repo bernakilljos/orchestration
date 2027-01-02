@@ -251,6 +251,7 @@ def test_marker_files_inside_a_script_are_not_asked():
     assert AG.detect_risk.in_script(body + f"shred {D}/a\n") is not None
 
 
+@pytest.mark.timing   # 01-02 게이트 5520dbe774da: 병렬 단계에서 1회 실패 · 단독 재시험 통과 · 단독 실측은 선형 → 병렬 뒤 단독 단계에서 실행 (기준 10배는 그대로)
 @pytest.mark.parametrize("unit", ["do/", "xargs -a ", "node - ", "| base64 -d ", "dd ", "node -e ", "git update-ref ", "git filter- ", "python -c 'run(git ' ", "python -c 'run(git update-ref ' ", "printf %s a ", "base64 -d ", ": ", "shred", "xargs -I 5 ", "xargs -I a=1 ", "sh -a ", "eval $(", "{ ", "| node ",
                                   "x=/do ", "a=;do ", "-/do ", "-exec ", "sh ", "su -", "; env A=1 ", ";sudo ", "| timeout 5 ", "node -r a ", "rd -", "ssh ", "ssh -a b ", "=`", "; ssh -", "rd a&", "xargs -0 ", ">&1 ", "rd x >&1 ", "-c rd ", "'", "\"", "\"`", "\"$(", "$(", "`", "(", "<<E ", "<<E\n", "{ x", "bash -c '", "sh;", "sh <<a;", "$((", "((", "docker sh -c ", "% { ", "<<< a ", "echo a | bash ", "watch 'a b' ", "trap a ", "bash <(base64 -d ", ") |"])
 def test_long_input_does_not_blow_up(unit):

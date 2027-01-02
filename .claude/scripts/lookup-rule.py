@@ -346,6 +346,7 @@ def _log_search(query: str, hit_count: int, top: int):
         log = log_dir / "lookup-rule.log"
         now = _dt.now().strftime("%Y-%m-%dT%H:%M:%S")
         tag = "[hit]" if hit_count > 0 else "[miss]"
+        query = " ".join(query.split())     # 기록 1건 = 2줄 (줄바꿈이 든 검색어가 줄 단위 집계를 어긋나게 하지 않게)
         q_short = (query[:60] + "...") if len(query) > 60 else query
         with open(log, "a", encoding="utf-8") as f:
             f.write(f"{now} | [search] | query='{q_short}' | top={top}\n")
