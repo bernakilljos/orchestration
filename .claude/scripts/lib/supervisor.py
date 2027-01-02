@@ -357,7 +357,11 @@ def advance_all_pending(dry_run: bool = False, auto_execute: bool = True,
                 total_tasks = _count_goal_tasks(goal_id)
                 all_verified = _all_tasks_verified(goal_id)
                 has_unverified = _any_task_unverified(goal_id)
-                if total_tasks > 0 and all_verified:
+                if exec_result.get("apply_failed"):
+                    advance(goal_id, "REPAIRING", f"auto: 검증된 변경 반영 실패 ({exec_result['apply_failed']})", "supervisor:auto", owner_token=tok)
+                    details.append({"goal_id": goal_id, "from": "RUNNING", "to": "REPAIRING",
+                                    "apply_failed": exec_result["apply_failed"]})
+                elif total_tasks > 0 and all_verified:
                     advance(goal_id, "VERIFIED", f"auto: all {total_tasks} tasks verified", "supervisor:auto", owner_token=tok)
                     details.append({"goal_id": goal_id, "from": "RUNNING", "to": "VERIFIED",
                                     "tasks": total_tasks})
@@ -715,6 +719,8 @@ def _next_status_hook(status: str, workflow_type: str, source_ref: str,
                 desc = g.get("description") or "" if g else ""
                 if _parse_markers(desc) and _count_goal_tasks(goal_id) == 0:
                     decompose_goal(goal_id)
+            except sqlite3.Error:   # 01-02 160회차: 삼키면 작업 없는 RUNNING 으로 넘어가 시간 초과까지 멈춤 — PENDING 에 두고 다음 주기에 다시 분해
+                raise
             except Exception:
                 pass
         return "PLANNING"
@@ -1027,35 +1033,32 @@ def decompose_goal(goal_id: int) -> dict:
     with sqlite3.connect(str(DB)) as c:
         for seq, spec in enumerate(task_specs):
             task_id = f"g{goal_id}-t{seq}"
-            # 기존 등록 skip (idempotent)
+            # 기존 등록 skip (idempotent) · 등록 오류는 올려 전부 되돌림 (01-02: 일부만 등록되면 다시 분해하지 않아 빠진 작업이 남음)
             exist = c.execute("SELECT task_id FROM tasks WHERE task_id=?", (task_id,)).fetchone()
             if exist:
                 continue
             task_file = _json.dumps(spec, ensure_ascii=False)
-            try:
-                c.execute(
-                    "INSERT INTO tasks (task_id, task_file, status, created_at, retry_count) "
-                    "VALUES (?, ?, 'pending', ?, 0)",
-                    (task_id, task_file, now)
-                )
-                c.execute(
-                    "INSERT INTO goal_tasks (goal_id, task_id, sequence) VALUES (?, ?, ?)",
-                    (goal_id, task_id, seq)
-                )
-                # 2026-10-29 Phase 1-D: investigate kind 는 cmd=None 지원
-                _cmd = spec.get("cmd")
-                _desc = spec.get("desc") or ""
-                registered.append({
-                    "task_id": task_id,
-                    "kind": spec.get("kind", "cmd"),
-                    "cmd": (_cmd[:80] if _cmd else None),
-                    "desc": _desc[:120] if _desc else None,
-                    "verify": (spec.get("verify") or "")[:80] if spec.get("verify") else None,
-                    "allowed": _is_allowed_cmd(_cmd) if _cmd else None,
-                    "requires_user_approval": spec.get("requires_user_approval", False),
-                })
-            except sqlite3.IntegrityError as e:
-                registered.append({"task_id": task_id, "error": str(e)[:100]})
+            c.execute(
+                "INSERT INTO tasks (task_id, task_file, status, created_at, retry_count) "
+                "VALUES (?, ?, 'pending', ?, 0)",
+                (task_id, task_file, now)
+            )
+            c.execute(
+                "INSERT INTO goal_tasks (goal_id, task_id, sequence) VALUES (?, ?, ?)",
+                (goal_id, task_id, seq)
+            )
+            # 2026-10-29 Phase 1-D: investigate kind 는 cmd=None 지원
+            _cmd = spec.get("cmd")
+            _desc = spec.get("desc") or ""
+            registered.append({
+                "task_id": task_id,
+                "kind": spec.get("kind", "cmd"),
+                "cmd": (_cmd[:80] if _cmd else None),
+                "desc": _desc[:120] if _desc else None,
+                "verify": (spec.get("verify") or "")[:80] if spec.get("verify") else None,
+                "allowed": _is_allowed_cmd(_cmd) if _cmd else None,
+                "requires_user_approval": spec.get("requires_user_approval", False),
+            })
     return {"goal_id": goal_id, "tasks_registered": len(registered),
             "mode": _mode, "tasks": registered}
 
@@ -1169,16 +1172,33 @@ def _resume_from_verified(sb_mod, goal_id, key: str) -> str:
     return review
 
 
+_APPLIED_TASK = "Supervisor-Task: "      # 반영 커밋에 남기는 작업 표시 — 반영과 DB 기록 사이에 끊겨도 반영된 작업을 안다
+
+
+def _applied_tasks(sb_mod, goal_id, review: str) -> list:
+    """01-02 162회차: 검증 브랜치에 이미 반영된 작업 ID. 못 읽으면 예외 — 빈 값으로 보면 같은 명령이 두 번 반영된다."""
+    if not review:
+        return []
+    with sqlite3.connect(str(DB)) as c:
+        created = int(c.execute("SELECT created_at FROM goals WHERE goal_id=?", (goal_id,)).fetchone()[0] or 0)
+    log = sb_mod._git("log", f"--max-age={created}", "--format=%B", f"refs/heads/{review}", "--", check=True).stdout
+    return [ln[len(_APPLIED_TASK):].strip() for ln in log.splitlines() if ln.startswith(_APPLIED_TASK)]
+
+
 def _acquire_goal_sandbox(sb_mod, goal_id, base_ref: str, held: dict) -> dict:
     """한 execute_goal 안에서 goal 당 sandbox 1개 — 첫 task 가 만들고 뒤 task 는 같은 sandbox 재사용 (12-23 Fable 검증 결함 2).
     종전: task 마다 create 를 다시 불러 두 번째부터 «이미 존재» 로 건너뜀. 이번 호출 전부터 있던 sandbox 는 재사용하지 않는다
     (남은 찌꺼기일 수 있음 · fail-closed 유지 · test_phase2_e2e test_11)."""
     key = f"g{goal_id}-safe"
     if key in held:
-        return {"ok": True, "path": held[key]["path"], "branch": held[key].get("branch"), "reused": True}
-    r = sb_mod.create(key, base_ref=_resume_from_verified(sb_mod, goal_id, key) or base_ref)
+        return {"ok": True, "path": held[key]["path"], "branch": held[key].get("branch"), "reused": True,
+                "applied": held[key]["applied"]}
+    review = _resume_from_verified(sb_mod, goal_id, key)
+    applied = _applied_tasks(sb_mod, goal_id, review)
+    r = sb_mod.create(key, base_ref=review or base_ref)
     if r.get("ok"):
-        held[key] = {"path": r["path"], "branch": r.get("branch")}
+        held[key] = {"path": r["path"], "branch": r.get("branch"), "applied": applied}
+        r = {**r, "applied": applied}
     return r
 
 
@@ -1204,11 +1224,12 @@ def _verified_last_test(note: str, results=None) -> dict:
             "source": "note", "stdout_tail": f"supervisor execute_goal {note}", "stderr_tail": ""}
 
 
-def _apply_goal_sandbox(sb_mod, key: str, note: str, results=None) -> dict:
+def _apply_goal_sandbox(sb_mod, key: str, note: str, results=None, tasks=()) -> dict:
     """검증 통과한 sandbox 반영 = 커밋 → 병합 → 병합 확인 (real_repair_chain 709-714 와 같은 순서 · 12-23 Fable 검증 결함 1).
     종전: 커밋 없이 apply_merge → 작업 트리 변경이 branch 에 없어 병합할 것이 없는데 ok·applied 로 기록 (수정 유실).
     반환: {ok, noop(변경 없음)} · {ok, merged_to(repair/verified/<key>), commit, needs_approval} · {ok False, reason}."""
-    cm = sb_mod.commit_changes(key, f"fix(supervisor): sandbox {key} {note}")
+    cm = sb_mod.commit_changes(key, f"fix(supervisor): sandbox {key} {note}"
+                               + "".join(f"\n{'' if i else chr(10)}{_APPLIED_TASK}{t}" for i, t in enumerate(tasks)))
     if not cm.get("ok"):
         return {"ok": False, "reason": f"commit 실패: {cm.get('reason', '')}"[:200]}
     if not cm.get("committed"):
@@ -1257,6 +1278,7 @@ def execute_goal(goal_id: int, owner_token=None) -> dict:
         ).fetchall()
     _held_sandboxes: dict = {}   # 12-23: 이번 호출에서 만든 goal sandbox (뒤 task 재사용 · 호출 전부터 있던 것은 재사용 X)
     db_error = None
+    sandbox_done: list = []      # sandbox 에서 검증된 작업 — 반영에 성공한 뒤에만 completed 로 적는다 (01-02)
     for task_id, task_file, status in rows:
         try:
             owned = (not isinstance(owner_token, str) or not owner_token
@@ -1299,7 +1321,7 @@ def execute_goal(goal_id: int, owner_token=None) -> dict:
         # 사용자 명시: "Worktree 생성만으로 OS 수준 격리 완성 X · 경로 격리와 실행 권한 격리 구분".
         # 이번 통합 = 경로 격리만 (git worktree) · OS 수준은 다음 세션 (사용자 결정).
         safe_mode = bool(spec_obj.get("safe_mode", False))
-        _sandbox_cwd = None
+        _sandbox_cwd, already_applied = None, False
         if safe_mode:
             try:
                 sb_path = ROOT / ".claude" / "scripts" / "lib" / "repair_sandbox.py"
@@ -1311,6 +1333,7 @@ def execute_goal(goal_id: int, owner_token=None) -> dict:
                     sb_result = _acquire_goal_sandbox(_sb, goal_id, spec_obj.get("sandbox_base") or "HEAD", _held_sandboxes)
                     if sb_result.get("ok"):
                         _sandbox_cwd = sb_result["path"]
+                        already_applied = task_id in sb_result["applied"]
                         results.setdefault("sandboxes", []).append({
                             "task_id": task_id, "path": _sandbox_cwd,
                             "branch": sb_result.get("branch"), "reused": bool(sb_result.get("reused")),
@@ -1320,6 +1343,9 @@ def execute_goal(goal_id: int, owner_token=None) -> dict:
                             "task_id": task_id, "error": str(sb_result.get("reason", ""))[:160],
                             "retryable": bool(sb_result.get("retryable")),
                         })
+            except sqlite3.Error as e:   # 01-02 158회차: 이어 갈 브랜치를 정하는 목표 조회의 DB 장애 — sandbox 생성 실패로 삼키지 않는다
+                db_error = e
+                break
             except Exception as _sbe:
                 results.setdefault("sandbox_errors", []).append({
                     "task_id": task_id, "error": str(_sbe)[:120],
@@ -1332,6 +1358,12 @@ def execute_goal(goal_id: int, owner_token=None) -> dict:
                 results["skipped_sandbox_unavailable"] += 1
                 results["details"].append({"task_id": task_id, "status": "skipped_sandbox_unavailable",
                                            "cmd": cmd[:80]})
+                continue
+            if already_applied:      # 앞 실행이 검증·반영까지 하고 기록 전에 끊김 — 다시 실행하면 두 번 반영된다
+                results["executed"] += 1
+                results["verified"] += 1
+                results["details"].append({"task_id": task_id, "status": "already_applied", "cmd": cmd[:80]})
+                sandbox_done.append(task_id)
                 continue
         # 실행 via runner (허용된 명령만 · shell=True 자동)
         # safe_mode=True 이고 sandbox 생성 성공 시 격리 cwd 전달 (runner.run 지원 시만)
@@ -1400,20 +1432,25 @@ def execute_goal(goal_id: int, owner_token=None) -> dict:
             results["executed"] += 1
             if verified_flag:
                 results["verified"] += 1
-            # tasks 상태 업데이트
-            with sqlite3.connect(str(DB)) as c:
-                c.execute("UPDATE tasks SET status=?, completed_at=? WHERE task_id=?",
-                          ("completed" if verified_flag else "executed_unverified",
-                           int(time.time()), task_id))
+            new_status = "completed" if verified_flag else "executed_unverified"
         else:
             results["failed"] += 1
-            with sqlite3.connect(str(DB)) as c:
-                c.execute("UPDATE tasks SET status='failed' WHERE task_id=?", (task_id,))
+            new_status = "failed"
         results["details"].append({
             "task_id": task_id, "cmd": cmd[:80],
             "exit_code": exit_code, "verified": verified_flag,
             "verify_cmd": (verify or "")[:80] if verify else None
         })
+        if verified_flag and _sandbox_cwd:
+            sandbox_done.append(task_id)     # 먼저 적으면 반영 실패·예외·강제 종료 때 변경 없이 VERIFIED 로 끝났다
+            continue
+        try:
+            with sqlite3.connect(str(DB)) as c:
+                c.execute("UPDATE tasks SET status=?, completed_at=COALESCE(?, completed_at) WHERE task_id=?",
+                          (new_status, int(time.time()) if exit_code == 0 else None, task_id))
+        except sqlite3.Error as e:   # 01-02 160회차: 바로 올리면 sandbox 가 남아 다음 실행이 «이미 존재» 로 계속 건너뜀
+            db_error = e
+            break
 
     # 2026-10-29 Phase 2-B 완결: safe_mode sandbox 결과 반영 (apply/discard).
     # 사용자 명시: "검증 실패 시 discard · 검증 성공 시 승인 정책에 따라 안전하게 apply ·
@@ -1426,18 +1463,19 @@ def execute_goal(goal_id: int, owner_token=None) -> dict:
     #   - apply 중 충돌 → fallback discard (원본 보호 우선)
     sandboxes = results.get("sandboxes") or []
     if sandboxes:
+        # 모든 task 통과 여부
+        all_verified = (results["failed"] == 0
+                        and results["verified"] == results["executed"]
+                        and results["executed"] > 0
+                        # 12-23: sandbox 를 못 얻어 건너뛴 task 가 있으면 «전부 검증» 아님 (종전: 첫 task 만 돌고 apply)
+                        and not results.get("skipped_sandbox_unavailable"))
+        apply_ok, apply_why = False, "사유 없음"
         try:
             sb_path = ROOT / ".claude" / "scripts" / "lib" / "repair_sandbox.py"
             import importlib.util as _ilu3
             _spec_sb2 = _ilu3.spec_from_file_location("_sb_apply", sb_path)
             _sb2 = _ilu3.module_from_spec(_spec_sb2)
             _spec_sb2.loader.exec_module(_sb2)
-            # 모든 task 통과 여부
-            all_verified = (results["failed"] == 0
-                            and results["verified"] == results["executed"]
-                            and results["executed"] > 0
-                            # 12-23: sandbox 를 못 얻어 건너뛴 task 가 있으면 «전부 검증» 아님 (종전: 첫 task 만 돌고 apply)
-                            and not results.get("skipped_sandbox_unavailable"))
             applied, discarded, errors = [], [], []
             # 중복 goal_id 처리 (여러 task 가 같은 sandbox 참조 가능)
             seen = set()
@@ -1449,7 +1487,8 @@ def execute_goal(goal_id: int, owner_token=None) -> dict:
                 try:
                     if all_verified:
                         ar = _apply_goal_sandbox(_sb2, sb_goal_key, f"verified={results['verified']}/{results['executed']}",
-                                                 results=results)
+                                                 results=results, tasks=sandbox_done)
+                        apply_ok, apply_why = bool(ar.get("ok")), str(ar.get("reason") or apply_why)[:120]
                         if ar.get("ok") and ar.get("noop"):
                             dr = _sb2.discard(sb_goal_key)   # 바뀐 파일 없음 = 병합할 것 없음 · sandbox 정리
                             discarded.append({"goal_id": sb_goal_key, "reason": "no_changes(변경 없음)",
@@ -1470,6 +1509,11 @@ def execute_goal(goal_id: int, owner_token=None) -> dict:
                                           "discard_ok": dr.get("ok", False)})
                 except Exception as _ae:
                     errors.append({"goal_id": sb_goal_key, "exception": f"{type(_ae).__name__}: {str(_ae)[:120]}"})
+                    if all_verified and not apply_ok:            # 반영 예외도 반영 실패와 같게 — 남기면 다음 실행이 «이미 존재» 로 건너뜀
+                        apply_why = f"{type(_ae).__name__}: {str(_ae)[:100]}"
+                        dr = _sb2.discard(sb_goal_key)
+                        discarded.append({"goal_id": sb_goal_key, "reason": "apply_failed_fallback_discard",
+                                          "discard_ok": dr.get("ok", False)})
             results["sandbox_apply"] = applied
             results["sandbox_discard"] = discarded
             if errors:
@@ -1478,6 +1522,16 @@ def execute_goal(goal_id: int, owner_token=None) -> dict:
             results.setdefault("sandbox_errors", []).append({
                 "phase": "apply_discard", "error": f"{type(_sbe2).__name__}: {str(_sbe2)[:120]}"
             })
+        if all_verified and not apply_ok:
+            # 변경이 반영되지 않았으므로 «검증됨» 이 아니다 (종전: 작업이 모두 completed 라 목표가 VERIFIED 로 끝남)
+            results["apply_failed"], results["verified"] = apply_why, 0
+        elif apply_ok and sandbox_done:
+            try:
+                with sqlite3.connect(str(DB)) as c:
+                    c.executemany("UPDATE tasks SET status='completed', completed_at=? WHERE task_id=?",
+                                  [(int(time.time()), t) for t in sandbox_done])
+            except sqlite3.Error as e:       # 작업은 대기로 남고, 다음 실행이 검증 브랜치에서 이어 간다
+                db_error = db_error or e
     if db_error is not None:
         raise db_error
     return results

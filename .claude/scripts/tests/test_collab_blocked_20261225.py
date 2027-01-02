@@ -238,7 +238,7 @@ def test_running_dispatch_is_not_offered_again(rl, tmp_path, monkeypatch, new_re
     assert (LINES[0] in said, LINES[2] in said) == (offered, True)
 
 
-@pytest.mark.parametrize("remote_age_min, excluded, branch", [(60, True, "main"), (-1, False, "main"), (-1, False, "master"), (-1, False, "설정")])
+@pytest.mark.parametrize("remote_age_min, excluded, branch", [(60, True, "main"), (-1, False, "main"), (-1, False, "master"), (-1, False, "설정"), (-1, False, "상태파일")])
 def test_remote_only_review_reopens_running_blocked_and_held(rl, tmp_path, monkeypatch, remote_age_min, excluded, branch):
     """01-02 설계 점검 132회차: 게이트 중에는 리뷰 병합을 미루므로 새 판정이 원격(origin/main)에만 있다 — 로컬 문서 수정 시각만 보면 «그대로» 로 읽혀 안내에서 빠졌다.
     136회차: 기본 브랜치가 main 이 아닌 저장소(origin/HEAD · 명시 설정)도 같다."""
@@ -259,6 +259,8 @@ def test_remote_only_review_reopens_running_blocked_and_held(rl, tmp_path, monke
     if branch == "master":
         git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master")
     monkeypatch.setenv("AI_COLLAB_BRANCH", branch if branch == "설정" else "")
+    if branch == "상태파일":   # 환경 변수가 없으면 협업 state.json 의 branch 를 쓴다
+        (tmp_path / ".ai-collab" / "state.json").write_text(json.dumps({"branch": branch}), encoding="utf-8")
     git("update-ref", "HEAD", old)
     doc.write_bytes(before)
     _doc(rl, "reviews", "R798", 600)

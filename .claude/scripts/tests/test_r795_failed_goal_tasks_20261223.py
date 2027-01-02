@@ -311,8 +311,41 @@ def _lock_between_tasks(tmp_path, monkeypatch, spec):
 def test_db_lock_between_tasks_does_not_cancel_the_rest(tmp_path, monkeypatch):
     """설계 142회차: 작업 사이 소유 확인의 DB 잠금을 소유 상실로 삼켜, 재시도 한도의 목표가 남은 작업을 실행하지 않고 오류 없이 FAILED 로 끝났다."""
     sup, _log = _lock_between_tasks(tmp_path, monkeypatch, '{"cmd": "echo x"}')
-    with pytest.raises(sqlite3.OperationalError, match="locked"):
+    with sqlite3.connect(str(sup.DB)) as c:
+        gid = c.execute("SELECT goal_id FROM goal_tasks WHERE task_id='t2'").fetchone()[0]
+        c.execute("UPDATE goals SET retry_count=? WHERE goal_id=?", (sup._get_retry_count(gid)[1], gid))
+    err = ""
+    try:
         sup.advance_all_pending()
+    except sqlite3.OperationalError as e:
+        err = str(e)
+    with sqlite3.connect(str(sup.DB)) as c:
+        goal = c.execute("SELECT status FROM goals WHERE goal_id=?", (gid,)).fetchone()[0]
+    assert (_status(sup)["t2"], goal, "locked" in err) == ("pending", "RUNNING", True)
+
+
+def test_db_lock_while_resuming_sandbox_is_not_reported_as_success(tmp_path, monkeypatch):
+    """설계 158회차: 검증 브랜치에서 이어 갈지 정하는 목표 조회의 DB 잠금을 sandbox 생성 실패로 삼켜, 남은 작업을 건너뛰고도 오류 없이 끝났다."""
+    sup, _log = _lock_between_tasks(tmp_path, monkeypatch, '{"cmd": "echo x", "safe_mode": true}')
+    sandbox = tmp_path / "root" / ".claude" / "scripts" / "lib" / "repair_sandbox.py"
+    sandbox.write_text(sandbox.read_text(encoding="utf-8").replace("returncode=1, stdout=''", "returncode=0, stdout='abc 9999999999'"), encoding="utf-8")
+    monkeypatch.setattr(sup, "_claim_owned", lambda *a, **k: True)
+    resume = sup._resume_from_verified
+
+    def locked(*a):
+        lock = sqlite3.connect(str(sup.DB))
+        lock.execute("BEGIN EXCLUSIVE")
+        try:
+            return resume(*a)
+        finally:
+            lock.close()
+    monkeypatch.setattr(sup, "_resume_from_verified", locked)
+    err = ""
+    try:
+        sup.advance_all_pending()
+    except sqlite3.OperationalError as e:
+        err = str(e)
+    assert ("locked" in err, _status(sup)["t1"]) == (True, "pending")
 
 
 def test_db_lock_between_tasks_still_closes_sandbox(tmp_path, monkeypatch):
@@ -321,3 +354,83 @@ def test_db_lock_between_tasks_still_closes_sandbox(tmp_path, monkeypatch):
     with pytest.raises(sqlite3.OperationalError):
         sup.advance_all_pending()
     assert log.exists()
+
+
+def _fail_sql(sup, when):
+    """조건에 맞는 tasks 쓰기만 그 목표의 제약 오류로 실패시킨다."""
+    with sqlite3.connect(str(sup.DB)) as c:
+        c.execute(f"CREATE TRIGGER boom BEFORE {when} BEGIN SELECT RAISE(ABORT, 'one goal only'); END")
+
+
+def test_task_registration_error_keeps_goal_pending_and_recovers(tmp_path, monkeypatch):
+    """설계 160회차: 작업 등록의 DB 오류를 삼켜, 작업 없는 목표가 RUNNING 으로 넘어가 시간 초과까지 멈췄다(오류 기록 없음)."""
+    sup = _sup(tmp_path, monkeypatch)
+    with sqlite3.connect(str(sup.DB)) as c:
+        c.execute("ALTER TABLE tasks ADD COLUMN retry_count INTEGER")
+    bad = sup.create_goal("[CMD: echo a] [VERIFY: echo ok] [CMD: echo b] [VERIFY: echo ok]")
+    sup.create_goal("[CMD: echo c] [VERIFY: echo ok]")
+    _fail_sql(sup, f"INSERT ON tasks WHEN NEW.task_id = 'g{bad}-t1'")      # 두 번째 작업만 실패 → 첫 작업도 남지 않아야 다시 분해된다
+    first = sup.advance_all_pending(auto_execute=False)
+    state = (_goal_status(sup), sorted(_status(sup)), [e["goal_id"] for e in first["errors"]])
+    with sqlite3.connect(str(sup.DB)) as c:
+        c.execute("DROP TRIGGER boom")
+    sup.advance_all_pending(auto_execute=False)
+    assert (state, sorted(_status(sup))) == (
+        ({1: "PENDING", 2: "PLANNING"}, ["g2-t0"], [bad]), ["g1-t0", "g1-t1", "g2-t0"])
+
+
+@pytest.mark.parametrize("fail_on, expected", [
+    ("t1", {"t1": "pending", "t2": "pending"}),      # 첫 작업의 상태 저장 실패
+    ("t2", {"t1": "pending", "t2": "pending"}),      # 완료로 적힌 t1 의 변경도 sandbox 와 함께 버려지므로 다시 대기
+])
+def test_task_status_write_error_closes_sandbox(tmp_path, monkeypatch, fail_on, expected):
+    """설계 160회차: 작업 상태 저장의 DB 오류를 바로 올려 sandbox 가 남고, 다음 실행이 «이미 존재» 로 계속 건너뛰었다."""
+    sup, log = _lock_between_tasks(tmp_path, monkeypatch, '{"cmd": "echo x", "verify": "echo ok", "safe_mode": true}')
+    monkeypatch.setattr(sup, "_claim_owned", lambda *a, **k: True)
+    (log.parent / "runner.py").write_text(
+        "def run(cmd, task_id='', **k):\n"
+        "    return {'exit_code': 1 if task_id == '%s' else 0, 'stdout': '1 passed', 'stderr': ''}\n"
+        "def mark_verified(*a):\n    pass\n" % fail_on, encoding="utf-8")
+    _fail_sql(sup, f"UPDATE ON tasks WHEN NEW.task_id = '{fail_on}'")
+    res = sup.advance_all_pending()
+    assert (len(res["errors"]), log.exists(), _status(sup)) == (1, True, expected)
+
+
+def _apply_fails(*a, **k):
+    return {"ok": False, "reason": "병합 충돌"}
+
+
+def _apply_raises(*a, **k):
+    raise OSError("상태 저장 실패")
+
+
+@pytest.mark.parametrize("apply", [_apply_fails, _apply_raises])
+def test_failed_apply_is_not_verified_and_ends_failed(tmp_path, monkeypatch, apply):
+    """01-02: 검증된 변경의 반영이 실패(반환·예외)해 버려졌는데, 작업이 모두 completed 라 목표가 오류 없이 VERIFIED 로 끝났다."""
+    sup, log = _lock_between_tasks(tmp_path, monkeypatch, '{"cmd": "echo x", "verify": "echo ok", "safe_mode": true}')
+    monkeypatch.setattr(sup, "_claim_owned", lambda *a, **k: True)
+    (log.parent / "runner.py").write_text(
+        "def run(cmd, **k):\n    return {'exit_code': 0, 'stdout': '1 passed', 'stderr': ''}\n"
+        "def mark_verified(*a):\n    pass\n", encoding="utf-8")
+    monkeypatch.setattr(sup, "_apply_goal_sandbox", apply)
+    first = sup.advance_all_pending()
+    state = (list(_goal_status(sup).values()), first["executed_goals"][0]["verified"])
+    for _ in range(12):                                  # 계속 실패하면 기존 재시도 한도에서 끝난다 (무한 재시도 아님)
+        sup.advance_all_pending()
+    assert (state, list(_goal_status(sup).values()), log.exists()) == ((["REPAIRING"], 0), ["FAILED"], True)
+
+
+def test_sandboxed_task_is_completed_only_after_apply(tmp_path, monkeypatch):
+    """설계 161회차: 반영 전에 completed 로 적으면 반영 전 강제 종료 뒤 변경 없이 VERIFIED 로 끝난다. 안전 모드가 아닌 작업은 바로 적는다."""
+    sup, log = _lock_between_tasks(tmp_path, monkeypatch, '{"cmd": "echo x", "verify": "echo ok", "safe_mode": true}')
+    with sqlite3.connect(str(sup.DB)) as c:
+        c.execute("UPDATE tasks SET task_file='{\"cmd\": \"echo x\", \"verify\": \"echo ok\"}' WHERE task_id='t1'")
+    monkeypatch.setattr(sup, "_claim_owned", lambda *a, **k: True)
+    (log.parent / "runner.py").write_text(
+        "def run(cmd, **k):\n    return {'exit_code': 0, 'stdout': '1 passed', 'stderr': ''}\n"
+        "def mark_verified(*a):\n    pass\n", encoding="utf-8")
+    seen = []
+    monkeypatch.setattr(sup, "_apply_goal_sandbox", lambda *a, **k: seen.append(_status(sup)) or {"ok": True, "merged_to": "b"})
+    sup.advance_all_pending()
+    assert (seen, _status(sup), list(_goal_status(sup).values())) == (
+        [{"t1": "completed", "t2": "pending"}], {"t1": "completed", "t2": "completed"}, ["VERIFIED"])

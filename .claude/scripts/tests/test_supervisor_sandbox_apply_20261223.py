@@ -84,7 +84,7 @@ def _git(repo, *a):
                           cwd=str(repo), capture_output=True, text=True)
 
 
-def test_sandbox_reuse_and_commit_before_merge(tmp_path):
+def _run_child(tmp_path, code, *args):
     repo = tmp_path / "repo"
     repo.mkdir()
     assert _git(repo, "init", "-q", "-b", "main", ".").returncode == 0
@@ -92,16 +92,79 @@ def test_sandbox_reuse_and_commit_before_merge(tmp_path):
     _git(repo, "add", "a.txt")
     assert _git(repo, "commit", "-q", "--no-verify", "-m", "base").returncode == 0
     child = tmp_path / "child.py"
-    child.write_text(CHILD, encoding="utf-8")
+    child.write_text(code, encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "REPAIR_SANDBOX"))}
     env.update({"CLAUDE_PROJECT_DIR": str(repo), "ORCHESTRATION_ROOT": str(repo),
                 "REPAIR_SANDBOX_MIN_FREE_GB": "1",      # 이 PC 의 실제 디스크 여유에 결과가 좌우되지 않게 (12-29 여유 8.4GB < 10GB 로 실패 · 디스크 판정은 이 시험의 대상이 아님)
                 "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
-    r = subprocess.run([sys.executable, "-X", "utf8", str(child), str(LIB), str(repo)], cwd=str(repo), env=env,
+    r = subprocess.run([sys.executable, "-X", "utf8", str(child), str(LIB), str(repo), *args], cwd=str(repo), env=env,
                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=540)
     line = [ln for ln in r.stdout.splitlines() if ln.startswith("RESULT ")]
     assert line, r.stdout[-3000:] + r.stderr[-3000:]
-    out = json.loads(line[0][7:])
+    return json.loads(line[0][7:])
+
+
+CRASH_CHILD = textwrap.dedent(r'''
+    import json, sqlite3, subprocess, sys
+    from pathlib import Path
+    lib, repo, how = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+    sys.path.insert(0, str(lib))
+    import supervisor as sv
+    kit = repo.parent / "kit" / ".claude" / "scripts" / "lib"
+    kit.mkdir(parents=True)
+    (kit / "runner.py").write_text(
+        "from pathlib import Path\n"
+        "def run(cmd, task_id='', cwd='.', **k):\n"
+        "    if cmd == 'work':\n"
+        "        with open(Path(cwd, 'log.txt'), 'a') as f: f.write(task_id + chr(10))\n"
+        "    return {'exit_code': 0, 'stdout': '1 passed', 'stderr': ''}\n"
+        "def mark_verified(*a): pass\n", encoding="utf-8")
+    (kit / "repair_sandbox.py").write_text(
+        (lib / "repair_sandbox.py").read_text(encoding="utf-8")
+        + "\nadmission_now = lambda *a, **k: {'max_parallel': 4, 'level': 'normal'}\nmemory_gate = lambda *a, **k: None\n", encoding="utf-8")
+    sv.ROOT, sv.DB = repo.parent / "kit", repo.parent / "goals.db"
+    sv._is_allowed_cmd, sv._check_approval_gate = (lambda c: True), (lambda c: {})
+    sv.ensure_schema()
+    def sql(q, *a):
+        with sqlite3.connect(str(sv.DB)) as c:
+            return c.execute(q, a).fetchall()
+    sql("CREATE TABLE IF NOT EXISTS tasks (task_id TEXT PRIMARY KEY, task_file TEXT, status TEXT, created_at INTEGER, completed_at INTEGER)")
+    sql("INSERT INTO goals (goal_id, description, created_at, updated_at) VALUES (7, 'g', 1, 1)")
+    def add(n):
+        sql("INSERT INTO tasks (task_id, task_file, status, created_at) VALUES (?, ?, 'pending', 1)", f"t{n}",
+            json.dumps({"cmd": "work", "verify": "check", "kind": "fix", "safe_mode": True}))
+        sql("INSERT INTO goal_tasks (goal_id, task_id, sequence) VALUES (7, ?, ?)", f"t{n}", n)
+    add(1); add(2)
+    real = sv._apply_goal_sandbox
+    def killed(*a, **k):
+        assert real(*a, **k)["ok"]
+        raise KeyboardInterrupt
+    if how == "kill":
+        sv._apply_goal_sandbox = killed
+    else:
+        sql("CREATE TRIGGER no_done BEFORE UPDATE ON tasks WHEN NEW.status='completed' BEGIN SELECT RAISE(ABORT, 'full'); END")
+    stopped = ""
+    try:
+        sv.execute_goal(7)
+    except (KeyboardInterrupt, sqlite3.Error) as e:
+        stopped = type(e).__name__
+    sv._apply_goal_sandbox = real
+    sql("DROP TRIGGER IF EXISTS no_done")
+    add(3)
+    res = sv.execute_goal(7)
+    log = subprocess.run(["git", "show", "repair/verified/g7-safe:log.txt"], cwd=str(repo), capture_output=True, text=True).stdout.split()
+    print("RESULT " + json.dumps([bool(stopped), log, res["verified"], sorted({r[0] for r in sql("SELECT status FROM tasks")})]))
+''')
+
+
+@pytest.mark.parametrize("how", ["kill", "db"])
+def test_applied_task_is_not_run_twice_after_stop_before_record(tmp_path, how):
+    """01-02 설계 162회차: 반영과 completed 기록 사이에 끊기면 다음 실행이 같은 작업을 검증 브랜치에 두 번 반영했다."""
+    assert _run_child(tmp_path, CRASH_CHILD, how) == [True, ["t1", "t2", "t3"], 3, ["completed"]]
+
+
+def test_sandbox_reuse_and_commit_before_merge(tmp_path):
+    out = _run_child(tmp_path, CHILD)
     assert out["first_ok"] and out["second_ok"] and out["second_reused"] and out["same_path"], out
     # review1052 S2: main 직접 병합 금지 — 검증 브랜치에만 올리고 main 은 승인 대기 (종전 1차: ok·applied 인데 어디에도 없음)
     assert out["apply"]["ok"] and not out["apply"]["noop"] and out["apply"]["merged_to"] == "repair/verified/g7-safe", out

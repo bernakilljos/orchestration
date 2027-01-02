@@ -1,6 +1,6 @@
 ' run-hidden.vbs -- shared hidden launcher for Task Scheduler actions.
 '
-' Usage (set by setup/modules/_task-run-hidden.bat, never typed by hand):
+' Usage (set by setup/modules/_task-run-hidden.ps1, never typed by hand):
 '   wscript.exe //B //NoLogo run-hidden.vbs "<target>" [args...]
 '
 ' Generalizes run-external-watchdog.vbs (SW_HIDE=0, Wait=True, exit code passthrough)
