@@ -307,6 +307,231 @@ def test_existing_branch_survives_failed_branch_probe(tmp_path):
     assert _run_child(tmp_path, PROBE_CHILD) == [False, True, False]
 
 
+LONG_CHILD = textwrap.dedent(r'''
+    import json, os, subprocess, sys
+    from pathlib import Path
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")     # 이 PC 의 전역 긴 경로 설정이 결함을 가리지 않게
+    repo, step = Path(sys.argv[2]), sys.argv[3]
+    sys.path.insert(0, sys.argv[1])
+    import repair_sandbox as sb
+    sb.admission_now = lambda *a, **k: {"max_parallel": 4, "level": "normal"}
+    sb.memory_gate = lambda *a, **k: None
+    git = lambda *a: subprocess.run(["git", *a], cwd=str(repo), capture_output=True, text=True)
+    git("config", "core.longpaths", "false")
+    blob = git("rev-parse", "HEAD:a.txt").stdout.strip()
+    git("update-index", "--add", "--cacheinfo", "100644," + blob + "," + "d" * 120 + "/" + "f" * 120)
+    git("-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "long")
+    real = sb._save_state
+    if step == "undo":
+        def fail(*a, **k):
+            raise OSError(28, "no space")
+        sb._save_state = fail
+    try:
+        made = sb.create("g7-safe").get("ok")
+    except OSError:
+        made = "OSError"
+    sb._save_state = real
+    if step == "discard":
+        sb.discard("g7-safe")
+    if step == "commit":
+        f = str(sb.SANDBOX_ROOT / "g7-safe" / ("d" * 120) / ("f" * 120))
+        with open(("\\\\?\\" if os.name == "nt" else "") + f, "w", encoding="utf-8") as h:
+            h.write("fixed")
+        sb.commit_changes("g7-safe", "fix")
+        print("RESULT " + json.dumps(len(git("diff", "--name-only", "main", "repair/g7-safe").stdout.split())))
+        sys.exit()
+    print("RESULT " + json.dumps([made, (sb.SANDBOX_ROOT / "g7-safe").exists()]))
+''')
+
+
+@pytest.mark.parametrize("step, made", [("undo", "OSError"), ("discard", True)])
+def test_long_path_sandbox_is_removed_without_git_setting(tmp_path, step, made):
+    """01-03 설계 188회차: git 의 긴 경로 설정이 꺼진 저장소에서 260자 넘는 파일이 남아, 그 목표가 계속 «이미 존재» 가 됐다."""
+    assert _run_child(tmp_path, LONG_CHILD, step) == [made, False]
+
+
+def test_long_path_fix_is_committed_without_git_setting(tmp_path):
+    """01-03 설계 195회차: 같은 저장소에서 260자 넘는 파일을 고치면 커밋에서 빠진 채 성공으로 적혔다."""
+    assert _run_child(tmp_path, LONG_CHILD, "commit") == 1
+
+
+NO_GIT_CHILD = textwrap.dedent(r'''
+    import json, sys
+    from pathlib import Path
+    sys.path.insert(0, sys.argv[1])
+    import repair_sandbox as sb
+    sb.admission_now = lambda *a, **k: {"max_parallel": 4, "level": "normal"}
+    sb.memory_gate = lambda *a, **k: None
+    box = Path(sb.create("g7-safe")["path"])
+    (box / "a.txt").write_text("fixed", encoding="utf-8")
+    (Path(sys.argv[2]) / "user.txt").write_text("user", encoding="utf-8")
+    (box / ".git").rename(box / "gone")
+    before = sb._git("rev-parse", "HEAD").stdout
+    ok = sb.commit_changes("g7-safe", "fix")["ok"]
+    print("RESULT " + json.dumps([ok, sb._git("rev-parse", "HEAD").stdout == before]))
+''')
+
+
+def test_sandbox_without_git_link_does_not_commit_user_files(tmp_path):
+    """01-03 설계 195회차: .git 이 없어진 sandbox 를 커밋하면 상위 저장소(main)에 사용자의 미커밋 파일이 커밋됐다."""
+    assert _run_child(tmp_path, NO_GIT_CHILD) == [False, True]
+
+
+def test_create_reports_folder_permission_error(tmp_path, monkeypatch):
+    """01-03 설계 189회차: 폴더를 못 만들면 실패 결과 대신 예외가 올라가 부르는 쪽이 작업을 대기로 되돌리지 못했다."""
+    monkeypatch.syspath_prepend(str(LIB))
+    import repair_sandbox as sb
+    monkeypatch.setattr(sb, "SANDBOX_ROOT", tmp_path / "box")
+    monkeypatch.setattr(sb, "STATE_FILE", tmp_path / "s.json")
+    monkeypatch.setattr(sb, "RESERVATION_FILE", tmp_path / "r.json")
+    monkeypatch.setattr(sb, "memory_gate", lambda *a, **k: None)
+    monkeypatch.setattr(sb, "volume_guard", lambda **k: {"write_ok": True, "volumes": [{"free_gb": 99}]})
+    real = Path.mkdir
+
+    def denied(self, *a, **k):
+        if self.name == "g7-safe":
+            raise PermissionError(13, "거부")
+        return real(self, *a, **k)
+    monkeypatch.setattr(Path, "mkdir", denied)
+    r = sb.create("g7-safe")
+    assert (r["ok"], "PermissionError" in r["reason"]) == (False, True)
+
+
+RELEASE_CHILD = textwrap.dedent(r'''
+    import json, sys
+    sys.path.insert(0, sys.argv[1])
+    import repair_sandbox as sb
+    sb.admission_now = lambda *a, **k: {"max_parallel": 4, "level": "normal"}
+    sb.memory_gate = lambda *a, **k: None
+    real = sb._save_reservations
+    def release_fails(res):
+        if "g7-safe" not in res:
+            raise OSError(28, "no space")
+        real(res)
+    sb._save_reservations = release_fails
+    try:
+        ok = sb.create("g7-safe").get("ok")
+    except OSError as e:
+        ok = type(e).__name__
+    print("RESULT " + json.dumps([ok, list(sb._load_state())]))
+''')
+
+
+CLEAN_CHILD = textwrap.dedent(r'''
+    import json, sys
+    from pathlib import Path
+    sys.path.insert(0, sys.argv[1])
+    import repair_sandbox as sb
+    sb.admission_now = lambda *a, **k: {"max_parallel": 4, "level": "normal"}
+    sb.memory_gate = lambda *a, **k: None
+    case, seen = sys.argv[4], Path.exists
+    sb.IS_OPERATIONAL_ROOT = case != "no_record"
+    def not_yet(self):                     # 늦게 온 쪽: 폴더가 생기기 직전에 확인하고 지나감
+        if self.name == "g7-safe":
+            Path.exists = seen
+            return False
+        return seen(self)
+    if case != "no_record":
+      sb._save_state({"g7-safe": {"status": "discarded", "path": str(sb.SANDBOX_ROOT / "g7-safe"), "created_at": 1, "discarded_at": 1}})
+    real = sb._git
+    def raced(*a, **k):
+        r = real(*a, **k)
+        if sys.argv[3] in a:               # 만드는 중에 다른 쪽이 정리를 돌림
+            sb._git = real
+            if case == "loser":
+                Path.exists = not_yet
+                assert not sb.create("g7-safe")["ok"]
+            sb.cleanup_orphans()
+        return r
+    sb._git = raced
+    ok = sb.create("g7-safe").get("ok")
+    print("RESULT " + json.dumps([ok, (sb.SANDBOX_ROOT / "g7-safe" / "a.txt").exists()]))
+''')
+
+
+@pytest.mark.parametrize("during, case", [("add", "record"), ("--is-inside-work-tree", "record"), ("add", "loser"), ("add", "no_record")])
+def test_cleanup_keeps_sandbox_being_created_again(tmp_path, during, case):
+    """01-03 설계 190~192회차: 만드는 중인 폴더를 정리가 지워, 생성은 성공인데 폴더가 없었다.
+    loser = 같은 이름을 만들려다 진 쪽이 남의 예약까지 풂 · no_record = 시험용 root 의 기록 없는 폴더."""
+    assert _run_child(tmp_path, CLEAN_CHILD, during, case) == [True, True]
+
+
+STATUS_CHILD = textwrap.dedent(r'''
+    import json, sys
+    from pathlib import Path
+    sys.path.insert(0, sys.argv[1])
+    import repair_sandbox as sb, supervisor as sup
+    sb.admission_now = lambda *a, **k: {"max_parallel": 4, "level": "normal"}
+    sb.memory_gate = lambda *a, **k: None
+    box = Path(sb.create("g7-safe")["path"])
+    (box / "a.txt").write_text("fixed", encoding="utf-8")
+    (Path((box / ".git").read_text(encoding="utf-8").split(":", 1)[1].strip()) / "index").write_bytes(b"broken")
+    r = sup._apply_goal_sandbox(sb, "g7-safe", "verified=1/1")
+    print("RESULT " + json.dumps([r["ok"], "status" in r.get("reason", "")]))
+''')
+
+
+BROKEN_LINK_CHILD = textwrap.dedent(r'''
+    import json, sys
+    from pathlib import Path
+    sys.path.insert(0, sys.argv[1])
+    import repair_sandbox as sb
+    sb.admission_now = lambda *a, **k: {"max_parallel": 4, "level": "normal"}
+    sb.memory_gate = lambda *a, **k: None
+    user = Path(sys.argv[2]).parent / "user"
+    sb._git("worktree", "add", "-b", "mine", str(user))
+    box = Path(sb.create("g7-safe")["path"])
+    if sys.argv[3] == "gone":
+        box.rename(box.parent.parent / "moved")
+    else:
+        with open(box / ".git", "r+", encoding="utf-8") as f:     # 숨김 파일이라 "w" 로는 못 연다 (Windows)
+            f.truncate(0)
+            f.write("gitdir: nowhere")
+    user.rename(user.with_name("away"))                # 사용자 worktree 가 잠시 안 보이는 동안 폐기
+    sb.discard("g7-safe")
+    user.with_name("away").rename(user)
+    print("RESULT " + json.dumps([sb.create("g7-safe")["ok"], sb._git("status", cwd=user).returncode]))
+''')
+
+
+@pytest.mark.parametrize("how", ["broken", "gone"])
+def test_sandbox_can_be_made_again_after_discard_of_broken_one(tmp_path, how):
+    """01-03 설계 193·194회차: sandbox 의 .git 이 망가지거나 폴더가 없어지면 폐기 뒤에도 branch 가 남아, 그 목표가 계속 건너뛰어졌다.
+    등록은 그 sandbox 것만 지운다 (사용자의 다른 worktree 는 그대로)."""
+    assert _run_child(tmp_path, BROKEN_LINK_CHILD, how) == [True, 0]
+
+
+def test_unreadable_sandbox_is_not_reported_as_unchanged(tmp_path):
+    """01-03 설계 192회차: git status 가 실패하면 «변경 없음» 성공으로 봐, 고친 내용을 버리고 작업을 완료로 적었다."""
+    assert _run_child(tmp_path, STATUS_CHILD) == [False, True]
+
+
+@pytest.mark.parametrize("step", ["discard", "cleanup"])
+def test_finished_step_does_not_mark_recreated_sandbox(tmp_path, monkeypatch, step):
+    """01-03 설계 191회차: 폐기하는 사이 같은 이름으로 다시 만든 sandbox 가 «폐기됨» 으로 적혀 나중에 정리 대상이 됐다."""
+    monkeypatch.syspath_prepend(str(LIB))
+    import repair_sandbox as sb
+    monkeypatch.setattr(sb, "STATE_FILE", tmp_path / "s.json")
+    monkeypatch.setattr(sb, "SANDBOX_ROOT", tmp_path)
+    monkeypatch.setattr(sb, "RESERVATION_FILE", tmp_path / "r.json")
+    (tmp_path / "g1").mkdir()
+    old = {"status": "applied", "path": str(tmp_path / "g1"), "branch": "repair/g1", "created_at": 1}
+    sb._save_state({"g1": old})
+
+    def git(*a, **k):
+        if a[:2] in (("worktree", "remove"), ("branch", "-D")):
+            sb._save_state({"g1": {**old, "status": "active", "created_at": 2}})
+        return subprocess.CompletedProcess(a, 0, "", "")
+    monkeypatch.setattr(sb, "_git", git)
+    sb.discard("g1") if step == "discard" else sb.cleanup_orphans()
+    assert sb._load_state()["g1"]["status"] == "active"
+
+
+def test_reservation_release_failure_keeps_created_sandbox(tmp_path):
+    """01-03 설계 188회차 후보: 예약을 풀지 못하면 만든 폴더가 기록 없이 남아 그 목표가 계속 «이미 존재» 가 됐다."""
+    assert _run_child(tmp_path, RELEASE_CHILD) == [True, ["g7-safe"]]
+
+
 def test_state_read_during_replace_is_not_empty(tmp_path, monkeypatch):
     """01-02 설계 166회차: 다른 프로세스가 상태 파일을 교체하는 순간의 읽기 거부를 «기록 없음» 으로 보면 다음 저장이 전체를 지운다."""
     monkeypatch.syspath_prepend(str(LIB))

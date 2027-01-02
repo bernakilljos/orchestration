@@ -431,7 +431,7 @@ def main():
                         log_msg(f"supervisor advance-all: {result.stderr.strip()[-800:]}", "WARN")
                 else:
                     step_failures.append(f"supervisor advance-all rc={result.returncode}")
-                    log_msg(f"supervisor advance-all FAIL rc={result.returncode}: {(result.stderr or result.stdout).strip()[-400:]}", "WARN")   # 원인은 끝줄에 있다 (앞부분은 Traceback 머리말)
+                    log_msg(f"supervisor advance-all FAIL rc={result.returncode}: {(result.stderr or result.stdout).strip()[-1600:]}", "WARN")   # 원인은 끝줄에 있다 · 건너뜀 줄(800자까지)과 목표 실패 줄이 함께 온다
         except Exception as e:
             step_failures.append(f"supervisor advance-all {type(e).__name__}")
             log_msg(f"supervisor advance-all exception: {e}", "WARN")

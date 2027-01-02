@@ -13,7 +13,7 @@ Git worktree 기반 격리 수정 환경. 수정 → 테스트 → 성공 시만
 Supervisor REPAIR workflow 와 연계:
   Supervisor goal #N (status=RUNNING) → sandbox create → repair agent 수정 → test → VERIFIED or REPAIRING → apply or discard
 
-best-effort: git worktree 미지원·실패 시 fallback (현재 branch 그대로 작업).
+worktree 를 만들지 못하면 실패를 돌려준다 (현재 branch 에서 대신 작업하지 않음 · 부르는 쪽이 건너뛰고 대기로 둔다).
 """
 from __future__ import annotations
 import os
@@ -90,9 +90,10 @@ def _git(*args: str, cwd: Path = None, check: bool = False, timeout: int = 300) 
       · check=True 면 실패(실행 불가 포함) 때 CalledProcessError."""
     env = os.environ.copy()
     env["ALLOW_VISIBLE_WINDOW"] = "1"
+    long_ok = ["-c", "core.longpaths=true"] if cwd or args[:2] == ("worktree", "remove") else []   # sandbox 안 명령과 지우기: 없으면 260자 넘는 파일의 수정이 커밋에서 빠지고, 지워도 남는다 (01-03 설계 188·195회차)
     try:
         r = subprocess.run(
-            ["git"] + list(args),
+            ["git"] + long_ok + list(args),
             cwd=str(cwd or ROOT),
             env=env,
             check=False,
@@ -170,6 +171,8 @@ def _update_entry(goal_id: str, values: dict, base: Optional[dict] = None) -> Op
         entry = state.get(str(goal_id)) or base
         if entry is None:
             return None
+        if base and base.get("created_at") != entry.get("created_at"):
+            return entry                          # 그사이 같은 이름으로 다시 만든 sandbox — 지난 것의 결과를 덮어쓰지 않는다 (01-03 설계 191회차)
         entry.update(values)
         state[str(goal_id)] = entry
         _save_state(state)
@@ -1819,6 +1822,8 @@ def create(goal_id: str, base_ref: str = "HEAD") -> dict:
     est = int(_estimate_bytes(base_ref, sparse) * float(pol.get("estimate_margin", 1.2)))
     with _reservation_lock():
         res = _live_reservations()
+        if str(goal_id) in res:     # 덮어쓰면 나중에 끝난 쪽이 남의 예약까지 풀어, 만드는 중인 폴더를 정리가 지운다 (01-03 설계 192회차)
+            return {"ok": False, "retryable": True, "reason": f"같은 이름의 sandbox 를 다른 쪽이 만드는 중: {goal_id}"}
         reserved = sum(r["bytes"] for r in res.values())
         # R375 7d3f 2차 (ebd05f41): 쓰기 admission = volume_guard (실제 볼륨 · 예상 쓰기량 = 예약 + 이번 예상 · 조회 실패 UNKNOWN = 생성 대기)
         min_free_gb = os.environ.get("REPAIR_SANDBOX_MIN_FREE_GB", pol.get("min_free_gb", 10))
@@ -1842,29 +1847,36 @@ def create(goal_id: str, base_ref: str = "HEAD") -> dict:
                     "estimate_gb": gb(est), "reason": f"활성 sandbox 총량 상한 {gb(cap)}GB 초과 · 생성 대기"}
         res[str(goal_id)] = {"bytes": est, "pid": os.getpid(), "ts": int(time.time())}
         _save_reservations(res)
-    probe = _git("rev-parse", "--verify", "-q", f"refs/heads/{branch}", timeout=30)
-    had_branch = probe.returncode != 1 or bool(probe.stderr.strip())    # «없음» = rc 1·출력 없음 · 확인 실패는 «있음» 으로 봐 지우지 않는다 (186회차)
     try:
-        try:
-            sandbox_path.mkdir(parents=True)                   # 빈 폴더를 먼저 만든다: 만든 쪽이 하나로 정해져, 아래 실패는 모두 내 것만 되돌린다 (187회차)
-        except FileExistsError:
-            return {"ok": False, "reason": f"sandbox 이미 존재: {sandbox_path}", "path": str(sandbox_path)}
-        # core.longpaths: 테스트 root(TEMP) 는 경로가 길어 kit 의 259자 파일이 MAX_PATH 초과 → 이 명령에만 적용
-        if sparse:
-            r = _git("-c", "core.longpaths=true", "worktree", "add", "--no-checkout", "-b", branch,
-                     str(sandbox_path), base_ref, timeout=600)
-            if r.returncode == 0:
-                _git("sparse-checkout", "set", "--no-cone", "/*", *[f"!/{x.strip('/')}/" for x in sparse],
-                     cwd=sandbox_path, timeout=60)
-                r = _git("-c", "core.longpaths=true", "checkout", cwd=sandbox_path, timeout=600)
-        else:
-            r = _git("-c", "core.longpaths=true", "worktree", "add", "-b", branch, str(sandbox_path),
-                     base_ref, timeout=600)
-    finally:
-        with _reservation_lock():
+        return _create_reserved(goal_id, base_ref, sandbox_path, branch, sparse, est)
+    finally:                                       # 상태 기록까지 끝난 뒤에 푼다 (그 전에 풀면 정리가 지난 기록만 보고 새 폴더를 지운다 · 01-03 설계 191회차)
+        with contextlib.suppress(OSError), _reservation_lock():    # 못 풀어도 만든 결과는 그대로 · 예약은 프로세스가 끝나거나 1시간 지나면 무효
             res = _live_reservations()
             res.pop(str(goal_id), None)
             _save_reservations(res)
+
+
+def _create_reserved(goal_id: str, base_ref: str, sandbox_path: Path, branch: str, sparse: list, est: int) -> dict:
+    """create 의 뒷부분 — 예약을 잡은 동안 worktree 를 만들고 상태를 기록한다."""
+    probe = _git("rev-parse", "--verify", "-q", f"refs/heads/{branch}", timeout=30)
+    had_branch = probe.returncode != 1 or bool(probe.stderr.strip())    # «없음» = rc 1·출력 없음 · 확인 실패는 «있음» 으로 봐 지우지 않는다 (186회차)
+    try:
+        sandbox_path.mkdir(parents=True)                   # 빈 폴더를 먼저 만든다: 만든 쪽이 하나로 정해져, 아래 실패는 모두 내 것만 되돌린다 (187회차)
+    except FileExistsError:
+        return {"ok": False, "reason": f"sandbox 이미 존재: {sandbox_path}", "path": str(sandbox_path)}
+    except OSError as e:
+        return {"ok": False, "reason": f"sandbox 폴더를 만들지 못함: {type(e).__name__}: {e}"}
+    # core.longpaths: 테스트 root(TEMP) 는 경로가 길어 kit 의 259자 파일이 MAX_PATH 초과 → 이 명령에만 적용
+    if sparse:
+        r = _git("-c", "core.longpaths=true", "worktree", "add", "--no-checkout", "-b", branch,
+                 str(sandbox_path), base_ref, timeout=600)
+        if r.returncode == 0:
+            _git("sparse-checkout", "set", "--no-cone", "/*", *[f"!/{x.strip('/')}/" for x in sparse],
+                 cwd=sandbox_path, timeout=60)
+            r = _git("-c", "core.longpaths=true", "checkout", cwd=sandbox_path, timeout=600)
+    else:
+        r = _git("-c", "core.longpaths=true", "worktree", "add", "-b", branch, str(sandbox_path),
+                 base_ref, timeout=600)
 
     def undo():
         """이번에 만든(아직 쓰지 않은) 것만 되돌린다. 남기면 다음 실행부터 계속 «이미 존재» 로 건너뛴다 (01-03 설계 184·185회차)."""
@@ -1965,7 +1977,12 @@ def commit_changes(goal_id: str, message: str) -> dict:
     if not entry:
         return {"ok": False, "reason": f"sandbox 없음: goal {goal_id}"}
     cwd = Path(entry["path"])
+    on = _git("branch", "--show-current", cwd=cwd, timeout=30)
+    if on.returncode != 0 or on.stdout.strip() != entry["branch"]:     # .git 이 없어진 sandbox 에서는 git 이 상위 저장소를 잡아 사용자의 미커밋 파일을 main 에 커밋했다 (01-03 설계 195회차)
+        return {"ok": False, "reason": f"sandbox 가 {entry['branch']} 가 아님 — 커밋하지 않음: {(on.stdout.strip() or on.stderr.strip())[:200]}"}
     st = _git("status", "--porcelain", cwd=cwd, timeout=60)
+    if st.returncode != 0:      # 확인 실패를 «변경 없음» 으로 보면 고친 내용이 폴더와 함께 버려지고 완료로 적힌다 (01-03 설계 192회차)
+        return {"ok": False, "reason": f"status 실패: {st.stderr.strip()[:200]}"}
     if not st.stdout.strip():
         return {"ok": True, "committed": False, "reason": "변경 없음"}
     ad = _git("add", "-A", cwd=cwd, timeout=60)
@@ -2061,15 +2078,11 @@ def discard(goal_id: str, force: bool = False) -> dict:
         return {"ok": False, "reason": f"현재 root({SANDBOX_ROOT}) 밖 경로 · discard 거부: {sandbox_path}"}
     branch = entry["branch"]
 
-    # worktree 제거
-    if sandbox_path.exists():
-        r = _git("worktree", "remove", "--force", str(sandbox_path))
-        if r.returncode != 0:
-            # fallback: 수동 디렉토리 삭제
-            try:
-                shutil.rmtree(sandbox_path, ignore_errors=True)
-            except Exception:
-                pass
+    # worktree 제거 — 폴더가 이미 없어도 부른다: 등록이 남으면 아래 branch 삭제가 거부돼 다음 생성이 계속 실패한다 (01-03 설계 193·194회차)
+    r = _git("worktree", "remove", "--force", str(sandbox_path))
+    if r.returncode != 0 and sandbox_path.exists():
+        shutil.rmtree(sandbox_path, ignore_errors=True)     # fallback: 수동 디렉토리 삭제
+        _git("worktree", "remove", "--force", str(sandbox_path))    # 이 등록만 지운다 (prune 은 잠시 안 보이는 사용자 worktree 까지 지움)
     # branch 삭제
     _git("branch", "-D", branch, check=False)
 
@@ -2140,7 +2153,7 @@ def cleanup_orphans(max_age_sec: int = 86400) -> dict:
     stale_active = []
     for gid in _load_state():
         entry = _load_state().get(gid)    # 앞 항목을 지우는 사이 보존 표시했거나 다시 만든 기록을 옛 값으로 판단하지 않게 매번 읽는다
-        if entry is None:
+        if entry is None or gid in _live_reservations():    # 예약 중 = 같은 이름으로 만드는 중 (남은 기록은 지난번 것 · 01-03 설계 190회차)
             continue
         path = Path(entry.get("path", ""))
         if str(entry.get("status", "")).endswith("_checkout_removed"):
@@ -2176,7 +2189,7 @@ def cleanup_orphans(max_age_sec: int = 86400) -> dict:
         state_paths = {str(Path(e.get("path", "")).resolve()) for e in state.values()
                        if e.get("path")}
         for child in SANDBOX_ROOT.iterdir():
-            if not child.is_dir() or str(child.resolve()) in state_paths:
+            if not child.is_dir() or str(child.resolve()) in state_paths or child.name in _live_reservations():
                 continue
             if IS_OPERATIONAL_ROOT:
                 orphan_report.append(str(child))

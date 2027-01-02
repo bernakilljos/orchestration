@@ -130,13 +130,14 @@ def test_loop_logs_sandbox_skip_reason(tmp_path, monkeypatch):
     assert (m.main(), "#7 메모리 부족" in (tmp_path / "loop.log").read_text(encoding="utf-8")) == (0, True)
 
 
-def test_loop_keeps_longest_sandbox_skip_line(tmp_path, monkeypatch):
-    """설계 182회차: 목표 3개의 사유가 길면 끝 400자만 적어 첫 목표의 번호가 잘렸다 (사유 상한 160자)."""
+@pytest.mark.parametrize("rc, after", [(0, ""), (1, "\n" + "목표 실패 " * 60)], ids=["ok", "goal_failed"])
+def test_loop_keeps_longest_sandbox_skip_line(tmp_path, monkeypatch, rc, after):
+    """설계 182·189회차: 목표 3개의 사유가 길거나 다른 목표가 실패하면 끝 400자만 적어 첫 목표의 번호가 잘렸다 (사유 상한 160자)."""
     m = _load_loop(tmp_path, monkeypatch)
     monkeypatch.setattr(m, "reap_stuck_orphans", lambda: 0)
     line = "[supervisor] sandbox 사용 불가로 작업을 건너뜀 (대기로 둠): " + " | ".join(f"#{100000 + i} " + "가" * 160 for i in range(3))
     monkeypatch.setattr(m.subprocess, "run", lambda argv, **k: subprocess.CompletedProcess(
-        argv, 0, "", line if "advance-all" in argv else ""))
+        argv, rc if "advance-all" in argv else 0, "", line + after if "advance-all" in argv else ""))
     m.main()
     assert line in (tmp_path / "loop.log").read_text(encoding="utf-8")
 
